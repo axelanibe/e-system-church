@@ -115,6 +115,17 @@ export interface CrudOptions {
     churchId: string,
     id: string,
   ) => Promise<string | null>;
+  /** Après création réussie et audit. Ligne complète créée. */
+  afterCreate?: (
+    row: Record<string, unknown>,
+    session: Session,
+  ) => Promise<void>;
+  /** Après modification réussie et audit. Lignes avant et après. */
+  afterUpdate?: (
+    avant: Record<string, unknown> | null,
+    apres: Record<string, unknown>,
+    session: Session,
+  ) => Promise<void>;
 }
 
 export function invalidInput(reply: FastifyReply, error: z.ZodError): void {
@@ -319,6 +330,9 @@ export function registerCrud(app: FastifyInstance, db: Pool, opts: CrudOptions):
         action: `${opts.audit}.cree`,
         details: { id: rows[0].id },
       });
+      if (opts.afterCreate) {
+        await opts.afterCreate(rows[0] as Record<string, unknown>, req.session);
+      }
       return reply.code(201).send(rows[0]);
     } catch (e) {
       return dbError(reply, e);
@@ -356,6 +370,15 @@ export function registerCrud(app: FastifyInstance, db: Pool, opts: CrudOptions):
           }
         }
         let avant: Record<string, unknown> | null = null;
+        let avantComplet: Record<string, unknown> | null = null;
+        if (opts.afterUpdate) {
+          const lu = await db.query(
+            `SELECT * FROM ${opts.table}
+              WHERE id = $1 AND church_id = $2`,
+            [(req.params as { id: string }).id, req.session.churchId],
+          );
+          avantComplet = (lu.rows[0] as Record<string, unknown>) ?? null;
+        }
         if (opts.auditAvantApres) {
           const lu = await db.query(
             `SELECT ${keys.join(", ")} FROM ${opts.table}
@@ -389,6 +412,13 @@ export function registerCrud(app: FastifyInstance, db: Pool, opts: CrudOptions):
               }
             : { id: rows[0].id },
         });
+        if (opts.afterUpdate) {
+          await opts.afterUpdate(
+            avantComplet,
+            rows[0] as Record<string, unknown>,
+            req.session,
+          );
+        }
         return reply.send(rows[0]);
       } catch (e) {
         return dbError(reply, e);

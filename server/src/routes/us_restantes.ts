@@ -792,7 +792,8 @@ export function registerUsRestantesRoutes(app: FastifyInstance, db: Pool) {
           return reply.code(404).send({ error: "not_found", message: "Aucune fiche membre n'est liée à ce compte." });
         }
         const { rows } = await db.query(
-          `SELECT whatsapp_consentement, sms_repli_consentement, evenements_vie_masques
+          `SELECT whatsapp_consentement, sms_repli_consentement, evenements_vie_masques,
+                    activites_ne_pas_rappeler
              FROM members WHERE id = $1 AND church_id = $2`,
           [mien, req.session.churchId],
         );
@@ -813,6 +814,7 @@ export function registerUsRestantesRoutes(app: FastifyInstance, db: Pool) {
       const parsed = z.object({
         whatsapp_consentement: z.boolean().optional(),
         sms_repli_consentement: z.boolean().optional(),
+        activites_ne_pas_rappeler: z.boolean().optional(),
       }).safeParse(req.body);
       if (!parsed.success) {
         invalidInput(reply, parsed.error);
@@ -826,10 +828,13 @@ export function registerUsRestantesRoutes(app: FastifyInstance, db: Pool) {
         const { rows } = await db.query(
           `UPDATE members SET
              whatsapp_consentement = coalesce($2, whatsapp_consentement),
-             sms_repli_consentement = coalesce($3, sms_repli_consentement)
-            WHERE id = $1 AND church_id = $4
-            RETURNING id, whatsapp_consentement, sms_repli_consentement`,
-          [mien, parsed.data.whatsapp_consentement ?? null, parsed.data.sms_repli_consentement ?? null, req.session.churchId],
+             sms_repli_consentement = coalesce($3, sms_repli_consentement),
+             activites_ne_pas_rappeler =
+               coalesce($4, activites_ne_pas_rappeler)
+            WHERE id = $1 AND church_id = $5
+            RETURNING id, whatsapp_consentement, sms_repli_consentement,
+                      activites_ne_pas_rappeler`,
+          [mien, parsed.data.whatsapp_consentement ?? null, parsed.data.sms_repli_consentement ?? null, parsed.data.activites_ne_pas_rappeler ?? null, req.session.churchId],
         );
         if (rows.length === 0) {
           return reply.code(404).send({ error: "not_found", message: "Fiche membre introuvable." });

@@ -38,20 +38,34 @@ export interface ResultatNotification {
   desactive: boolean;
 }
 
+export interface ChargeFcm {
+  titre: string;
+  corps: string;
+  conversationId: string;
+  type?: string;
+  activiteId?: string;
+}
+
 type TransportFcm = (
   jetons: string[],
-  charge: { titre: string; corps: string; conversationId: string; type?: string },
+  charge: ChargeFcm,
 ) => Promise<{ livres: string[]; invalides: string[] }>;
 
 /** Transport réel : un appel multicast, jeton par jeton. */
 async function transportReel(
   jetons: string[],
-  charge: { titre: string; corps: string; conversationId: string; type?: string },
+  charge: ChargeFcm,
 ): Promise<{ livres: string[]; invalides: string[] }> {
   const reponse = await getMessaging().sendEachForMulticast({
     tokens: jetons,
     notification: { title: charge.titre, body: charge.corps },
-    data: { conversation_id: charge.conversationId, type: charge.type ?? "nouveau_message" },
+    data: {
+      type: charge.type ?? "nouveau_message",
+      ...(charge.conversationId ? { conversation_id: charge.conversationId } : {}),
+      ...(charge.activiteId
+        ? { activite_id: charge.activiteId, reference_id: charge.activiteId }
+        : {}),
+    },
   });
   const livres: string[] = [];
   const invalides: string[] = [];
@@ -239,5 +253,72 @@ export async function notifierMembre(
   } catch (e) {
     console.error("FCM : échec notification membre.", e);
     return { envoye: 0, jetons: 0, desactive: false };
+  }
+}
+
+/**
+ * Notification push activité aux membres nouvellement notifiés dans
+ * l'application seulement. Jetons actifs de cette église seulement.
+ * Envoi par lots FCM de 500. Ne relance jamais. Sans canal disponible,
+ * la cloche reste la notification réelle.
+ */
+export async function notifierMembresActivite(
+  db: Pool,
+  args: {
+    churchId: string;
+    memberIds: string[];
+    titre: string;
+    corps: string;
+    type: string;
+    activiteId: string;
+  },
+): Promise<ResultatNotification> {
+  const vide: ResultatNotification = { envoye: 0, jetons: 0, desactive: false };
+  if (args.memberIds.length === 0) return vide;
+  try {
+    const { rows } = await db.query<{ token: string }>(
+      `SELECT DISTINCT token FROM device_tokens
+        WHERE church_id = $1 AND member_id = ANY($2::uuid[])
+          AND is_active = true`,
+      [args.churchId, args.memberIds],
+    );
+    const jetons = rows.map((r) => r.token);
+    if (jetons.length === 0) return vide;
+    if (!transportPourTest && !obtenirMessaging()) {
+      return { envoye: 0, jetons: jetons.length, desactive: true };
+    }
+    const charge: ChargeFcm = {
+      titre: args.titre,
+      corps: apercuMessage(args.corps),
+      conversationId: "",
+      type: args.type,
+      activiteId: args.activiteId,
+    };
+    const livres: string[] = [];
+    const invalides: string[] = [];
+    for (let i = 0; i < jetons.length; i += 500) {
+      const lot = jetons.slice(i, i + 500);
+      const resultat = transportPourTest
+        ? await transportPourTest(lot, charge)
+        : await transportReel(lot, charge);
+      livres.push(...resultat.livres);
+      invalides.push(...resultat.invalides);
+    }
+    if (invalides.length > 0) {
+      await db.query(
+        `UPDATE device_tokens SET is_active = false WHERE church_id = $1 AND token = ANY($2)`,
+        [args.churchId, invalides],
+      );
+    }
+    if (livres.length > 0) {
+      await db.query(
+        `UPDATE device_tokens SET last_used_at = NOW() WHERE church_id = $1 AND token = ANY($2)`,
+        [args.churchId, livres],
+      );
+    }
+    return { envoye: livres.length, jetons: jetons.length, desactive: false };
+  } catch (e) {
+    console.error("FCM : échec notification activité, cloche conservée.", e);
+    return vide;
   }
 }

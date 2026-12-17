@@ -205,12 +205,17 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
       whatsapp: c.whatsapp,
       smsRepli: c.smsRepli,
       masques: c.evenementsVieMasques.toSet(),
+      activitesNePasRappeler: c.activitesNePasRappeler,
     );
   }
 
   Future<void> _sauver(_Consentements c) async {
     final api = context.read<AppState>().api;
-    await api.saveMesConsentements(whatsapp: c.whatsapp, smsRepli: c.smsRepli);
+    await api.saveMesConsentements(
+      whatsapp: c.whatsapp,
+      smsRepli: c.smsRepli,
+      activitesNePasRappeler: c.activitesNePasRappeler,
+    );
     await api.masquerEvenementsVie(c.masques.toList());
   }
 
@@ -272,6 +277,16 @@ class _ConsentementsMembreState extends State<_ConsentementsMembre> {
                 ),
               ),
             ),
+            _LigneInterrupteur(
+              icone: 'calendar-days',
+              titre: t.activites,
+              valeur: c.activitesNePasRappeler,
+              onChanged: (v) async {
+                setState(() => c.activitesNePasRappeler = v);
+                await _sauver(c);
+                _snack(t.masquesEnregistres);
+              },
+            ),
             for (var i = 0; i < types.length; i++)
               _LigneInterrupteur(
                 icone: switch (types[i]) {
@@ -312,10 +327,12 @@ class _Consentements {
   bool whatsapp;
   bool smsRepli;
   Set<String> masques;
+  bool activitesNePasRappeler;
 
   _Consentements({
     required this.whatsapp,
     required this.smsRepli,
     required this.masques,
+    required this.activitesNePasRappeler,
   });
 }

@@ -2,23 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../models/abonnement.dart';
-import '../services/taux_change.dart';
+import '../maquette/bouton_flottant_maquette.dart';
 import '../state/app_state.dart';
 import '../utils/devise_abonnement.dart';
 import '../utils/format.dart';
 import '../utils/plateforme.dart';
-import '../widgets/paiement_paypal_sheet.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
-import '../maquette/bouton_flottant_maquette.dart';
+import '../widgets/paiement_paypal_sheet.dart';
 
-/// Fidèle annexe offre l'abonnement à son église mère.
-/// Choix durée pack 1, 3 ou 10 ans. Prix devise pays verrouillée.
-/// Reçu donateur en attente à la création. Activation et
-/// prolongation seulement après paiement vérifié. Aucun faux
-/// succès. Même feuille Paiement, carte enregistrée ou
-/// Autre carte hébergée, reçu immédiat après capture.
+/// Offrir l'abonnement, même feuille carte maquette.
+/// Fidèle mère, sa propre église. Fidèle ou admin tutelle,
+/// la mère racine. Prix FCFA et CAD figés par le serveur,
+/// aperçu avant Payer, reçu complet et historique donateur.
+/// iOS absent, statut seulement.
 class OffrirAbonnementScreen extends StatefulWidget {
   const OffrirAbonnementScreen({super.key});
 
@@ -29,78 +26,82 @@ class OffrirAbonnementScreen extends StatefulWidget {
 class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
   late Future<Map<String, dynamic>> _future;
   int _duree = 1;
-  TauxChange? _tauxFige;
   bool _envoi = false;
   Map<String, dynamic>? _recu;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<AppState>().api.getOffrirAbonnementMere().then((
-      data,
-    ) {
-      final devise = deviseVerrouillee(
-        paysIso: data['pays'] as String?,
-        deviseStockee: data['devise'] as String?,
-      );
-      if (estFcfa(devise)) {
-      } else {
-        TauxChangeService()
-            .tauxDuJour(
-              codeBase: codeIsoDevise('FCFA', paysIso: data['pays'] as String?),
-              codeCible: codeIsoDevise(
-                devise,
-                paysIso: data['pays'] as String?,
-              ),
-            )
-            .then((taux) {
-              if (mounted) {
-                setState(() {
-                  _tauxFige = taux;
-                });
-              }
-            });
-      }
-      return data;
+    _future = context.read<AppState>().api.getOffrirAbonnementMere();
+  }
+
+  void _recharger() {
+    setState(() {
+      _future = context.read<AppState>().api.getOffrirAbonnementMere();
     });
   }
 
-  String _prix(int montantFcfa, String devise) {
-    final taux = _tauxFige;
-    if (estFcfa(devise) || taux == null) return formatFcfa(montantFcfa);
-    return formatMontantDevise(convertirFcfa(montantFcfa, taux.taux), devise);
+  List<Map<String, dynamic>> _offres(Map<String, dynamic> data) {
+    final offres = data['offres'];
+    if (offres is! List) return const [];
+    return offres
+        .whereType<Map>()
+        .map((offre) => Map<String, dynamic>.from(offre))
+        .where(
+          (offre) =>
+              offre['duree_annees'] is num && offre['montant_fcfa'] is num,
+        )
+        .toList()
+      ..sort(
+        (a, b) =>
+            (a['duree_annees'] as num).compareTo(b['duree_annees'] as num),
+      );
   }
 
-  /// Total, durée et taux figés avant la feuille Paiement.
-  /// Reçu seulement après capture vérifiée serveur.
-  Future<void> _payer(String devise) async {
+  List<Map<String, dynamic>> _historique(Map<String, dynamic> data) {
+    final historique = data['historique'];
+    if (historique is! List) return const [];
+    return historique
+        .whereType<Map>()
+        .map((recu) => Map<String, dynamic>.from(recu))
+        .toList();
+  }
+
+  String _cad(Map<String, dynamic> offre) {
+    final montant = (offre['montant_cad'] as num?)?.toDouble();
+    if (montant == null) return 'CAD indisponible';
+    return formatMontantDevise(montant, 'CAD');
+  }
+
+  /// Aperçu serveur d'abord. Son FCFA et son CAD figés sont
+  /// affichés dans la feuille, puis la même facture part en
+  /// commande. Aucun prix calculé ou inventé côté client.
+  Future<void> _payer() async {
+    if (_envoi) return;
     final dureeFigee = _duree;
-    final montantFcfa = tarifsAbonnement[dureeFigee]!;
-    final tauxFige = _tauxFige;
-    if (!estFcfa(devise) && tauxFige == null) {
-      showApiError(context, 'Taux du jour indisponible, aucun taux inventé.');
-      return;
-    }
-    final totalLibelle = _prix(montantFcfa, devise);
     setState(() => _envoi = true);
     try {
       final api = context.read<AppState>().api;
+      final apercu = await api.apercuPaypalOffrir(dureeAnnees: dureeFigee);
+      final montantFcfa = (apercu['montant_fcfa'] as num?)?.toInt();
+      final montantCad = (apercu['montant_cad'] as num?)?.toDouble();
+      final factureId = apercu['facture_id'] as String?;
+      if (montantFcfa == null || montantCad == null || factureId == null) {
+        throw StateError('Paiement indisponible pour le moment. Réessayez.');
+      }
+      if (!mounted) return;
       final capture = await montrerPaiementPaypalSheet(
         context,
-        totalLibelle: totalLibelle,
-        monnaie: devise,
+        totalLibelle:
+            '${formatFcfa(montantFcfa)}, '
+            '${formatMontantDevise(montantCad, 'CAD')}',
+        monnaie: 'CAD',
         mentionBas: 'Reçu immédiat',
         creerCommande:
             ({required enregistrerCarte, carteId}) =>
                 api.creerCommandePaypalOffrir(
                   dureeAnnees: dureeFigee,
-                  montantDevise:
-                      estFcfa(devise)
-                          ? null
-                          : convertirFcfa(montantFcfa, tauxFige!.taux),
-                  tauxChange: estFcfa(devise) ? null : tauxFige!.taux,
-                  tauxDate: estFcfa(devise) ? null : tauxFige!.dateTaux,
-                  tauxSource: estFcfa(devise) ? null : tauxFige!.source,
+                  factureId: factureId,
                   enregistrerCarte: enregistrerCarte,
                   carteId: carteId,
                 ),
@@ -113,9 +114,10 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
             recu is Map
                 ? Map<String, dynamic>.from(recu)
                 : Map<String, dynamic>.from(capture);
+        _future = api.getOffrirAbonnementMere();
       });
     } catch (e) {
-      if (mounted) showApiError(context, e);
+      if (mounted) showApiError(context, messageErreurPaiementPropre(e));
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
@@ -136,29 +138,29 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
       body: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              _recu == null) {
             return const AppLoading();
           }
           if (snapshot.hasError || !snapshot.hasData) {
-            return const Center(
-              child: Text('Offre indisponible pour le moment.'),
+            return AppError(
+              message: 'Offre indisponible pour le moment.',
+              onRetry: _recharger,
             );
           }
           final data = snapshot.data!;
-          final devise = deviseVerrouillee(
-            paysIso: data['pays'] as String?,
-            deviseStockee: data['devise'] as String?,
-          );
-          if (data['est_annexe'] != true) {
-            return const Center(
-              child: Text('Votre église est déjà l’église mère.'),
-            );
-          }
+          final offres = _offres(data);
+          final historique = _historique(data);
+          final cible =
+              data['eglise_cible_nom'] ?? data['eglise_mere_nom'] ?? 'Église';
+          final offreChoisie =
+              offres.where((o) => o['duree_annees'] == _duree).firstOrNull;
+          final cadDisponible = offreChoisie?['montant_cad'] is num;
           return ListView(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
             children: [
               Text(
-                'Pour ${data['eglise_mere_nom']}',
+                'Pour $cible',
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 20,
@@ -166,76 +168,26 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                   color: PaletteEsc.texte,
                 ),
               ),
-              const SizedBox(height: 16),
-              for (final duree in const [1, 3, 10])
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color:
-                        duree == _duree
-                            ? PaletteEsc.bleuPale
-                            : PaletteEsc.blanc,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color:
-                            duree == _duree
-                                ? PaletteEsc.bleu
-                                : PaletteEsc.ligne,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => setState(() => _duree = duree),
-                      child: SizedBox(
-                        height: 64,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                duree == 1 ? '1 an' : '$duree ans',
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: PaletteEsc.texte,
-                                ),
-                              ),
-                              Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    _prix(tarifsAbonnement[duree]!, devise),
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: PaletteEsc.bleu,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${formatFcfa((tarifsAbonnement[duree]! / (duree * 12)).round())}/mois',
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 12,
-                                      color: PaletteEsc.texteSecondaire,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              const SizedBox(height: 4),
               Text(
-                'Monnaie, $devise',
+                data['est_annexe'] == true
+                    ? 'Église mère racine'
+                    : 'Votre propre église',
                 style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (offres.isEmpty)
+                const Text('Prix serveur indisponible, aucun prix inventé.')
+              else
+                for (final offre in offres) _carteOffre(offre),
+              const SizedBox(height: 4),
+              const Text(
+                'FCFA et CAD figés par le serveur',
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 13,
                   color: PaletteEsc.texteSecondaire,
@@ -247,46 +199,213 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                   icone: 'wallet',
                   label: 'Payer',
                   chargement: _envoi,
-                  onPressed: _envoi ? null : () => _payer(devise),
+                  onPressed: _envoi || !cadDisponible ? null : _payer,
                 )
-              else ...[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: PaletteEsc.bleuPale,
-                    borderRadius: BorderRadius.circular(14),
+              else
+                _RecuOffrir(recu: _recu!, titre: 'Reçu donateur'),
+              if (historique.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                const Text(
+                  'Historique',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: PaletteEsc.texte,
                   ),
+                ),
+                const SizedBox(height: 10),
+                for (final recu in historique) ...[
+                  _RecuOffrir(recu: recu, titre: '${recu['numero'] ?? 'Reçu'}'),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _carteOffre(Map<String, dynamic> offre) {
+    final duree = (offre['duree_annees'] as num).toInt();
+    final montantFcfa = (offre['montant_fcfa'] as num).toInt();
+    final choisie = duree == _duree;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: choisie ? PaletteEsc.bleuPale : PaletteEsc.blanc,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: choisie ? PaletteEsc.bleu : PaletteEsc.ligne),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => setState(() => _duree = duree),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  duree == 1 ? '1 an' : '$duree ans',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                Flexible(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const Text(
-                        'Reçu donateur',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: PaletteEsc.texte,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${formatFcfa(montantFcfa)}, ${_cad(offre)}',
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: PaletteEsc.bleu,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text('Numéro : ${_recu!['numero']}'),
                       Text(
-                        'Montant : ${ligneFactureDevise(_recu!) ?? formatFcfa((_recu!['montant_fcfa'] as num).toInt())}',
-                      ),
-                      Text('Durée : ${_recu!['duree_annees']} an(s)'),
-                      Text(
-                        _recu!['statut'] == 'paye' ||
-                                _recu!['statut'] == 'active'
-                            ? 'Statut : payé, activation immédiate.'
-                            : 'Statut : en vérification.',
+                        '${formatFcfa((montantFcfa / (duree * 12)).round())}/mois',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          color: PaletteEsc.texteSecondaire,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ],
-            ],
-          );
-        },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Reçu complet, même carte pour capture et historique.
+class _RecuOffrir extends StatelessWidget {
+  final Map<String, dynamic> recu;
+  final String titre;
+  const _RecuOffrir({required this.recu, required this.titre});
+
+  String? _texte(String cle) {
+    final valeur = recu[cle];
+    if (valeur == null || '$valeur'.trim().isEmpty) return null;
+    return '$valeur'.trim();
+  }
+
+  String? _date(String cle) {
+    final valeur = _texte(cle);
+    if (valeur == null) return null;
+    final date = DateTime.tryParse(valeur);
+    return date == null ? valeur : formatDate(date);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final montantFcfa = (recu['montant_fcfa'] as num?)?.toInt();
+    final montantCad =
+        (recu['montant_cad'] as num?)?.toDouble() ??
+        (recu['devise'] == 'CAD'
+            ? (recu['montant_devise'] as num?)?.toDouble()
+            : null);
+    final statutBrut = _texte('statut');
+    final statut = switch (statutBrut) {
+      'payee' || 'paye' || 'active' => 'payé, activation immédiate',
+      'en_attente' => 'en attente de paiement vérifié',
+      _ => statutBrut,
+    };
+    final lignes =
+        <(String, String?)>[
+          ('Numéro', _texte('numero')),
+          ('Pour', _texte('eglise_cible_nom') ?? _texte('eglise_mere_nom')),
+          ('Depuis', _texte('eglise_donatrice_nom')),
+          ('Donateur', _texte('donateur_nom')),
+          (
+            'Durée',
+            recu['duree_annees'] == null
+                ? null
+                : '${recu['duree_annees']} an(s)',
+          ),
+          (
+            'Montant FCFA',
+            montantFcfa == null ? null : formatFcfa(montantFcfa),
+          ),
+          (
+            'Montant CAD figé',
+            montantCad == null ? null : formatMontantDevise(montantCad, 'CAD'),
+          ),
+          ('Taux', _texte('taux_change')),
+          ('Date du taux', _date('taux_date')),
+          ('Source du taux', _texte('taux_source')),
+          ('Moyen', _texte('moyen_paiement')),
+          ('Statut', statut),
+          ('Créé le', _date('created_at')),
+          ('Payé le', _date('payee_at')),
+          ('Expiration', _date('date_expiration_apres')),
+        ].where((ligne) => ligne.$2 != null).toList();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: PaletteEsc.bleuPale,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            titre,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: PaletteEsc.texte,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final ligne in lignes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 118,
+                    child: Text(
+                      ligne.$1,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      ligne.$2!,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

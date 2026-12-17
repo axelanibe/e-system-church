@@ -376,12 +376,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Choisir').first);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Pack 5 Go'), findsWidgets);
-    await tester.tap(find.widgetWithText(FilledButton, 'Commander'));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(api.packsEnAttenteTest.single.tailleGo, 5);
-    expect(find.textContaining('en attente de paiement'), findsWidgets);
+    // Choisir ouvre directement la feuille Paiement maquette.
+    // Aperçu serveur, FCFA et CAD figés avant Payer.
+    expect(find.text('Paiement'), findsOneWidget);
+    expect(find.text('Total à payer'), findsOneWidget);
+    expect(find.textContaining('5 000 FCFA'), findsWidgets);
+    expect(find.textContaining('11,42 CAD'), findsWidgets);
+    expect(find.widgetWithText(FilledButton, 'Commander'), findsNothing);
+    expect(api.dernierPackPaypalGo, 5);
+    expect(api.dernierPackPaypalId, 'pack-paypal-test-5');
   });
 
   testWidgets('inscription sans pack, packs au paiement seulement', (
