@@ -49,6 +49,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Section Stockage partagé, chargement sans indicateur :
+    // laisser sa latence se terminer avant les assertions.
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
   }
 
   group('Jours restants affichés', () {
