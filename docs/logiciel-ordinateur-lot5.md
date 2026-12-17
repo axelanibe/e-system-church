@@ -39,3 +39,5 @@ Workflow bureau absent, constructions natives non prouvées CI.
 Base locale coffre système, pas SQL chiffrée séparée.
 Pilote matériel réel au lot 6.
 Aucune donnée réelle touchée, MEC SHILO lecture seulement.
+
+Migration 079, rejeu hors ligne bureau. Migration 078 gardée par PR 238.
