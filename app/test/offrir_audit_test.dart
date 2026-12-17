@@ -212,7 +212,7 @@ void main() {
       isEmpty,
     );
     await _pomper(tester, const OffrirAbonnementScreen(), etat);
-    expect(find.text('Statut seulement sur cet appareil.'), findsOneWidget);
+    expect(find.textContaining('Forfait de base gratuit'), findsOneWidget);
     expect(find.textContaining('FCFA'), findsNothing);
     expect(find.textContaining('CAD'), findsNothing);
     debugDefaultTargetPlatformOverride = null;

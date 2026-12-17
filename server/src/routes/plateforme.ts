@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auditLog, tirerCodeFideleLibre, createAuthToken, generateChurchCode, generateMatricule, seedCatalogues } from "../auth.js";
 import { creerEssai } from "../lecture_seule.js";
 import { lireReglages } from "../reglages_plateforme.js";
+import { lirePlansAbonnement, lireUsageAbonnement, planJson } from "../grille_abonnement.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { inviteLink } from "../mailer.js";
 
@@ -147,7 +148,15 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     offre_3_ans_fcfa: z.number().int().min(1000).max(100000000),
     offre_10_ans_fcfa: z.number().int().min(1000).max(100000000),
     essai_jours: z.number().int().min(0).max(365),
-    grace_jours: z.number().int().min(0).max(365),
+    grace_jours: z.literal(5).default(5),
+    plans: z.array(z.object({
+      code:z.enum(["gratuit","mission","base","croissance","grande","reseau","sur_mesure"]),
+      membres_max:z.number().int().min(0).max(10000000).nullable(),
+      annexes_max:z.number().int().min(0).max(100000).nullable(),
+      stockage_octets:z.number().int().min(0).max(1099511627776).nullable(),
+      prix_annuel_fcfa:z.number().int().min(0).max(100000000),
+      publication_enseignements:z.boolean(),
+    })).optional(),
   });
   app.get(
     "/plateforme/reglages",
@@ -155,7 +164,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     async (_req, reply) => {
       try {
         const reglages = await lireReglages(db);
-        return reply.send({ reglages });
+        return reply.send({ reglages, plans:(await lirePlansAbonnement(db)).map(planJson) });
       } catch (e) {
         return dbError(reply, e);
       }
@@ -204,6 +213,13 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
             req.session.userId,
           ],
         );
+        for (const plan of d.plans ?? []) {
+          await client.query(`UPDATE plans_abonnement SET membres_max=$2,annexes_max=$3,
+            stockage_octets=$4,prix_annuel_fcfa=$5,publication_enseignements=$6,
+            updated_at=now(),updated_by=$7 WHERE code=$1`,
+            [plan.code,plan.membres_max,plan.annexes_max,plan.stockage_octets,
+             plan.prix_annuel_fcfa,plan.publication_enseignements,req.session.userId]);
+        }
         await auditLog(client, {
           churchId: req.session.churchId,
           userId: req.session.userId,
@@ -211,7 +227,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
           details: { avant, apres: rows[0] },
         });
         await client.query("COMMIT");
-        return reply.send({ reglages: rows[0] });
+        return reply.send({ reglages: rows[0], plans:(await lirePlansAbonnement(client)).map(planJson) });
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         return dbError(reply, e);
@@ -468,7 +484,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
                     WHERE a.parent_church_id = c.id) AS annexes,
                   (SELECT count(*)::int FROM members m
                     WHERE m.church_id = c.id AND m.status = 'actif') AS membres_actifs,
-                  ab.statut AS abonnement_statut, ab.plan AS abonnement_plan, ab.duree_annees AS abonnement_duree_annees,
+                  ab.statut AS abonnement_statut, ab.plan AS abonnement_plan, ab.plan_code AS abonnement_plan_code, ab.membres_max, ab.annexes_max, ab.stockage_octets, ab.publication_enseignements, ab.duree_annees AS abonnement_duree_annees,
                   to_char(ab.date_expiration, 'YYYY-MM-DD') AS date_expiration,
                   CASE WHEN ab.date_expiration IS NULL THEN NULL
                        ELSE ab.date_expiration - CURRENT_DATE END AS jours_restants
@@ -578,10 +594,21 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
         if (parsed.data.prolonger_jours) {
           const reglages = await lireReglages(client);
           await client.query(
-            `INSERT INTO abonnements (church_id, plan, duree_annees, montant_fcfa, statut, date_debut, date_expiration)
-             VALUES ($1,'annuel',1,$3,'actif',CURRENT_DATE,CURRENT_DATE + $2::integer)
+            `INSERT INTO abonnements (church_id, plan, plan_code, duree_annees, montant_fcfa, statut,
+               date_debut, date_expiration, membres_max, annexes_max, stockage_octets,
+               publication_enseignements)
+             SELECT $1,'base','base',1,$3,'actif',CURRENT_DATE,CURRENT_DATE + $2::integer,
+                    membres_max,annexes_max,stockage_octets,publication_enseignements
+               FROM plans_abonnement WHERE code='base'
              ON CONFLICT (church_id) DO UPDATE SET
-               statut = CASE WHEN abonnements.statut IN ('expire', 'grace') THEN 'actif' ELSE abonnements.statut END,
+               plan = CASE WHEN abonnements.statut IN ('gratuit','expire','grace') THEN EXCLUDED.plan ELSE abonnements.plan END,
+               plan_code = CASE WHEN abonnements.statut IN ('gratuit','expire','grace') THEN EXCLUDED.plan_code ELSE abonnements.plan_code END,
+               montant_fcfa = CASE WHEN abonnements.statut IN ('gratuit','expire','grace') THEN EXCLUDED.montant_fcfa ELSE abonnements.montant_fcfa END,
+               membres_max = CASE WHEN abonnements.statut IN ('gratuit','expire','grace') THEN EXCLUDED.membres_max ELSE abonnements.membres_max END,
+               annexes_max = CASE WHEN abonnements.statut IN ('gratuit','expire','grace') THEN EXCLUDED.annexes_max ELSE abonnements.annexes_max END,
+               stockage_octets = CASE WHEN abonnements.statut IN ('gratuit','expire','grace') THEN EXCLUDED.stockage_octets ELSE abonnements.stockage_octets END,
+               publication_enseignements = CASE WHEN abonnements.statut IN ('gratuit','expire','grace') THEN EXCLUDED.publication_enseignements ELSE abonnements.publication_enseignements END,
+               statut = CASE WHEN abonnements.statut IN ('gratuit','expire','grace') THEN 'actif' ELSE abonnements.statut END,
                date_expiration = GREATEST(COALESCE(abonnements.date_expiration, CURRENT_DATE), CURRENT_DATE) + $2::integer,
                updated_at = now()`,
             [id, parsed.data.prolonger_jours, reglages.offre_1_an_fcfa]);
@@ -596,7 +623,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
           `SELECT c.id, c.code, c.code_fidele, c.name AS nom, c.city AS ville,
                   c.commune, c.pays, c.country, c.phone AS telephone, c.email,
                   c.status AS statut, c.parent_church_id, c.created_at,
-                  ab.statut AS abonnement_statut, ab.plan AS abonnement_plan, ab.duree_annees AS abonnement_duree_annees,
+                  ab.statut AS abonnement_statut, ab.plan AS abonnement_plan, ab.plan_code AS abonnement_plan_code, ab.membres_max, ab.annexes_max, ab.stockage_octets, ab.publication_enseignements, ab.duree_annees AS abonnement_duree_annees,
                   to_char(ab.date_expiration, 'YYYY-MM-DD') AS date_expiration,
                   CASE WHEN ab.date_expiration IS NULL THEN NULL
                        ELSE ab.date_expiration - CURRENT_DATE END AS jours_restants

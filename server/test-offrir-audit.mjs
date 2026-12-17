@@ -421,8 +421,8 @@ verifier(
   getMere.statusCode === 200 &&
     corpsGetMere.est_mere === true &&
     corpsGetMere.eglise_cible_nom === "Église Mère" &&
-    corpsGetMere.offres[0].montant_fcfa === 200000 &&
-    corpsGetMere.offres[0].montant_cad === 456.6,
+    corpsGetMere.offres.some((o) => o.plan_code === 'base' && o.duree_annees === 1 && o.montant_fcfa === 200000 && o.montant_cad === 456.6) &&
+    corpsGetMere.plans.some((plan) => plan.code === 'gratuit' && plan.membres_max === 50),
   getMere.body,
 );
 

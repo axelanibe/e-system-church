@@ -110,7 +110,15 @@ export async function estAnnexe(db: Pool | PoolClient, churchId: string): Promis
 
 /** Erreurs PostgreSQL connues → réponses HTTP cohérentes. Relance sinon. */
 export function dbError(reply: FastifyReply, e: unknown): void {
-  const err = e as { code?: string; message?: string };
+  const err = e as { code?: string; message?: string; detail?: string };
+  if (err?.code === "P0001" && err.detail?.startsWith("plafond_abonnement")) {
+    reply.code(409).send({ error: err.detail, message: err.message });
+    return;
+  }
+  if (err?.code === "P0001" && err.detail === "enseignements_gratuit_fermes") {
+    reply.code(403).send({ error: err.detail, message: err.message });
+    return;
+  }
   if (err?.code === "23505") {
     reply.code(409).send({ error: "duplicate", message: "Doublon : cet élément existe déjà." });
     return;

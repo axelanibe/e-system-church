@@ -2,11 +2,10 @@ import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
-import { LECTURE_SEULE_SQL } from "../lecture_seule.js";
-import {
-  lireReglages,
-  tarifsDepuisReglages,
-} from "../reglages_plateforme.js";
+import { LECTURE_SEULE_SQL, estClientIos } from "../lecture_seule.js";
+import { lireReglages } from "../reglages_plateforme.js";
+import { lirePlanAbonnement, lirePlansAbonnement, lireUsageAbonnement,
+  planJson, planRecommande, prixPlanDuree, type CodePlanAbonnement } from "../grille_abonnement.js";
 import type { FetchLike } from "../paiements_paypal.js";
 import { tauxCadDuJour, totalCadFige } from "../taux_change_serveur.js";
 
@@ -30,9 +29,11 @@ import { tauxCadDuJour, totalCadFige } from "../taux_change_serveur.js";
 // lus en base à chaque requête, repli sur les valeurs validées
 // par Axel le 12 novembre 2026 si la table ou la ligne manque.
 
+export const codePlanSchema = z.enum(["gratuit","mission","base","croissance","grande","reseau","sur_mesure"]);
 const codePromoSchema = z.object({
   code: z.string().min(1).max(50),
   duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
+  plan_code: codePlanSchema.default("base"),
 });
 
 /** Église mère racine d'une église, elle-même si elle est la mère. */
@@ -68,6 +69,7 @@ export async function validerCodePromoAbonnement(
   db: Pool,
   code: string,
   dureeAnnees: number,
+  planCode: CodePlanAbonnement = "base",
 ): Promise<PromoValidee | null> {
   const { rows } = await db.query(
     `SELECT code, type_reduction, valeur FROM codes_promo
@@ -83,8 +85,8 @@ export async function validerCodePromoAbonnement(
     type_reduction: string;
     valeur: number;
   };
-  const reglages = await lireReglages(db);
-  const totalAvant = tarifsDepuisReglages(reglages)[dureeAnnees];
+  const plan = await lirePlanAbonnement(db, planCode);
+  const totalAvant = prixPlanDuree(plan, dureeAnnees);
   const totalApres =
     promo.type_reduction === "pourcentage"
       ? Math.round(totalAvant * (1 - Math.min(100, promo.valeur) / 100))
@@ -109,6 +111,7 @@ export interface FactureAbonnementVerrouillee {
   taux_change?: string | number | null;
   taux_date?: string | null;
   taux_source?: string | null;
+  plan_code?: string | null;
   donateur_user_id?: string | null;
   donateur_nom?: string | null;
   eglise_donatrice_id?: string | null;
@@ -205,21 +208,27 @@ export async function appliquerPaiementFacture(
   if (facture.prolongation_appliquee) {
     return { dejaAppliquee: true, facture: null };
   }
+  const plan = await lirePlanAbonnement(client, facture.plan_code ?? "base");
   const { rows: aboRows } = await client.query(
-    `INSERT INTO abonnements (church_id, plan, duree_annees, montant_fcfa, statut, date_debut, date_expiration)
-     VALUES ($1,'annuel',$2,$3,'actif',CURRENT_DATE,
-             CURRENT_DATE + ($2 * INTERVAL '1 year'))
+    `INSERT INTO abonnements (church_id, plan, plan_code, duree_annees, montant_fcfa, statut, date_debut, date_expiration,
+       membres_max, annexes_max, stockage_octets, publication_enseignements)
+     VALUES ($1,$4,$4,$2,$3,'actif',CURRENT_DATE,
+             CURRENT_DATE + ($2 * INTERVAL '1 year'),$5,$6,$7,$8)
      ON CONFLICT (church_id) DO UPDATE SET
-       statut = 'actif',
+       statut = 'actif', plan=EXCLUDED.plan, plan_code=EXCLUDED.plan_code,
        duree_annees = EXCLUDED.duree_annees,
        montant_fcfa = EXCLUDED.montant_fcfa,
+       membres_max=EXCLUDED.membres_max, annexes_max=EXCLUDED.annexes_max,
+       stockage_octets=EXCLUDED.stockage_octets,
+       publication_enseignements=EXCLUDED.publication_enseignements,
        date_debut = COALESCE(abonnements.date_debut, CURRENT_DATE),
        date_expiration =
          GREATEST(COALESCE(abonnements.date_expiration, CURRENT_DATE), CURRENT_DATE)
          + ($2 * INTERVAL '1 year'),
        updated_at = now()
      RETURNING date_expiration`,
-    [facture.church_id, facture.duree_annees, facture.montant_fcfa],
+    [facture.church_id, facture.duree_annees, facture.montant_fcfa, plan.code,
+     plan.membres_max, plan.annexes_max, plan.stockage_octets, plan.publication_enseignements],
   );
   const { rows: maj } = await client.query(
     `UPDATE factures_abonnement SET statut = 'payee', payee_at = now(),
@@ -348,9 +357,13 @@ export function registerAbonnementsRoutes(
         const mere = racines[0] as { id: string; name: string };
         const estAnnexe = mere.id !== req.session.churchId;
         const reglages = await lireReglages(db);
-        const tarifs = tarifsDepuisReglages(reglages);
+        const plans = await lirePlansAbonnement(db);
+        const usage = await lireUsageAbonnement(db, mere.id);
+        const recommande = usage ? planRecommande(plans, usage) : plans[2];
+        const tarifs: Record<number,number> = {1:prixPlanDuree(recommande,1),3:prixPlanDuree(recommande,3),10:prixPlanDuree(recommande,10)};
         const { rows } = await db.query(
-          `SELECT plan, duree_annees, montant_fcfa, statut,
+          `SELECT plan, plan_code, membres_max, annexes_max, stockage_octets,
+                  publication_enseignements, duree_annees, montant_fcfa, statut,
                   date_debut, date_expiration,
                   ${LECTURE_SEULE_SQL} AS lecture_seule
              FROM abonnements WHERE church_id = $2`,
@@ -358,7 +371,9 @@ export function registerAbonnementsRoutes(
         );
         const ligne = rows[0] as
           | {
-              plan: string;
+              plan: string; plan_code: string;
+              membres_max: number|null; annexes_max: number|null;
+              stockage_octets: string|number|null; publication_enseignements: boolean;
               duree_annees: number;
               montant_fcfa: number;
               statut: string;
@@ -371,9 +386,15 @@ export function registerAbonnementsRoutes(
           est_annexe: estAnnexe,
           eglise_mere_nom: mere.name,
           tarifs_fcfa: tarifs,
+          plans: plans.map(planJson),
+          usage,
+          plan_recommande: recommande.code,
           abonnement: ligne
             ? {
-                plan: ligne.plan,
+                plan: ligne.plan, plan_code: ligne.plan_code,
+                membres_max: ligne.membres_max, annexes_max: ligne.annexes_max,
+                stockage_octets: ligne.stockage_octets===null?null:Number(ligne.stockage_octets),
+                publication_enseignements: ligne.publication_enseignements,
                 duree_annees: ligne.duree_annees,
                 montant_fcfa: ligne.montant_fcfa,
                 statut: ligne.statut,
@@ -381,13 +402,13 @@ export function registerAbonnementsRoutes(
                 date_expiration: ligne.date_expiration,
                 essai_jours: reglages.essai_jours,
                 grace_jours: reglages.grace_jours,
-                lecture_seule: ligne.lecture_seule,
+                lecture_seule: estClientIos(req.headers) ? false : ligne.lecture_seule,
               }
             : {
-                plan: "annuel",
-                duree_annees: 1,
-                montant_fcfa: tarifs[1],
-                statut: "actif",
+                plan: "base", plan_code: "base",
+                membres_max: 5000, annexes_max: 10, stockage_octets: 10737418240,
+                publication_enseignements: true,
+                duree_annees: 1, montant_fcfa: 200000, statut: "actif",
                 date_debut: null,
                 date_expiration: null,
                 essai_jours: reglages.essai_jours,
@@ -416,9 +437,9 @@ export function registerAbonnementsRoutes(
           message: "Code promo ou durée invalide.",
         });
       }
-      const { code, duree_annees } = parsed.data;
+      const { code, duree_annees, plan_code } = parsed.data;
       try {
-        const promo = await validerCodePromoAbonnement(db, code, duree_annees);
+        const promo = await validerCodePromoAbonnement(db, code, duree_annees, plan_code);
         if (!promo) {
           return reply.code(404).send({
             error: "code_invalide",
@@ -467,6 +488,7 @@ export function registerAbonnementsRoutes(
   //    donateur relu ici, reçu complet par facture.
   const offreSchema = z.object({
     duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
+    plan_code: codePlanSchema.default("base"),
   });
 
   const racineMere = (churchId: string) => racineMereAbonnement(db, churchId);
@@ -488,7 +510,7 @@ export function registerAbonnementsRoutes(
           [req.session.churchId],
         );
         const { rows: abo } = await db.query(
-          `SELECT statut, date_expiration FROM abonnements WHERE church_id = $1`,
+          `SELECT statut, plan_code, date_expiration FROM abonnements WHERE church_id = $1`,
           [mere.id],
         );
         const { rows: historique } = await db.query(
@@ -507,23 +529,21 @@ export function registerAbonnementsRoutes(
             LIMIT 50`,
           [req.session.userId],
         );
-        const reglages = await lireReglages(db);
-        const tarifs = tarifsDepuisReglages(reglages);
+        const plans = await lirePlansAbonnement(db);
+        const usage = await lireUsageAbonnement(db, mere.id);
+        const recommande = usage ? planRecommande(plans.filter(p=>p.code!=="gratuit"), usage) : plans[2];
+        const tarifs: Record<number,number> = {1:prixPlanDuree(recommande,1),3:prixPlanDuree(recommande,3),10:prixPlanDuree(recommande,10)};
         const taux = await tauxCadDuJour(
           fetchImpl,
           env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
         );
-        const offres = [1, 3, 10].map((duree) => ({
-          duree_annees: duree,
-          montant_fcfa: tarifs[duree],
-          devise: "CAD",
-          montant_cad: taux
-            ? Number(totalCadFige(tarifs[duree], taux.taux))
-            : null,
-          taux_change: taux?.taux ?? null,
-          taux_date: taux?.dateTaux ?? null,
-          taux_source: taux?.source ?? null,
-        }));
+        const offres = plans.filter(p=>p.code!=="gratuit").flatMap(plan =>
+          [1,3,10].map(duree => {
+            const montant = prixPlanDuree(plan,duree);
+            return { plan_code:plan.code, duree_annees:duree, montant_fcfa:montant,
+              devise:"CAD", montant_cad:taux?Number(totalCadFige(montant,taux.taux)):null,
+              taux_change:taux?.taux??null,taux_date:taux?.dateTaux??null,taux_source:taux?.source??null };
+          }));
         return reply.send({
           est_annexe: mere.id !== req.session.churchId,
           est_mere: mere.id === req.session.churchId,
@@ -535,9 +555,10 @@ export function registerAbonnementsRoutes(
           eglise_donatrice_code: donatrice[0]?.code ?? null,
           pays: donatrice[0]?.pays ?? null,
           devise: "CAD",
-          statut_mere: abo[0]?.statut ?? null,
+          statut_mere: abo[0]?.statut ?? null, plan_actuel: abo[0]?.plan_code ?? 'base',
           date_expiration_mere: abo[0]?.date_expiration ?? null,
-          tarifs_fcfa: tarifs,
+          tarifs_fcfa: tarifs, plans: plans.map(planJson), usage,
+          plan_recommande: recommande.code,
           offres,
           taux_cad: taux
             ? {
@@ -571,9 +592,8 @@ export function registerAbonnementsRoutes(
       try {
         const mere = await racineMere(req.session.churchId);
         if (!mere) return reply.code(404).send({ error: "not_found", message: "Église cible introuvable." });
-        const reglages = await lireReglages(db);
-        const montantFcfa =
-          tarifsDepuisReglages(reglages)[parsed.data.duree_annees];
+        const plan = await lirePlanAbonnement(db, parsed.data.plan_code);
+        const montantFcfa = prixPlanDuree(plan, parsed.data.duree_annees);
         if (!montantFcfa || montantFcfa <= 0) {
           return reply.code(400).send({ error: "montant_invalide", message: "Montant invalide." });
         }
@@ -595,14 +615,14 @@ export function registerAbonnementsRoutes(
         const numero = `DON-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
         const { rows } = await db.query(
           `INSERT INTO factures_abonnement
-             (church_id, numero, montant_fcfa, duree_annees, statut,
+             (church_id, numero, montant_fcfa, duree_annees, plan_code, statut,
               devise, montant_devise, taux_change, taux_date, taux_source,
               donateur_user_id, donateur_nom, eglise_donatrice_id)
-           VALUES ($1,$2,$3,$4,'en_attente','CAD',$5,$6,$7,$8,$9,$10,$11)
+           VALUES ($1,$2,$3,$4,$12,'en_attente','CAD',$5,$6,$7,$8,$9,$10,$11)
            RETURNING id`,
           [mere.id, numero, montantFcfa, parsed.data.duree_annees,
            montantCad, taux.taux, taux.dateTaux, taux.source,
-           req.session.userId, user[0]?.full_name ?? null, req.session.churchId],
+           req.session.userId, user[0]?.full_name ?? null, req.session.churchId, plan.code],
         );
         return reply.code(201).send({
           recu_donateur: await lireRecuDonateur(db, rows[0].id),
@@ -667,7 +687,7 @@ export function registerAbonnementsRoutes(
     });
 
   // -- Annulation église mère, confirmation fin de période.
-  //    Accès gardé jusqu'à date_expiration. Grâce 30 jours.
+  //    Accès gardé jusqu'à date_expiration. Grâce 5 jours.
   //    Ensuite lecture seule, données gardées, jamais effacées.
   const annulationSchema = z.object({
     confirmation: z.literal(true),
@@ -702,7 +722,7 @@ export function registerAbonnementsRoutes(
           statut: "annule",
           acces_jusqu_au: fin,
           grace_jours: reglages.grace_jours,
-          lecture_seule_apres_grace: true,
+          lecture_seule_apres_grace: !estClientIos(req.headers),
           donnees_gardees: true,
         });
       } catch (e) { return dbError(reply, e); }

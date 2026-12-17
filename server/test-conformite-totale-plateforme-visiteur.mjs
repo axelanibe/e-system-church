@@ -181,7 +181,7 @@ try {
     pasteur_nom: "Pasteur Créé Plateforme",
   });
   check(
-    "plateforme crée église avec essai",
+    "plateforme crée église en Gratuit",
     creee.status === 201 && creee.j.eglise?.code,
     JSON.stringify(creee.j),
   );
@@ -196,7 +196,7 @@ try {
     `SELECT statut FROM abonnements WHERE church_id = $1`,
     [creee.j.eglise.id],
   );
-  check("essai église créée", essai[0]?.statut === "essai");
+  check("Gratuit église créée", essai[0]?.statut === "gratuit");
 
   const modifiee = await appel(
     "PATCH",
@@ -208,7 +208,7 @@ try {
     "plateforme suspend et prolonge",
     modifiee.status === 200 &&
       modifiee.j.eglise?.statut === "suspendue" &&
-      modifiee.j.eglise?.jours_restants >= 390,
+      modifiee.j.eglise?.jours_restants >= 364,
     JSON.stringify(modifiee.j),
   );
 

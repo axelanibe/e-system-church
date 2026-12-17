@@ -27,7 +27,7 @@ export const REGLAGES_PLATEFORME_DEFAUTS: ReglagesPlateforme = {
   offre_3_ans_fcfa: 540000,
   offre_10_ans_fcfa: 1600000,
   essai_jours: 30,
-  grace_jours: 30,
+  grace_jours: 5,
   updated_at: null,
   updated_by: null,
 };

@@ -324,6 +324,7 @@ async function preparerReseau({ nomDb, port, envServeur, suffixe }) {
   });
   verifier('inscription annexe', annexe.statut === 201, annexe.texte);
   const jetonAnnexe = annexe.json?.token;
+  await pool.query(`UPDATE abonnements a SET plan='base',plan_code='base',statut='actif',montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,publication_enseignements=p.publication_enseignements,date_expiration=CURRENT_DATE + INTERVAL '1 year' FROM plans_abonnement p WHERE p.code='base' AND a.church_id=$1`, [mereId]);
   const acceptation = await appel(
     base,
     'POST',

@@ -696,6 +696,10 @@ async function main() {
         const jetonTutelle = tutelle.json.token;
         const tutelleId = tutelle.json.church.id;
         await pool.query(
+          `UPDATE abonnements a SET plan='base',plan_code='base',statut='actif',montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,publication_enseignements=p.publication_enseignements,date_expiration=CURRENT_DATE + INTERVAL '1 year' FROM plans_abonnement p WHERE p.code='base' AND a.church_id=$1`,
+          [egliseId],
+        );
+        await pool.query(
           `UPDATE churches SET parent_church_id = $2 WHERE id = $1`,
           [tutelleId, egliseId],
         );

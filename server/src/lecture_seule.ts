@@ -10,11 +10,12 @@ import {
  * Verrouillage de l'essai et de l'abonnement (point O).
  *
  * Règles décidées par Axel :
- * - toute nouvelle église naît avec un essai gratuit (essai_jours
- *   des Réglages Plateforme, 30 jours par défaut, voir `creerEssai`,
+ * - toute nouvelle église naît en Gratuit, 50 membres maximum,
+ *   publication des enseignements fermée (voir `creerEssai`,
  *   appelé à la création de l'église) ;
- * - après l'expiration, la grâce des Réglages (grace_jours, 30 jours
- *   par défaut), puis lecture seule ;
+ * - après l'expiration, la grâce des Réglages (grace_jours, 5 jours
+ *   par défaut), puis lecture seule sur Android et le site ;
+ * - iOS natif n'est jamais suspendu, accès continu décidé par Axel ;
  * - en lecture seule, le serveur refuse les écritures, sauf les routes
  *   d'abonnement et de paiement, pour que l'église puisse payer et
  *   débloquer ; les lectures restent libres ;
@@ -51,6 +52,11 @@ export const LECTURE_SEULE_SQL =
  * « vierge » de GET /moi/abonnement) : jamais verrouillée.
  * Église inconnue : faux, `requireAuth` répondra 401 ensuite.
  */
+export function estClientIos(headers: Record<string, string | string[] | undefined>): boolean {
+  const valeur = headers["x-esystem-platform"];
+  return typeof valeur === "string" && valeur.trim().toLowerCase() === "ios";
+}
+
 export async function estLectureSeule(
   db: Pool | PoolClient,
   churchId: string,
@@ -76,25 +82,35 @@ export async function estLectureSeule(
 }
 
 /**
- * Crée la ligne d'essai d'une nouvelle église : statut 'essai', début
- * aujourd'hui, expiration après essai_jours des Réglages Plateforme,
- * montant de l'offre 1 an. Idempotente (ON CONFLICT).
+ * Crée la ligne Gratuit d'une nouvelle église, 50 membres maximum,
+ * publication des enseignements fermée. Idempotente (ON CONFLICT).
+ * Repli essai seulement avant migration 083.
  * À appeler dans la transaction de création de l'église.
  */
 export async function creerEssai(
   client: PoolClient,
   churchId: string,
 ): Promise<void> {
-  const reglages = await lireReglages(client);
+  const { rows } = await client.query<{ existe: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_name='abonnements' AND column_name='plan_code') AS existe`);
+  if (!rows[0]?.existe) {
+    const reglages = await lireReglages(client);
+    await client.query(
+      `INSERT INTO abonnements (church_id,plan,duree_annees,montant_fcfa,statut,date_debut,date_expiration)
+       VALUES ($1,'annuel',1,$2,'essai',CURRENT_DATE,CURRENT_DATE+$3::integer)
+       ON CONFLICT(church_id) DO NOTHING`,
+      [churchId,reglages.offre_1_an_fcfa,reglages.essai_jours]);
+    return;
+  }
   await client.query(
     `INSERT INTO abonnements
-       (church_id, plan, duree_annees, montant_fcfa, statut,
-        date_debut, date_expiration)
-     VALUES ($1, 'annuel', 1, $2, 'essai',
-             CURRENT_DATE, CURRENT_DATE + $3::integer)
-     ON CONFLICT (church_id) DO NOTHING`,
-    [churchId, reglages.offre_1_an_fcfa, reglages.essai_jours],
-  );
+       (church_id,plan,plan_code,duree_annees,montant_fcfa,statut,date_debut,date_expiration,
+        membres_max,annexes_max,stockage_octets,publication_enseignements)
+     SELECT $1,'gratuit','gratuit',1,0,'gratuit',CURRENT_DATE,NULL,
+            membres_max,annexes_max,stockage_octets,publication_enseignements
+       FROM plans_abonnement WHERE code='gratuit'
+     ON CONFLICT(church_id) DO NOTHING`,[churchId]);
 }
 
 // Méthodes HTTP qui écrivent : refusées en lecture seule.
@@ -137,8 +153,9 @@ export function estRouteExemptee(chemin: string): boolean {
 }
 
 /**
- * preHandler global (point O) : refuse les écritures quand l'église de
- * la session (ou sa mère) est en lecture seule, avec 403 `lecture_seule`.
+ * preHandler global (point O) : refuse les écritures Android et site
+ * quand l'église de la session (ou sa mère) est en lecture seule, avec
+ * 403 `lecture_seule`. iOS natif reste toujours ouvert en écriture.
  * Les lectures passent toujours. Sans jeton, ou jeton invalide, on laisse
  * passer : `requireAuth` répondra 401 ensuite. Le secret JWT est lu par
  * `lireSecret`, à chaque requête, pour ne pas le résoudre au démarrage
@@ -150,6 +167,7 @@ export function requireEcritureAutorisee(
 ) {
   return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (!METHODES_ECRITURE.has(req.method)) return;
+    if (estClientIos(req.headers)) return;
     const chemin = req.routeOptions?.url ?? req.url;
     if (estRouteExemptee(chemin)) return;
     const autorisation = req.headers.authorization ?? "";

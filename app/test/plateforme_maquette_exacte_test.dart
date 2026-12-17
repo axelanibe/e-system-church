@@ -314,7 +314,7 @@ void main() {
     expect(find.text('Commune'), findsOneWidget);
     expect(find.text('Statut'), findsOneWidget);
     expect(find.text('Plan'), findsOneWidget);
-    expect(find.text('3 ans'), findsOneWidget);
+    expect(find.text('Gratuit'), findsOneWidget);
     expect(find.text('Jours restants'), findsOneWidget);
     expect(find.text('Échéance'), findsOneWidget);
     expect(find.text('05/01/2027'), findsOneWidget);
@@ -381,12 +381,13 @@ void main() {
     await tester.tap(find.text('Réglages plateforme'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text('Offre 1 an, FCFA'), findsOneWidget);
+    expect(find.text('Gratuit'), findsOneWidget);
+    expect(find.text('50'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Base'),200,scrollable:find.byType(Scrollable).last);
+    expect(find.text('5 000'), findsOneWidget);
     expect(find.text('200 000'), findsOneWidget);
-    expect(find.text('540 000'), findsOneWidget);
-    expect(find.text('1 600 000'), findsOneWidget);
-    expect(find.text('Essai gratuit, jours'), findsOneWidget);
-    expect(find.text('Grâce lecture seule, jours'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Grâce non renouvellement, jours'),200,scrollable:find.byType(Scrollable).last);
+    expect(find.text('Grâce non renouvellement, jours'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Enregistrer'),
       200,

@@ -31,9 +31,18 @@ class Abonnement {
   /// Durée de l'essai gratuit, en jours (30).
   final int essaiJours;
 
-  /// Vrai quand l'abonnement est expiré et la grâce de 30 jours
+  /// Vrai quand l'abonnement est expiré et la grâce de 5 jours
   /// passée : l'application passe en lecture seule.
   final bool lectureSeule;
+  final String planCode;
+  final int? membresMax;
+  final int? annexesMax;
+  final int? stockageOctets;
+  final bool publicationEnseignements;
+  final int graceJours;
+  final List<PlanAbonnement> plans;
+  final UsageAbonnement? usage;
+  final String? planRecommande;
 
   const Abonnement({
     required this.estAnnexe,
@@ -45,20 +54,33 @@ class Abonnement {
     this.dateExpiration,
     required this.essaiJours,
     required this.lectureSeule,
+    this.planCode = 'base',
+    this.membresMax,
+    this.annexesMax,
+    this.stockageOctets,
+    this.publicationEnseignements = true,
+    this.graceJours = 5,
+    this.plans = const [],
+    this.usage,
+    this.planRecommande,
   });
+
+  PlanAbonnement? get planActuel =>
+      plans.where((p) => p.code == planCode).firstOrNull;
+  PlanAbonnement? get recommande =>
+      plans.where((p) => p.code == planRecommande).firstOrNull;
 
   /// Jours restants avant la fin de l'essai ou de l'abonnement, null
   /// quand aucune date ne permet le calcul. Comparaison en dates
   /// seules (sans heure), comme le serveur (colonnes DATE,
   /// CURRENT_DATE) : essai -> dateDebut + essaiJours, grâce ->
-  /// dateExpiration + 30 jours, sinon dateExpiration. Borné à 0,
+  /// dateExpiration + 5 jours, sinon dateExpiration. Borné à 0,
   /// jamais négatif.
   int? get joursRestants => joursRestantsLe(DateTime.now());
 
   /// Même calcul, à une date de référence donnée (tests).
   int? joursRestantsLe(DateTime reference) {
-    final aujourdHui =
-        DateTime(reference.year, reference.month, reference.day);
+    final aujourdHui = DateTime(reference.year, reference.month, reference.day);
     final DateTime fin;
     if (statut == 'essai' && dateDebut != null) {
       fin = _dateSeule(dateDebut!).add(Duration(days: essaiJours));
@@ -80,6 +102,8 @@ class Abonnement {
   /// Libellé du statut, tel qu'affiché dans la projection.
   String get statutLibelle {
     switch (statut) {
+      case 'gratuit':
+        return 'Gratuit';
       case 'essai':
         return 'Essai gratuit';
       case 'grace':
@@ -110,6 +134,23 @@ class Abonnement {
           : DateTime.tryParse(abo!['date_expiration'] as String),
       essaiJours: (abo?['essai_jours'] as num?)?.toInt() ?? 30,
       lectureSeule: abo?['lecture_seule'] as bool? ?? false,
+      planCode: abo?['plan_code'] as String? ?? 'base',
+      membresMax: (abo?['membres_max'] as num?)?.toInt(),
+      annexesMax: (abo?['annexes_max'] as num?)?.toInt(),
+      stockageOctets: (abo?['stockage_octets'] as num?)?.toInt(),
+      publicationEnseignements:
+          abo?['publication_enseignements'] as bool? ?? true,
+      graceJours: (abo?['grace_jours'] as num?)?.toInt() ?? 5,
+      plans: (json['plans'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((e) => PlanAbonnement.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      usage: json['usage'] is Map
+          ? UsageAbonnement.fromJson(
+              Map<String, dynamic>.from(json['usage'] as Map),
+            )
+          : null,
+      planRecommande: json['plan_recommande'] as String?,
     );
   }
 }
@@ -146,7 +187,7 @@ class ValidationCodePromo {
 
 /// Durée de la grâce après expiration, en jours (30, comme le
 /// serveur : GRACE_JOURS dans routes/abonnements.ts).
-const int dureeGraceJours = 30;
+const int dureeGraceJours = 5;
 
 /// Tarifs validés par Axel le 12 novembre 2026, remises déjà incluses.
 /// 1 an 200 000 FCFA, 3 ans 540 000 au lieu de 600 000, 10 ans
@@ -163,4 +204,54 @@ int? ancienTarifAbonnement(int dureeAnnees) {
     default:
       return null;
   }
+}
+
+class PlanAbonnement {
+  final String code;
+  final String nom;
+  final int? membresMax;
+  final int? annexesMax;
+  final int? stockageOctets;
+  final int prixAnnuelFcfa;
+  final bool publicationEnseignements;
+  final Map<int, int> prixDurees;
+  const PlanAbonnement({
+    required this.code,
+    required this.nom,
+    this.membresMax,
+    this.annexesMax,
+    this.stockageOctets,
+    required this.prixAnnuelFcfa,
+    required this.publicationEnseignements,
+    this.prixDurees = const {},
+  });
+  factory PlanAbonnement.fromJson(Map<String, dynamic> j) => PlanAbonnement(
+    code: j['code'] as String? ?? 'base',
+    nom: j['nom'] as String? ?? 'Base',
+    membresMax: (j['membres_max'] as num?)?.toInt(),
+    annexesMax: (j['annexes_max'] as num?)?.toInt(),
+    stockageOctets: (j['stockage_octets'] as num?)?.toInt(),
+    prixAnnuelFcfa: (j['prix_annuel_fcfa'] as num?)?.toInt() ?? 0,
+    publicationEnseignements: j['publication_enseignements'] as bool? ?? true,
+    prixDurees: (j['prix_durees_fcfa'] as Map? ?? const {}).map(
+      (k, v) => MapEntry(int.tryParse('$k') ?? 1, (v as num).toInt()),
+    ),
+  );
+  int prixDuree(int duree) => prixDurees[duree] ?? prixAnnuelFcfa * duree;
+}
+
+class UsageAbonnement {
+  final int membres;
+  final int annexes;
+  final int stockageOctets;
+  const UsageAbonnement({
+    required this.membres,
+    required this.annexes,
+    required this.stockageOctets,
+  });
+  factory UsageAbonnement.fromJson(Map<String, dynamic> j) => UsageAbonnement(
+    membres: (j['membres'] as num?)?.toInt() ?? 0,
+    annexes: (j['annexes'] as num?)?.toInt() ?? 0,
+    stockageOctets: (j['stockage_octets'] as num?)?.toInt() ?? 0,
+  );
 }

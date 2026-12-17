@@ -12,6 +12,7 @@ import '../models/acces_plateforme.dart';
 import '../models/nettoyage_test.dart';
 import '../models/plateforme.dart';
 import '../models/reglages_plateforme.dart';
+import '../models/abonnement.dart';
 import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -1101,10 +1102,8 @@ class _DetailEglisePlateformeScreenState
   }
 
   String get _planDetail {
-    final duree = (_eglise['abonnement_duree_annees'] as num?)?.toInt();
-    if (_eglise['abonnement_statut'] == 'essai') return 'Essai gratuit';
-    if (duree != null) return duree == 1 ? '1 an' : '$duree ans';
-    return 'Non renseigné';
+    const noms={'gratuit':'Gratuit','mission':'Mission','base':'Base','croissance':'Croissance','grande':'Grande église','reseau':'Réseau','sur_mesure':'Sur mesure'};
+    return noms[_eglise['abonnement_plan_code']] ?? 'Gratuit';
   }
 
   void _ouvrirSecondaire(String titre, Widget contenu) {
@@ -1285,6 +1284,8 @@ class _DetailEglisePlateformeScreenState
                         _PastilleStatutPlateforme(texte: _statutDetail),
                       ),
                       _ligneDetail('Plan', _valeurDetail(_planDetail)),
+                      _ligneDetail('Membres', _valeurDetail('${_eglise['membres_actifs'] ?? 0} / ${_eglise['membres_max'] ?? 50}')),
+                      _ligneDetail('Annexes maximum', _valeurDetail('${_eglise['annexes_max'] ?? 0}')),
                       _ligneDetail(
                         'Jours restants',
                         _valeurDetail(
@@ -4213,6 +4214,9 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
   final _offre10 = TextEditingController();
   final _essai = TextEditingController();
   final _grace = TextEditingController();
+  List<PlanAbonnement> _plans=[];
+  final Map<String,TextEditingController> _prixPlans={};
+  final Map<String,TextEditingController> _membresPlans={};
   bool _chargement = true;
   bool _envoi = false;
   String? _erreur;
@@ -4230,6 +4234,8 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
     _offre10.dispose();
     _essai.dispose();
     _grace.dispose();
+    for(final c in _prixPlans.values){c.dispose();}
+    for(final c in _membresPlans.values){c.dispose();}
     super.dispose();
   }
 
@@ -4248,7 +4254,12 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
     _offre3.text = _montant(r.offre3AnsFcfa);
     _offre10.text = _montant(r.offre10AnsFcfa);
     _essai.text = '${r.essaiJours}';
-    _grace.text = '${r.graceJours}';
+    _grace.text = '5';
+    _plans=r.plans;
+    for(final plan in r.plans){
+      (_prixPlans[plan.code] ??= TextEditingController()).text=_montant(plan.prixAnnuelFcfa);
+      (_membresPlans[plan.code] ??= TextEditingController()).text=plan.membresMax==null?'':_montant(plan.membresMax!);
+    }
   }
 
   Future<void> _charger() async {
@@ -4287,7 +4298,7 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
         offre3 < 1000 ||
         offre10 < 1000 ||
         essai > 365 ||
-        grace > 365) {
+        grace != 5) {
       setState(() => _erreur = 'Valeurs invalides.');
       return;
     }
@@ -4305,7 +4316,13 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
               offre3AnsFcfa: offre3,
               offre10AnsFcfa: offre10,
               essaiJours: essai,
-              graceJours: grace,
+              graceJours: 5,
+              plans:[for(final plan in _plans) PlanAbonnement(
+                code:plan.code,nom:plan.nom,
+                membresMax:plan.membresMax==null?null:_nombre(_membresPlans[plan.code]!),
+                annexesMax:plan.annexesMax,stockageOctets:plan.stockageOctets,
+                prixAnnuelFcfa:_nombre(_prixPlans[plan.code]!) ?? plan.prixAnnuelFcfa,
+                publicationEnseignements:plan.publicationEnseignements)],
             ),
           );
       if (!mounted) return;
@@ -4385,11 +4402,13 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _champ('Offre 1 an, FCFA', _offre1),
-                  _champ('Offre 3 ans, FCFA', _offre3),
-                  _champ('Offre 10 ans, FCFA', _offre10),
-                  _champ('Essai gratuit, jours', _essai),
-                  _champ('Grâce lecture seule, jours', _grace),
+                  for(final plan in _plans) ...[
+                    Text(plan.nom,style:MaquetteTokens.texte(taille:16,poids:FontWeight.w800)),
+                    const SizedBox(height:8),
+                    if(plan.membresMax!=null) _champ('Membres maximum',_membresPlans[plan.code]!),
+                    _champ('Prix annuel, FCFA',_prixPlans[plan.code]!),
+                  ],
+                  _champ('Grâce non renouvellement, jours', _grace),
                 ],
               ),
             ),

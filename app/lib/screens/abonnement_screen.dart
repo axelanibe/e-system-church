@@ -20,6 +20,7 @@ import '../widgets/common_widgets.dart';
 import '../utils/plateforme.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/paiement_paypal_sheet.dart';
+import '../widgets/plan_abonnement_smart.dart';
 import 'offrir_abonnement_screen.dart';
 
 /// Mon abonnement, maquette exacte. Hero bleu profond, anneau des
@@ -46,6 +47,9 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   late Future<List<Map<String, dynamic>>> _facturesFuture;
   late int _segment = widget.segmentInitial.clamp(0, 1);
   int _dureeAnnees = 1;
+  String _planCode = 'base';
+  bool _planInitialise = false;
+  Abonnement? _dernierAbonnement;
   final TextEditingController _codePromo = TextEditingController();
   ValidationCodePromo? _promoValidee;
   String? _promoErreur;
@@ -107,7 +111,12 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   }
 
   int get _totalAffiche =>
-      _promoValidee?.totalApres ?? tarifsAbonnement[_dureeAnnees]!;
+      _promoValidee?.totalApres ??
+      _dernierAbonnement?.plans
+          .where((p) => p.code == _planCode)
+          .firstOrNull
+          ?.prixDuree(_dureeAnnees) ??
+      tarifsAbonnement[_dureeAnnees]!;
 
   Future<void> _appliquerCodePromo() async {
     final code = _codePromo.text.trim();
@@ -123,6 +132,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
       final resultat = await context.read<AppState>().api.validerCodePromo(
         code: code,
         dureeAnnees: _dureeAnnees,
+        planCode: _planCode,
       );
       if (!mounted) return;
       setState(() => _promoValidee = resultat);
@@ -144,12 +154,14 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   Future<void> _renouveler() async {
     if (_surIos || _paiementEnCours) return;
     final dureeFigee = _dureeAnnees;
+    final planFige = _planCode;
     final codePromoFige = _promoValidee?.code;
     setState(() => _paiementEnCours = true);
     try {
       final api = context.read<AppState>().api;
       final apercu = await api.apercuPaypalAbonnement(
         dureeAnnees: dureeFigee,
+        planCode: planFige,
         codePromo: codePromoFige,
       );
       final montantFcfa = (apercu['montant_fcfa'] as num?)?.toInt();
@@ -168,6 +180,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
         creerCommande: ({required enregistrerCarte, carteId}) =>
             api.creerCommandePaypalAbonnement(
               dureeAnnees: dureeFigee,
+              planCode: planFige,
               codePromo: codePromoFige,
               factureId: factureId,
               enregistrerCarte: enregistrerCarte,
@@ -250,6 +263,15 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                           );
                         }
                         final abonnement = snapshot.data!;
+                        _dernierAbonnement = abonnement;
+                        if (!_planInitialise && abonnement.plans.isNotEmpty) {
+                          _planInitialise = true;
+                          _planCode = abonnement.planCode == 'gratuit'
+                              ? (abonnement.planRecommande == 'gratuit'
+                                    ? 'mission'
+                                    : abonnement.planRecommande ?? 'mission')
+                              : abonnement.planCode;
+                        }
                         final vueAnnexe =
                             widget.vueAnnexe || abonnement.estAnnexe;
                         return SingleChildScrollView(
@@ -266,6 +288,12 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                   : _VueMere(
                                       abonnement: abonnement,
                                       dureeAnnees: _dureeAnnees,
+                                      planCode: _planCode,
+                                      onPlan: (plan) => setState(() {
+                                        _planCode = plan;
+                                        _promoValidee = null;
+                                        _promoErreur = null;
+                                      }),
                                       totalAffiche: _totalAffiche,
                                       promoValidee: _promoValidee,
                                       promoErreur: _promoErreur,
@@ -938,7 +966,7 @@ Widget _avantages() {
   const avantages = <(String, String)>[
     ('headphones', 'Enseignements'),
     ('network', 'Annexes'),
-    ('users', 'Membres illimités'),
+    ('users', 'Membres'),
     ('wallet', 'Finances'),
     ('file-text', 'SYCEBNL'),
     ('id-card', 'Cartes et QR'),
@@ -1005,6 +1033,8 @@ Widget _avantages() {
 class _VueMere extends StatelessWidget {
   final Abonnement abonnement;
   final int dureeAnnees;
+  final String planCode;
+  final ValueChanged<String> onPlan;
   final int totalAffiche;
   final ValidationCodePromo? promoValidee;
   final String? promoErreur;
@@ -1022,6 +1052,8 @@ class _VueMere extends StatelessWidget {
   const _VueMere({
     required this.abonnement,
     required this.dureeAnnees,
+    required this.planCode,
+    required this.onPlan,
     required this.totalAffiche,
     required this.promoValidee,
     required this.promoErreur,
@@ -1087,12 +1119,20 @@ class _VueMere extends StatelessWidget {
               ? '${abonnement.essaiJours} jours gratuits'
               : abonnement.statut == 'annule'
               ? 'Annulé'
-              : 'Plan annuel',
+              : abonnement.planActuel?.nom ?? 'Base',
           jours: abonnement.joursRestants,
           totalJours: essai ? abonnement.essaiJours : 365,
           pied: abonnement.dateExpiration == null
               ? 'Échéance, À compléter'
               : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
+        ),
+        PlanAbonnementSmart(
+          actuel: abonnement.planActuel,
+          recommande: abonnement.recommande,
+          usage: abonnement.usage,
+          plans: abonnement.plans,
+          planChoisi: planCode,
+          onChoisir: onPlan,
         ),
         ListeMaquette(
           bas: 8,
@@ -1317,7 +1357,7 @@ class _VueMere extends StatelessWidget {
                   SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      'Rappel, puis 30 jours de grâce en lecture seule.',
+                      'Rappel, puis 5 jours de grâce en lecture seule.',
                       style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12.5,
@@ -1337,8 +1377,11 @@ class _VueMere extends StatelessWidget {
   }
 
   Widget _offre(int duree) {
-    final tarif = tarifsAbonnement[duree]!;
-    final ancien = ancienTarifAbonnement(duree);
+    final plan = abonnement.plans.where((p) => p.code == planCode).firstOrNull;
+    final tarif = plan?.prixDuree(duree) ?? tarifsAbonnement[duree]!;
+    final ancien = plan == null
+        ? ancienTarifAbonnement(duree)
+        : (duree == 1 ? null : plan.prixAnnuelFcfa * duree);
     final selectionnee = duree == dureeAnnees;
     final parMois = (tarif / (duree * 12)).round();
     final economie = ancien == null ? null : ancien - tarif;
@@ -1487,17 +1530,7 @@ class _VueIosStatut extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _HeroAbonnement(
-          pastilles: [abonnement.statutLibelle],
-          titre: abonnement.statutLibelle,
-          sousTitre: abonnement.dateExpiration == null
-              ? 'Échéance, À compléter'
-              : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
-          jours: abonnement.joursRestants,
-          totalJours: abonnement.statut == 'essai'
-              ? abonnement.essaiJours
-              : 365,
-        ),
+        PlanIosGratuit(abonnement: abonnement),
         const SizedBox(height: 12),
         _AnnulationSupportSection(abonnement: abonnement),
       ],
@@ -1990,11 +2023,15 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
       builder: (ctx) => AlertDialog(
         title: const Text('Annuler l’abonnement ?'),
         content: Text(
-          'Accès gardé jusqu’au $_finAcces. '
-          'Annexes couvertes jusqu’à la fin. '
-          'Ensuite 30 jours de grâce. '
-          'Après la grâce, lecture seule. '
-          'Vos données sont gardées, rien n’est effacé.',
+          surIosNatif
+              ? 'Votre accès continue sur cet appareil. '
+                    'Android et le site passent en lecture seule après 5 jours de grâce. '
+                    'Vos données sont gardées, rien n’est effacé.'
+              : 'Accès gardé jusqu’au $_finAcces. '
+                    'Annexes couvertes jusqu’à la fin. '
+                    'Ensuite 5 jours de grâce. '
+                    'Après la grâce, lecture seule. '
+                    'Vos données sont gardées, rien n’est effacé.',
         ),
         actions: [
           TextButton(
@@ -2014,10 +2051,11 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
       final resultat = await context.read<AppState>().api.annulerAbonnement();
       if (!mounted) return;
       setState(() {
-        _resultat =
-            'Annulation confirmée. Accès jusqu’au '
-            '${resultat['acces_jusqu_au'] ?? _finAcces}. '
-            'Grâce 30 jours, puis lecture seule. Données gardées.';
+        _resultat = surIosNatif
+            ? 'Annulation confirmée. Votre accès continue sur cet appareil. Données gardées.'
+            : 'Annulation confirmée. Accès jusqu’au '
+                  '${resultat['acces_jusqu_au'] ?? _finAcces}. '
+                  'Grâce 5 jours, puis lecture seule. Données gardées.';
       });
     } catch (e) {
       if (mounted) showApiError(context, e);

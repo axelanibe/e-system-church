@@ -1,7 +1,7 @@
 // Test d'intégration du verrouillage de l'essai et de l'abonnement
-// (point O) : ligne d'essai créée à l'inscription de l'église,
+// (point O) : ligne Gratuit créée à l'inscription de l'église,
 // lecture seule calculée à la lecture (essai expiré comme abonnement
-// payé épuisé, après 30 jours de grâce), écritures rejetées 403 par le
+// payé épuisé, après 5 jours de grâce), écritures rejetées 403 par le
 // serveur, lectures libres, abonnement et paiement exemptés, annexe
 // verrouillée par sa mère. Migration 052 (essai des églises existantes).
 // Même forme que server/test-activites.mjs : base fraîche créée puis
@@ -45,12 +45,13 @@ function verifier(nom, condition, detail = '') {
   }
 }
 
-async function appel(methode, chemin, jeton, corps) {
+async function appel(methode, chemin, jeton, corps, plateforme) {
   const reponse = await fetch(`${BASE}${chemin}`, {
     method: methode,
     headers: {
       'content-type': 'application/json',
       ...(jeton ? { authorization: `Bearer ${jeton}` } : {}),
+      ...(plateforme ? { 'x-esystem-platform': plateforme } : {}),
     },
     body: corps === undefined ? undefined : JSON.stringify(corps),
   });
@@ -115,7 +116,7 @@ async function main() {
     verifier('API démarrée (/sante)', pret);
     if (!pret) return;
 
-    // --- 1. Inscription de l'église mère : ligne d'essai créée ------
+    // --- 1. Inscription de l'église mère : ligne Gratuit créée ------
     const mere = await appel('POST', '/auth/register', null, {
       eglise: { name: 'Église mère EXEMPLE', city: 'Abidjan', phone: '+2250102030405' },
       admin: {
@@ -132,11 +133,14 @@ async function main() {
 
     const aboEssai = await appel('GET', '/moi/abonnement', jetonMere);
     verifier(
-      'essai créé à l\u2019inscription : statut essai, 200 000, expiration +30 j, lecture libre',
+      'Gratuit créé à l\u2019inscription : 50 membres, enseignements fermés',
       aboEssai.statut === 200 &&
-        aboEssai.json?.abonnement?.statut === 'essai' &&
-        aboEssai.json?.abonnement?.montant_fcfa === 200000 &&
-        String(aboEssai.json?.abonnement?.date_expiration ?? '').slice(0, 10) === dateJours(30) &&
+        aboEssai.json?.abonnement?.statut === 'gratuit' &&
+        aboEssai.json?.abonnement?.plan_code === 'gratuit' &&
+        aboEssai.json?.abonnement?.membres_max === 50 &&
+        aboEssai.json?.abonnement?.publication_enseignements === false &&
+        aboEssai.json?.abonnement?.montant_fcfa === 0 &&
+        aboEssai.json?.abonnement?.date_expiration === null &&
         aboEssai.json?.abonnement?.lecture_seule === false,
       aboEssai.texte,
     );
@@ -146,7 +150,7 @@ async function main() {
       full_name: 'Jean EXEMPLE',
       phone: '+22507000001',
     });
-    verifier('écriture pendant l\u2019essai : POST /membres 201', membre.statut === 201, membre.texte);
+    verifier('écriture en Gratuit : POST /membres 201', membre.statut === 201, membre.texte);
     const membreId = membre.json?.id ?? membre.json?.membre?.id;
 
     // --- 3. Annexe rattachée à la mère -------------------------------
@@ -169,6 +173,15 @@ async function main() {
     const jetonAnnexe = annexe.json?.token;
     const egliseAnnexeId = annexe.json?.church?.id;
 
+    await base.query(
+      `UPDATE abonnements a SET plan='base',plan_code='base',statut='actif',
+         montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,
+         annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,
+         publication_enseignements=p.publication_enseignements,
+         date_expiration=CURRENT_DATE + INTERVAL '1 year'
+       FROM plans_abonnement p WHERE p.code='base' AND a.church_id=$1`,
+      [egliseMereId],
+    );
     const demandes = await appel('GET', '/rattachements', jetonMere);
     const demande = (demandes.json?.recues ?? []).find(
       (r) => r.eglise_id === egliseAnnexeId,
@@ -179,14 +192,14 @@ async function main() {
       verifier('mère accepte le rattachement', accepte.statut === 200, accepte.texte);
     }
 
-    // --- 4. Essai expiré depuis 10 jours : grâce, écriture libre -----
+    // --- 4. Base expirée depuis 3 jours : grâce, écriture libre -----
     await base.query(
-      `UPDATE abonnements SET date_expiration = CURRENT_DATE - 10 WHERE church_id = $1`,
+      `UPDATE abonnements SET date_expiration = CURRENT_DATE - 3 WHERE church_id = $1`,
       [egliseMereId],
     );
     const aboGrace = await appel('GET', '/moi/abonnement', jetonMere);
     verifier(
-      'essai expiré depuis 10 j : grâce, lecture_seule fausse',
+      'Base expirée depuis 3 j : grâce, lecture_seule fausse',
       aboGrace.statut === 200 && aboGrace.json?.abonnement?.lecture_seule === false,
       aboGrace.texte,
     );
@@ -196,16 +209,46 @@ async function main() {
     });
     verifier('écriture pendant la grâce : POST /membres 201', ecritGrace.statut === 201, ecritGrace.texte);
 
-    // --- 5. Essai expiré depuis 40 jours : lecture seule -------------
+    // --- 5. Base expirée depuis 6 jours : lecture seule -------------
     await base.query(
-      `UPDATE abonnements SET date_expiration = CURRENT_DATE - 40 WHERE church_id = $1`,
+      `UPDATE abonnements SET date_expiration = CURRENT_DATE - 6 WHERE church_id = $1`,
       [egliseMereId],
     );
     const aboVerrou = await appel('GET', '/moi/abonnement', jetonMere);
     verifier(
-      'essai expiré depuis 40 j : lecture_seule vraie',
+      'Base expirée depuis 6 j : lecture_seule vraie',
       aboVerrou.statut === 200 && aboVerrou.json?.abonnement?.lecture_seule === true,
       aboVerrou.texte,
+    );
+
+    const aboIos = await appel('GET', '/moi/abonnement', jetonMere, undefined, 'ios');
+    verifier(
+      'iOS jamais suspendu : lecture_seule fausse après grâce',
+      aboIos.statut === 200 && aboIos.json?.abonnement?.lecture_seule === false,
+      aboIos.texte,
+    );
+    const ecritIos = await appel('POST', '/membres', jetonMere, {
+      full_name: 'Paul iOS EXEMPLE',
+      phone: '+22507000013',
+    }, 'ios');
+    verifier('iOS jamais suspendu : écriture 201 après grâce', ecritIos.statut === 201, ecritIos.texte);
+    const ecritAndroid = await appel('POST', '/membres', jetonMere, {
+      full_name: 'Paul Android EXEMPLE',
+      phone: '+22507000014',
+    }, 'android');
+    verifier(
+      'Android suspendu après grâce : écriture 403 lecture_seule',
+      ecritAndroid.statut === 403 && ecritAndroid.json?.error === 'lecture_seule',
+      ecritAndroid.texte,
+    );
+    const ecritWeb = await appel('POST', '/membres', jetonMere, {
+      full_name: 'Paul Web EXEMPLE',
+      phone: '+22507000015',
+    }, 'web');
+    verifier(
+      'Site suspendu après grâce : écriture 403 lecture_seule',
+      ecritWeb.statut === 403 && ecritWeb.json?.error === 'lecture_seule',
+      ecritWeb.texte,
     );
 
     const ecritBloquee = await appel('POST', '/membres', jetonMere, {
@@ -282,15 +325,20 @@ async function main() {
     const jetonMere2 = mere2.json?.token;
     const egliseMere2Id = mere2.json?.church?.id;
     await base.query(
-      `UPDATE abonnements
-          SET statut = 'actif', date_debut = CURRENT_DATE - 400,
-              date_expiration = CURRENT_DATE - 10
-        WHERE church_id = $1`,
+      `UPDATE abonnements a
+          SET plan='base',plan_code='base',statut='actif',
+              montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,
+              annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,
+              publication_enseignements=p.publication_enseignements,
+              date_debut = CURRENT_DATE - 400,
+              date_expiration = CURRENT_DATE - 3
+         FROM plans_abonnement p
+        WHERE p.code='base' AND a.church_id = $1`,
       [egliseMere2Id],
     );
     const aboPayeGrace = await appel('GET', '/moi/abonnement', jetonMere2);
     verifier(
-      'abonnement payé expiré depuis 10 j : grâce, lecture_seule fausse',
+      'abonnement payé expiré depuis 3 j : grâce, lecture_seule fausse',
       aboPayeGrace.statut === 200 &&
         aboPayeGrace.json?.abonnement?.statut === 'actif' &&
         aboPayeGrace.json?.abonnement?.lecture_seule === false,
@@ -302,12 +350,12 @@ async function main() {
     });
     verifier('abonnement payé en grâce : écriture 201', ecritPayeGrace.statut === 201, ecritPayeGrace.texte);
     await base.query(
-      `UPDATE abonnements SET date_expiration = CURRENT_DATE - 35 WHERE church_id = $1`,
+      `UPDATE abonnements SET date_expiration = CURRENT_DATE - 6 WHERE church_id = $1`,
       [egliseMere2Id],
     );
     const aboPayeVerrou = await appel('GET', '/moi/abonnement', jetonMere2);
     verifier(
-      'abonnement payé expiré depuis 35 j : lecture_seule vraie',
+      'abonnement payé expiré depuis 6 j : lecture_seule vraie',
       aboPayeVerrou.statut === 200 && aboPayeVerrou.json?.abonnement?.lecture_seule === true,
       aboPayeVerrou.texte,
     );

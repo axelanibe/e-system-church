@@ -10,6 +10,8 @@ import '../utils/plateforme.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/paiement_paypal_sheet.dart';
+import '../models/abonnement.dart';
+import '../widgets/plan_abonnement_smart.dart';
 
 /// Offrir l'abonnement, même feuille carte maquette.
 /// Fidèle mère, sa propre église. Fidèle ou admin tutelle,
@@ -26,13 +28,17 @@ class OffrirAbonnementScreen extends StatefulWidget {
 class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
   late Future<Map<String, dynamic>> _future;
   int _duree = 1;
+  String _planCode = 'base';
+  bool _planInitialise = false;
   bool _envoi = false;
   Map<String, dynamic>? _recu;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<AppState>().api.getOffrirAbonnementMere();
+    _future = surIosNatif
+        ? Future.value(<String, dynamic>{})
+        : context.read<AppState>().api.getOffrirAbonnementMere();
   }
 
   void _recharger() {
@@ -79,10 +85,14 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
   Future<void> _payer() async {
     if (_envoi) return;
     final dureeFigee = _duree;
+    final planFige = _planCode;
     setState(() => _envoi = true);
     try {
       final api = context.read<AppState>().api;
-      final apercu = await api.apercuPaypalOffrir(dureeAnnees: dureeFigee);
+      final apercu = await api.apercuPaypalOffrir(
+        dureeAnnees: dureeFigee,
+        planCode: planFige,
+      );
       final montantFcfa = (apercu['montant_fcfa'] as num?)?.toInt();
       final montantCad = (apercu['montant_cad'] as num?)?.toDouble();
       final factureId = apercu['facture_id'] as String?;
@@ -97,23 +107,22 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
             '${formatMontantDevise(montantCad, 'CAD')}',
         monnaie: 'CAD',
         mentionBas: 'Reçu immédiat',
-        creerCommande:
-            ({required enregistrerCarte, carteId}) =>
-                api.creerCommandePaypalOffrir(
-                  dureeAnnees: dureeFigee,
-                  factureId: factureId,
-                  enregistrerCarte: enregistrerCarte,
-                  carteId: carteId,
-                ),
+        creerCommande: ({required enregistrerCarte, carteId}) =>
+            api.creerCommandePaypalOffrir(
+              dureeAnnees: dureeFigee,
+              planCode: planFige,
+              factureId: factureId,
+              enregistrerCarte: enregistrerCarte,
+              carteId: carteId,
+            ),
         capturerCommande: api.capturerCommandePaypalOffrir,
       );
       if (!mounted || capture == null) return;
       final recu = capture['recu_donateur'];
       setState(() {
-        _recu =
-            recu is Map
-                ? Map<String, dynamic>.from(recu)
-                : Map<String, dynamic>.from(capture);
+        _recu = recu is Map
+            ? Map<String, dynamic>.from(recu)
+            : Map<String, dynamic>.from(capture);
         _future = api.getOffrirAbonnementMere();
       });
     } catch (e) {
@@ -129,7 +138,17 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
       return const Scaffold(
         backgroundColor: PaletteEsc.blanc,
         appBar: AppBarMaquette(title: Text('Abonnement')),
-        body: Center(child: Text('Statut seulement sur cet appareil.')),
+        body: Padding(
+          padding: EdgeInsets.all(14),
+          child: Column(
+            children: [
+              PlanAbonnementSmart(afficherPrix: false),
+              Text(
+                'Forfait de base gratuit, 50 membres maximum. Votre accès continue sur cet appareil.',
+              ),
+            ],
+          ),
+        ),
       );
     }
     return Scaffold(
@@ -149,12 +168,23 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
             );
           }
           final data = snapshot.data!;
-          final offres = _offres(data);
+          final plans = (data['plans'] as List<dynamic>? ?? const [])
+              .whereType<Map>()
+              .map((e) => PlanAbonnement.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+          if (!_planInitialise && plans.isNotEmpty) {
+            _planInitialise = true;
+            _planCode = data['plan_recommande'] as String? ?? 'base';
+          }
+          final offres = _offres(data)
+              .where((o) => (o['plan_code'] ?? 'base') == _planCode)
+              .toList();
           final historique = _historique(data);
           final cible =
               data['eglise_cible_nom'] ?? data['eglise_mere_nom'] ?? 'Église';
-          final offreChoisie =
-              offres.where((o) => o['duree_annees'] == _duree).firstOrNull;
+          final offreChoisie = offres
+              .where((o) => o['duree_annees'] == _duree)
+              .firstOrNull;
           final cadDisponible = offreChoisie?['montant_cad'] is num;
           return ListView(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
@@ -180,6 +210,22 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+              PlanAbonnementSmart(
+                actuel: plans
+                    .where((p) => p.code == (data['plan_actuel'] ?? 'gratuit'))
+                    .firstOrNull,
+                recommande: plans
+                    .where((p) => p.code == data['plan_recommande'])
+                    .firstOrNull,
+                usage: data['usage'] is Map
+                    ? UsageAbonnement.fromJson(
+                        Map<String, dynamic>.from(data['usage'] as Map),
+                      )
+                    : null,
+                plans: plans,
+                planChoisi: _planCode,
+                onChoisir: (plan) => setState(() => _planCode = plan),
+              ),
               if (offres.isEmpty)
                 const Text('Prix serveur indisponible, aucun prix inventé.')
               else
@@ -326,35 +372,29 @@ class _RecuOffrir extends StatelessWidget {
       'en_attente' => 'en attente de paiement vérifié',
       _ => statutBrut,
     };
-    final lignes =
-        <(String, String?)>[
-          ('Numéro', _texte('numero')),
-          ('Pour', _texte('eglise_cible_nom') ?? _texte('eglise_mere_nom')),
-          ('Depuis', _texte('eglise_donatrice_nom')),
-          ('Donateur', _texte('donateur_nom')),
-          (
-            'Durée',
-            recu['duree_annees'] == null
-                ? null
-                : '${recu['duree_annees']} an(s)',
-          ),
-          (
-            'Montant FCFA',
-            montantFcfa == null ? null : formatFcfa(montantFcfa),
-          ),
-          (
-            'Montant CAD',
-            montantCad == null ? null : formatMontantDevise(montantCad, 'CAD'),
-          ),
-          ('Taux', _texte('taux_change')),
-          ('Date du taux', _date('taux_date')),
-          ('Source du taux', _texte('taux_source')),
-          ('Moyen', _texte('moyen_paiement')),
-          ('Statut', statut),
-          ('Créé le', _date('created_at')),
-          ('Payé le', _date('payee_at')),
-          ('Expiration', _date('date_expiration_apres')),
-        ].where((ligne) => ligne.$2 != null).toList();
+    final lignes = <(String, String?)>[
+      ('Numéro', _texte('numero')),
+      ('Pour', _texte('eglise_cible_nom') ?? _texte('eglise_mere_nom')),
+      ('Depuis', _texte('eglise_donatrice_nom')),
+      ('Donateur', _texte('donateur_nom')),
+      (
+        'Durée',
+        recu['duree_annees'] == null ? null : '${recu['duree_annees']} an(s)',
+      ),
+      ('Montant FCFA', montantFcfa == null ? null : formatFcfa(montantFcfa)),
+      (
+        'Montant CAD',
+        montantCad == null ? null : formatMontantDevise(montantCad, 'CAD'),
+      ),
+      ('Taux', _texte('taux_change')),
+      ('Date du taux', _date('taux_date')),
+      ('Source du taux', _texte('taux_source')),
+      ('Moyen', _texte('moyen_paiement')),
+      ('Statut', statut),
+      ('Créé le', _date('created_at')),
+      ('Payé le', _date('payee_at')),
+      ('Expiration', _date('date_expiration_apres')),
+    ].where((ligne) => ligne.$2 != null).toList();
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(

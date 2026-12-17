@@ -130,11 +130,11 @@ void main() {
       );
     });
 
-    test('grâce, expiration passée de 5 jours : 25 restants', () {
+    test('grâce, expiration passée de 5 jours : 0 restants', () {
       expect(
         abo(statut: 'grace', dateExpiration: DateTime(2026, 11, 11))
             .joursRestantsLe(ref),
-        25,
+        0,
       );
     });
 

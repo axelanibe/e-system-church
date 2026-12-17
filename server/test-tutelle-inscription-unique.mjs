@@ -114,7 +114,7 @@ try {
     `SELECT statut FROM abonnements WHERE church_id = $1`,
     [annexeId],
   );
-  check("essai créé", essai[0]?.statut === "essai");
+  check("Gratuit créé", essai[0]?.statut === "gratuit");
 
   const doublon = await appel(
     "POST",
@@ -228,6 +228,15 @@ try {
     code: codeTutelle,
   });
   check("nouvelle demande après refus", demande2.status === 201, JSON.stringify(demande2.j));
+  await q(
+    `UPDATE abonnements a SET plan='base',plan_code='base',statut='actif',
+       montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,
+       annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,
+       publication_enseignements=p.publication_enseignements,
+       date_expiration=CURRENT_DATE + INTERVAL '1 year'
+     FROM plans_abonnement p WHERE p.code='base' AND a.church_id=$1`,
+    [mereId],
+  );
   const accept = await appel(
     "POST",
     `/rattachements/${demande2.j.id}/accepter`,
