@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../models/depot_sycebnl.dart';
 import '../models/identite.dart';
 import '../state/app_state.dart';
+import '../utils/annees_reelles.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
@@ -34,6 +35,15 @@ class DepotSycebnlScreen extends StatefulWidget {
 
 class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   int _annee = DateTime.now().year;
+
+  /// Années réelles connues, union monotone, aucune retirée.
+  final Set<int> _anneesConnues = {};
+
+  List<int> get _annees => anneesReelles(
+        anneesContributions: _anneesConnues,
+        anneeCourante: DateTime.now().year,
+        anneeSelectionnee: _annee,
+      );
   late Future<(DepotSycebnl, IdentiteInstitutionnelle)> _future;
 
   // Suivi : champs du formulaire, remplis à chaque chargement.
@@ -47,6 +57,14 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   void initState() {
     super.initState();
     _refresh();
+    _chargerAnnees();
+  }
+
+  Future<void> _chargerAnnees() async {
+    final annees =
+        await chargerAnneesContributions(context.read<AppState>().api);
+    if (!mounted || annees.isEmpty) return;
+    setState(() => _anneesConnues.addAll(annees));
   }
 
   @override
@@ -233,8 +251,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   @override
   Widget build(BuildContext context) {
     final devise = context.read<AppState>().devise;
-    final anneeCourante = DateTime.now().year;
-    final annees = [anneeCourante - 2, anneeCourante - 1, anneeCourante];
+    final annees = _annees;
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
@@ -275,9 +292,19 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                 children: [
                   SegmentsMaquette(
                     libelles: [for (final a in annees) '$a'],
+                    // Quatre années par rangée, toutes gardées.
+                    rangees: annees.length <= 4
+                        ? const []
+                        : [
+                            for (var i = 0; i < annees.length; i += 4)
+                              (annees.length - i).clamp(0, 4),
+                          ],
                     index: annees.indexOf(_annee).clamp(0, annees.length - 1),
                     onChanged: (i) {
-                      setState(() => _annee = annees[i]);
+                      setState(() {
+                        _annee = annees[i];
+                        _anneesConnues.add(_annee);
+                      });
                       _refresh();
                     },
                   ),

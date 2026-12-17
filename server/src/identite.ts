@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { deduirePaysFacturation } from "./pays_facturation.js";
 
 /**
  * Identité institutionnelle (Phase 2) : chaque église mère définit son
@@ -58,6 +59,12 @@ export interface IdentiteInstitutionnelle {
   email: string | null;
   site_web: string | null;
   devise: string;
+  /** Pays de facturation, migration 076. Annexe, valeur de la mère racine. */
+  pays_facturation_iso: string | null;
+  pays_facturation_date_effet: string | null;
+  devise_facturation: string | null;
+  modele_financier: string | null;
+  pays_facturation_source: "propre" | "mere";
   fuseau_horaire: string;
   numero_enregistrement: string | null;
   ncc: string | null;
@@ -85,6 +92,9 @@ interface LigneEglise {
   logo_url: string | null;
   couleur_principale: string | null;
   devise: string | null;
+  pays_facturation_iso: string | null;
+  pays_facturation_date_effet: string | null;
+  modele_financier: string | null;
   fuseau_horaire: string | null;
   description: string | null;
   horaires_cultes: unknown;
@@ -116,7 +126,10 @@ async function lireEglise(
   const { rows } = await db.query(
     `SELECT c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.city, c.country,
             c.address, c.phone, c.email, c.logo_url, c.couleur_principale,
-            c.devise, c.fuseau_horaire, c.description, c.horaires_cultes,
+            c.devise, c.pays_facturation_iso,
+            c.pays_facturation_date_effet::text AS pays_facturation_date_effet,
+            c.modele_financier,
+            c.fuseau_horaire, c.description, c.horaires_cultes,
             p.adresse, p.ville, p.telephone, p.email,
             p.logo_url AS p_logo_url, p.devise AS p_devise,
             p.fuseau_horaire AS p_fuseau_horaire,
@@ -165,6 +178,9 @@ async function lireEglise(
     logo_url: r.logo_url ?? null,
     couleur_principale: r.couleur_principale ?? null,
     devise: r.devise ?? null,
+    pays_facturation_iso: r.pays_facturation_iso ?? null,
+    pays_facturation_date_effet: r.pays_facturation_date_effet ?? null,
+    modele_financier: r.modele_financier ?? null,
     fuseau_horaire: r.fuseau_horaire ?? null,
     description: r.description ?? null,
     horaires_cultes: r.horaires_cultes ?? [],
@@ -187,6 +203,11 @@ function resoudre(
   | "heritee"
   | "statut"
   | "statut_mere"
+  | "pays_facturation_iso"
+  | "pays_facturation_date_effet"
+  | "devise_facturation"
+  | "modele_financier"
+  | "pays_facturation_source"
   | "adresse_locale"
   | "ville_locale"
   | "telephone_local"
@@ -238,6 +259,10 @@ export async function identiteInstitutionnelle(
   let statutMere: string | null = null;
   const heritee = false;
   const champs = resoudre(eglise, parametres);
+  // Pays de facturation, migration 076 : seule la mère racine le
+  // porte, chaque annexe suit sa mère, à tous les niveaux. Le reste
+  // de l'identité reste propre à chaque église.
+  let sourceFacturation = eglise;
   if (estAnnexe) {
     const mereLue = await lireEglise(db, eglise.parent_church_id as string);
     if (mereLue) {
@@ -245,8 +270,17 @@ export async function identiteInstitutionnelle(
       statutMere = mereLue.parametres.statut ?? "brouillon";
       // Mère et tutelle, mêmes interfaces, chacune gère sa propre
       // église : aucune identité héritée ne remplace la sienne.
+      sourceFacturation = mereLue.eglise;
+      let garde = 0;
+      while (sourceFacturation.parent_church_id !== null && garde < 20) {
+        const parent = await lireEglise(db, sourceFacturation.parent_church_id);
+        if (!parent) break;
+        sourceFacturation = parent.eglise;
+        garde += 1;
+      }
     }
   }
+  const deduit = deduirePaysFacturation(sourceFacturation.pays_facturation_iso);
   return {
     eglise_id: eglise.id,
     eglise_code: eglise.code,
@@ -258,6 +292,12 @@ export async function identiteInstitutionnelle(
     statut: parametres.statut ?? "brouillon",
     statut_mere: statutMere,
     ...champs,
+    pays_facturation_iso: sourceFacturation.pays_facturation_iso,
+    pays_facturation_date_effet: sourceFacturation.pays_facturation_date_effet,
+    devise_facturation: deduit?.devise ?? null,
+    modele_financier:
+      sourceFacturation.modele_financier ?? deduit?.modele_financier ?? null,
+    pays_facturation_source: estAnnexe ? "mere" : "propre",
     // Coordonnées propres de l'annexe (jamais héritées) ; null pour une mère.
     adresse_locale: estAnnexe ? (parametres.adresse ?? eglise.address) : null,
     ville_locale: estAnnexe ? (parametres.ville ?? eglise.city) : null,

@@ -348,6 +348,16 @@ class FauxApiService implements ApiService {
     fuseauHoraire: eglise.fuseauHoraire,
     description: eglise.description,
     horairesCultes: eglise.horairesCultes,
+    nomTemple: eglise.nomTemple,
+    templeReduit: eglise.templeReduit,
+    abreviation: eglise.abreviation,
+    commune: eglise.commune,
+    paysIso: eglise.paysIso,
+    country: eglise.country,
+    prefereTempleReduit: eglise.prefereTempleReduit,
+    modeleFinancier: eglise.modeleFinancier,
+    paysFacturationIso: eglise.paysFacturationIso,
+    paysFacturationDate: eglise.paysFacturationDate,
   );
 
   void _requireAuth() {
@@ -8491,6 +8501,57 @@ class FauxApiService implements ApiService {
       country: country ?? eglise.country,
       prefereTempleReduit: prefereTempleReduit ?? eglise.prefereTempleReduit,
       modeleFinancier: modeleFinancier ?? eglise.modeleFinancier,
+      paysFacturationIso: eglise.paysFacturationIso,
+      paysFacturationDate: eglise.paysFacturationDate,
+    );
+    final i = _data.churches.indexOf(eglise);
+    _data.churches[i] = maj;
+    return _withRole(maj, _role ?? 'admin_eglise');
+  }
+
+  @override
+  Future<Church> changerPaysFacturation({
+    required String churchId,
+    required String paysFacturationIso,
+    required DateTime dateEffet,
+  }) async {
+    await _latence();
+    _requireAuth();
+    final eglise = _data.churchById(churchId);
+    if (eglise == null) throw const ApiException('Église introuvable (démo).');
+    if (eglise.parentChurchId != null) {
+      throw const ApiException(
+        'Pays de facturation défini par l’église mère (démo).',
+      );
+    }
+    final maj = Church(
+      id: eglise.id,
+      code: eglise.code,
+      codeFidele: eglise.codeFidele,
+      name: eglise.name,
+      parentChurchId: eglise.parentChurchId,
+      city: eglise.city,
+      phone: eglise.phone,
+      email: eglise.email,
+      status: eglise.status,
+      role: eglise.role,
+      logoUrl: eglise.logoUrl,
+      banniereUrl: eglise.banniereUrl,
+      couleurPrincipale: eglise.couleurPrincipale,
+      devise: eglise.devise,
+      fuseauHoraire: eglise.fuseauHoraire,
+      description: eglise.description,
+      horairesCultes: eglise.horairesCultes,
+      nomTemple: eglise.nomTemple,
+      templeReduit: eglise.templeReduit,
+      abreviation: eglise.abreviation,
+      commune: eglise.commune,
+      paysIso: eglise.paysIso,
+      country: eglise.country,
+      prefereTempleReduit: eglise.prefereTempleReduit,
+      modeleFinancier: eglise.modeleFinancier,
+      paysFacturationIso: paysFacturationIso,
+      paysFacturationDate: dateEffet,
     );
     final i = _data.churches.indexOf(eglise);
     _data.churches[i] = maj;

@@ -5761,6 +5761,28 @@ class HttpApiService implements ApiService {
   );
 
   @override
+  Future<Church> changerPaysFacturation({
+    required String churchId,
+    required String paysFacturationIso,
+    required DateTime dateEffet,
+  }) async {
+    final jour = '${dateEffet.year.toString().padLeft(4, '0')}-'
+        '${dateEffet.month.toString().padLeft(2, '0')}-'
+        '${dateEffet.day.toString().padLeft(2, '0')}';
+    final data = await _call(
+      'PATCH',
+      '/identite/pays-facturation',
+      body: {
+        'pays_facturation_iso': paysFacturationIso,
+        'date_effet': jour,
+        'confirmation': true,
+      },
+    );
+    // Réponse identité serveur, eglise_id devient id.
+    return Church.fromJson({...data, 'id': data['eglise_id'] ?? churchId});
+  }
+
+  @override
   Future<String> uploadLogo({
     required String churchId,
     required String base64,

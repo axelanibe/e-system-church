@@ -7,6 +7,7 @@ import '../models/attestation.dart';
 import '../models/member.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
+import '../utils/annees_reelles.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/signature_pad.dart';
@@ -34,6 +35,15 @@ class AttestationsAnnuellesScreen extends StatefulWidget {
 class _AttestationsAnnuellesScreenState
     extends State<AttestationsAnnuellesScreen> {
   late int _annee;
+
+  /// Années réelles connues, union monotone, aucune retirée.
+  final Set<int> _anneesConnues = {};
+
+  List<int> get _annees => anneesReelles(
+        anneesContributions: _anneesConnues,
+        anneeCourante: DateTime.now().year,
+        anneeSelectionnee: _annee,
+      ).reversed.toList();
   String? _memberId;
   List<Member> _membres = [];
   late Future<List<Attestation>> _future;
@@ -51,6 +61,14 @@ class _AttestationsAnnuellesScreenState
     context.read<AppState>().api.getMembers().then((page) {
       if (mounted) setState(() => _membres = page.membres);
     }).catchError((_) {});
+    _chargerAnnees();
+  }
+
+  Future<void> _chargerAnnees() async {
+    final annees =
+        await chargerAnneesContributions(context.read<AppState>().api);
+    if (!mounted || annees.isEmpty) return;
+    setState(() => _anneesConnues.addAll(annees));
   }
 
   Future<List<Attestation>> _load() => context
@@ -155,7 +173,7 @@ class _AttestationsAnnuellesScreenState
 
   @override
   Widget build(BuildContext context) {
-    final annees = [for (var i = 0; i < 3; i++) DateTime.now().year - i];
+    final annees = _annees;
     final peutSigner = context.watch<AppState>().canManageFinances;
     return Scaffold(
       appBar: const AppBarMaquette(title: Text('Attestations annuelles')),
@@ -210,6 +228,7 @@ class _AttestationsAnnuellesScreenState
                     if (a == null) return;
                     setState(() {
                       _annee = a;
+                      _anneesConnues.add(a);
                       _future = _load();
                     });
                   },
