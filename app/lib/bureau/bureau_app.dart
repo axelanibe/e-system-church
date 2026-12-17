@@ -19,9 +19,11 @@ import 'bureau_lot4_ecrans.dart';
 import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
+import 'bureau_synchro.dart';
 
 part 'bureau_lot2_ecrans.dart';
 part 'bureau_lot3_ecrans.dart';
+part 'bureau_lot5_ecrans.dart';
 
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.
@@ -758,9 +760,13 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  horsLigne
+                  _donnees.conflitsSynchro > 0
+                      ? '${_nombre(_donnees.conflitsSynchro)} conflit(s)'
+                      : horsLigne
                       ? 'Hors ligne · ${_nombre(_donnees.fileEnAttente)} en attente'
-                      : 'En ligne',
+                      : _donnees.fileEnAttente > 0
+                      ? '${_nombre(_donnees.fileEnAttente)} en attente'
+                      : 'Synchronisé',
                   maxLines: 1,
                   style: const TextStyle(
                     fontSize: 12,
@@ -1157,7 +1163,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     final horsLigne = _donnees.horsLigne;
     final synchro = _donnees.synchroniseLe;
     final gauche =
-        horsLigne
+        _donnees.conflitsSynchro > 0
+            ? 'Conflit synchronisation · choix humain requis · '
+                '${_nombre(_donnees.fileEnAttente)} en attente'
+            : horsLigne
             ? 'Hors ligne · données locales · '
                 '${_nombre(_donnees.fileEnAttente)} en attente'
             : 'Base locale · dernière synchro '
@@ -1176,7 +1185,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           Icon(
             Icons.circle,
             size: 7,
-            color: horsLigne ? BureauCouleurs.orange : BureauCouleurs.vert,
+            color:
+                _donnees.conflitsSynchro > 0
+                    ? BureauCouleurs.rouge
+                    : horsLigne
+                    ? BureauCouleurs.orange
+                    : BureauCouleurs.vert,
           ),
           const SizedBox(width: 7),
           Expanded(
@@ -2356,6 +2370,45 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   /// Paramètres bureau : compte, église, synchro, sortie.
   /// Données réelles seulement, aucune porte morte.
   Widget _pageParametres(AppState etat, double marge) {
+    final source5 = widget.source;
+    if (source5 is BureauSourceLot5) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
+        child: _PageSynchroLot5(
+          source: source5 as BureauSourceLot5,
+          donnees: _donnees,
+          entete: _entetePage(
+            etat,
+            'Paramètres',
+            periode: 'Synchronisation',
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: FilledButton.icon(
+                  onPressed: _donnees.horsLigne ? null : _rejouer,
+                  icon: const Icon(Icons.sync_rounded, size: 16),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BureauCouleurs.bleu,
+                    foregroundColor: Colors.white,
+                  ),
+                  label: const Text('Synchroniser'),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: OutlinedButton.icon(
+                  onPressed: () => etat.logout(),
+                  icon: const Icon(Icons.logout_rounded, size: 16),
+                  label: const Text('Se déconnecter'),
+                ),
+              ),
+            ],
+          ),
+          panneau: _panneau,
+          recharger: _charger,
+        ),
+      );
+    }
     final lignes = [
       BureauLigne('Compte', etat.user?.email ?? '', etat.user?.fullName ?? ''),
       BureauLigne('Rôle', '', etat.roleLabel),

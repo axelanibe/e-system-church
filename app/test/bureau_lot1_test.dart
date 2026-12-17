@@ -195,7 +195,7 @@ void main() {
     expect(find.text('Administration'), findsNothing);
     expect(find.text('Projection'), findsWidgets);
     expect(find.text('Nouveau'), findsOneWidget);
-    expect(find.text('En ligne'), findsOneWidget);
+    expect(find.text('Synchronisé'), findsOneWidget);
     expect(find.text('Prochain culte et agenda'), findsOneWidget);
     expect(find.text('Comptabilité · mois en cours'), findsOneWidget);
     expect(find.text('PILOTAGE'), findsNothing);
