@@ -1238,7 +1238,17 @@ CREATE TABLE IF NOT EXISTS actions_hors_ligne (
     church_id     UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,
     user_id       UUID REFERENCES users (id) ON DELETE SET NULL,
     type_action   TEXT NOT NULL
-                  CHECK (type_action IN ('presence.pointer', 'contribution.creer')),
+                  CHECK (type_action IN (
+                    'bureau.membre.creer', 'bureau.membre.modifier',
+                    'bureau.membre.statut', 'bureau.groupe.departement',
+                    'bureau.groupe.famille', 'bureau.groupe.cellule',
+                    'bureau.groupe.affectation', 'bureau.culte.creer',
+                    'bureau.culte.modifier', 'presence.pointer',
+                    'bureau.presence.retirer', 'bureau.visiteur.creer',
+                    'bureau.visiteur.modifier', 'bureau.visiteur.membre',
+                    'contribution.creer', 'bureau.depense.creer',
+                    'bureau.contribution.statut', 'bureau.depense.statut',
+                    'bureau.caisse.mouvement')),
     charge        JSONB NOT NULL DEFAULT '{}'::jsonb,
     cle_client    TEXT NOT NULL,
     statut        TEXT NOT NULL DEFAULT 'en_attente'

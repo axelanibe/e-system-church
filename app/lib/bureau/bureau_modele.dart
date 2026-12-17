@@ -93,6 +93,8 @@ class BureauDonnees {
     this.notifications = const [],
     this.annexes = const [],
     this.fileEnAttente = 0,
+    this.conflitsSynchro = 0,
+    this.derniereSauvegarde,
     this.membresLot2 = const [],
     this.groupes = const [],
     this.affectations = const [],
@@ -114,6 +116,8 @@ class BureauDonnees {
   final List<BureauLigne> notifications;
   final List<BureauLigne> annexes;
   final int fileEnAttente;
+  final int conflitsSynchro;
+  final DateTime? derniereSauvegarde;
   final List<BureauMembre> membresLot2;
   final List<BureauGroupe> groupes;
   final List<BureauAffectation> affectations;
@@ -131,6 +135,8 @@ class BureauDonnees {
     bool? horsLigne,
     bool? depuisCache,
     int? fileEnAttente,
+    int? conflitsSynchro,
+    DateTime? derniereSauvegarde,
     BureauFinances? finances,
   }) => BureauDonnees(
     membresActifs: membresActifs,
@@ -149,6 +155,8 @@ class BureauDonnees {
     visiteursLot2: visiteursLot2,
     finances: finances ?? this.finances,
     fileEnAttente: fileEnAttente ?? this.fileEnAttente,
+    conflitsSynchro: conflitsSynchro ?? this.conflitsSynchro,
+    derniereSauvegarde: derniereSauvegarde ?? this.derniereSauvegarde,
     horsLigne: horsLigne ?? this.horsLigne,
     depuisCache: depuisCache ?? this.depuisCache,
     synchroniseLe: synchroniseLe,
