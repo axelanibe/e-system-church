@@ -16,6 +16,7 @@ import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
 import '../utils/sycebnl_excel.dart';
 import 'bureau_lot4_ecrans.dart';
+import 'bureau_mise_a_jour.dart';
 import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
 import 'bureau_source.dart';
@@ -98,9 +99,7 @@ ThemeData get _themeBureau => ThemeData(
     ),
   ),
   textButtonTheme: TextButtonThemeData(
-    style: TextButton.styleFrom(
-      foregroundColor: BureauCouleurs.bleuFonce,
-    ),
+    style: TextButton.styleFrom(foregroundColor: BureauCouleurs.bleuFonce),
   ),
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
@@ -128,9 +127,7 @@ ThemeData get _themeBureau => ThemeData(
   checkboxTheme: CheckboxThemeData(
     fillColor: WidgetStateProperty.resolveWith(
       (s) =>
-          s.contains(WidgetState.selected)
-              ? BureauCouleurs.bleu
-              : Colors.white,
+          s.contains(WidgetState.selected) ? BureauCouleurs.bleu : Colors.white,
     ),
     checkColor: const WidgetStatePropertyAll(Colors.white),
     side: const BorderSide(color: BureauCouleurs.bordure),
@@ -1216,7 +1213,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               ),
               child: const Text('Envoyer', style: TextStyle(fontSize: 11.5)),
             ),
-          const Text('Projection prête · Version 0.1.0', style: style),
+          const Text('Projection prête · Version $versionBureau', style: style),
         ],
       ),
     );
@@ -2402,6 +2399,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: OutlinedButton.icon(
+                  onPressed: _verifierMiseAJour,
+                  icon: const Icon(Icons.system_update_rounded, size: 16),
+                  label: const Text('Mise à jour'),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: OutlinedButton.icon(
                   onPressed: () => etat.logout(),
                   icon: const Icon(Icons.logout_rounded, size: 16),
                   label: const Text('Se déconnecter'),
@@ -2429,7 +2434,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         _donnees.synchroniseLe == null ? '' : _heureDe(_donnees.synchroniseLe!),
       ),
       BureauLigne('File en attente', '', _nombre(_donnees.fileEnAttente)),
-      const BureauLigne('Version', '', '0.1.0'),
+      const BureauLigne('Version', '', versionBureau),
     ];
     return Padding(
       padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
@@ -2440,6 +2445,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             etat,
             'Paramètres',
             actions: [
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: OutlinedButton.icon(
+                  onPressed: _verifierMiseAJour,
+                  icon: const Icon(Icons.system_update_rounded, size: 16),
+                  label: const Text('Mise à jour'),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: OutlinedButton.icon(
@@ -2491,6 +2504,57 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         ],
       ),
     );
+  }
+
+  Future<void> _verifierMiseAJour() async {
+    try {
+      final manifeste = await ServiceMiseAJour().verifier();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder:
+            (dialogue) => AlertDialog(
+              title: const Text('Mise à jour'),
+              content: Text(
+                manifeste == null
+                    ? 'Version $versionBureau à jour.'
+                    : 'Version ${manifeste.version} signée disponible.\n${manifeste.notes}',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogue),
+                  child: const Text('Fermer'),
+                ),
+                if (manifeste != null)
+                  FilledButton(
+                    onPressed: () async {
+                      final navigateur = Navigator.of(dialogue);
+                      final messager = ScaffoldMessenger.of(context);
+                      final fichier = await ServiceMiseAJour().telecharger(
+                        manifeste,
+                      );
+                      navigateur.pop();
+                      if (mounted) {
+                        messager.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Installateur vérifié, ${fichier.path}',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    child: const Text('Télécharger'),
+                  ),
+              ],
+            ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Mise à jour non vérifiée, refusée.')),
+      );
+    }
   }
 
   Future<void> _rejouer() async {
