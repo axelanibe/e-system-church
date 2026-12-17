@@ -261,7 +261,9 @@ Future<void> _choisirLivre(WidgetTester tester, String nom) async {
   await _attendre(tester);
   await tester.tap(find.text('Ancien'));
   await _attendre(tester);
-  await tester.tap(find.text(nom));
+  // Le sélecteur peut déjà afficher ce livre (chapitre du jour) :
+  // la ligne de la feuille est la dernière occurrence.
+  await tester.tap(find.text(nom).last);
   await _attendre(tester);
 }
 
@@ -453,8 +455,14 @@ void main() {
       // Source Bible embarquée (lot D) : le nom du livre vient du
       // canon embarqué, pas du faux API. Référence chapitre:verset
       // suivie de « , Louis Segond 1910 ».
+      // Référence exacte : le texte EXEMPLE contient aussi
+      // « chapitre:verset », textContaining compterait double
+      // selon le jour (Genèse 28:15 le 16 décembre).
       expect(
-        find.textContaining('${ref.chapitre}:${ref.verset}'),
+        find.text(
+          '${nomsCourtsLivresBible[ref.code]} '
+          '${ref.chapitre}:${ref.verset}',
+        ),
         findsOneWidget,
       );
       expect(find.text('Louis Segond 1910'), findsOneWidget);

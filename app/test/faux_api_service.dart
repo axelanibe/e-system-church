@@ -5208,13 +5208,19 @@ class FauxApiService implements ApiService {
       final contributionsMois = _confirmedOf(_churchId)
           .where((c) => _dansPeriode(c.createdAt, debut, fin))
           .toList();
-      parMois.add({
-        'mois': '$anneeDemandee-${m.toString().padLeft(2, '0')}',
-        'entrees': contributionsMois
-            .where((c) => c.type != 'depense')
-            .fold<int>(0, (s, c) => s + c.amountFcfa),
-        'depenses': _depensesConfirmees(_churchId, debut: debut, fin: fin),
-      });
+      final parType = <String, int>{};
+      for (final c in contributionsMois) {
+        parType[c.type] = (parType[c.type] ?? 0) + c.amountFcfa;
+      }
+      for (final entree in parType.entries) {
+        parMois.add({
+          'mois': '$anneeDemandee-${m.toString().padLeft(2, '0')}',
+          'type': entree.key,
+          'total_fcfa': entree.value,
+          'nombre':
+              contributionsMois.where((c) => c.type == entree.key).length,
+        });
+      }
     }
     final parPoste = _visible(_data.postes, (p) => p.id)
         .map(

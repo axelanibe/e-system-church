@@ -150,9 +150,9 @@ void main() {
       matchesGoldenFile('goldens/groupe_b_finances_rapports_390.png'),
     );
     await tester.scrollUntilVisible(
-      find.text('Dépôt SYCEBNL'),
+      find.text('Registres SYCEBNL'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Dépôt SYCEBNL'), findsOneWidget);
     expect(find.text('Registres SYCEBNL'), findsOneWidget);
@@ -221,6 +221,15 @@ void main() {
       api,
       Scaffold(body: BibleFideleScreen(lecteurAudio: audio)),
     );
+    // Le chapitre initial enchaîne assets réels et latences :
+    // alterner temps réel et pompes jusqu'au texte chargé.
+    for (var i = 0; i < 10; i++) {
+      if (find.text('Louis Segond 1910').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.byKey(const Key('audio-flottant-bible')), findsOneWidget);
     expect(find.byKey(const Key('outil-bible-ecouter')), findsNothing);
     expect(find.text('Louis Segond 1910'), findsOneWidget);

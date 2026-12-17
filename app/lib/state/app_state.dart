@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
@@ -41,6 +43,11 @@ class AppState extends ChangeNotifier {
 
   late ApiService _api;
   bool _initialized = false;
+  bool _deconnexionEnCours = false;
+
+  /// Logo animé court pendant la déconnexion, session déjà fermée.
+  bool get deconnexionEnCours => _deconnexionEnCours;
+  static const Duration dureeLogoDeconnexion = Duration(milliseconds: 900);
   String _apiBaseUrl = AppConfig.defaultApiBaseUrl;
 
   String? _token;
@@ -414,16 +421,24 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    try {
-      await onAvantDeconnexion?.call();
-    } catch (_) {
-      // Le retrait du jeton push ne bloque jamais la déconnexion.
-    }
-    try {
-      await _api.logout();
-    } catch (_) {
-      // Hors ligne : la déconnexion locale a lieu quand même.
-    }
+    if (_deconnexionEnCours) return;
+    _deconnexionEnCours = true;
+    // Révocation lancée avec l'ancienne session, sans bloquer l'écran.
+    final revocation = () async {
+      try {
+        await onAvantDeconnexion?.call();
+      } catch (_) {
+        // Le retrait du jeton push ne bloque jamais la déconnexion.
+      }
+      if (_initialized) {
+        try {
+          await _api.logout();
+        } catch (_) {
+          // Hors ligne : la déconnexion locale a lieu quand même.
+        }
+      }
+    }();
+    // Session locale fermée aussitôt, avant toute attente réseau.
     _token = null;
     _refreshToken = null;
     _user = null;
@@ -431,8 +446,20 @@ class AppState extends ChangeNotifier {
     _role = null;
     _eglises = [];
     _abonnement = null;
-    await _store.clearToken();
-    await _store.clearRefreshToken();
+    notifyListeners();
+    await Future.wait([
+      Future<void>.delayed(dureeLogoDeconnexion),
+      revocation.timeout(const Duration(seconds: 4), onTimeout: () {}),
+      _store
+          .clearToken()
+          .timeout(const Duration(seconds: 2), onTimeout: () {})
+          .catchError((_) {}),
+      _store
+          .clearRefreshToken()
+          .timeout(const Duration(seconds: 2), onTimeout: () {})
+          .catchError((_) {}),
+    ]);
+    _deconnexionEnCours = false;
     notifyListeners();
   }
 

@@ -173,9 +173,12 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
     BadgeMenuFidele? badge,
   ) {
     final parId = {for (final porte in _portes) porte.id: porte};
+    final idsFavorisChoisis =
+        (preferences?.menuFavorisFidele ?? const <String>[]).toSet();
+    // Ordre figé maquette, jamais ordre des étoiles touchées.
     final favoris = <_PorteMenu>[
-      for (final id in preferences?.menuFavorisFidele ?? const <String>[])
-        if (parId[id] != null) parId[id]!,
+      for (final porte in _portes)
+        if (idsFavorisChoisis.contains(porte.id)) porte,
     ];
     final idsFavoris = favoris.map((p) => p.id).toSet();
     final recents =
@@ -207,24 +210,28 @@ class _MenuFideleScreenState extends State<MenuFideleScreen> {
           icone: 'star',
           titre: 'Favoris',
           lignes: lignes(favoris),
+          fixe: true,
         ),
       if (recents.isNotEmpty)
         MaquetteGroupeMenu(
           icone: 'clock',
           titre: 'Récents',
           lignes: lignes(recents),
+          fixe: true,
         ),
       if (vieEglise.isNotEmpty)
         MaquetteGroupeMenu(
           icone: 'church',
           titre: 'Vie de l’église',
           lignes: lignes(vieEglise),
+          fixe: true,
         ),
       if (monEspace.isNotEmpty)
         MaquetteGroupeMenu(
           icone: 'user',
           titre: 'Mon espace',
           lignes: lignes(monEspace),
+          fixe: true,
         ),
     ];
   }

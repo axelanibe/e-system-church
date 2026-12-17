@@ -44,9 +44,10 @@ class ContenuSycebnl extends StatefulWidget {
 }
 
 class _ContenuSycebnlState extends State<ContenuSycebnl> {
-  final _anneeController = TextEditingController(
-    text: '${DateTime.now().year}',
-  );
+  int _annee = DateTime.now().year;
+  int? _mois;
+  bool _chargement = false;
+  List<int> _anneesReelles = [DateTime.now().year];
   EtatsSycebnl? _etats;
   RapportFinancier? _rapport;
   RapportPlanComptable? _plan;
@@ -62,24 +63,13 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _generer());
   }
 
-  @override
-  void dispose() {
-    _anneeController.dispose();
-    super.dispose();
-  }
-
-  int get _annee =>
-      int.tryParse(_anneeController.text.trim()) ?? DateTime.now().year;
-
-  List<int> get _annees {
-    final courant = DateTime.now().year;
-    return [courant - 2, courant - 1, courant];
-  }
+  List<int> get _annees => _anneesReelles;
 
   Future<void> _generer() async {
     final annee = _annee;
     setState(() {
       _erreur = null;
+      _chargement = true;
     });
     try {
       final api = context.read<AppState>().api;
@@ -100,6 +90,17 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       } catch (_) {}
       try {
         final page = await api.getContributions(status: 'confirme');
+        final annees = <int>{
+          DateTime.now().year - 2,
+          DateTime.now().year - 1,
+          DateTime.now().year,
+          annee,
+        };
+        for (final c in page.contributions) {
+          final date = c.dateAffichee?.toLocal();
+          if (date != null) annees.add(date.year);
+        }
+        _anneesReelles = annees.toList()..sort();
         nombreRecus = page.totaux.entries
             .where((e) => e.key != 'depense')
             .fold<int>(0, (total, e) => total + e.value.nombre);
@@ -109,6 +110,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       } catch (_) {}
       if (!mounted) return;
       setState(() {
+        _chargement = false;
         _etats = etats;
         _rapport = rapport;
         _plan = plan;
@@ -120,6 +122,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _chargement = false;
         _erreur = e.toString();
       });
     }
@@ -162,7 +165,11 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
   int _totalType(String type) {
     var total = 0;
     for (final ligne in _rapport?.parMois ?? const []) {
-      if (ligne['type'] == type) {
+      final moisLigne = '${ligne['mois'] ?? ''}';
+      final moisChoisi =
+          _mois == null ? null : '$_annee-${_mois.toString().padLeft(2, '0')}';
+      if (ligne['type'] == type &&
+          (moisChoisi == null || moisLigne == moisChoisi)) {
         total += (ligne['total_fcfa'] as num?)?.toInt() ?? 0;
       }
     }
@@ -233,11 +240,14 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       ('Cotisations', _totalType('cotisation')),
     ];
     final totalRecettes = recettes.fold<int>(0, (t, l) => t + l.$2);
-    final depenses = groupesDepensesMaquette(
-      (_plan?.parCategories ?? const []).map(
-        (ligne) => (code: ligne.categorieCode, montant: ligne.reelFcfa),
-      ),
-    );
+    final depenses =
+        _mois == null
+            ? groupesDepensesMaquette(
+              (_plan?.parCategories ?? const []).map(
+                (ligne) => (code: ligne.categorieCode, montant: ligne.reelFcfa),
+              ),
+            )
+            : [('Dépenses du mois', _totalType('depense'))];
     final totalDepenses = depenses.fold<int>(0, (t, l) => t + l.$2);
     final equipements =
         _biens.where((bien) => bien.categorie == 'equipement').toList();
@@ -384,6 +394,19 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
               ),
             ],
           ),
+          if (totalRecettes == 0 && totalDepenses == 0)
+            const Padding(
+              padding: EdgeInsets.only(top: 14),
+              child: Text(
+                'Rien ici',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
+            ),
           _titreRapport('Recettes'),
           for (var i = 0; i < recettes.length; i++)
             _ligneRapport(
@@ -468,10 +491,35 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
               libelles: [for (final a in _annees) '$a'],
               index: _annees.indexOf(_annee).clamp(0, _annees.length - 1),
               onChanged: (i) {
-                _anneeController.text = '${_annees[i]}';
+                setState(() => _annee = _annees[i]);
                 _generer();
               },
             ),
+            const SizedBox(height: 8),
+            SegmentsMaquette(
+              libelles: const [
+                'Tous',
+                'Jan',
+                'Fév',
+                'Mar',
+                'Avr',
+                'Mai',
+                'Juin',
+                'Juil',
+                'Août',
+                'Sep',
+                'Oct',
+                'Nov',
+                'Déc',
+              ],
+              rangees: const [7, 6],
+              index: _mois ?? 0,
+              onChanged: (i) => setState(() => _mois = i == 0 ? null : i),
+            ),
+            if (_chargement) ...[
+              const SizedBox(height: 10),
+              const LinearProgressIndicator(minHeight: 3),
+            ],
             RapportVerrouilleMaquette(
               paysIso: context.watch<AppState>().church?.paysIso,
             ),
