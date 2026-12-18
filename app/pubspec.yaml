@@ -1,7 +1,7 @@
 name: esystem_church
 description: "e-System Church — plateforme de centralisation des églises en Côte d'Ivoire (MVP)."
 publish_to: "none"
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ^3.7.0
