@@ -101,16 +101,22 @@ class AppState extends ChangeNotifier {
   /// ils sont déjà conditionnés à ce droit (T13, D04).
   bool get canManageMembers =>
       !lectureSeule &&
-      (_role == 'admin_eglise' || _role == 'responsable_culte');
+      (_role == 'admin_eglise' ||
+          _role == 'super_admin' ||
+          _role == 'responsable_culte');
 
   /// L'utilisateur peut voir et saisir les finances.
   /// Jamais en lecture seule (T13, D04).
   bool get canManageFinances =>
-      !lectureSeule && (_role == 'admin_eglise' || _role == 'tresorier');
+      !lectureSeule &&
+      (_role == 'admin_eglise' ||
+          _role == 'super_admin' ||
+          _role == 'tresorier');
 
   /// L'utilisateur peut lire les finances.
   bool get canReadFinances =>
       _role == 'admin_eglise' ||
+      _role == 'super_admin' ||
       _role == 'tresorier' ||
       _role == 'responsable_culte';
 
@@ -119,7 +125,7 @@ class AppState extends ChangeNotifier {
   bool get isMembre => _role == 'membre';
 
   /// L'utilisateur est admin de son église.
-  bool get isAdmin => _role == 'admin_eglise';
+  bool get isAdmin => _role == 'admin_eglise' || _role == 'super_admin';
 
   /// L'utilisateur est admin de la plateforme (chiffres globaux seulement).
   bool get isSuperAdmin => _role == 'super_admin';
@@ -228,7 +234,7 @@ class AppState extends ChangeNotifier {
   /// faire échouer la connexion : hors ligne, rôle sans abonnement ou
   /// route indisponible laissent simplement la lecture seule à faux.
   Future<void> _chargerAbonnement() async {
-    if (_role != 'admin_eglise') {
+    if (_role != 'admin_eglise' && _role != 'super_admin') {
       _abonnement = null;
       return;
     }
@@ -249,12 +255,14 @@ class AppState extends ChangeNotifier {
     required String identifiant,
     required String password,
     bool plateforme = false,
+    bool bureau = false,
     String? code2fa,
   }) async {
     final result = await api.login(
       identifiant: identifiant,
       password: password,
       plateforme: plateforme,
+      bureau: bureau,
       code2fa: code2fa,
     );
     _applyAuth(result);

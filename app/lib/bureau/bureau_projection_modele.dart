@@ -97,6 +97,8 @@ class BureauReglagesProjection {
     this.fond = BureauFondProjection.nuit,
     this.contraste = BureauContrasteProjection.blancSurNuit,
     this.centre = true,
+    this.horloge = true,
+    this.moment = '',
   });
 
   /// Facteur taille texte, 0,7 à 1,6.
@@ -104,17 +106,23 @@ class BureauReglagesProjection {
   final BureauFondProjection fond;
   final BureauContrasteProjection contraste;
   final bool centre;
+  final bool horloge;
+  final String moment;
 
   BureauReglagesProjection copie({
     double? taille,
     BureauFondProjection? fond,
     BureauContrasteProjection? contraste,
     bool? centre,
+    bool? horloge,
+    String? moment,
   }) => BureauReglagesProjection(
     taille: taille ?? this.taille,
     fond: fond ?? this.fond,
     contraste: contraste ?? this.contraste,
     centre: centre ?? this.centre,
+    horloge: horloge ?? this.horloge,
+    moment: moment ?? this.moment,
   );
 
   Map<String, dynamic> toJson() => {
@@ -122,6 +130,8 @@ class BureauReglagesProjection {
     'fond': fond.name,
     'contraste': contraste.name,
     'centre': centre,
+    'horloge': horloge,
+    'moment': moment,
   };
 
   factory BureauReglagesProjection.fromJson(Map<String, dynamic> json) =>
@@ -136,22 +146,66 @@ class BureauReglagesProjection {
           orElse: () => BureauContrasteProjection.blancSurNuit,
         ),
         centre: json['centre'] != false,
+        horloge: json['horloge'] != false,
+        moment: json['moment']?.toString() ?? '',
       );
 }
 
 class BureauChant {
-  const BureauChant({required this.titre, required this.paroles});
+  const BureauChant({
+    required this.titre,
+    required this.paroles,
+    this.auteur = '',
+    this.copyright = '',
+    this.ccli = '',
+    this.recueil = '',
+    this.langue = '',
+    this.tonalite = '',
+    this.source = '',
+    this.partageAnnexes = false,
+    this.lotId = '',
+  });
 
   final String titre;
   final String paroles;
+  final String auteur;
+  final String copyright;
+  final String ccli;
+  final String recueil;
+  final String langue;
+  final String tonalite;
+  final String source;
+  final bool partageAnnexes;
+  final String lotId;
 
   List<BureauDiapo> get diapos => sectionsChant(titre, paroles);
 
-  Map<String, dynamic> toJson() => {'titre': titre, 'paroles': paroles};
+  Map<String, dynamic> toJson() => {
+    'titre': titre,
+    'paroles': paroles,
+    'auteur': auteur,
+    'copyright': copyright,
+    'ccli': ccli,
+    'recueil': recueil,
+    'langue': langue,
+    'tonalite': tonalite,
+    'source': source,
+    'partage_annexes': partageAnnexes,
+    'lot_id': lotId,
+  };
 
   factory BureauChant.fromJson(Map<String, dynamic> json) => BureauChant(
     titre: json['titre']?.toString() ?? '',
     paroles: json['paroles']?.toString() ?? '',
+    auteur: json['auteur']?.toString() ?? '',
+    copyright: json['copyright']?.toString() ?? '',
+    ccli: json['ccli']?.toString() ?? '',
+    recueil: json['recueil']?.toString() ?? '',
+    langue: json['langue']?.toString() ?? '',
+    tonalite: json['tonalite']?.toString() ?? '',
+    source: json['source']?.toString() ?? '',
+    partageAnnexes: json['partage_annexes'] == true,
+    lotId: json['lot_id']?.toString() ?? '',
   );
 }
 
@@ -583,16 +637,19 @@ class BureauEtatSortie {
     required this.diapo,
     required this.reglages,
     required this.eglise,
+    this.finMinuteurEpochMs = 0,
   });
 
   final BureauDiapo diapo;
   final BureauReglagesProjection reglages;
   final String eglise;
+  final int finMinuteurEpochMs;
 
   String versJson() => jsonEncode({
     'diapo': diapo.toJson(),
     'reglages': reglages.toJson(),
     'eglise': eglise,
+    'fin_minuteur': finMinuteurEpochMs,
   });
 
   factory BureauEtatSortie.depuisJson(String brut) {
@@ -605,6 +662,24 @@ class BureauEtatSortie {
         Map<String, dynamic>.from(json['reglages'] as Map),
       ),
       eglise: json['eglise']?.toString() ?? '',
+      finMinuteurEpochMs: (json['fin_minuteur'] as num?)?.toInt() ?? 0,
     );
   }
 }
+
+/// Moments du culte, fonds projection bibliothèque.
+const momentsCulte = <String>[
+  'Bienvenue',
+  'Louange',
+  'Adoration',
+  'Prière',
+  'Lecture',
+  'Prédication',
+  'Témoignage',
+  'Annonces',
+  'Offrande',
+  'Sainte Cène',
+  'Baptême',
+  'Bénédiction',
+  'Au revoir',
+];

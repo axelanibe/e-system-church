@@ -28,6 +28,8 @@ dependencies:
   # FilePicker.platform.pickFiles est identique pour notre usage.
   # (La 10.3.11 est retirée sur pub.dev, le solveur la refuse.)
   file_picker: 10.3.10
+  # Import paroles et Bible zip, déjà transitive via excel.
+  archive: ^3.6.1
   url_launcher: ^6.3.3
   qr_flutter: ^4.1.0
   flutter_svg: ^2.2.0
@@ -72,6 +74,7 @@ flutter:
     - assets/bible/strong/
     - assets/bible/dictionnaire/
     - assets/quiz/
+    - assets/fonds-projection/
   # Polices de l'artefact, embarquées dans le build (aucun
   # téléchargement à l'exécution, site statique et APK autonomes).
   # Fichiers TTF officiels Google Fonts, poids utilisés par le thème.

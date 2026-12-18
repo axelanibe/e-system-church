@@ -11,6 +11,10 @@ import '../services/bible_hors_ligne_service.dart';
 import 'bureau_app.dart' show BureauCouleurs;
 import 'bureau_projection_modele.dart';
 import 'bureau_mise_a_jour.dart' show versionBureau;
+import 'bureau_import.dart';
+import 'bureau_bibliotheque.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:http/http.dart' as http;
 import 'bureau_sortie.dart';
 
 /// Régie projection lot 4, module secondaire bureau.
@@ -25,6 +29,40 @@ Color _fondSortie(BureauReglagesProjection r) => switch (r.fond) {
   BureauFondProjection.nuit => _nuitSortie,
   BureauFondProjection.blanc => Colors.white,
   BureauFondProjection.bleu => BureauCouleurs.nuit2,
+};
+
+List<Color> _degradeMoment(String moment) => switch (moment) {
+  'Bienvenue' => const [Color(0xFF0B2A5B), Color(0xFF1D6FA5)],
+  'Louange' => const [Color(0xFF3B1163), Color(0xFFB7791F)],
+  'Adoration' => const [Color(0xFF101E4A), Color(0xFF5B3A8E)],
+  'Prière' => const [Color(0xFF06231F), Color(0xFF14532D)],
+  'Lecture' => const [Color(0xFF1F2937), Color(0xFF7C5C1E)],
+  'Prédication' => const [Color(0xFF07162E), Color(0xFF244B7A)],
+  'Témoignage' => const [Color(0xFF4A1530), Color(0xFF9A3412)],
+  'Annonces' => const [Color(0xFF0F3B4C), Color(0xFF0E7490)],
+  'Offrande' => const [Color(0xFF3A2A05), Color(0xFF92600A)],
+  'Sainte Cène' => const [Color(0xFF2B0A12), Color(0xFF7F1D2D)],
+  'Baptême' => const [Color(0xFF082F49), Color(0xFF0369A1)],
+  'Bénédiction' => const [Color(0xFF312E05), Color(0xFF854D0E)],
+  'Au revoir' => const [Color(0xFF111827), Color(0xFF374151)],
+  _ => const [_nuitSortie, _nuitSortie],
+};
+
+String? _imageMoment(String moment) => switch (moment) {
+  'Bienvenue' => 'assets/fonds-projection/01-bienvenue.webp',
+  'Louange' => 'assets/fonds-projection/02-louange.webp',
+  'Adoration' => 'assets/fonds-projection/03-adoration.webp',
+  'Prière' => 'assets/fonds-projection/04-priere.webp',
+  'Lecture' => 'assets/fonds-projection/05-lecture-biblique.webp',
+  'Prédication' => 'assets/fonds-projection/06-predication.webp',
+  'Témoignage' => 'assets/fonds-projection/07-temoignage.webp',
+  'Annonces' => 'assets/fonds-projection/08-annonces.webp',
+  'Offrande' => 'assets/fonds-projection/09-offrande.webp',
+  'Sainte Cène' => 'assets/fonds-projection/10-sainte-cene.webp',
+  'Baptême' => 'assets/fonds-projection/11-bapteme.webp',
+  'Bénédiction' => 'assets/fonds-projection/12-benediction.webp',
+  'Au revoir' => 'assets/fonds-projection/13-au-revoir.webp',
+  _ => null,
 };
 
 Color _texteSortie(BureauReglagesProjection r) => switch (r.contraste) {
@@ -42,12 +80,16 @@ class BureauRenduDiapo extends StatelessWidget {
     required this.reglages,
     required this.eglise,
     this.compact = false,
+    this.finMinuteurEpochMs = 0,
+    this.heureFixe,
   });
 
   final BureauDiapo diapo;
   final BureauReglagesProjection reglages;
   final String eglise;
   final bool compact;
+  final int finMinuteurEpochMs;
+  final DateTime? heureFixe;
 
   @override
   Widget build(BuildContext context) {
@@ -57,105 +99,207 @@ class BureauRenduDiapo extends StatelessWidget {
     if (diapo.type == BureauDiapoType.logo) {
       // Pause et logo direct, fond blanc pur toujours.
       // Noir seulement par choix explicite de la régie.
-      return ColoredBox(
-        key: const ValueKey('logo-pause-fond-blanc'),
-        color: Colors.white,
-        child: LayoutBuilder(
-          builder: (context, contraintes) {
-            final base =
-                (contraintes.maxHeight / (compact ? 9.5 : 11)) *
-                reglages.taille;
-            return _LogoPauseAnime(
-              eglise: eglise,
-              hauteur: contraintes.maxHeight,
-              largeur: contraintes.maxWidth,
-              tailleTexte: base.clamp(13.0, 96.0),
-              compact: compact,
-            );
-          },
-        ),
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: ColoredBox(
+              key: const ValueKey('logo-pause-fond-blanc'),
+              color: Colors.white,
+              child: LayoutBuilder(
+                builder: (context, contraintes) {
+                  final base =
+                      (contraintes.maxHeight / (compact ? 9.5 : 11)) *
+                      reglages.taille;
+                  return _LogoPauseAnime(
+                    eglise: eglise,
+                    hauteur: contraintes.maxHeight,
+                    largeur: contraintes.maxWidth,
+                    tailleTexte: base.clamp(13.0, 96.0),
+                    compact: compact,
+                  );
+                },
+              ),
+            ),
+          ),
+          if (reglages.horloge)
+            _HorlogeDiscret(
+              finMinuteurEpochMs: finMinuteurEpochMs,
+              heureFixe: heureFixe,
+              sombre: true,
+            ),
+        ],
       );
     }
     final fond = _fondSortie(reglages);
-    final texte = _texteSortie(reglages);
+    final texte =
+        reglages.moment.isEmpty ? _texteSortie(reglages) : Colors.white;
     final alignement = reglages.centre ? TextAlign.center : TextAlign.left;
-    return ColoredBox(
-      color: fond,
-      child: LayoutBuilder(
-        builder: (context, contraintes) {
-          final base =
-              (contraintes.maxHeight / (compact ? 9.5 : 11)) * reglages.taille;
-          final tailleTexte = base.clamp(13.0, 96.0);
-          // Marges sûres télévision, texte jamais au bord.
-          final marge = math.max(24.0, contraintes.maxWidth * 0.08);
-          return Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: marge,
-              vertical: math.max(18.0, contraintes.maxHeight * 0.08),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment:
-                  reglages.centre
-                      ? CrossAxisAlignment.center
-                      : CrossAxisAlignment.start,
-              children: [
-                if (diapo.section.isNotEmpty)
-                  Text(
-                    diapo.section.toUpperCase(),
-                    textAlign: alignement,
-                    style: TextStyle(
-                      color: _or,
-                      fontSize: tailleTexte * 0.42,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.6,
-                    ),
-                  ),
-                if (diapo.type == BureauDiapoType.minuteur) ...[
-                  _MinuteurTexte(
-                    diapo: diapo,
-                    taille: tailleTexte * 2.2,
-                    couleur: texte,
-                  ),
-                  if (diapo.titre.isNotEmpty)
-                    Text(
-                      diapo.titre,
-                      textAlign: alignement,
-                      style: TextStyle(
-                        color: texte,
-                        fontSize: tailleTexte * 0.7,
-                        fontWeight: FontWeight.w700,
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              image:
+                  _imageMoment(reglages.moment) == null
+                      ? null
+                      : DecorationImage(
+                        image: AssetImage(_imageMoment(reglages.moment)!),
+                        fit: BoxFit.cover,
+                        colorFilter: ColorFilter.mode(
+                          Colors.black.withValues(alpha: 0.38),
+                          BlendMode.darken,
+                        ),
                       ),
-                    ),
-                ] else ...[
-                  Flexible(
-                    child: _TexteAjuste(
-                      texte: diapo.texte,
-                      tailleMax: tailleTexte,
-                      couleur: texte,
-                      alignement: alignement,
-                    ),
-                  ),
-                  SizedBox(height: contraintes.maxHeight * 0.045),
-                  Text(
-                    diapo.type == BureauDiapoType.verset
-                        ? '${diapo.titre} · Louis Segond 1910'
-                        : diapo.titre,
-                    textAlign: alignement,
-                    style: TextStyle(
-                      color: _or,
-                      fontSize: math.max(
-                        compact ? 11.0 : 18.0,
-                        tailleTexte * 0.52,
-                      ),
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ],
+              gradient: LinearGradient(
+                colors:
+                    reglages.moment.isEmpty
+                        ? [fond, fond]
+                        : _degradeMoment(reglages.moment),
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
             ),
-          );
-        },
+            child: LayoutBuilder(
+              builder: (context, contraintes) {
+                final base =
+                    (contraintes.maxHeight / (compact ? 9.5 : 11)) *
+                    reglages.taille;
+                final tailleTexte = base.clamp(13.0, 96.0);
+                // Marges sûres télévision, texte jamais au bord.
+                final marge = math.max(24.0, contraintes.maxWidth * 0.08);
+                return Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: marge,
+                    vertical: math.max(18.0, contraintes.maxHeight * 0.08),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment:
+                        reglages.centre
+                            ? CrossAxisAlignment.center
+                            : CrossAxisAlignment.start,
+                    children: [
+                      if (diapo.section.isNotEmpty)
+                        Text(
+                          diapo.section.toUpperCase(),
+                          textAlign: alignement,
+                          style: TextStyle(
+                            color: _or,
+                            fontSize: tailleTexte * 0.42,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.6,
+                          ),
+                        ),
+                      if (diapo.type == BureauDiapoType.minuteur) ...[
+                        _MinuteurTexte(
+                          diapo: diapo,
+                          taille: tailleTexte * 2.2,
+                          couleur: texte,
+                        ),
+                        if (diapo.titre.isNotEmpty)
+                          Text(
+                            diapo.titre,
+                            textAlign: alignement,
+                            style: TextStyle(
+                              color: texte,
+                              fontSize: tailleTexte * 0.7,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                      ] else ...[
+                        Flexible(
+                          child: _TexteAjuste(
+                            texte: diapo.texte,
+                            tailleMax: tailleTexte,
+                            couleur: texte,
+                            alignement: alignement,
+                          ),
+                        ),
+                        SizedBox(height: contraintes.maxHeight * 0.045),
+                        Text(
+                          diapo.titre,
+                          textAlign: alignement,
+                          style: TextStyle(
+                            color: _or,
+                            fontSize: math.max(
+                              compact ? 11.0 : 18.0,
+                              tailleTexte * 0.52,
+                            ),
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        if (reglages.horloge)
+          _HorlogeDiscret(
+            finMinuteurEpochMs: finMinuteurEpochMs,
+            heureFixe: heureFixe,
+            sombre: reglages.fond == BureauFondProjection.blanc,
+          ),
+      ],
+    );
+  }
+}
+
+/// Horloge discrète télévision, heure réelle et compte rebours.
+class _HorlogeDiscret extends StatefulWidget {
+  const _HorlogeDiscret({
+    required this.finMinuteurEpochMs,
+    this.heureFixe,
+    this.sombre = false,
+  });
+  final int finMinuteurEpochMs;
+  final DateTime? heureFixe;
+  final bool sombre;
+  @override
+  State<_HorlogeDiscret> createState() => _HorlogeDiscretState();
+}
+
+class _HorlogeDiscretState extends State<_HorlogeDiscret> {
+  Timer? _tic;
+  @override
+  void initState() {
+    super.initState();
+    _tic = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tic?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maintenant = widget.heureFixe ?? DateTime.now();
+    final heure =
+        '${maintenant.hour.toString().padLeft(2, '0')}:${maintenant.minute.toString().padLeft(2, '0')}';
+    final reste = widget.finMinuteurEpochMs - maintenant.millisecondsSinceEpoch;
+    final compte =
+        reste > 0
+            ? ' · ${(reste ~/ 60000)}:${((reste ~/ 1000) % 60).toString().padLeft(2, '0')}'
+            : '';
+    return Positioned(
+      right: 18,
+      bottom: 12,
+      child: Text(
+        '$heure$compte',
+        key: const ValueKey('horloge-television'),
+        style: TextStyle(
+          color: (widget.sombre ? BureauCouleurs.texte : Colors.white)
+              .withValues(alpha: 0.72),
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }
@@ -459,8 +603,47 @@ class BureauSortieApp extends StatelessWidget {
                 diapo: valeur.diapo,
                 reglages: valeur.reglages,
                 eglise: valeur.eglise,
+                finMinuteurEpochMs: valeur.finMinuteurEpochMs,
               ),
         ),
+      ),
+    );
+  }
+}
+
+class _HorlogeRegie extends StatefulWidget {
+  const _HorlogeRegie({this.heureFixe});
+  final DateTime? heureFixe;
+  @override
+  State<_HorlogeRegie> createState() => _HorlogeRegieState();
+}
+
+class _HorlogeRegieState extends State<_HorlogeRegie> {
+  Timer? _tic;
+  @override
+  void initState() {
+    super.initState();
+    _tic = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tic?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.heureFixe ?? DateTime.now();
+    return Text(
+      '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}:${n.second.toString().padLeft(2, '0')}',
+      key: const ValueKey('horloge-regie'),
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        fontFeatures: [FontFeature.tabularFigures()],
       ),
     );
   }
@@ -473,6 +656,9 @@ class BureauRegieProjection extends StatefulWidget {
     required this.cleCache,
     this.bible,
     this.heureFixe,
+    this.importerChants,
+    this.importerBible,
+    this.chargerChants,
   });
 
   final String eglise;
@@ -481,6 +667,11 @@ class BureauRegieProjection extends StatefulWidget {
   final String cleCache;
   final BibleHorsLigneService? bible;
   final DateTime? heureFixe;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic>)?
+  importerChants;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic>)?
+  importerBible;
+  final Future<Map<String, dynamic>> Function()? chargerChants;
 
   @override
   State<BureauRegieProjection> createState() => _BureauRegieProjectionState();
@@ -523,6 +714,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   String _livreActuelNom = 'Genèse';
   int _chapitreActuel = 1;
   Timer? _renvoiSortie;
+  List<BureauVersionBibleImportee> _versionsImportees = const [];
+  String _versionChoisie = 'lsg1910';
+  String _versionParallele = '';
+  List<Map<String, dynamic>> _lotsEnAttente = const [];
+  final Map<String, double> _progressions = {};
+  final _rechercheBibliotheque = TextEditingController();
+  int _finMinuteurEpochMs = 0;
 
   @override
   void initState() {
@@ -540,6 +738,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _chantParoles.dispose();
     _annonceTitre.dispose();
     _annonceTexte.dispose();
+    _rechercheBibliotheque.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -575,12 +774,34 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             Map<String, dynamic>.from(json['reglages'] as Map),
           );
         }
+        _lotsEnAttente = [
+          for (final e in (json['lots_en_attente'] as List? ?? const []))
+            Map<String, dynamic>.from(e as Map),
+        ];
+        _versionChoisie = json['version_choisie']?.toString() ?? 'lsg1910';
+        _versionParallele = json['version_parallele']?.toString() ?? '';
         _apercu = _programme.first;
         _direct = _programme.first;
       });
     } catch (_) {
       // Cache absent ou illisible, régie neuve sans perte.
     }
+    try {
+      final brutVersions = await _stockage.read(
+        key: '${widget.cleCache}_versions',
+      );
+      if (brutVersions != null && brutVersions.isNotEmpty && mounted) {
+        final liste = jsonDecode(brutVersions) as List;
+        setState(() {
+          _versionsImportees = [
+            for (final e in liste)
+              _versionDepuisJson(Map<String, dynamic>.from(e as Map)),
+          ];
+        });
+      }
+    } catch (_) {}
+    unawaited(_chargerDistant());
+    unawaited(_rejouerLots());
   }
 
   Future<void> _sauverCache() async {
@@ -592,10 +813,457 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           'recents': [for (final d in _recents) d.toJson()],
           'chants': [for (final c in _chants) c.toJson()],
           'reglages': _reglages.toJson(),
+          'lots_en_attente': _lotsEnAttente,
+          'version_choisie': _versionChoisie,
+          'version_parallele': _versionParallele,
         }),
       );
     } catch (_) {
       // Hors ligne local indisponible, régie continue.
+    }
+  }
+
+  BureauVersionBibleImportee _versionDepuisJson(Map<String, dynamic> j) =>
+      BureauVersionBibleImportee(
+        code: j['code']?.toString() ?? '',
+        nom: j['nom']?.toString() ?? '',
+        langue: j['langue']?.toString() ?? '',
+        licence: j['licence']?.toString() ?? '',
+        versets: {
+          for (final e in (j['versets'] as Map? ?? const {}).entries)
+            e.key.toString(): e.value.toString(),
+        },
+      );
+
+  Map<String, dynamic> _versionVersJson(BureauVersionBibleImportee v) => {
+    'code': v.code,
+    'nom': v.nom,
+    'langue': v.langue,
+    'licence': v.licence,
+    'versets': v.versets,
+  };
+
+  Future<void> _sauverVersions() async {
+    try {
+      await _stockage.write(
+        key: '${widget.cleCache}_versions',
+        value: jsonEncode([
+          for (final v in _versionsImportees) _versionVersJson(v),
+        ]),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _chargerDistant() async {
+    final charger = widget.chargerChants;
+    if (charger == null) return;
+    try {
+      final data = await charger();
+      final items = (data['items'] as List? ?? const []);
+      if (!mounted || items.isEmpty) return;
+      final distants = [
+        for (final e in items)
+          BureauChant.fromJson(Map<String, dynamic>.from(e as Map)),
+      ];
+      setState(() {
+        final titres = _chants.map((c) => c.titre.toLowerCase()).toSet();
+        _chants = [
+          ..._chants,
+          for (final c in distants)
+            if (!titres.contains(c.titre.toLowerCase())) c,
+        ];
+      });
+      unawaited(_sauverCache());
+    } catch (_) {
+      // Hors ligne, cache local seulement.
+    }
+  }
+
+  Future<void> _rejouerLots() async {
+    if (_lotsEnAttente.isEmpty) return;
+    final restants = <Map<String, dynamic>>[];
+    for (final lot in _lotsEnAttente) {
+      try {
+        if (lot['type'] == 'chants') {
+          await widget.importerChants?.call(
+            Map<String, dynamic>.from(lot['charge'] as Map),
+          );
+        } else {
+          await widget.importerBible?.call(
+            Map<String, dynamic>.from(lot['charge'] as Map),
+          );
+        }
+      } catch (_) {
+        restants.add(lot);
+      }
+    }
+    if (!mounted) return;
+    setState(() => _lotsEnAttente = restants);
+    unawaited(_sauverCache());
+  }
+
+  Future<void> _envoyerLot(String type, Map<String, dynamic> charge) async {
+    try {
+      if (type == 'chants') {
+        await widget.importerChants?.call(charge);
+      } else {
+        await widget.importerBible?.call(charge);
+      }
+    } catch (_) {
+      // Hors ligne, lot gardé, rejeu automatique ensuite.
+      setState(
+        () =>
+            _lotsEnAttente = [
+              ..._lotsEnAttente,
+              {'type': type, 'charge': charge},
+            ],
+      );
+      unawaited(_sauverCache());
+    }
+  }
+
+  String get _nomVersionChoisie => switch (_versionChoisie) {
+    'lsg1910' => 'Louis Segond 1910',
+    'kjv' => 'King James',
+    _ =>
+      _versionsImportees
+              .where((v) => v.code == _versionChoisie)
+              .firstOrNull
+              ?.nom ??
+          _versionChoisie,
+  };
+
+  String? _texteVersion(
+    String codeVersion,
+    String livre,
+    int chapitre,
+    int verset,
+  ) {
+    final version =
+        _versionsImportees.where((v) => v.code == codeVersion).firstOrNull;
+    return version?.versets['$livre.$chapitre.$verset'];
+  }
+
+  Future<void> _appliquerChants(
+    List<BureauChantImporte> importes, {
+    required String recueil,
+    required bool partage,
+    required String choixDoublons,
+  }) async {
+    final lotId = 'lot-${DateTime.now().millisecondsSinceEpoch}';
+    final nouveaux = <BureauChant>[];
+    for (final c in importes) {
+      if (c.titre.isEmpty || c.paroles.isEmpty) continue;
+      final existe = _chants.any(
+        (e) => normaliserProjection(e.titre) == normaliserProjection(c.titre),
+      );
+      var titre = c.titre;
+      if (existe && choixDoublons == 'garder') continue;
+      if (existe && choixDoublons == 'copie') titre = '${c.titre} (copie)';
+      nouveaux.add(
+        BureauChant(
+          titre: titre,
+          paroles: c.paroles,
+          auteur: c.auteur,
+          copyright: c.copyright,
+          ccli: c.ccli,
+          recueil: recueil.isEmpty ? c.recueil : recueil,
+          langue: c.langue,
+          tonalite: c.tonalite,
+          source: c.source,
+          partageAnnexes: partage,
+          lotId: lotId,
+        ),
+      );
+    }
+    setState(() {
+      final titres = nouveaux.map((c) => normaliserProjection(c.titre)).toSet();
+      _chants = [
+        ...nouveaux,
+        for (final c in _chants)
+          if (!titres.contains(normaliserProjection(c.titre))) c,
+      ];
+      _message = '${nouveaux.length} chant(s) importé(s).';
+    });
+    unawaited(_sauverCache());
+    await _envoyerLot('chants', {
+      'lot_id': lotId,
+      'choix_doublons': choixDoublons,
+      'partage_annexes': partage,
+      'chants': [
+        for (final c in nouveaux)
+          {
+            ...c.toJson(),
+            'cle_client': '$lotId-${normaliserProjection(c.titre)}',
+          },
+      ],
+    });
+  }
+
+  Future<void> _appliquerBible(
+    BureauVersionBibleImportee version, {
+    required bool partage,
+  }) async {
+    final lotId = 'lot-${DateTime.now().millisecondsSinceEpoch}';
+    setState(() {
+      _versionsImportees = [
+        version,
+        for (final v in _versionsImportees)
+          if (v.code != version.code) v,
+      ];
+      _versionChoisie = version.code;
+      _message = '${version.nom} · ${version.totalVersets} versets hors ligne.';
+    });
+    unawaited(_sauverVersions());
+    unawaited(_sauverCache());
+    await _envoyerLot('bible', {
+      'lot_id': lotId,
+      'partage_annexes': partage,
+      'code': version.code,
+      'nom': version.nom,
+      'langue': version.langue,
+      'licence': version.licence,
+      'cle_client': '$lotId-${version.code}',
+      'versets': [
+        for (final e in version.versets.entries)
+          {
+            'livre': e.key.split('.')[0],
+            'chapitre': int.tryParse(e.key.split('.')[1]) ?? 1,
+            'verset': int.tryParse(e.key.split('.')[2]) ?? 1,
+            'texte': e.value,
+          },
+      ],
+    });
+  }
+
+  Future<void> _confirmerImport({
+    required String titre,
+    required List<String> lignes,
+    required List<String> erreurs,
+  }) async {
+    // Aperçu, licence, recueil, partage, doublons. Autosave choix cache.
+    final recueil = TextEditingController();
+    var partage = false;
+    var atteste = false;
+    var choix = 'garder';
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => StatefulBuilder(
+            builder:
+                (context, maj) => AlertDialog(
+                  title: Text(titre),
+                  content: SizedBox(
+                    width: 560,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final l in lignes.take(30))
+                            Text(l, style: const TextStyle(fontSize: 12.5)),
+                          if (lignes.length > 30)
+                            Text('… ${lignes.length - 30} de plus'),
+                          if (erreurs.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            for (final e in erreurs.take(10))
+                              Text(
+                                e,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: BureauCouleurs.rouge,
+                                ),
+                              ),
+                          ],
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: recueil,
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              labelText: 'Recueil',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              for (final c in ['garder', 'remplacer', 'copie'])
+                                ChoiceChip(
+                                  label: Text('Doublons, $c'),
+                                  selected: choix == c,
+                                  onSelected: (_) => maj(() => choix = c),
+                                ),
+                            ],
+                          ),
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            title: const Text('Partager aux annexes'),
+                            value: partage,
+                            onChanged: (v) => maj(() => partage = v ?? false),
+                          ),
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            title: const Text(
+                              'Droit d’usage confirmé par l’église',
+                            ),
+                            value: atteste,
+                            onChanged: (v) => maj(() => atteste = v ?? false),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Annuler'),
+                    ),
+                    FilledButton(
+                      onPressed:
+                          atteste ? () => Navigator.pop(context, true) : null,
+                      child: const Text('Importer'),
+                    ),
+                  ],
+                ),
+          ),
+    );
+    if (confirme == true && mounted) {
+      _dernierRecueil = recueil.text.trim();
+      _dernierPartage = partage;
+      _dernierChoixDoublons = choix;
+    }
+    recueil.dispose();
+    if (confirme != true) throw const FormatException('Import annulé.');
+  }
+
+  String _dernierRecueil = '';
+  bool _dernierPartage = false;
+  String _dernierChoixDoublons = 'garder';
+
+  Future<void> _importerFichier(bool bible) async {
+    final resultat = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      withData: true,
+      type: FileType.custom,
+      allowedExtensions: const [
+        'txt',
+        'cho',
+        'chordpro',
+        'pro',
+        'xml',
+        'osis',
+        'usfm',
+        'sfm',
+        'csv',
+        'json',
+        'zip',
+        'abc',
+        'usr',
+      ],
+    );
+    if (resultat == null || !mounted) return;
+    try {
+      for (final fichier in resultat.files) {
+        final octets = fichier.bytes;
+        if (octets == null) continue;
+        if (bible) {
+          final analyse = analyserBibleOctets(octets, fichier.name);
+          for (final version in analyse.versions) {
+            await _confirmerImport(
+              titre: 'Importer ${version.nom}',
+              lignes: [
+                '${version.livres.length} livres · ${version.totalVersets} versets',
+                'Licence, ${version.licence.isEmpty ? 'à confirmer' : version.licence}',
+              ],
+              erreurs: [...analyse.erreurs, ...version.erreurs],
+            );
+            await _appliquerBible(version, partage: _dernierPartage);
+          }
+          if (analyse.versions.isEmpty) {
+            setState(
+              () =>
+                  _message =
+                      analyse.erreurs.firstOrNull ?? 'Aucune version lue.',
+            );
+          }
+        } else {
+          final analyse = analyserParolesOctets(octets, fichier.name);
+          await _confirmerImport(
+            titre: 'Importer les paroles',
+            lignes: [
+              for (final c in analyse.chants)
+                '${c.titre} · ${c.auteur} · ${c.copyright}',
+            ],
+            erreurs: [
+              ...analyse.erreurs,
+              for (final c in analyse.chants) ...c.erreurs,
+            ],
+          );
+          await _appliquerChants(
+            analyse.chants,
+            recueil: _dernierRecueil,
+            partage: _dernierPartage,
+            choixDoublons: _dernierChoixDoublons,
+          );
+        }
+      }
+    } on FormatException catch (e) {
+      if (mounted) setState(() => _message = e.message);
+    }
+  }
+
+  Future<void> _telechargerBibliotheque(BureauEntreeBibliotheque entree) async {
+    setState(() => _progressions[entree.id] = 0);
+    try {
+      final client = http.Client();
+      final reponse = await client.send(
+        http.Request('GET', Uri.parse(entree.url)),
+      );
+      final total = reponse.contentLength ?? 0;
+      final octets = <int>[];
+      await for (final morceau in reponse.stream) {
+        octets.addAll(morceau);
+        if (mounted && total > 0) {
+          setState(() => _progressions[entree.id] = octets.length / total);
+        }
+      }
+      client.close();
+      if (!mounted) return;
+      if (entree.type == BureauTypeBibliotheque.bible) {
+        final analyse = analyserBibleOctets(octets, entree.nomFichier);
+        final version = analyse.version;
+        if (version == null) throw const FormatException('Version illisible.');
+        await _appliquerBible(
+          BureauVersionBibleImportee(
+            code: entree.id,
+            nom: entree.titre,
+            langue: entree.langue,
+            licence: entree.licence,
+            versets: version.versets,
+            erreurs: version.erreurs,
+          ),
+          partage: false,
+        );
+      } else {
+        final analyse = analyserParolesOctets(octets, entree.nomFichier);
+        await _appliquerChants(
+          analyse.chants,
+          recueil: entree.titre,
+          partage: false,
+          choixDoublons: 'garder',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _message = 'Téléchargement impossible, réessayer en ligne.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _progressions.remove(entree.id));
     }
   }
 
@@ -709,6 +1377,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         final chapitre = await _bible.getChapitreBible(
           code: livre.code,
           chapitre: reference.chapitre,
+          version: _versionChoisie == 'kjv' ? 'kjv' : 'lsg1910',
         );
         final fin = reference.versetFin ?? reference.verset;
         final versets =
@@ -730,8 +1399,30 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             for (final v in versets)
               BureauDiapo(
                 type: BureauDiapoType.verset,
-                titre: '${livre.nomCourt} ${reference.chapitre}:${v.numero}',
-                texte: v.texte,
+                titre:
+                    '${livre.nomCourt} ${reference.chapitre}:${v.numero} · $_nomVersionChoisie',
+                texte: () {
+                  final principal =
+                      _texteVersion(
+                        _versionChoisie,
+                        livre.code,
+                        reference.chapitre,
+                        v.numero,
+                      ) ??
+                      v.texte;
+                  final parallele =
+                      _versionParallele.isEmpty
+                          ? null
+                          : _texteVersion(
+                            _versionParallele,
+                            livre.code,
+                            reference.chapitre,
+                            v.numero,
+                          );
+                  return parallele == null
+                      ? principal
+                      : '$principal\n\n$parallele';
+                }(),
               ),
           ];
           _apercu = _resultats.first;
@@ -777,6 +1468,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     diapo: _diapoAffichee,
     reglages: _reglages,
     eglise: widget.eglise,
+    finMinuteurEpochMs: _finMinuteurEpochMs,
   );
 
   void _envoyerFenetre() {
@@ -795,6 +1487,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       _pagesDirect = pages;
       _pageDirect = 0;
       _direct = pret;
+      if (pret.type == BureauDiapoType.minuteur) {
+        _finMinuteurEpochMs = pret.debutEpochMs + pret.dureeSecondes * 1000;
+      }
       _apercu = pages.first;
       _pause = false;
       if (index != null) {
@@ -1147,7 +1842,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   Widget _panneauSources() {
-    const onglets = ['Bible', 'Chants', 'Annonce', 'Récents'];
+    const onglets = ['Bible', 'Chants', 'Biblio.', 'Annonce', 'Récents'];
     return _panneau(
       'Sources',
       Column(
@@ -1172,12 +1867,14 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             child: switch (_onglet) {
               0 => _sourceBible(),
               1 => _sourceChants(),
-              2 => _sourceAnnonces(),
+              2 => _sourceBibliotheque(),
+              3 => _sourceAnnonces(),
               _ => _listeDiapos(_recents, vide: 'Aucun récent.'),
             },
           ),
         ],
       ),
+      action: _HorlogeRegie(heureFixe: widget.heureFixe),
     );
   }
 
@@ -1185,6 +1882,75 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: _versionChoisie,
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'lsg1910',
+                      child: Text(
+                        'Louis Segond 1910',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const DropdownMenuItem(
+                      value: 'kjv',
+                      child: Text(
+                        'King James',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    for (final v in _versionsImportees)
+                      DropdownMenuItem(
+                        value: v.code,
+                        child: Text(v.nom, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _versionChoisie = v);
+                    unawaited(_sauverCache());
+                  },
+                ),
+              ),
+              IconButton(
+                tooltip: 'Importer une version Bible',
+                onPressed: () => _importerFichier(true),
+                icon: const Icon(Icons.file_upload_rounded, size: 19),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: DropdownButton<String>(
+            isExpanded: true,
+            value: _versionParallele,
+            items: [
+              const DropdownMenuItem(
+                value: '',
+                child: Text('Parallèle, aucune'),
+              ),
+              for (final v in _versionsImportees)
+                DropdownMenuItem(
+                  value: v.code,
+                  child: Text(
+                    'Parallèle, ${v.nom}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (v) {
+              setState(() => _versionParallele = v ?? '');
+              unawaited(_sauverCache());
+            },
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
           child: Row(
@@ -1354,6 +2120,12 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
       children: [
+        FilledButton.icon(
+          onPressed: () => _importerFichier(false),
+          icon: const Icon(Icons.file_upload_rounded, size: 18),
+          label: const Text('Importer des paroles'),
+        ),
+        const SizedBox(height: 10),
         TextField(
           controller: _chantTitre,
           decoration: const InputDecoration(
@@ -1457,6 +2229,111 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       _message = '';
     });
     unawaited(_sauverCache());
+  }
+
+  Widget _sourceBibliotheque() {
+    final entrees = chercherBibliotheque(_rechercheBibliotheque.text);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+      children: [
+        TextField(
+          controller: _rechercheBibliotheque,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: 'Rechercher version, recueil',
+            prefixIcon: Icon(Icons.search_rounded, size: 18),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final e in entrees) ...[
+          Text(
+            e.titre,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+          ),
+          Text(
+            '${e.langue} · ${e.licence} · ${e.taille}',
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: BureauCouleurs.attenue,
+            ),
+          ),
+          Text(e.apercu, style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 6),
+          if (_progressions.containsKey(e.id))
+            LinearProgressIndicator(value: _progressions[e.id])
+          else
+            FilledButton.icon(
+              onPressed: () => _telechargerBibliotheque(e),
+              icon: const Icon(Icons.download_rounded, size: 17),
+              label: const Text('Télécharger'),
+            ),
+          const Divider(height: 20),
+        ],
+        const Text(
+          'Fonds moments du culte',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final moment in momentsCulte)
+              ChoiceChip(
+                label: Text(moment),
+                selected: _reglages.moment == moment,
+                onSelected: (_) {
+                  setState(
+                    () =>
+                        _reglages = _reglages.copie(
+                          moment: _reglages.moment == moment ? '' : moment,
+                        ),
+                  );
+                  _envoyerFenetre();
+                  unawaited(_sauverCache());
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 120,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: BureauRenduDiapo(
+              diapo: const BureauDiapo(
+                type: BureauDiapoType.annonce,
+                titre: 'Aperçu',
+                texte: 'Texte lisible sur le fond choisi.',
+              ),
+              reglages: _reglages,
+              eglise: widget.eglise,
+              compact: true,
+              heureFixe: widget.heureFixe,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text('Horloge télévision'),
+          value: _reglages.horloge,
+          onChanged: (v) {
+            setState(() => _reglages = _reglages.copie(horloge: v));
+            _envoyerFenetre();
+            unawaited(_sauverCache());
+          },
+        ),
+        if (_lotsEnAttente.isNotEmpty)
+          Text(
+            '${_lotsEnAttente.length} lot(s) en attente de synchro.',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+      ],
+    );
   }
 
   Widget _sourceAnnonces() {
@@ -1601,6 +2478,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               reglages: _reglages,
               eglise: widget.eglise,
               compact: true,
+              finMinuteurEpochMs: _finMinuteurEpochMs,
+              heureFixe: widget.heureFixe,
             ),
           ),
         ),

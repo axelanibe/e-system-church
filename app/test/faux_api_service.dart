@@ -560,6 +560,7 @@ class FauxApiService implements ApiService {
     required String identifiant,
     required String password,
     bool plateforme = false,
+    bool bureau = false,
     String? code2fa,
   }) async {
     await _latence();
@@ -5915,7 +5916,8 @@ class FauxApiService implements ApiService {
       type: type,
       montantFcfa: montantFcfa,
       motif: motif,
-      reference: 'CAI-${DateTime.now().year}-${(_data.caisseMouvements.length + 1).toString().padLeft(4, '0')}',
+      reference:
+          'CAI-${DateTime.now().year}-${(_data.caisseMouvements.length + 1).toString().padLeft(4, '0')}',
       canal: canal,
       createdAt: DateTime.now(),
     );
@@ -10515,4 +10517,20 @@ class FauxApiService implements ApiService {
     String? ressourceId,
   }) async =>
       throw UnimplementedError('Consultations non gérées par le faux service.');
+
+  @override
+  Future<Map<String, dynamic>> importerChantsProjection(
+    Map<String, dynamic> lot,
+  ) async => {'ok': true};
+
+  @override
+  Future<Map<String, dynamic>> importerBibleProjection(
+    Map<String, dynamic> lot,
+  ) async => {'ok': true};
+
+  @override
+  Future<Map<String, dynamic>> getChantsProjection() async => {'items': []};
+
+  @override
+  Future<Map<String, dynamic>> getBiblesProjection() async => {'items': []};
 }

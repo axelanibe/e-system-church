@@ -344,6 +344,7 @@ class HttpApiService implements ApiService {
     required String identifiant,
     required String password,
     bool plateforme = false,
+    bool bureau = false,
     String? code2fa,
   }) async {
     final data = await _call(
@@ -353,6 +354,7 @@ class HttpApiService implements ApiService {
         'identifiant': identifiant,
         'password': password,
         'plateforme': plateforme,
+        'bureau': bureau,
         'channel': _channel,
         if (code2fa != null && code2fa.isNotEmpty) 'code_2fa': code2fa,
       },
@@ -6846,4 +6848,32 @@ class HttpApiService implements ApiService {
       },
     );
   }
+
+  @override
+  Future<Map<String, dynamic>> importerChantsProjection(
+    Map<String, dynamic> lot,
+  ) => _call(
+    'POST',
+    '/projection/chants/import',
+    body: lot,
+    delai: const Duration(minutes: 2),
+  );
+
+  @override
+  Future<Map<String, dynamic>> importerBibleProjection(
+    Map<String, dynamic> lot,
+  ) => _call(
+    'POST',
+    '/projection/bibles/import',
+    body: lot,
+    delai: const Duration(minutes: 5),
+  );
+
+  @override
+  Future<Map<String, dynamic>> getChantsProjection() =>
+      _call('GET', '/projection/chants');
+
+  @override
+  Future<Map<String, dynamic>> getBiblesProjection() =>
+      _call('GET', '/projection/bibles');
 }
