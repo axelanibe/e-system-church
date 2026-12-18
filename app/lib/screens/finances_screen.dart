@@ -36,11 +36,13 @@ import 'sycebnl_screen.dart';
 class FinancesScreen extends StatefulWidget {
   final int? sectionInitiale;
   final bool afficheRetour;
+  final ValueChanged<int>? onSegmentChanged;
 
   const FinancesScreen({
     super.key,
     this.sectionInitiale,
     this.afficheRetour = false,
+    this.onSegmentChanged,
   });
 
   @override
@@ -63,11 +65,29 @@ class _FinancesScreenState extends State<FinancesScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant FinancesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sectionInitiale != widget.sectionInitiale &&
+        widget.sectionInitiale != null) {
+      _section = widget.sectionInitiale!.clamp(0, 3);
+      _derniereSection = _section;
+    }
+  }
+
+  @override
   void dispose() {
     _signalCaisse.dispose();
     _signalDepenses.dispose();
     _signalRafraichir.dispose();
     super.dispose();
+  }
+
+  void _allerSection(int section) {
+    setState(() {
+      _section = section;
+      _derniereSection = section;
+    });
+    widget.onSegmentChanged?.call(section);
   }
 
   void _rafraichirSections() {
@@ -82,10 +102,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     );
     if (cree != null && mounted) {
       showSuccess(context, '${Contribution.labelForType(cree)} enregistré');
-      setState(() {
-        _section = 0;
-        _derniereSection = 0;
-      });
+      _allerSection(0);
       _rafraichirSections();
     }
   }
@@ -174,10 +191,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     if (!mounted || choix == null) return;
     switch (choix) {
       case 'rapport':
-        setState(() {
-          _section = 3;
-          _derniereSection = 3;
-        });
+        _allerSection(3);
       case 'historique':
         await _partagerPdf(
           api.exporterFinancesDetailPdf,
@@ -331,10 +345,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     'Rapports',
                   ],
                   index: _section,
-                  onChanged: (i) => setState(() {
-                    _section = i;
-                    _derniereSection = i;
-                  }),
+                  onChanged: _allerSection,
                 ),
               ],
             ),

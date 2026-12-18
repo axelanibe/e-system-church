@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../maquette/maquette.dart';
 import '../services/messagerie_lecture_service.dart';
+import '../services/route_fragment.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import 'bible_fidele_screen.dart';
@@ -24,15 +25,24 @@ import 'recherche_globale_screen.dart';
 class HomeScreen extends StatefulWidget {
   /// Jour de référence, réel par défaut, injecté en test.
   final DateTime? maintenant;
+  final PontRouteFragment? pontRoute;
 
-  const HomeScreen({super.key, this.maintenant});
+  const HomeScreen({super.key, this.maintenant, this.pontRoute});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _index = 0;
+  late final PontRouteFragment _pont;
+  void Function()? _arreterEcoute;
+  late int _index;
+  int? _segment;
+  final Map<int, int> _segments = {};
+  String? _ecranMenu;
+  final _cleMenu = GlobalKey<MaquetteMenuState>();
+  bool _applicationFragment = false;
+  bool _ignorerFermetureEcran = false;
   int _messagesNonLus = 0;
   int _notifications = 0;
   int _presences = 0;
@@ -46,14 +56,80 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _pont = widget.pontRoute ?? pontRouteFragment;
+    final route = RouteFragment.analyser(_pont.lire());
+    if (route != null && route.role == RoleRouteFragment.eglise) {
+      _index = route.onglet;
+      _segment = route.segment;
+      if (route.segment != null) _segments[route.onglet] = route.segment!;
+      _ecranMenu = route.ecranMenu;
+    } else {
+      _index = 0;
+    }
+    _arreterEcoute = _pont.ecouter(_surFragment);
     _chargerCompteurs();
   }
 
   @override
   void dispose() {
+    _arreterEcoute?.call();
     _demandeOngletMembres.dispose();
     _demandeSegmentCultes.dispose();
     super.dispose();
+  }
+
+  RouteFragment get _routeActuelle => RouteFragment(
+    role: RoleRouteFragment.eglise,
+    onglet: _index,
+    segment: _segment,
+    ecranMenu: _index == 5 ? _ecranMenu : null,
+  );
+
+  void _ecrireRoute({bool remplacer = false}) {
+    if (_applicationFragment) return;
+    _pont.ecrire(_routeActuelle, remplacer: remplacer);
+  }
+
+  void _surFragment(String fragment) {
+    final route = RouteFragment.analyser(fragment);
+    if (!mounted || route == null || route.role != RoleRouteFragment.eglise) {
+      return;
+    }
+    if (route == _routeActuelle) return;
+    _applicationFragment = true;
+    try {
+      final ecranPrecedent = _ecranMenu;
+      setState(() {
+        _index = route.onglet;
+        _segment = route.segment;
+        if (route.segment != null) {
+          _segments[route.onglet] = route.segment!;
+        }
+        _ecranMenu = route.ecranMenu;
+      });
+      if (route.onglet == 5 && route.ecranMenu != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _cleMenu.currentState?.ouvrirRoute(
+              route.ecranMenu!,
+              notifier: false,
+            );
+          }
+        });
+      } else if (ecranPrecedent != null) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+      }
+      _chargerCompteurs();
+    } finally {
+      _applicationFragment = false;
+    }
+  }
+
+  void _surSegment(int onglet, int segment) {
+    if (_index != onglet) return;
+    _segment = segment;
+    _segments[onglet] = segment;
+    _ecrireRoute();
   }
 
   Future<void> _chargerCompteurs() async {
@@ -87,7 +163,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _aller(int index) {
-    setState(() => _index = index);
+    setState(() {
+      _index = index;
+      _segment =
+          (index == 1 || index == 2 || index == 3)
+              ? (_segments[index] ?? (index == 3 ? 3 : 0))
+              : null;
+      if (index != 5) _ecranMenu = null;
+    });
+    _ecrireRoute();
     _chargerCompteurs();
   }
 
@@ -102,6 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
       serie: _serieDemandeCultes++,
       scanner: scanner,
     );
+    _segments[2] = segment;
     _aller(2);
   }
 
@@ -109,15 +194,45 @@ class _HomeScreenState extends State<HomeScreen> {
     final cle = ValueKey(egliseId);
     switch (index) {
       case 1:
-        return MembresScreen(key: cle, demandeOnglet: _demandeOngletMembres);
+        return MembresScreen(
+          key: cle,
+          demandeOnglet: _demandeOngletMembres,
+          segmentInitial: _segment ?? 0,
+          onSegmentChanged: (segment) => _surSegment(1, segment),
+        );
       case 2:
-        return CultesScreen(key: cle, demandeSegment: _demandeSegmentCultes);
+        return CultesScreen(
+          key: cle,
+          segmentInitial: _segment ?? 0,
+          demandeSegment: _demandeSegmentCultes,
+          onSegmentChanged: (segment) => _surSegment(2, segment),
+        );
       case 3:
-        return FinancesScreen(key: cle);
+        return FinancesScreen(
+          key: cle,
+          sectionInitiale: _segment,
+          onSegmentChanged: (segment) => _surSegment(3, segment),
+        );
       case 4:
         return BibleFideleScreen(key: cle);
       case 5:
-        return MaquetteMenu(key: cle);
+        return MaquetteMenu(
+          key: _cleMenu,
+          ecranInitial: _ecranMenu,
+          onOuvrirEcran: (ecran) {
+            _ecranMenu = ecran;
+            _ecrireRoute();
+          },
+          onFermerEcran: () {
+            if (_ignorerFermetureEcran) {
+              _ignorerFermetureEcran = false;
+              return;
+            }
+            if (_applicationFragment) return;
+            _ecranMenu = null;
+            _ecrireRoute();
+          },
+        );
       default:
         return MaquetteAccueil(
           key: cle,
