@@ -681,7 +681,7 @@ export function registerAbonnementsRoutes(
           `SELECT full_name FROM users WHERE id = $1`,
           [req.session.userId],
         );
-        const numero = await prochaineReferenceAutomatique(db, mere.id, "facture_don", "DON", "factures_abonnement", "numero");
+        const numero = await prochaineReferenceAutomatique(db, mere.id, "facture_don", "DON", "factures_abonnement", "numero", new Date().getFullYear(), true);
         // Facture et pack pending lié, même transaction.
         const client = await db.connect();
         let rows;

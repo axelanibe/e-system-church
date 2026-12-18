@@ -1878,11 +1878,12 @@ ALTER TABLE members ADD COLUMN IF NOT EXISTS annee_naissance_visible BOOLEAN NOT
 
 -- Miroir migration 086, références automatiques séquentielles.
 CREATE TABLE IF NOT EXISTS compteurs_references (
-    church_id UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,
+    church_id UUID REFERENCES churches (id) ON DELETE CASCADE,
+    portee TEXT NOT NULL,
     type_reference TEXT NOT NULL,
     annee INT NOT NULL,
     dernier INT NOT NULL DEFAULT 0 CHECK (dernier >= 0),
-    PRIMARY KEY (church_id, type_reference, annee)
+    PRIMARY KEY (portee, type_reference, annee)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_caisse_reference_auto_unique
     ON caisse_mouvements (church_id, reference)

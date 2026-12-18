@@ -2,11 +2,12 @@
 -- Compteur atomique par église, type et année. Aucune référence
 -- choisie par le client, aucun doublon concurrent.
 CREATE TABLE IF NOT EXISTS compteurs_references (
-    church_id UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,
+    church_id UUID REFERENCES churches (id) ON DELETE CASCADE,
+    portee TEXT NOT NULL,
     type_reference TEXT NOT NULL,
     annee INT NOT NULL,
     dernier INT NOT NULL DEFAULT 0 CHECK (dernier >= 0),
-    PRIMARY KEY (church_id, type_reference, annee)
+    PRIMARY KEY (portee, type_reference, annee)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_factures_abonnement_numero_unique
@@ -24,21 +25,20 @@ INSERT INTO departements (church_id, nom, description)
 SELECT c.id, d.nom, 'Pôle : ' || d.pole
   FROM churches c
  CROSS JOIN (VALUES
-   ('Prière et intercession', 'Spiritualité et ministère'),
-   ('Évangélisation et missions', 'Spiritualité et ministère'),
-   ('Formation biblique', 'Spiritualité et ministère'),
-   ('Louange et adoration', 'Spiritualité et ministère'),
-   ('Accompagnement pastoral', 'Spiritualité et ministère'),
-   ('Administration générale', 'Administration et gestion'),
-   ('Finances et comptabilité', 'Administration et gestion'),
-   ('Ressources humaines', 'Administration et gestion'),
-   ('Logistique et patrimoine', 'Administration et gestion'),
-   ('Protocole, accueil et sécurité', 'Administration et gestion'),
-   ('Communication et médias', 'Communication et développement'),
-   ('Informatique et numérique', 'Communication et développement'),
-   ('Événementiel', 'Communication et développement'),
-   ('Jeunesse et enfants', 'Communauté et action sociale'),
-   ('Femmes, hommes et familles', 'Communauté et action sociale'),
-   ('Action sociale et solidarité', 'Communauté et action sociale')
+   ('Conseil de l’église', 'Gouvernance'),
+   ('Collège pastoral', 'Gouvernance'),
+   ('Secrétariat', 'Gouvernance'),
+   ('Écodim', 'Vie de l’église'),
+   ('Jeunesse', 'Vie de l’église'),
+   ('Musical et choral', 'Vie de l’église'),
+   ('Accueil', 'Vie de l’église'),
+   ('Prière et intercession', 'Vie de l’église'),
+   ('Évangélisation et missions', 'Vie de l’église'),
+   ('Département social', 'Service'),
+   ('Département financier', 'Service'),
+   ('Formation biblique', 'Service'),
+   ('Femmes, hommes et familles', 'Service'),
+   ('Logistique et patrimoine', 'Service'),
+   ('Communication et médias', 'Service')
  ) AS d(nom, pole)
 ON CONFLICT (church_id, nom) DO NOTHING;

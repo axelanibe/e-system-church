@@ -324,14 +324,12 @@ class BureauMembre {
 
 /// Listes préétablies, modifiables par ajout dans les modules.
 const bureauDepartementsPreetablis = <String>[
+  'Conseil de l’église', 'Collège pastoral', 'Secrétariat',
+  'Écodim', 'Jeunesse', 'Musical et choral', 'Accueil',
   'Prière et intercession', 'Évangélisation et missions',
-  'Formation biblique', 'Louange et adoration',
-  'Accompagnement pastoral', 'Administration générale',
-  'Finances et comptabilité', 'Ressources humaines',
-  'Logistique et patrimoine', 'Protocole, accueil et sécurité',
-  'Communication et médias', 'Informatique et numérique',
-  'Événementiel', 'Jeunesse et enfants',
-  'Femmes, hommes et familles', 'Action sociale et solidarité',
+  'Département social', 'Département financier',
+  'Formation biblique', 'Femmes, hommes et familles',
+  'Logistique et patrimoine', 'Communication et médias',
 ];
 const bureauFonctionsPreetablies = <String>[
   'Pasteur', 'Ancien', 'Diacre', 'Diaconesse', 'Intercesseur',

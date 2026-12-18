@@ -26,8 +26,8 @@ void main() {
   });
 
   test('listes préétablies départements catégories paiement', () {
-    expect(bureauDepartementsPreetablis.length, 16);
-    expect(bureauDepartementsPreetablis.toSet().length, 16);
+    expect(bureauDepartementsPreetablis.length, 15);
+    expect(bureauDepartementsPreetablis.toSet().length, 15);
     expect(bureauCategoriesDocument.keys, contains('decision'));
     expect(bureauCategoriesPatrimoine.keys, contains('batiment'));
     expect(bureauTypesPaiement.keys, containsAll(['wave', 'mtn_momo']));

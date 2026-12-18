@@ -836,7 +836,7 @@ export function registerPaiementsPaypalRoutes(
     const montantCad = params.figes?.montantCad ?? totalCadFige(params.montantFcfa, taux.taux);
     const numero = await prochaineReferenceAutomatique(
       db, params.churchId, `facture_${params.numeroPrefixe.toLowerCase()}`,
-      params.numeroPrefixe, "factures_abonnement", "numero",
+      params.numeroPrefixe, "factures_abonnement", "numero", new Date().getFullYear(), true,
     );
     const client = await db.connect();
     let rows: FacturePaypalRow[];

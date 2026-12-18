@@ -125,6 +125,7 @@ export function registerGouvernanceRoutes(app: FastifyInstance, db: Pool) {
     searchColumn: "numero",
     updateSchema: z.object({
       reunion_id: uuid.optional(),
+      numero: z.string().max(60).optional(),
       contenu: z.string().min(2).max(20000).optional(),
       date_pv: dateSeule.optional(),
       signataire: z.string().max(200).optional(),
@@ -151,6 +152,9 @@ export function registerGouvernanceRoutes(app: FastifyInstance, db: Pool) {
     // générique (statut 'signe' avec un nom tapé, sans preuve), et un PV
     // signé est figé : seul le passage en 'archive' reste permis.
     validateUpdate: async (db2, churchId, id, data) => {
+      if (data.numero !== undefined) {
+        return "409:Le numéro du procès-verbal est automatique et non modifiable.";
+      }
       const { rows } = await db2.query(
         `SELECT statut FROM proces_verbaux WHERE id = $1 AND church_id = $2`,
         [id, churchId],
