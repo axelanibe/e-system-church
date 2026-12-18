@@ -1532,7 +1532,7 @@ class _VueMere extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '$duree ${duree == 1 ? 'an' : 'ans'}',
+                        'Total',
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 16.5,

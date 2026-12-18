@@ -398,7 +398,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            duree == 1 ? '1 an' : '$duree ans',
+            'Total',
             style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 16,
