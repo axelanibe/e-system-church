@@ -332,7 +332,7 @@ async function main() {
       categorie: 'batiment',
       code_inventaire: 'INV-001',
     });
-    verifier('code inventaire en double = 409', doublonInventaire.statut === 409, doublonInventaire.texte);
+    verifier('code inventaire automatique unique', doublonInventaire.statut === 201 && doublonInventaire.json?.code_inventaire !== bien.json?.code_inventaire, doublonInventaire.texte);
     const depense = await appel('POST', '/depenses', jetonMere, {
       montant_fcfa: 150000,
       motif: 'Réparation de la toiture',
