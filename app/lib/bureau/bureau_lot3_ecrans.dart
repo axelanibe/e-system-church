@@ -1444,13 +1444,19 @@ extension _Lot3Ecrans on _BureauCoquilleState {
       text:
           '${_maintenant.year}-${deux(_maintenant.month)}-${deux(_maintenant.day)}',
     );
+    final typeChoisi = TextEditingController(text: type);
+    final canalChoisi = TextEditingController(text: canal);
     final autosave = BureauAutosave('ecriture_$typeInitial', {
       'montant': montant,
       'libelle': libelle,
       'reference': reference,
       'date': date,
+      'type': typeChoisi,
+      'canal': canalChoisi,
     });
     await autosave.demarrer();
+    type = typeChoisi.text.isEmpty ? type : typeChoisi.text;
+    canal = canalChoisi.text.isEmpty ? canal : canalChoisi.text;
     if (!mounted) return;
     const types = <String, String>{
       'dime': 'Dîme',
@@ -1458,18 +1464,13 @@ extension _Lot3Ecrans on _BureauCoquilleState {
       'don': 'Don',
       'cotisation': 'Cotisation',
       'appel_fonds': 'Appel de fonds',
+      'engagement': 'Engagement',
+      'don_nature': 'Don en nature',
       'depense': 'Dépense',
       'entree': 'Entrée caisse',
       'sortie': 'Sortie caisse',
     };
-    const canaux = <String, String>{
-      'especes': 'Espèces',
-      'wave': 'Wave',
-      'orange_money': 'Orange Money',
-      'mtn_momo': 'MTN MoMo',
-      'virement': 'Virement',
-      'cheque': 'Chèque',
-    };
+    const canaux = bureauTypesPaiement;
     int montantLu() =>
         int.tryParse(montant.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
     bool valide() {
@@ -1516,9 +1517,10 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                           child: Text(e.value),
                                         ),
                                     ],
-                                    onChanged:
-                                        (v) =>
-                                            majDialogue(() => type = v ?? type),
+                                    onChanged: (v) => majDialogue(() {
+                                          type = v ?? type;
+                                          typeChoisi.text = type;
+                                        }),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -1537,10 +1539,10 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                           child: Text(e.value),
                                         ),
                                     ],
-                                    onChanged:
-                                        (v) => majDialogue(
-                                          () => canal = v ?? canal,
-                                        ),
+                                    onChanged: (v) => majDialogue(() {
+                                          canal = v ?? canal;
+                                          canalChoisi.text = canal;
+                                        }),
                                   ),
                                 ),
                               ],
@@ -1581,7 +1583,20 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                 'sortie',
                               }.contains(type),
                             ),
-                            _champ(reference, 'Référence'),
+                            if (!const {'entree', 'sortie'}.contains(type))
+                              _champ(
+                                reference,
+                                type == 'depense'
+                                    ? 'Référence facture externe'
+                                    : 'Référence transaction externe',
+                              ),
+                            const ListTile(
+                              dense: true,
+                              leading: Icon(Icons.lock_outline_rounded),
+                              title: Text('Référence automatique'),
+                              subtitle: Text(
+                                  'Numéro séquentiel généré, non modifiable'),
+                            ),
                             if (!const {
                               'depense',
                               'entree',
@@ -1661,6 +1676,10 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                             const SizedBox(height: 6),
                             if (libelle.text.trim().isNotEmpty)
                               Text(libelle.text.trim()),
+                            if (reference.text.trim().isNotEmpty)
+                              Text('Référence externe ${reference.text.trim()}'),
+                            const Text(
+                                'Référence automatique à l’enregistrement'),
                             if (membreNom.isNotEmpty) Text(membreNom),
                             Text('Date ${date.text.trim()}'),
                             const SizedBox(height: 12),
@@ -1733,7 +1752,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
           type: type,
           montant: valeur,
           motif: libelle.text.trim(),
-          reference: ref,
+          canal: canal,
         );
       } else {
         r = await _source3!.creerRecette(

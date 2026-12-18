@@ -1,4 +1,5 @@
 import 'package:esystem_church/bureau/bureau_mise_a_jour.dart';
+import 'package:esystem_church/bureau/bureau_modele.dart';
 import 'package:esystem_church/bureau/bureau_projection_modele.dart';
 import 'package:esystem_church/bureau/bureau_sortie.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,24 @@ void main() {
     expect(relu.x, 1536);
     expect(relu.echelle, 1.25);
     expect(relu.principal, isFalse);
+  });
+
+  test('listes préétablies départements catégories paiement', () {
+    expect(bureauDepartementsPreetablis.length, 16);
+    expect(bureauDepartementsPreetablis.toSet().length, 16);
+    expect(bureauCategoriesDocument.keys, contains('decision'));
+    expect(bureauCategoriesPatrimoine.keys, contains('batiment'));
+    expect(bureauTypesPaiement.keys, containsAll(['wave', 'mtn_momo']));
+  });
+
+  test('groupe archivé gardé en cache', () {
+    const g = BureauGroupe(
+      id: 'd1',
+      type: BureauGroupeType.departement,
+      nom: 'Accueil',
+      archive: true,
+    );
+    expect(BureauGroupe.fromJson(g.toJson()).archive, isTrue);
   });
 
   test('journal diagnostic borné exportable', () {

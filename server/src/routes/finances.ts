@@ -10,6 +10,7 @@ import {
   registerCrud,
 } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 
 /**
  * Module 4 — Finances (compléter) : postes budgétaires, budgets annuels,
@@ -233,9 +234,20 @@ export function registerFinancesRoutes(app: FastifyInstance, db: Pool) {
       type: z.enum(["entree", "sortie"]),
       montant_fcfa: z.number().int().positive().max(100_000_000),
       motif: z.string().min(2).max(500),
-      reference: z.string().max(120).optional(),
       canal: z.enum(CANAUX).optional(),
     }),
+    updateSchema: z.object({
+      type: z.enum(["entree", "sortie"]).optional(),
+      montant_fcfa: z.number().int().positive().max(100_000_000).optional(),
+      motif: z.string().min(2).max(500).optional(),
+      canal: z.enum(CANAUX).optional(),
+    }),
+    validate: async (db2, churchId, data) => {
+      data.reference = await prochaineReferenceAutomatique(
+        db2, churchId, "caisse", "CAI", "caisse_mouvements", "reference",
+      );
+      return null;
+    },
     readRoles: READ_ALL,
     writeRoles: WRITE_FINANCES,
     audit: "caisse",

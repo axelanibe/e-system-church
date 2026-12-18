@@ -767,6 +767,7 @@ abstract class ApiService {
     required String nom,
     String? responsableMemberId,
     bool effacerResponsable = false,
+    bool? archive,
   });
 
   /// Fonctions de l'église (`fonctions`, catalogue amorcé avec les 11
@@ -1121,7 +1122,7 @@ abstract class ApiService {
     required String type,
     required int montantFcfa,
     required String motif,
-    String? reference,
+    String? canal,
   });
 
   Future<CaisseSolde> getCaisseSolde();

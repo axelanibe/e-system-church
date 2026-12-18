@@ -2362,15 +2362,15 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       ),
       BureauModule.communication => (
         'Nouvelle annonce',
-        ['Titre', 'Message', 'Diffusion oui ou non'],
+        ['Titre', 'Message', 'Diffusion'],
       ),
       BureauModule.documents => (
         'Nouveau document',
-        ['Titre', 'Catégorie', 'Référence'],
+        ['Titre', 'Catégorie', 'Référence automatique'],
       ),
       BureauModule.patrimoine => (
         'Nouveau bien',
-        ['Nom', 'Catégorie', 'Code inventaire'],
+        ['Nom', 'Catégorie', 'Code inventaire automatique'],
       ),
       _ => ('Nouveau', ['Titre', 'Détail', 'Valeur']),
     };
@@ -2380,6 +2380,24 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     });
     await autosave.demarrer();
     if (!mounted) return;
+    final categories = module == BureauModule.documents
+        ? bureauCategoriesDocument
+        : module == BureauModule.patrimoine
+            ? bureauCategoriesPatrimoine
+            : const <String, String>{};
+    if (categories.isNotEmpty &&
+        !categories.containsKey(champs[1].text.trim())) {
+      final brut = champs[1].text.trim().toLowerCase();
+      champs[1].text = categories.entries
+              .where((e) => e.value.toLowerCase() == brut)
+              .map((e) => e.key)
+              .firstOrNull ??
+          'autre';
+    }
+    if (module == BureauModule.communication &&
+        !const {'oui', 'non'}.contains(champs[2].text.trim().toLowerCase())) {
+      champs[2].text = 'oui';
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder:
@@ -2393,15 +2411,68 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   for (var i = 0; i < 3; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: TextField(
-                        controller: champs[i],
-                        decoration: InputDecoration(
-                          labelText:
-                              i == 0 ? '${config.$2[i]} *' : config.$2[i],
-                          border: const OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                      ),
+                      child: i == 1 && categories.isNotEmpty
+                          ? StatefulBuilder(
+                              builder: (context, maj) =>
+                                  DropdownButtonFormField<String>(
+                                initialValue: champs[1].text,
+                                decoration: InputDecoration(
+                                  labelText: config.$2[i],
+                                  border: const OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                                items: [
+                                  for (final e in categories.entries)
+                                    DropdownMenuItem(
+                                        value: e.key, child: Text(e.value)),
+                                ],
+                                onChanged: (v) =>
+                                    maj(() => champs[1].text = v ?? 'autre'),
+                              ),
+                            )
+                          : i == 2 && module == BureauModule.communication
+                              ? StatefulBuilder(
+                                  builder: (context, maj) =>
+                                      DropdownButtonFormField<String>(
+                                    initialValue: champs[2].text,
+                                    decoration: InputDecoration(
+                                      labelText: config.$2[i],
+                                      border: const OutlineInputBorder(),
+                                      isDense: true,
+                                    ),
+                                    items: const [
+                                      DropdownMenuItem(
+                                          value: 'oui', child: Text('Oui')),
+                                      DropdownMenuItem(
+                                          value: 'non', child: Text('Non')),
+                                    ],
+                                    onChanged: (v) =>
+                                        maj(() => champs[2].text = v ?? 'oui'),
+                                  ),
+                                )
+                              : i == 2 &&
+                                      const {
+                                        BureauModule.documents,
+                                        BureauModule.patrimoine,
+                                      }.contains(module)
+                                  ? ListTile(
+                                      dense: true,
+                                      leading: const Icon(
+                                          Icons.lock_outline_rounded),
+                                      title: Text(config.$2[i]),
+                                      subtitle: const Text(
+                                          'Généré à l’enregistrement, non modifiable'),
+                                    )
+                                  : TextField(
+                                      controller: champs[i],
+                                      decoration: InputDecoration(
+                                        labelText: i == 0
+                                            ? '${config.$2[i]} *'
+                                            : config.$2[i],
+                                        border: const OutlineInputBorder(),
+                                        isDense: true,
+                                      ),
+                                    ),
                     ),
                   ValueListenableBuilder<String>(
                     valueListenable: BureauAutosave.etat,
@@ -2455,16 +2526,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         case BureauModule.documents:
           await api.createDocument(
             titre: champs[0].text.trim(),
-            categorie:
-                champs[1].text.trim().isEmpty ? 'autre' : champs[1].text.trim(),
-            reference: champs[2].text.trim(),
+            categorie: champs[1].text.trim(),
           );
         case BureauModule.patrimoine:
           await api.createBienPatrimoine(
             nom: champs[0].text.trim(),
-            categorie:
-                champs[1].text.trim().isEmpty ? 'autre' : champs[1].text.trim(),
-            codeInventaire: champs[2].text.trim(),
+            categorie: champs[1].text.trim(),
           );
         default:
           return;
