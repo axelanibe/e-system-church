@@ -122,15 +122,22 @@ bool correspondFiltreMaquette(
 /// dans les listes, aucun bouton générique doublé.
 class MembresScreen extends StatefulWidget {
   final ValueNotifier<DemandeOngletMembres?>? demandeOnglet;
+  final int segmentInitial;
+  final ValueChanged<int>? onSegmentChanged;
 
-  const MembresScreen({super.key, this.demandeOnglet});
+  const MembresScreen({
+    super.key,
+    this.demandeOnglet,
+    this.segmentInitial = 0,
+    this.onSegmentChanged,
+  });
 
   @override
   State<MembresScreen> createState() => _MembresScreenState();
 }
 
 class _MembresScreenState extends State<MembresScreen> {
-  int _segment = 0;
+  late int _segment;
   DonneesMembres? _donnees;
   String? _erreur;
   bool _chargement = true;
@@ -143,9 +150,18 @@ class _MembresScreenState extends State<MembresScreen> {
   @override
   void initState() {
     super.initState();
+    _segment = widget.segmentInitial.clamp(0, 4);
     widget.demandeOnglet?.addListener(_appliquerDemande);
     _appliquerDemande();
     _charger();
+  }
+
+  @override
+  void didUpdateWidget(covariant MembresScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.segmentInitial != widget.segmentInitial) {
+      _segment = widget.segmentInitial.clamp(0, 4);
+    }
   }
 
   @override
@@ -164,6 +180,7 @@ class _MembresScreenState extends State<MembresScreen> {
     } else {
       _segment = segment;
     }
+    widget.onSegmentChanged?.call(segment);
   }
 
   Future<void> _charger() async {
@@ -193,23 +210,22 @@ class _MembresScreenState extends State<MembresScreen> {
     final requete = normaliserSansAccentsMaquette(_requete);
     final membres =
         donnees.membres.where((m) {
-            if (requete.isNotEmpty &&
-                !normaliserSansAccentsMaquette(
-                  '${m.fullName} ${m.matricule} ${m.fonction ?? ''} '
-                  '${m.department ?? ''} ${m.statutAffiche}',
-                ).contains(requete)) {
-              return false;
-            }
-            return correspondFiltreMaquette(m, _filtre);
-          }).toList()
-          ..sort((a, b) {
-            if (_filtre == 'anniversaire') {
-              final da = DateTime.tryParse(a.birthDate ?? '')?.day ?? 99;
-              final db = DateTime.tryParse(b.birthDate ?? '')?.day ?? 99;
-              if (da != db) return da.compareTo(db);
-            }
-            return a.fullName.compareTo(b.fullName);
-          });
+          if (requete.isNotEmpty &&
+              !normaliserSansAccentsMaquette(
+                '${m.fullName} ${m.matricule} ${m.fonction ?? ''} '
+                '${m.department ?? ''} ${m.statutAffiche}',
+              ).contains(requete)) {
+            return false;
+          }
+          return correspondFiltreMaquette(m, _filtre);
+        }).toList()..sort((a, b) {
+          if (_filtre == 'anniversaire') {
+            final da = DateTime.tryParse(a.birthDate ?? '')?.day ?? 99;
+            final db = DateTime.tryParse(b.birthDate ?? '')?.day ?? 99;
+            if (da != db) return da.compareTo(db);
+          }
+          return a.fullName.compareTo(b.fullName);
+        });
     return membres;
   }
 
@@ -228,29 +244,28 @@ class _MembresScreenState extends State<MembresScreen> {
     final choix = await montrerFeuilleEsc<String>(
       context: context,
       titre: 'Invitation',
-      builder:
-          (sheetContext) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LigneMaquette(
-                icone: 'user-plus',
-                titre: 'Inviter',
-                onTap: () => Navigator.of(sheetContext).pop('inviter'),
-              ),
-              if (state.isAdmin && !state.lectureSeule)
-                LigneMaquette(
-                  icone: 'download',
-                  titre: 'Importer',
-                  onTap: () => Navigator.of(sheetContext).pop('importer'),
-                ),
-              LigneMaquette(
-                icone: 'users',
-                titre: 'Visiteurs',
-                separateur: false,
-                onTap: () => Navigator.of(sheetContext).pop('visiteurs'),
-              ),
-            ],
+      builder: (sheetContext) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LigneMaquette(
+            icone: 'user-plus',
+            titre: 'Inviter',
+            onTap: () => Navigator.of(sheetContext).pop('inviter'),
           ),
+          if (state.isAdmin && !state.lectureSeule)
+            LigneMaquette(
+              icone: 'download',
+              titre: 'Importer',
+              onTap: () => Navigator.of(sheetContext).pop('importer'),
+            ),
+          LigneMaquette(
+            icone: 'users',
+            titre: 'Visiteurs',
+            separateur: false,
+            onTap: () => Navigator.of(sheetContext).pop('visiteurs'),
+          ),
+        ],
+      ),
     );
     if (!mounted || choix == null) return;
     if (choix == 'inviter') {
@@ -264,9 +279,8 @@ class _MembresScreenState extends State<MembresScreen> {
         await _charger();
       }
     } else if (choix == 'visiteurs') {
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const VisiteursScreen()));
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const VisiteursScreen()));
     }
   }
 
@@ -294,10 +308,9 @@ class _MembresScreenState extends State<MembresScreen> {
           lien = await context.read<AppState>().api.inviter(
             email: emailController.text.trim(),
             role: 'membre',
-            fullName:
-                nomController.text.trim().isEmpty
-                    ? null
-                    : nomController.text.trim(),
+            fullName: nomController.text.trim().isEmpty
+                ? null
+                : nomController.text.trim(),
           );
         } catch (e) {
           if (mounted) showApiError(context, e);
@@ -308,23 +321,22 @@ class _MembresScreenState extends State<MembresScreen> {
     await montrerFeuilleEsc<void>(
       context: context,
       titre: 'Invitation créée',
-      builder:
-          (sheetContext) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LigneMaquette(
-                icone: 'copy',
-                titre: lien!,
-                separateur: false,
-                onTap: () async {
-                  await Clipboard.setData(ClipboardData(text: lien!));
-                  if (sheetContext.mounted) {
-                    showSuccess(sheetContext, 'Lien copié.');
-                  }
-                },
-              ),
-            ],
+      builder: (sheetContext) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LigneMaquette(
+            icone: 'copy',
+            titre: lien!,
+            separateur: false,
+            onTap: () async {
+              await Clipboard.setData(ClipboardData(text: lien!));
+              if (sheetContext.mounted) {
+                showSuccess(sheetContext, 'Lien copié.');
+              }
+            },
           ),
+        ],
+      ),
     );
   }
 
@@ -335,66 +347,61 @@ class _MembresScreenState extends State<MembresScreen> {
       0 =>
         peutGerer
             ? [
-              BoutonSurplusCompact(
-                tooltip: 'Invitation membre',
-                onTap: _invitation,
-              ),
-              const SizedBox(width: 8),
-              BoutonSmartCompact(
-                libelle: 'Membre',
-                tooltip: 'Nouveau membre',
-                onTap: _nouveauMembre,
-              ),
-            ]
+                BoutonSurplusCompact(
+                  tooltip: 'Invitation membre',
+                  onTap: _invitation,
+                ),
+                const SizedBox(width: 8),
+                BoutonSmartCompact(
+                  libelle: 'Membre',
+                  tooltip: 'Nouveau membre',
+                  onTap: _nouveauMembre,
+                ),
+              ]
             : const [],
       1 =>
         peutGerer
             ? [
-              BoutonSmartCompact(
-                libelle: 'Département',
-                tooltip: 'Nouveau département',
-                onTap:
-                    () => creerDepartementMaquette(context, donnees, _charger),
-              ),
-            ]
+                BoutonSmartCompact(
+                  libelle: 'Département',
+                  tooltip: 'Nouveau département',
+                  onTap: () =>
+                      creerDepartementMaquette(context, donnees, _charger),
+                ),
+              ]
             : const [],
       2 =>
         !state.lectureSeule && donnees != null
             ? [
-              BoutonSmartCompact(
-                libelle: 'Famille',
-                tooltip: 'Nouvelle famille',
-                onTap:
-                    () => creerFamilleOuTribuMaquette(
-                      context,
-                      donnees.membres,
-                      _charger,
-                    ),
-              ),
-            ]
+                BoutonSmartCompact(
+                  libelle: 'Famille',
+                  tooltip: 'Nouvelle famille',
+                  onTap: () => creerFamilleOuTribuMaquette(
+                    context,
+                    donnees.membres,
+                    _charger,
+                  ),
+                ),
+              ]
             : const [],
       3 =>
         !state.lectureSeule && donnees != null
             ? [
-              BoutonSmartCompact(
-                libelle: 'Cellule',
-                tooltip: 'Nouvelle cellule',
-                onTap:
-                    () => creerCelluleMaquette(
-                      context,
-                      donnees.membres,
-                      _charger,
-                    ),
-              ),
-            ]
+                BoutonSmartCompact(
+                  libelle: 'Cellule',
+                  tooltip: 'Nouvelle cellule',
+                  onTap: () =>
+                      creerCelluleMaquette(context, donnees.membres, _charger),
+                ),
+              ]
             : const [],
       4 => [
         BoutonIconeEnteteMaquette(
           icone: 'more-horizontal',
           tooltip: 'Options, Membres, impression',
           fondBlanc: true,
-          onPressed:
-              () => _cleImpression.currentState?.ouvrirOptionsImpression(),
+          onPressed: () =>
+              _cleImpression.currentState?.ouvrirOptionsImpression(),
         ),
         const SizedBox(width: 8),
         BoutonIconeEnteteMaquette(
@@ -449,7 +456,10 @@ class _MembresScreenState extends State<MembresScreen> {
                   ],
                   rangees: const [3, 2],
                   index: _segment,
-                  onChanged: (i) => setState(() => _segment = i),
+                  onChanged: (i) {
+                    setState(() => _segment = i);
+                    widget.onSegmentChanged?.call(i);
+                  },
                 ),
               ],
             ),
@@ -571,32 +581,29 @@ class _MembresScreenState extends State<MembresScreen> {
     final choix = await montrerFeuilleEsc<String>(
       context: context,
       titre: membre.fullName,
-      builder:
-          (sheetContext) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LigneMaquette(
-                icone: 'user',
-                titre: 'Fiche membre',
-                onTap: () => Navigator.of(sheetContext).pop('fiche'),
-              ),
-              LigneMaquette(
-                icone: 'pencil',
-                titre: 'Modifier',
-                separateur: false,
-                onTap: () => Navigator.of(sheetContext).pop('modifier'),
-              ),
-            ],
+      builder: (sheetContext) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LigneMaquette(
+            icone: 'user',
+            titre: 'Fiche membre',
+            onTap: () => Navigator.of(sheetContext).pop('fiche'),
           ),
+          LigneMaquette(
+            icone: 'pencil',
+            titre: 'Modifier',
+            separateur: false,
+            onTap: () => Navigator.of(sheetContext).pop('modifier'),
+          ),
+        ],
+      ),
     );
     if (!mounted || choix == null) return;
     final change = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder:
-            (_) =>
-                choix == 'modifier'
-                    ? MemberFormScreen(member: membre)
-                    : MemberDetailScreen(member: membre),
+        builder: (_) => choix == 'modifier'
+            ? MemberFormScreen(member: membre)
+            : MemberDetailScreen(member: membre),
       ),
     );
     if (change == true && mounted) await _charger();
@@ -605,19 +612,18 @@ class _MembresScreenState extends State<MembresScreen> {
   Widget _ligneMembre(Member membre, {required bool separateur}) {
     final anniversaire = _filtre == 'anniversaire';
     final fonction = membre.fonction?.trim() ?? '';
-    final sousTitre =
-        anniversaire
-            ? [
-              membre.anniversaireAffiche,
-              if ((membre.cellGroup ?? '').trim().isNotEmpty)
-                membre.cellGroup!.trim(),
-            ].join(', ')
-            : [
-              if (fonction.isNotEmpty && fonction != 'Aucun') fonction,
-              if ((membre.department ?? '').trim().isNotEmpty)
-                membre.department!.trim(),
-              membre.statutAffiche,
-            ].join(', ');
+    final sousTitre = anniversaire
+        ? [
+            membre.anniversaireAffiche,
+            if ((membre.cellGroup ?? '').trim().isNotEmpty)
+              membre.cellGroup!.trim(),
+          ].join(', ')
+        : [
+            if (fonction.isNotEmpty && fonction != 'Aucun') fonction,
+            if ((membre.department ?? '').trim().isNotEmpty)
+              membre.department!.trim(),
+            membre.statutAffiche,
+          ].join(', ');
     return LigneMaquette(
       debut: AvatarMembreEsc(membre: membre, rayon: 20),
       titre: membre.fullName,

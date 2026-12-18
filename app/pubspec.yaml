@@ -12,6 +12,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   http: ^1.2.0
   provider: ^6.1.0
   flutter_secure_storage: ^9.2.0

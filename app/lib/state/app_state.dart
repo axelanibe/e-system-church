@@ -10,6 +10,7 @@ import '../maquette/devise_verrouillee_maquette.dart';
 import '../models/fidele.dart';
 import '../services/api_service.dart';
 import '../services/http_api_service.dart';
+import '../services/route_fragment.dart';
 import '../services/session_store.dart';
 
 /// État global de l'application : session et église active.
@@ -423,6 +424,7 @@ class AppState extends ChangeNotifier {
   Future<void> logout() async {
     if (_deconnexionEnCours) return;
     _deconnexionEnCours = true;
+    pontRouteFragment.effacer();
     // Révocation lancée avec l'ancienne session, sans bloquer l'écran.
     final revocation = () async {
       try {
@@ -473,6 +475,7 @@ class AppState extends ChangeNotifier {
       // Le retrait du jeton push ne bloque jamais le changement d'URL.
     }
     _apiBaseUrl = cleaned;
+    pontRouteFragment.effacer();
     await _store.saveApiUrl(cleaned);
     _token = null;
     _refreshToken = null;

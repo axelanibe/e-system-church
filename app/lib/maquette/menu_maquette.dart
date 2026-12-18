@@ -31,13 +31,27 @@ import 'tokens.dart';
 /// L'annexe garde Mes annexes et Passer sous tutelle, avec
 /// Mon église mère en lecture seule en plus.
 class MaquetteMenu extends StatefulWidget {
-  const MaquetteMenu({super.key});
+  const MaquetteMenu({
+    super.key,
+    this.ecranInitial,
+    this.onOuvrirEcran,
+    this.onFermerEcran,
+  });
+
+  /// Écran Menu restauré après actualisation web.
+  final String? ecranInitial;
+
+  /// Nom stable écrit dans le fragment par la coquille.
+  final ValueChanged<String>? onOuvrirEcran;
+  final VoidCallback? onFermerEcran;
 
   @override
-  State<MaquetteMenu> createState() => _MaquetteMenuState();
+  State<MaquetteMenu> createState() => MaquetteMenuState();
 }
 
-class _MaquetteMenuState extends State<MaquetteMenu> {
+class MaquetteMenuState extends State<MaquetteMenu> {
+  String? _ecranOuvert;
+  bool _ouvertureInitialeFaite = false;
   bool _tutelleEnAttente = false;
   int? _heuresLibres;
   int? _demandesTemoignages;
@@ -46,6 +60,42 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
   void initState() {
     super.initState();
     _chargerBadges();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _ouvertureInitialeFaite) return;
+      _ouvertureInitialeFaite = true;
+      final ecran = widget.ecranInitial;
+      if (ecran != null) ouvrirRoute(ecran, notifier: false);
+    });
+  }
+
+  /// Ouvre une porte Menu par son nom de route stable.
+  /// Retour navigateur et actualisation passent ici.
+  bool ouvrirRoute(String route, {bool notifier = true}) {
+    if (_ecranOuvert == route) return true;
+    final state = context.read<AppState>();
+    final ecran = switch (route) {
+      'profil' =>
+        state.user == null ? null : ModifierProfilScreen(user: state.user!),
+      'recherche' => const RechercheGlobaleScreen(),
+      'mon-eglise' => const MonEgliseIdentiteScreen(),
+      'conseil' => const ReunionsConseilScreen(),
+      'mes-annexes' => const AnnexesScreen(),
+      'passer-sous-tutelle' => const RattachementsScreen(),
+      'mon-eglise-mere' => const MaquetteEgliseMere(),
+      'patrimoine' => const PatrimoineScreen(),
+      'priere' => const PrieresScreen(),
+      'temoignages' => const TemoignagesScreen(),
+      'calendrier' => const CalendrierAnnuelScreen(),
+      'enseignements' => const EnseignementsAudioScreen(),
+      'abonnement' => const AbonnementScreen(),
+      'offrir' => const OffrirAbonnementScreen(),
+      'assistant' => const AssistantFideleScreen(),
+      'parametres' => const SettingsScreen(),
+      _ => null,
+    };
+    if (ecran == null) return false;
+    _ouvrir(context, ecran, route: route, notifier: notifier);
+    return true;
   }
 
   Future<void> _chargerBadges() async {
@@ -76,10 +126,30 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
     } catch (_) {}
   }
 
-  void _ouvrir(BuildContext context, Widget ecran) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (context) => ecran));
+  void _ouvrir(
+    BuildContext context,
+    Widget ecran, {
+    String? route,
+    bool notifier = true,
+  }) {
+    if (route != null) {
+      _ecranOuvert = route;
+      if (notifier) widget.onOuvrirEcran?.call(route);
+    }
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            settings: RouteSettings(
+              name: route == null ? null : '/menu/$route',
+            ),
+            builder: (context) => ecran,
+          ),
+        )
+        .then((_) {
+          if (!mounted || route == null || _ecranOuvert != route) return;
+          _ecranOuvert = null;
+          widget.onFermerEcran?.call();
+        });
   }
 
   LigneMenuExactEsc _ligne(
@@ -87,6 +157,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
     String icone,
     String titre,
     Widget ecran, {
+    String? route,
     String? sousTitre,
     String? badgeTexte,
     String? etiquette,
@@ -97,7 +168,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
       sousTitre: sousTitre,
       badgeTexte: badgeTexte,
       etiquette: etiquette,
-      onTap: () => _ouvrir(context, ecran),
+      onTap: () => _ouvrir(context, ecran, route: route),
     );
   }
 
@@ -193,7 +264,11 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
       child: Material(
         color: MaquetteTokens.blanc,
         child: InkWell(
-          onTap: () => _ouvrir(context, ModifierProfilScreen(user: user)),
+          onTap: () => _ouvrir(
+            context,
+            ModifierProfilScreen(user: user),
+            route: 'profil',
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
@@ -258,7 +333,11 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
       child: Material(
         color: MaquetteTokens.blanc,
         child: InkWell(
-          onTap: () => _ouvrir(context, const RechercheGlobaleScreen()),
+          onTap: () => _ouvrir(
+            context,
+            const RechercheGlobaleScreen(),
+            route: 'recherche',
+          ),
           child: Container(
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -318,19 +397,28 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
               'church',
               'Mon église',
               const MonEgliseIdentiteScreen(),
+              route: 'mon-eglise',
             ),
             _ligne(
               context,
               'users-round',
               'Conseil',
               const ReunionsConseilScreen(),
+              route: 'conseil',
             ),
-            _ligne(context, 'network', 'Mes annexes', const AnnexesScreen()),
+            _ligne(
+              context,
+              'network',
+              'Mes annexes',
+              const AnnexesScreen(),
+              route: 'mes-annexes',
+            ),
             _ligne(
               context,
               'git-branch',
               'Passer sous tutelle',
               const RattachementsScreen(),
+              route: 'passer-sous-tutelle',
               badgeTexte: _tutelleEnAttente ? 'En attente' : null,
             ),
             if (!estMere)
@@ -339,6 +427,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
                 'church',
                 'Mon église mère',
                 const MaquetteEgliseMere(),
+                route: 'mon-eglise-mere',
                 etiquette: 'Lecture seule',
               ),
             _ligne(
@@ -346,6 +435,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
               'building-2',
               'Patrimoine',
               const PatrimoineScreen(),
+              route: 'patrimoine',
             ),
           ],
         ),
@@ -358,32 +448,35 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
               'hand',
               'Prière',
               const PrieresScreen(),
-              badgeTexte:
-                  _heuresLibres == null || _heuresLibres == 0
-                      ? null
-                      : '$_heuresLibres',
+              route: 'priere',
+              badgeTexte: _heuresLibres == null || _heuresLibres == 0
+                  ? null
+                  : '$_heuresLibres',
             ),
             _ligne(
               context,
               'star',
               'Témoignages',
               const TemoignagesScreen(),
+              route: 'temoignages',
               badgeTexte:
                   _demandesTemoignages == null || _demandesTemoignages == 0
-                      ? null
-                      : '$_demandesTemoignages',
+                  ? null
+                  : '$_demandesTemoignages',
             ),
             _ligne(
               context,
               'calendar-days',
               'Calendrier',
               const CalendrierAnnuelScreen(),
+              route: 'calendrier',
             ),
             _ligne(
               context,
               'headphones',
               'Enseignements',
               const EnseignementsAudioScreen(),
+              route: 'enseignements',
             ),
           ],
         ),
@@ -396,6 +489,7 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
               'coins',
               'Mon abonnement',
               const AbonnementScreen(),
+              route: 'abonnement',
               badgeTexte: estMere && jours != null ? '$jours j' : null,
             ),
             if (!estMere && !surIosNatif)
@@ -404,14 +498,22 @@ class _MaquetteMenuState extends State<MaquetteMenu> {
                 'heart',
                 'Offrir l’abonnement',
                 const OffrirAbonnementScreen(),
+                route: 'offrir',
               ),
             _ligne(
               context,
               'sparkles',
               'Assistant',
               const AssistantFideleScreen(),
+              route: 'assistant',
             ),
-            _ligne(context, 'settings', 'Paramètres', const SettingsScreen()),
+            _ligne(
+              context,
+              'settings',
+              'Paramètres',
+              const SettingsScreen(),
+              route: 'parametres',
+            ),
           ],
         ),
       ],
