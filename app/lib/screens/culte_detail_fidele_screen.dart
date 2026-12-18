@@ -4,6 +4,7 @@ import '../config/app_theme.dart';
 import '../models/cultes.dart';
 import '../utils/format.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import 'qr_presence_scan_screen.dart';
 
 /// Détail du culte (refonte validée le 24 novembre 2026) : date,
 /// heure, lieu et orateur. Retour en mot dans la barre haute.
@@ -133,6 +134,28 @@ class CulteDetailFideleScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const QrPresenceScanScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                label: const Text('Pointer ma présence'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF1877F2),
+                  minimumSize: const Size(0, 52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              const Text(
+                'À l’arrivée, scannez le QR affiché à l’entrée ou sur l’écran.',
+                textAlign: TextAlign.center,
               ),
             ],
           ),

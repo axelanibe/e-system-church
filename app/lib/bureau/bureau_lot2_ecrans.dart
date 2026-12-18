@@ -1298,6 +1298,20 @@ extension _Lot2Ecrans on _BureauCoquilleState {
       _barreOutils(
         hint: 'Culte, lieu, dirigeant…',
         lignes: cultes.length,
+        extras: [
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const _BureauQrPresencePage(),
+              ),
+            ),
+            icon: const Icon(Icons.qr_code_2_rounded, size: 16),
+            label: const Text('QR présence'),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+        ],
         onNouveau: () => _formulaireCulte(etat),
         nouveauLibelle: 'Nouveau',
       ),

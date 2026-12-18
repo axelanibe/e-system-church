@@ -3,6 +3,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../models/qr_presence.dart';
 import '../services/api_service.dart';
 import '../services/file_hors_ligne_service.dart';
 import '../state/app_state.dart';
@@ -70,6 +71,24 @@ class _QrScanScreenState extends State<QrScanScreen> {
     _enCours = true;
 
     final state = context.read<AppState>();
+    // QR de session affiché, pas une carte : le compte connecté
+    // est reconnu serveur, sa présence est pointée, doublon refusé.
+    if (estQrSessionPresence(brut)) {
+      try {
+        final reponse = await state.api.scannerQrPresence(brut);
+        if (!mounted) return;
+        setState(() => _pointes++);
+        _afficher(
+          'Présence pointée : ${reponse['membre_nom'] ?? ''}.',
+          succes: true,
+        );
+      } on ApiException catch (e) {
+        _afficher(e.message, succes: e.code == 'deja_pointe');
+      } catch (e) {
+        _afficher(e.toString(), succes: false);
+      }
+      return;
+    }
     final lecture = lireQrCarte(brut, codeEglise: state.church?.code);
     if (!lecture.ok) {
       _afficher(lecture.erreur!, succes: false);
