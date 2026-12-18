@@ -1891,7 +1891,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_caisse_reference_auto_unique
 CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_reference_auto_unique
     ON documents (church_id, reference)
     WHERE reference LIKE 'DOC-%';
--- Miroir migration 088, import projection paroles et Bible.
+
+-- Miroir migration 087, import projection paroles et Bible.
 CREATE TABLE IF NOT EXISTS recueils_projection (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     church_id       UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,
