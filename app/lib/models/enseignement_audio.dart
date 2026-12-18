@@ -1,5 +1,8 @@
 import '../utils/format.dart';
 
+/// Un Go, conversion unique partout dans le client.
+const int octetsParGo = 1024 * 1024 * 1024;
+
 /// Enseignement audio publié par l'église (lot 9). Le fichier vit
 /// dans R2 côté serveur, l'application ne reçoit que les
 /// métadonnées et une adresse d'écoute relayée par le serveur.
@@ -97,13 +100,33 @@ class PackCatalogue {
       prixMontant! > 0 &&
       (prixDevise?.trim().isNotEmpty ?? false);
 
+  /// Catalogue en FCFA, XOF ou XAF. Calcul local exact permis,
+  /// prix annuel multiplié par la durée, aucune conversion.
+  bool get prixEnFcfa {
+    final devise = prixDevise?.trim().toUpperCase();
+    return devise == 'FCFA' || devise == 'XOF' || devise == 'XAF';
+  }
+
+  /// Montant pack exact en FCFA pour la durée, ou null si le
+  /// catalogue est dans une autre devise. Dans ce cas, seul
+  /// l'aperçu serveur donne le total exact avant paiement.
+  int? montantFcfaDuree(int dureeAnnees) {
+    if (!prixConfigure || !prixEnFcfa) return null;
+    return (prixMontant! * dureeAnnees).round();
+  }
+
+  /// Montant catalogue pour la durée, dans sa propre devise.
+  num? montantCatalogueDuree(int dureeAnnees) =>
+      prixConfigure ? prixMontant! * dureeAnnees : null;
+
   /// Prix lisible avec devise, ou état à configurer.
   String get prixLisible {
     if (!prixConfigure) return 'Prix à configurer par la plateforme';
     final montant = prixMontant!;
-    final texte = montant == montant.roundToDouble()
-        ? montant.toInt().toString()
-        : montant.toStringAsFixed(2).replaceAll('.', ',');
+    final texte =
+        montant == montant.roundToDouble()
+            ? montant.toInt().toString()
+            : montant.toStringAsFixed(2).replaceAll('.', ',');
     return '$texte ${prixDevise ?? ''}'.trim();
   }
 }
@@ -142,9 +165,10 @@ class PackActif {
   String get totalFigeLisible {
     if (totalFigeMontant == null) return '';
     final montant = totalFigeMontant!;
-    final texte = montant == montant.roundToDouble()
-        ? montant.toInt().toString()
-        : montant.toStringAsFixed(2).replaceAll('.', ',');
+    final texte =
+        montant == montant.roundToDouble()
+            ? montant.toInt().toString()
+            : montant.toStringAsFixed(2).replaceAll('.', ',');
     return 'Total figé $texte ${totalFigeDevise ?? ''}'.trim();
   }
 }
@@ -252,6 +276,9 @@ class QuotaAudio {
   final bool alerteLimite80;
   final List<DemandeEspace> demandesEspace;
 
+  /// Plan actif porté par le pool, retenu tel quel du serveur.
+  final String? planCode;
+
   const QuotaAudio({
     this.utiliseOctets = 0,
     this.quotaOctets = 0,
@@ -271,6 +298,7 @@ class QuotaAudio {
     this.reserveEgliseOctets = 0,
     this.alerteLimite80 = false,
     this.demandesEspace = const [],
+    this.planCode,
   });
 
   factory QuotaAudio.fromJson(Map<String, dynamic>? json) {
@@ -290,37 +318,75 @@ class QuotaAudio {
       limiteEgliseOctets: (json['limite_eglise_octets'] as num?)?.toInt(),
       reserveEgliseOctets: entier('reserve_eglise_octets'),
       alerteLimite80: json['alerte_limite_80'] as bool? ?? false,
-      demandesEspace: ((json['demandes_espace'] as List?) ?? const [])
-          .map(
-            (e) => DemandeEspace.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-      packsActifs: ((json['packs_actifs'] as List?) ?? const [])
-          .map((e) => PackActif.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList(),
-      packsEnAttente: ((json['packs_en_attente'] as List?) ?? const [])
-          .map(
-            (e) => PackEnAttente.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-      cataloguePacks: ((json['catalogue_packs'] as List?) ?? const [])
-          .map(
-            (e) => PackCatalogue.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-      detailEglises: ((json['detail_eglises'] as List?) ?? const [])
-          .map(
-            (e) =>
-                EglisePoolDetail.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
+      planCode: json['plan_code'] as String?,
+      demandesEspace:
+          ((json['demandes_espace'] as List?) ?? const [])
+              .map(
+                (e) =>
+                    DemandeEspace.fromJson(Map<String, dynamic>.from(e as Map)),
+              )
+              .toList(),
+      packsActifs:
+          ((json['packs_actifs'] as List?) ?? const [])
+              .map(
+                (e) => PackActif.fromJson(Map<String, dynamic>.from(e as Map)),
+              )
+              .toList(),
+      packsEnAttente:
+          ((json['packs_en_attente'] as List?) ?? const [])
+              .map(
+                (e) =>
+                    PackEnAttente.fromJson(Map<String, dynamic>.from(e as Map)),
+              )
+              .toList(),
+      cataloguePacks:
+          ((json['catalogue_packs'] as List?) ?? const [])
+              .map(
+                (e) =>
+                    PackCatalogue.fromJson(Map<String, dynamic>.from(e as Map)),
+              )
+              .toList(),
+      detailEglises:
+          ((json['detail_eglises'] as List?) ?? const [])
+              .map(
+                (e) => EglisePoolDetail.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList(),
     );
   }
 
-  /// Part utilisée du pool, entre 0 et 1, pour la jauge.
+  /// Pool actif réel, stockage du plan actif plus packs actifs.
+  /// Un plan choisi non payé ne gonfle jamais ce pool.
+  /// Repli sur quota_octets seulement si base et packs absents.
+  int get poolActifOctets {
+    final pool = baseOctets + packsOctets;
+    return pool > 0 ? pool : quotaOctets;
+  }
+
+  /// Somme des limites distribuées aux églises du pool.
+  /// La réserve est incluse dans chaque limite, jamais ajoutée.
+  int get limitesDistribueesOctets =>
+      detailEglises.fold<int>(0, (somme, e) => somme + (e.limiteOctets ?? 0));
+
+  /// Somme des réserves, incluses dans les limites.
+  int get reservesOctets =>
+      detailEglises.fold<int>(0, (somme, e) => somme + e.reserveOctets);
+
+  /// Reste du pool actif après limites distribuées.
+  int get restePoolOctets => poolActifOctets - limitesDistribueesOctets;
+
+  bool get limitesDepassentPool =>
+      poolActifOctets > 0 && limitesDistribueesOctets > poolActifOctets;
+
+  bool get reservesDepassentPool =>
+      poolActifOctets > 0 && reservesOctets > poolActifOctets;
+
+  /// Part utilisée du pool actif, entre 0 et 1, pour la jauge.
   double get partUtilisee {
-    if (quotaOctets <= 0) return 0;
-    return (utiliseOctets / quotaOctets).clamp(0, 1).toDouble();
+    if (poolActifOctets <= 0) return 0;
+    return (utiliseOctets / poolActifOctets).clamp(0, 1).toDouble();
   }
 }
 
@@ -341,13 +407,14 @@ class EnseignementsAudioPage {
 
   factory EnseignementsAudioPage.fromJson(Map<String, dynamic> json) =>
       EnseignementsAudioPage(
-        items: ((json['items'] as List?) ?? const [])
-            .map(
-              (e) => EnseignementAudio.fromJson(
-                Map<String, dynamic>.from(e as Map),
-              ),
-            )
-            .toList(),
+        items:
+            ((json['items'] as List?) ?? const [])
+                .map(
+                  (e) => EnseignementAudio.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList(),
         quota: QuotaAudio.fromJson(
           json['quota'] == null
               ? null
@@ -360,7 +427,7 @@ class EnseignementsAudioPage {
 /// Taille lisible en Mo ou Go, virgule française.
 String tailleAudioLisible(int octets) {
   const mo = 1024 * 1024;
-  const go = 1024 * mo;
+  const go = octetsParGo;
   String nombre(double valeur) {
     final texte = valeur
         .toStringAsFixed(valeur >= 100 ? 0 : 1)

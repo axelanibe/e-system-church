@@ -101,11 +101,14 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     final api = context.read<AppState>().api;
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => LecteurEnseignementScreen(
-          enseignement: enseignement,
-          urlAudio: api.urlAudioEnseignement(enseignement),
-          urlTelechargement: api.urlTelechargementEnseignement(enseignement),
-        ),
+        builder:
+            (_) => LecteurEnseignementScreen(
+              enseignement: enseignement,
+              urlAudio: api.urlAudioEnseignement(enseignement),
+              urlTelechargement: api.urlTelechargementEnseignement(
+                enseignement,
+              ),
+            ),
       ),
     );
   }
@@ -209,15 +212,14 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
               );
             }
             final donnees = snapshot.data ?? const EnseignementsAudioPage();
-            final enAttente = donnees.items
-                .where((e) => e.enAttente && _correspond(e))
-                .toList();
-            final publies = donnees.items
-                .where((e) => e.publie && _correspond(e))
-                .toList();
-            final retires = donnees.items
-                .where((e) => e.retire && _correspond(e))
-                .toList();
+            final enAttente =
+                donnees.items
+                    .where((e) => e.enAttente && _correspond(e))
+                    .toList();
+            final publies =
+                donnees.items.where((e) => e.publie && _correspond(e)).toList();
+            final retires =
+                donnees.items.where((e) => e.retire && _correspond(e)).toList();
             return RefreshIndicator(
               color: PaletteEsc.bleu,
               onRefresh: () async => _recharger(),
@@ -248,9 +250,8 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                       if (gestionnaire) ...[
                         IconButton(
                           tooltip: 'Nouvel enseignement',
-                          onPressed: donnees.stockageDisponible
-                              ? _publier
-                              : null,
+                          onPressed:
+                              donnees.stockageDisponible ? _publier : null,
                           constraints: const BoxConstraints(
                             minWidth: 44,
                             minHeight: 44,
@@ -374,40 +375,41 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     final quota = donnees.quota;
     final choix = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Enseignements',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: PaletteEsc.texte,
-                ),
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Enseignements',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  LigneMaquette(
+                    icone: 'plus',
+                    titre: 'Nouvel enseignement',
+                    onTap: () => Navigator.of(ctx).pop('nouveau'),
+                  ),
+                  LigneMaquette(
+                    icone: 'hard-drive',
+                    titre: 'Stockage partagé',
+                    valeur:
+                        '${tailleAudioLisible(quota.utiliseOctets)} / ${tailleAudioLisible(quota.poolActifOctets)}',
+                    separateur: false,
+                    onTap: () => Navigator.of(ctx).pop('stockage'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              LigneMaquette(
-                icone: 'plus',
-                titre: 'Nouvel enseignement',
-                onTap: () => Navigator.of(ctx).pop('nouveau'),
-              ),
-              LigneMaquette(
-                icone: 'hard-drive',
-                titre: 'Stockage partagé',
-                valeur:
-                    '${tailleAudioLisible(quota.utiliseOctets)} / ${tailleAudioLisible(quota.quotaOctets)}',
-                separateur: false,
-                onTap: () => Navigator.of(ctx).pop('stockage'),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
     if (!mounted || choix == null) return;
     if (choix == 'nouveau') {
@@ -417,12 +419,13 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-          child: _carteStockage(donnees, admin: admin),
-        ),
-      ),
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              child: _carteStockage(donnees, admin: admin),
+            ),
+          ),
     );
   }
 
@@ -471,11 +474,12 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
               ),
               if (!_surIos && quota.estMere)
                 TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AbonnementScreen(),
-                    ),
-                  ),
+                  onPressed:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AbonnementScreen(),
+                        ),
+                      ),
                   style: TextButton.styleFrom(
                     minimumSize: const Size(44, 44),
                     foregroundColor: PaletteEsc.bleu,
@@ -497,7 +501,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
           const SizedBox(height: 8),
           Text(
             '${tailleAudioLisible(quota.utiliseOctets)} sur '
-            '${tailleAudioLisible(quota.quotaOctets)}',
+            '${tailleAudioLisible(quota.poolActifOctets)}',
             style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 13,
@@ -521,9 +525,8 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                   ),
                   if (admin && quota.estMere && !eglise.estMere)
                     TextButton(
-                      onPressed: _actionEnCours
-                          ? null
-                          : () => _poserLimite(eglise),
+                      onPressed:
+                          _actionEnCours ? null : () => _poserLimite(eglise),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(44, 44),
                         foregroundColor: PaletteEsc.bleu,
@@ -540,44 +543,49 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
 
   Future<void> _poserLimite(EglisePoolDetail eglise) async {
     final controller = TextEditingController(
-      text: eglise.limiteOctets == null
-          ? ''
-          : (eglise.limiteOctets! / (1024 * 1024 * 1024))
-                .toStringAsFixed(1)
-                .replaceAll('.', ',')
-                .replaceAll(',0', ''),
+      text:
+          eglise.limiteOctets == null
+              ? ''
+              : (eglise.limiteOctets! / octetsParGo)
+                  .toStringAsFixed(1)
+                  .replaceAll('.', ',')
+                  .replaceAll(',0', ''),
     );
     final choix = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Limite de ${eglise.nom}',
-          style: const TextStyle(fontSize: 17),
-        ),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Limite en Go',
-            helperText: 'Vide, aucune limite propre.',
-            border: OutlineInputBorder(),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(
+              'Limite de ${eglise.nom}',
+              style: const TextStyle(fontSize: 17),
+            ),
+            content: TextField(
+              controller: controller,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Limite en Go',
+                helperText: 'Vide, aucune limite propre.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Annuler'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop('retirer'),
+                child: const Text('Retirer la limite'),
+              ),
+              FilledButton(
+                onPressed:
+                    () => Navigator.of(dialogContext).pop(controller.text),
+                child: const Text('Poser'),
+              ),
+            ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Annuler'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop('retirer'),
-            child: const Text('Retirer la limite'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: const Text('Poser'),
-          ),
-        ],
-      ),
     );
     controller.dispose();
     if (choix == null || !mounted) return;
@@ -588,7 +596,7 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
         showApiError(context, 'Limite illisible. Saisissez un nombre de Go.');
         return;
       }
-      limiteOctets = (go * 1024 * 1024 * 1024).round();
+      limiteOctets = (go * octetsParGo).round();
     }
     setState(() => _actionEnCours = true);
     try {
@@ -709,41 +717,42 @@ class _EnseignementsAudioScreenState extends State<EnseignementsAudioScreen> {
                         _supprimer(e);
                     }
                   },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'telecharger',
-                      child: Text('Télécharger'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'signaler',
-                      child: Text('Signaler'),
-                    ),
-                    if (admin && section == 'a_moderer')
-                      const PopupMenuItem(
-                        value: 'approuver',
-                        child: Text('Approuver'),
-                      ),
-                    if (admin && section == 'publies')
-                      PopupMenuItem(
-                        value: 'visibilite',
-                        child: Text(e.public ? 'Membres' : 'Public'),
-                      ),
-                    if (admin && section != 'retires')
-                      const PopupMenuItem(
-                        value: 'retirer',
-                        child: Text('Retirer'),
-                      ),
-                    if (admin && section == 'retires')
-                      const PopupMenuItem(
-                        value: 'remettre',
-                        child: Text('Remettre'),
-                      ),
-                    if (admin)
-                      const PopupMenuItem(
-                        value: 'supprimer',
-                        child: Text('Supprimer'),
-                      ),
-                  ],
+                  itemBuilder:
+                      (_) => [
+                        const PopupMenuItem(
+                          value: 'telecharger',
+                          child: Text('Télécharger'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'signaler',
+                          child: Text('Signaler'),
+                        ),
+                        if (admin && section == 'a_moderer')
+                          const PopupMenuItem(
+                            value: 'approuver',
+                            child: Text('Approuver'),
+                          ),
+                        if (admin && section == 'publies')
+                          PopupMenuItem(
+                            value: 'visibilite',
+                            child: Text(e.public ? 'Membres' : 'Public'),
+                          ),
+                        if (admin && section != 'retires')
+                          const PopupMenuItem(
+                            value: 'retirer',
+                            child: Text('Retirer'),
+                          ),
+                        if (admin && section == 'retires')
+                          const PopupMenuItem(
+                            value: 'remettre',
+                            child: Text('Remettre'),
+                          ),
+                        if (admin)
+                          const PopupMenuItem(
+                            value: 'supprimer',
+                            child: Text('Supprimer'),
+                          ),
+                      ],
                 ),
               ],
             ),
@@ -961,9 +970,10 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: _envoiEnCours
-                    ? null
-                    : () => Navigator.of(context).maybePop(),
+                onPressed:
+                    _envoiEnCours
+                        ? null
+                        : () => Navigator.of(context).maybePop(),
                 style: TextButton.styleFrom(
                   minimumSize: const Size(44, 44),
                   foregroundColor: PaletteEsc.bleu,
@@ -1042,9 +1052,9 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
             Text(
               octets == null
                   ? 'MP3, M4A, OGG ou WAV, 50 Mo maximum. '
-                        'Un MP3 voix à 64 kbit/s mono suffit.'
+                      'Un MP3 voix à 64 kbit/s mono suffit.'
                   : '${tailleAudioLisible(octets.length)}'
-                        '${_dureeSecondes == null ? '' : ', durée mesurée'}',
+                      '${_dureeSecondes == null ? '' : ', durée mesurée'}',
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 13,
@@ -1058,9 +1068,10 @@ class _PublierEnseignementScreenState extends State<PublierEnseignementScreen> {
                 ButtonSegment(value: 'public', label: Text('Public')),
               ],
               selected: {_visibilite},
-              onSelectionChanged: _envoiEnCours
-                  ? null
-                  : (v) => setState(() => _visibilite = v.first),
+              onSelectionChanged:
+                  _envoiEnCours
+                      ? null
+                      : (v) => setState(() => _visibilite = v.first),
             ),
             const SizedBox(height: 16),
             SizedBox(

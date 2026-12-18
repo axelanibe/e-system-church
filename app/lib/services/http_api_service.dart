@@ -1116,6 +1116,8 @@ class HttpApiService implements ApiService {
     required int dureeAnnees,
     String planCode = 'base',
     String? codePromo,
+    int? packTailleGo,
+    int? packDureeAnnees,
   }) async => Map<String, dynamic>.from(
     await _call(
       'POST',
@@ -1124,6 +1126,8 @@ class HttpApiService implements ApiService {
         'duree_annees': dureeAnnees,
         'plan_code': planCode,
         if (codePromo != null && codePromo.isNotEmpty) 'code_promo': codePromo,
+        'pack_taille_go': packTailleGo,
+        'pack_duree_annees': packDureeAnnees,
       },
     ),
   );
@@ -1133,6 +1137,8 @@ class HttpApiService implements ApiService {
     required int dureeAnnees,
     String planCode = 'base',
     String? codePromo,
+    int? packTailleGo,
+    int? packDureeAnnees,
     String? factureId,
     String? apercuToken,
     bool enregistrerCarte = false,
@@ -1145,6 +1151,8 @@ class HttpApiService implements ApiService {
         'duree_annees': dureeAnnees,
         'plan_code': planCode,
         if (codePromo != null && codePromo.isNotEmpty) 'code_promo': codePromo,
+        'pack_taille_go': packTailleGo,
+        'pack_duree_annees': packDureeAnnees,
         if (factureId != null && factureId.isNotEmpty) 'facture_id': factureId,
         if (apercuToken != null && apercuToken.isNotEmpty)
           'apercu_token': apercuToken,
@@ -1186,11 +1194,18 @@ class HttpApiService implements ApiService {
   Future<Map<String, dynamic>> apercuPaypalOffrir({
     required int dureeAnnees,
     String planCode = 'base',
+    int? packTailleGo,
+    int? packDureeAnnees,
   }) async => Map<String, dynamic>.from(
     await _call(
       'POST',
       '/moi/abonnement/offrir-mere/paypal/apercu',
-      body: {'duree_annees': dureeAnnees, 'plan_code': planCode},
+      body: {
+        'duree_annees': dureeAnnees,
+        'plan_code': planCode,
+        'pack_taille_go': packTailleGo,
+        'pack_duree_annees': packDureeAnnees,
+      },
     ),
   );
 
@@ -1198,6 +1213,8 @@ class HttpApiService implements ApiService {
   Future<Map<String, dynamic>> creerCommandePaypalOffrir({
     required int dureeAnnees,
     String planCode = 'base',
+    int? packTailleGo,
+    int? packDureeAnnees,
     String? factureId,
     String? apercuToken,
     bool enregistrerCarte = false,
@@ -1209,6 +1226,8 @@ class HttpApiService implements ApiService {
       body: {
         'duree_annees': dureeAnnees,
         'plan_code': planCode,
+        'pack_taille_go': packTailleGo,
+        'pack_duree_annees': packDureeAnnees,
         if (factureId != null && factureId.isNotEmpty) 'facture_id': factureId,
         if (apercuToken != null && apercuToken.isNotEmpty)
           'apercu_token': apercuToken,
@@ -4369,56 +4388,6 @@ class HttpApiService implements ApiService {
       'PATCH',
       '/enseignements-audio/demandes-espace/$id',
       body: {'accepter': accepter},
-    ),
-  );
-
-  @override
-  Future<PackEnAttente> commanderPackAudio(int tailleGo) async =>
-      PackEnAttente.fromJson(
-        await _call(
-          'POST',
-          '/enseignements-audio/packs/commande',
-          body: {'taille_go': tailleGo},
-        ),
-      );
-
-  @override
-  Future<Map<String, dynamic>> apercuPaypalPack(int tailleGo) async =>
-      Map<String, dynamic>.from(
-        await _call(
-          'POST',
-          '/enseignements-audio/packs/paypal/apercu',
-          body: {'taille_go': tailleGo},
-        ),
-      );
-
-  @override
-  Future<Map<String, dynamic>> creerCommandePaypalPack({
-    required int tailleGo,
-    String? packId,
-    bool enregistrerCarte = false,
-    String? carteId,
-  }) async => Map<String, dynamic>.from(
-    await _call(
-      'POST',
-      '/enseignements-audio/packs/paypal/commande',
-      body: {
-        'taille_go': tailleGo,
-        if (packId != null && packId.isNotEmpty) 'pack_id': packId,
-        'enregistrer_carte': enregistrerCarte,
-        if (carteId != null && carteId.isNotEmpty) 'carte_id': carteId,
-      },
-    ),
-  );
-
-  @override
-  Future<Map<String, dynamic>> capturerCommandePaypalPack(
-    String orderId,
-  ) async => Map<String, dynamic>.from(
-    await _call(
-      'POST',
-      '/enseignements-audio/packs/paypal/capture',
-      body: {'order_id': orderId},
     ),
   );
 

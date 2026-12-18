@@ -2008,11 +2008,22 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     return Abonnement(
-      estAnnexe: false, statut: 'actif', plan: 'base', planCode: 'base',
-      montantFcfa: 200000, essaiJours: 30, lectureSeule: false,
-      membresMax: 5000, annexesMax: 10, stockageOctets: 10737418240,
+      estAnnexe: false,
+      statut: 'actif',
+      plan: 'base',
+      planCode: 'base',
+      montantFcfa: 200000,
+      essaiJours: 30,
+      lectureSeule: false,
+      membresMax: 5000,
+      annexesMax: 10,
+      stockageOctets: 10737418240,
       plans: _reglagesPlateforme.plans,
-      usage: const UsageAbonnement(membres: 320, annexes: 2, stockageOctets: 1073741824),
+      usage: const UsageAbonnement(
+        membres: 320,
+        annexes: 2,
+        stockageOctets: 1073741824,
+      ),
       planRecommande: 'mission',
     );
   }
@@ -2043,22 +2054,127 @@ class FauxApiService implements ApiService {
   int appelsCapturePaypal = 0;
   int appelsSetupCartePaypal = 0;
   int appelsEnregistrerCartePaypal = 0;
+  String? dernierPlanCodePaypal;
+  String? dernierCodePromoPaypal;
+  int? dernierPackTailleGo;
+  int? dernierePackDureeAnnees;
+  Map<String, dynamic> _dernieresLignesPaypal = const {};
+
+  /// Prix abonnement de test, plan et durée, avant promo.
+  int _prixAbonnementTest(String planCode, int dureeAnnees) {
+    if (planCode == 'base') return tarifsAbonnement[dureeAnnees] ?? 200000;
+    final plan =
+        _reglagesPlateforme.plans
+            .where((item) => item.code == planCode)
+            .firstOrNull;
+    return plan?.prixDuree(dureeAnnees) ??
+        tarifsAbonnement[dureeAnnees] ??
+        200000;
+  }
+
+  /// Promo de test, appliquée au seul abonnement, jamais au pack.
+  int _totalPromoTest(String? codePromo, int avant) {
+    if (codePromo == null || codePromo.isEmpty) return avant;
+    final promo =
+        _codesPromo
+            .where(
+              (item) =>
+                  item['code'] == codePromo.trim().toUpperCase() &&
+                  item['actif'] == true,
+            )
+            .firstOrNull;
+    if (promo == null) throw const ApiException('Code promo invalide.');
+    final valeur = promo['valeur'] as int;
+    return promo['type_reduction'] == 'pourcentage'
+        ? (avant * (1 - valeur / 100)).round()
+        : (avant - valeur).clamp(0, avant);
+  }
+
+  /// Lignes pack du contrat, aucun montant reçu du client.
+  /// Catalogue FCFA, exact prix annuel fois durée. Autre
+  /// devise, conversion serveur de test au taux figé.
+  Map<String, dynamic> _lignesPackTest(int? tailleGo, int? dureeAnnees) {
+    if (tailleGo == null) {
+      return const {
+        'montant_pack_fcfa': 0,
+        'pack_taille_go': null,
+        'pack_duree_annees': null,
+        'pack_prix_annuel': null,
+        'pack_devise': null,
+        'pack_pays': null,
+      };
+    }
+    final pack =
+        cataloguePacksTest
+            .where((item) => item.tailleGo == tailleGo)
+            .firstOrNull;
+    if (pack == null || !pack.prixConfigure) {
+      throw const ApiException('Prix à configurer par la plateforme.');
+    }
+    final duree = dureeAnnees ?? 1;
+    final montantPack =
+        pack.montantFcfaDuree(duree) ??
+        ((pack.prixMontant! * duree) / 0.002283).round();
+    return {
+      'montant_pack_fcfa': montantPack,
+      'pack_taille_go': pack.tailleGo,
+      'pack_duree_annees': duree,
+      'pack_prix_annuel': pack.prixMontant,
+      'pack_devise': pack.prixDevise,
+      'pack_pays': pack.pays,
+    };
+  }
+
+  void _noterChoixPaypal({
+    required int dureeAnnees,
+    required String planCode,
+    String? codePromo,
+    int? packTailleGo,
+    int? packDureeAnnees,
+  }) {
+    derniereDureePaypal = dureeAnnees;
+    dernierPlanCodePaypal = planCode;
+    dernierCodePromoPaypal = codePromo;
+    dernierPackTailleGo = packTailleGo;
+    dernierePackDureeAnnees = packTailleGo == null ? null : packDureeAnnees;
+  }
 
   @override
   Future<Map<String, dynamic>> apercuPaypalAbonnement({
     required int dureeAnnees,
     String planCode = 'base',
     String? codePromo,
+    int? packTailleGo,
+    int? packDureeAnnees,
   }) async {
-    derniereDureePaypal = dureeAnnees;
+    _noterChoixPaypal(
+      dureeAnnees: dureeAnnees,
+      planCode: planCode,
+      codePromo: codePromo,
+      packTailleGo: packTailleGo,
+      packDureeAnnees: packDureeAnnees,
+    );
+    final montantAbonnement = _totalPromoTest(
+      codePromo,
+      _prixAbonnementTest(planCode, dureeAnnees),
+    );
+    final lignesPack = _lignesPackTest(packTailleGo, packDureeAnnees);
+    final total = montantAbonnement + (lignesPack['montant_pack_fcfa'] as int);
+    _dernieresLignesPaypal = {
+      'montant_abonnement_fcfa': montantAbonnement,
+      ...lignesPack,
+      'montant_fcfa': total,
+    };
     return {
       'facture_id': null,
       'apercu_token': 'apercu-test-abonnement',
       'numero': null,
       'duree_annees': dureeAnnees,
-      'montant_fcfa': tarifsAbonnement[dureeAnnees],
+      'plan_code': planCode,
+      'code_promo': codePromo,
+      ..._dernieresLignesPaypal,
       'devise': 'CAD',
-      'montant_cad': 456.60,
+      'montant_cad': (total * 0.002283 * 100).round() / 100,
       'taux_change': 0.002283,
       'taux_date': '2026-12-16',
       'taux_source': 'ExchangeRate-API',
@@ -2071,6 +2187,8 @@ class FauxApiService implements ApiService {
     required int dureeAnnees,
     String planCode = 'base',
     String? codePromo,
+    int? packTailleGo,
+    int? packDureeAnnees,
     String? factureId,
     String? apercuToken,
     bool enregistrerCarte = false,
@@ -2080,9 +2198,34 @@ class FauxApiService implements ApiService {
     dernierApercuToken = apercuToken;
     dernierEnregistrerCarte = enregistrerCarte;
     derniereCarteId = carteId;
-    derniereDureePaypal = dureeAnnees;
     derniereFactureAbonnement = factureId;
-    return commandePaypalTest;
+    _noterChoixPaypal(
+      dureeAnnees: dureeAnnees,
+      planCode: planCode,
+      codePromo: codePromo,
+      packTailleGo: packTailleGo,
+      packDureeAnnees: packDureeAnnees,
+    );
+    final montantAbonnement = _totalPromoTest(
+      codePromo,
+      _prixAbonnementTest(planCode, dureeAnnees),
+    );
+    final lignesPack = _lignesPackTest(packTailleGo, packDureeAnnees);
+    final total = montantAbonnement + (lignesPack['montant_pack_fcfa'] as int);
+    _dernieresLignesPaypal = {
+      'montant_abonnement_fcfa': montantAbonnement,
+      ...lignesPack,
+      'montant_fcfa': total,
+    };
+    return {
+      ...commandePaypalTest,
+      'facture_id': factureId ?? commandePaypalTest['facture_id'],
+      'duree_annees': dureeAnnees,
+      'plan_code': planCode,
+      'code_promo': codePromo,
+      ..._dernieresLignesPaypal,
+      'montant_cad': (total * 0.002283 * 100).round() / 100,
+    };
   }
 
   @override
@@ -2102,7 +2245,11 @@ class FauxApiService implements ApiService {
     String orderId,
   ) async {
     appelsCapturePaypal += 1;
-    return capturePaypalTest;
+    final tailleGo = dernierPackTailleGo;
+    if (tailleGo != null && !packsAudioTestGo.contains(tailleGo)) {
+      packsAudioTestGo = [...packsAudioTestGo, tailleGo];
+    }
+    return {...capturePaypalTest, ..._dernieresLignesPaypal};
   }
 
   List<Map<String, dynamic>> facturesAbonnement = [];
@@ -2129,16 +2276,72 @@ class FauxApiService implements ApiService {
     'statut_mere': 'actif',
     'date_expiration_mere': '2027-01-01',
     'tarifs_fcfa': {'1': 200000, '3': 540000, '10': 1600000},
-    'plan_actuel':'base','plan_recommande':'base',
-    'usage':{'membres':320,'annexes':2,'stockage_octets':1073741824},
-    'plans':[
-      {'code':'gratuit','nom':'Gratuit','membres_max':50,'annexes_max':0,'stockage_octets':536870912,'prix_annuel_fcfa':0,'publication_enseignements':false},
-      {'code':'mission','nom':'Mission','membres_max':500,'annexes_max':2,'stockage_octets':2147483648,'prix_annuel_fcfa':60000,'publication_enseignements':true},
-      {'code':'base','nom':'Base','membres_max':5000,'annexes_max':10,'stockage_octets':10737418240,'prix_annuel_fcfa':200000,'publication_enseignements':true},
+    'plan_actuel': 'base',
+    'plan_recommande': 'base',
+    'usage': {'membres': 320, 'annexes': 2, 'stockage_octets': 1073741824},
+    'plans': [
+      {
+        'code': 'gratuit',
+        'nom': 'Gratuit',
+        'membres_max': 50,
+        'annexes_max': 0,
+        'stockage_octets': 536870912,
+        'prix_annuel_fcfa': 0,
+        'publication_enseignements': false,
+      },
+      {
+        'code': 'mission',
+        'nom': 'Mission',
+        'membres_max': 500,
+        'annexes_max': 2,
+        'stockage_octets': 2147483648,
+        'prix_annuel_fcfa': 60000,
+        'publication_enseignements': true,
+      },
+      {
+        'code': 'base',
+        'nom': 'Base',
+        'membres_max': 5000,
+        'annexes_max': 10,
+        'stockage_octets': 10737418240,
+        'prix_annuel_fcfa': 200000,
+        'publication_enseignements': true,
+      },
     ],
     'offres': [
       {
-        'plan_code':'base','duree_annees': 1,
+        'plan_code': 'mission',
+        'duree_annees': 1,
+        'montant_fcfa': 60000,
+        'devise': 'CAD',
+        'montant_cad': 136.98,
+        'taux_change': 0.002283,
+        'taux_date': '2026-12-16',
+        'taux_source': 'ExchangeRate-API',
+      },
+      {
+        'plan_code': 'mission',
+        'duree_annees': 3,
+        'montant_fcfa': 180000,
+        'devise': 'CAD',
+        'montant_cad': 410.94,
+        'taux_change': 0.002283,
+        'taux_date': '2026-12-16',
+        'taux_source': 'ExchangeRate-API',
+      },
+      {
+        'plan_code': 'mission',
+        'duree_annees': 10,
+        'montant_fcfa': 600000,
+        'devise': 'CAD',
+        'montant_cad': 1369.80,
+        'taux_change': 0.002283,
+        'taux_date': '2026-12-16',
+        'taux_source': 'ExchangeRate-API',
+      },
+      {
+        'plan_code': 'base',
+        'duree_annees': 1,
         'montant_fcfa': 200000,
         'devise': 'CAD',
         'montant_cad': 456.60,
@@ -2147,7 +2350,8 @@ class FauxApiService implements ApiService {
         'taux_source': 'ExchangeRate-API',
       },
       {
-        'plan_code':'base','duree_annees': 3,
+        'plan_code': 'base',
+        'duree_annees': 3,
         'montant_fcfa': 540000,
         'devise': 'CAD',
         'montant_cad': 1232.82,
@@ -2156,7 +2360,8 @@ class FauxApiService implements ApiService {
         'taux_source': 'ExchangeRate-API',
       },
       {
-        'plan_code':'base','duree_annees': 10,
+        'plan_code': 'base',
+        'duree_annees': 10,
         'montant_fcfa': 1600000,
         'devise': 'CAD',
         'montant_cad': 3652.80,
@@ -2168,7 +2373,21 @@ class FauxApiService implements ApiService {
     'historique': <Map<String, dynamic>>[],
   };
   @override
-  Future<Map<String, dynamic>> getOffrirAbonnementMere() async => offrirMere;
+  Future<Map<String, dynamic>> getOffrirAbonnementMere() async => {
+    ...offrirMere,
+    'packs':
+        offrirMere['packs'] ??
+        [
+          for (final pack in cataloguePacksTest)
+            {
+              'taille_go': pack.tailleGo,
+              'prix_montant': pack.prixMontant,
+              'prix_devise': pack.prixDevise,
+              'pays': pack.pays,
+              'etat': pack.etat,
+            },
+        ],
+  };
   String? derniereFactureOffrir;
   Map<String, dynamic> captureOffrirTest = {
     'statut': 'active',
@@ -2199,18 +2418,24 @@ class FauxApiService implements ApiService {
     'activation': 'active',
   };
 
-  Map<String, dynamic> _offreTest(int dureeAnnees) {
+  Map<String, dynamic> _offreTest(int dureeAnnees, [String planCode = 'base']) {
     final offres = offrirMere['offres'] as List<dynamic>? ?? const [];
     for (final offre in offres.whereType<Map>()) {
-      if (offre['duree_annees'] == dureeAnnees) {
+      if (offre['duree_annees'] == dureeAnnees &&
+          (offre['plan_code'] ?? 'base') == planCode) {
         return Map<String, dynamic>.from(offre);
       }
     }
+    final montant = _prixAbonnementTest(planCode, dureeAnnees);
     return {
+      'plan_code': planCode,
       'duree_annees': dureeAnnees,
-      'montant_fcfa': tarifsAbonnement[dureeAnnees],
+      'montant_fcfa': montant,
       'devise': 'CAD',
-      'montant_cad': null,
+      'montant_cad': (montant * 0.002283 * 100).round() / 100,
+      'taux_change': 0.002283,
+      'taux_date': '2026-12-16',
+      'taux_source': 'ExchangeRate-API',
     };
   }
 
@@ -2218,14 +2443,32 @@ class FauxApiService implements ApiService {
   Future<Map<String, dynamic>> apercuPaypalOffrir({
     required int dureeAnnees,
     String planCode = 'base',
+    int? packTailleGo,
+    int? packDureeAnnees,
   }) async {
-    derniereDureePaypal = dureeAnnees;
-    final offre = _offreTest(dureeAnnees);
+    _noterChoixPaypal(
+      dureeAnnees: dureeAnnees,
+      planCode: planCode,
+      packTailleGo: packTailleGo,
+      packDureeAnnees: packDureeAnnees,
+    );
+    final offre = _offreTest(dureeAnnees, planCode);
+    final montantAbonnement = (offre['montant_fcfa'] as num).toInt();
+    final lignesPack = _lignesPackTest(packTailleGo, packDureeAnnees);
+    final total = montantAbonnement + (lignesPack['montant_pack_fcfa'] as int);
+    _dernieresLignesPaypal = {
+      'montant_abonnement_fcfa': montantAbonnement,
+      ...lignesPack,
+      'montant_fcfa': total,
+    };
     return {
       'facture_id': null,
       'apercu_token': 'apercu-test-offrir',
       'numero': null,
       ...offre,
+      'plan_code': planCode,
+      ..._dernieresLignesPaypal,
+      'montant_cad': (total * 0.002283 * 100).round() / 100,
       'eglise_cible_nom': offrirMere['eglise_cible_nom'],
       'eglise_mere_nom': offrirMere['eglise_mere_nom'],
       'est_annexe': offrirMere['est_annexe'],
@@ -2236,31 +2479,50 @@ class FauxApiService implements ApiService {
   Future<Map<String, dynamic>> creerCommandePaypalOffrir({
     required int dureeAnnees,
     String planCode = 'base',
+    int? packTailleGo,
+    int? packDureeAnnees,
     String? factureId,
     String? apercuToken,
     bool enregistrerCarte = false,
     String? carteId,
   }) async {
+    appelsCommandePaypal += 1;
     dernierApercuToken = apercuToken;
     dernierEnregistrerCarte = enregistrerCarte;
     derniereCarteId = carteId;
-    derniereDureePaypal = dureeAnnees;
     derniereFactureOffrir = factureId;
-    final offre = _offreTest(dureeAnnees);
+    _noterChoixPaypal(
+      dureeAnnees: dureeAnnees,
+      planCode: planCode,
+      packTailleGo: packTailleGo,
+      packDureeAnnees: packDureeAnnees,
+    );
+    final offre = _offreTest(dureeAnnees, planCode);
+    final montantAbonnement = (offre['montant_fcfa'] as num).toInt();
+    final lignesPack = _lignesPackTest(packTailleGo, packDureeAnnees);
+    final total = montantAbonnement + (lignesPack['montant_pack_fcfa'] as int);
+    final montantCad = (total * 0.002283 * 100).round() / 100;
+    _dernieresLignesPaypal = {
+      'montant_abonnement_fcfa': montantAbonnement,
+      ...lignesPack,
+      'montant_fcfa': total,
+    };
     final recu = Map<String, dynamic>.from(
       captureOffrirTest['recu_donateur'] as Map,
     );
     captureOffrirTest = {
       ...captureOffrirTest,
+      ..._dernieresLignesPaypal,
       'recu_donateur': {
         ...recu,
-        'montant_fcfa': offre['montant_fcfa'],
-        'montant_devise': offre['montant_cad'],
-        'montant_cad': offre['montant_cad'],
+        ..._dernieresLignesPaypal,
+        'montant_devise': montantCad,
+        'montant_cad': montantCad,
         'taux_change': offre['taux_change'],
         'taux_date': offre['taux_date'],
         'taux_source': offre['taux_source'],
         'duree_annees': dureeAnnees,
+        'plan_code': planCode,
         'eglise_cible_nom': offrirMere['eglise_cible_nom'],
         'eglise_donatrice_nom': offrirMere['eglise_donatrice_nom'],
       },
@@ -2269,6 +2531,9 @@ class FauxApiService implements ApiService {
       'order_id': 'ORDER-OFFRIR-TEST',
       'facture_id': factureId ?? 'facture-offrir-test',
       ...offre,
+      'plan_code': planCode,
+      ..._dernieresLignesPaypal,
+      'montant_cad': montantCad,
     };
   }
 
@@ -2294,7 +2559,15 @@ class FauxApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> capturerCommandePaypalOffrir(
     String orderId,
-  ) async => captureOffrirTest;
+  ) async {
+    appelsCapturePaypal += 1;
+    final tailleGo = dernierPackTailleGo;
+    if (tailleGo != null && !packsAudioTestGo.contains(tailleGo)) {
+      packsAudioTestGo = [...packsAudioTestGo, tailleGo];
+    }
+    return captureOffrirTest;
+  }
+
   List<Map<String, dynamic>> cartesPaiement = [
     {
       'id': 'carte-1',
@@ -2539,8 +2812,7 @@ class FauxApiService implements ApiService {
             )
             .firstOrNull;
     if (promo == null) throw const ApiException('Code promo invalide.');
-    const tarifs = {1: 200000, 3: 540000, 10: 1600000};
-    final avant = tarifs[dureeAnnees] ?? 200000;
+    final avant = _prixAbonnementTest(planCode, dureeAnnees);
     final valeur = promo['valeur'] as int;
     final apres =
         promo['type_reduction'] == 'pourcentage'
@@ -6835,8 +7107,11 @@ class FauxApiService implements ApiService {
   /// Stockage de test. Faux simule R2 non configuré.
   bool stockageAudioTestDisponible = true;
 
+  String planCodePoolTest = 'base';
+  int? basePoolTestOctets;
+
   QuotaAudio _espacePoolTest() {
-    const base = 2 * 1024 * 1024 * 1024;
+    final base = basePoolTestOctets ?? 2 * 1024 * 1024 * 1024;
     final packs =
         packsAudioTestGo.fold<int>(0, (somme, go) => somme + go) *
         1024 *
@@ -6868,6 +7143,7 @@ class FauxApiService implements ApiService {
       ],
       cataloguePacks: cataloguePacksTest,
       detailEglises: detailPoolTest,
+      planCode: planCodePoolTest,
     );
   }
 
@@ -6902,9 +7178,10 @@ class FauxApiService implements ApiService {
             utiliseOctets: e.utiliseOctets,
             limiteOctets: limiteOctets,
             reserveOctets: reserveOctets,
-            restantOctets: limiteOctets == null
-                ? null
-                : (limiteOctets - e.utiliseOctets).clamp(0, limiteOctets),
+            restantOctets:
+                limiteOctets == null
+                    ? null
+                    : (limiteOctets - e.utiliseOctets).clamp(0, limiteOctets),
           )
         else
           e,
@@ -6940,89 +7217,6 @@ class FauxApiService implements ApiService {
         ),
     ];
     return _espacePoolTest();
-  }
-
-  @override
-  Future<PackEnAttente> commanderPackAudio(int tailleGo) async {
-    await _latence();
-    _requireAuth();
-    final commande = PackEnAttente(
-      id: _nextId('pack-commande'),
-      tailleGo: tailleGo,
-      origine: 'paiement',
-    );
-    packsEnAttenteTest.add(commande);
-    return commande;
-  }
-
-  String? dernierPackPaypalId;
-  int? dernierPackPaypalGo;
-
-  @override
-  Future<Map<String, dynamic>> apercuPaypalPack(int tailleGo) async {
-    await _latence();
-    _requireAuth();
-    final pack =
-        cataloguePacksTest
-            .where((item) => item.tailleGo == tailleGo)
-            .firstOrNull;
-    if (pack == null || !pack.prixConfigure) {
-      throw const ApiException('Prix à configurer par la plateforme.');
-    }
-    dernierPackPaypalGo = tailleGo;
-    dernierPackPaypalId = 'pack-paypal-test-$tailleGo';
-    final montantFcfa = pack.prixMontant!.toDouble();
-    return {
-      'pack_id': dernierPackPaypalId,
-      'taille_go': tailleGo,
-      'statut': 'en_attente_paiement',
-      'prix_montant': pack.prixMontant,
-      'prix_devise': pack.prixDevise,
-      'montant_fcfa': montantFcfa,
-      'devise': 'CAD',
-      'montant_cad': (montantFcfa * 0.002283 * 100).round() / 100,
-      'taux_change': 0.002283,
-      'taux_date': '2026-12-16',
-      'taux_source': 'ExchangeRate-API',
-    };
-  }
-
-  @override
-  Future<Map<String, dynamic>> creerCommandePaypalPack({
-    required int tailleGo,
-    String? packId,
-    bool enregistrerCarte = false,
-    String? carteId,
-  }) async {
-    appelsCommandePaypal += 1;
-    dernierEnregistrerCarte = enregistrerCarte;
-    derniereCarteId = carteId;
-    dernierPackPaypalGo = tailleGo;
-    dernierPackPaypalId = packId;
-    return {
-      'pack_id': packId,
-      'taille_go': tailleGo,
-      'montant_fcfa': 5000,
-      'devise': 'CAD',
-      'montant_cad': 11.42,
-      'order_id': 'ORDER-PACK-TEST',
-    };
-  }
-
-  @override
-  Future<Map<String, dynamic>> capturerCommandePaypalPack(
-    String orderId,
-  ) async {
-    appelsCapturePaypal += 1;
-    final tailleGo = dernierPackPaypalGo ?? 5;
-    if (!packsAudioTestGo.contains(tailleGo)) {
-      packsAudioTestGo = [...packsAudioTestGo, tailleGo];
-    }
-    return {
-      'statut': 'active',
-      'pack_id': dernierPackPaypalId,
-      'taille_go': tailleGo,
-    };
   }
 
   @override
@@ -9518,13 +9712,66 @@ class FauxApiService implements ApiService {
     essaiJours: 30,
     graceJours: 5,
     plans: [
-      PlanAbonnement(code:'gratuit',nom:'Gratuit',membresMax:50,annexesMax:0,stockageOctets:536870912,prixAnnuelFcfa:0,publicationEnseignements:false),
-      PlanAbonnement(code:'mission',nom:'Mission',membresMax:500,annexesMax:2,stockageOctets:2147483648,prixAnnuelFcfa:60000,publicationEnseignements:true),
-      PlanAbonnement(code:'base',nom:'Base',membresMax:5000,annexesMax:10,stockageOctets:10737418240,prixAnnuelFcfa:200000,publicationEnseignements:true),
-      PlanAbonnement(code:'croissance',nom:'Croissance',membresMax:15000,annexesMax:25,stockageOctets:26843545600,prixAnnuelFcfa:350000,publicationEnseignements:true),
-      PlanAbonnement(code:'grande',nom:'Grande église',membresMax:50000,annexesMax:60,stockageOctets:64424509440,prixAnnuelFcfa:700000,publicationEnseignements:true),
-      PlanAbonnement(code:'reseau',nom:'Réseau',membresMax:150000,annexesMax:150,stockageOctets:161061273600,prixAnnuelFcfa:1500000,publicationEnseignements:true),
-      PlanAbonnement(code:'sur_mesure',nom:'Sur mesure',prixAnnuelFcfa:2500000,publicationEnseignements:true),
+      PlanAbonnement(
+        code: 'gratuit',
+        nom: 'Gratuit',
+        membresMax: 50,
+        annexesMax: 0,
+        stockageOctets: 536870912,
+        prixAnnuelFcfa: 0,
+        publicationEnseignements: false,
+      ),
+      PlanAbonnement(
+        code: 'mission',
+        nom: 'Mission',
+        membresMax: 500,
+        annexesMax: 2,
+        stockageOctets: 2147483648,
+        prixAnnuelFcfa: 60000,
+        publicationEnseignements: true,
+      ),
+      PlanAbonnement(
+        code: 'base',
+        nom: 'Base',
+        membresMax: 5000,
+        annexesMax: 10,
+        stockageOctets: 10737418240,
+        prixAnnuelFcfa: 200000,
+        publicationEnseignements: true,
+      ),
+      PlanAbonnement(
+        code: 'croissance',
+        nom: 'Croissance',
+        membresMax: 15000,
+        annexesMax: 25,
+        stockageOctets: 26843545600,
+        prixAnnuelFcfa: 350000,
+        publicationEnseignements: true,
+      ),
+      PlanAbonnement(
+        code: 'grande',
+        nom: 'Grande église',
+        membresMax: 50000,
+        annexesMax: 60,
+        stockageOctets: 64424509440,
+        prixAnnuelFcfa: 700000,
+        publicationEnseignements: true,
+      ),
+      PlanAbonnement(
+        code: 'reseau',
+        nom: 'Réseau',
+        membresMax: 150000,
+        annexesMax: 150,
+        stockageOctets: 161061273600,
+        prixAnnuelFcfa: 1500000,
+        publicationEnseignements: true,
+      ),
+      PlanAbonnement(
+        code: 'sur_mesure',
+        nom: 'Sur mesure',
+        prixAnnuelFcfa: 2500000,
+        publicationEnseignements: true,
+      ),
     ],
   );
 
@@ -9609,8 +9856,10 @@ class FauxApiService implements ApiService {
     driveStatut = const DriveStatut(configure: true, connecte: false);
   }
 
-  DriveStatut drivePersonnelStatut =
-      const DriveStatut(configure: true, connecte: false);
+  DriveStatut drivePersonnelStatut = const DriveStatut(
+    configure: true,
+    connecte: false,
+  );
   List<DriveFichier> driveFichiersTest = const [];
   List<DriveFichier> driveFichiersPersonnelTest = const [];
   Map<String, dynamic>? drivePersonnelContenu;
@@ -9652,8 +9901,7 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<DriveStatut> getStatutDrivePersonnel() async =>
-      drivePersonnelStatut;
+  Future<DriveStatut> getStatutDrivePersonnel() async => drivePersonnelStatut;
 
   @override
   Future<String> getUrlAutorisationDrivePersonnel() async =>
@@ -9674,16 +9922,13 @@ class FauxApiService implements ApiService {
       derniereErreur: drivePersonnelStatut.derniereErreur,
       sauvegardeFrequence:
           sauvegardeFrequence ?? drivePersonnelStatut.sauvegardeFrequence,
-      sauvegardeHeure:
-          sauvegardeHeure ?? drivePersonnelStatut.sauvegardeHeure,
+      sauvegardeHeure: sauvegardeHeure ?? drivePersonnelStatut.sauvegardeHeure,
     );
     return drivePersonnelStatut;
   }
 
   @override
-  Future<void> sauvegarderDrivePersonnel(
-    Map<String, dynamic> contenu,
-  ) async {
+  Future<void> sauvegarderDrivePersonnel(Map<String, dynamic> contenu) async {
     drivePersonnelContenu = contenu;
   }
 
@@ -9692,17 +9937,14 @@ class FauxApiService implements ApiService {
       driveFichiersPersonnelTest;
 
   @override
-  Future<Map<String, dynamic>> restaurerDrivePersonnel(
-    String fichierId,
-  ) async {
+  Future<Map<String, dynamic>> restaurerDrivePersonnel(String fichierId) async {
     driveRestaurationsPersonnel.add(fichierId);
     return drivePersonnelContenu ?? {'notes': [], 'preferences': {}};
   }
 
   @override
   Future<void> deconnecterDrivePersonnel() async {
-    drivePersonnelStatut =
-        const DriveStatut(configure: true, connecte: false);
+    drivePersonnelStatut = const DriveStatut(configure: true, connecte: false);
   }
 
   @override

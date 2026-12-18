@@ -6,6 +6,7 @@ import '../config/icones_lucide.dart';
 import '../services/paypal_card_fields.dart';
 import '../state/app_state.dart';
 import 'carte_paiement_visuel.dart';
+import 'pack_espace_selection.dart';
 
 /// Création commande serveur. Total déjà figé avant la feuille,
 /// aucun montant envoyé par le client.
@@ -102,6 +103,7 @@ Future<Map<String, dynamic>?> montrerPaiementPaypalSheet(
   required CreerCommandePaypal creerCommande,
   required CapturerCommandePaypal capturerCommande,
   PaypalCardFieldsController? champsTest,
+  List<({String libelle, String valeur})> lignesRecap = const [],
 }) {
   return showModalBottomSheet<Map<String, dynamic>>(
     context: context,
@@ -116,6 +118,7 @@ Future<Map<String, dynamic>?> montrerPaiementPaypalSheet(
           creerCommande: creerCommande,
           capturerCommande: capturerCommande,
           champsTest: champsTest,
+          lignesRecap: lignesRecap,
         ),
   );
 }
@@ -144,6 +147,7 @@ class _PaiementPaypalSheet extends StatefulWidget {
   final CapturerCommandePaypal? capturerCommande;
   final bool ajoutCarte;
   final PaypalCardFieldsController? champsTest;
+  final List<({String libelle, String valeur})> lignesRecap;
 
   const _PaiementPaypalSheet({
     required this.totalLibelle,
@@ -153,6 +157,7 @@ class _PaiementPaypalSheet extends StatefulWidget {
     required this.creerCommande,
     required this.capturerCommande,
     this.champsTest,
+    this.lignesRecap = const [],
   }) : ajoutCarte = false;
 
   const _PaiementPaypalSheet.ajoutCarte({this.champsTest})
@@ -162,6 +167,7 @@ class _PaiementPaypalSheet extends StatefulWidget {
       mentionBas = null,
       creerCommande = null,
       capturerCommande = null,
+      lignesRecap = const [],
       ajoutCarte = true;
 
   @override
@@ -569,6 +575,10 @@ class _PaiementPaypalSheetState extends State<_PaiementPaypalSheet> {
       ),
       child: Column(
         children: [
+          if (widget.lignesRecap.isNotEmpty) ...[
+            LignesRecapPack(lignes: widget.lignesRecap),
+            const SizedBox(height: 10),
+          ],
           Row(
             children: [
               const Expanded(

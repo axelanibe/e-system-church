@@ -330,31 +330,75 @@ void main() {
   testWidgets('stockage smart mère répartition demande', (tester) async {
     final api = await _connecter(tester);
     api.detailPoolTest = const [
-      EglisePoolDetail(churchId:'mere',nom:'Mère',estMere:true,utiliseOctets:100*1024*1024),
-      EglisePoolDetail(churchId:'tutelle',nom:'Tutelle',utiliseOctets:50*1024*1024,limiteOctets:1024*1024*1024,reserveOctets:512*1024*1024),
+      EglisePoolDetail(
+        churchId: 'mere',
+        nom: 'Mère',
+        estMere: true,
+        utiliseOctets: 100 * 1024 * 1024,
+      ),
+      EglisePoolDetail(
+        churchId: 'tutelle',
+        nom: 'Tutelle',
+        utiliseOctets: 50 * 1024 * 1024,
+        limiteOctets: 1024 * 1024 * 1024,
+        reserveOctets: 512 * 1024 * 1024,
+      ),
     ];
-    api.demandesEspaceTest=[const DemandeEspace(id:'d1',churchId:'tutelle',nom:'Tutelle',demandeOctets:512*1024*1024)];
-    await _pomper(tester,const AbonnementScreen(),api,admin:true);
-    await tester.scrollUntilVisible(find.text('Stockage partagé'),300,scrollable:find.byType(Scrollable).first);
-    expect(find.textContaining('réserve'),findsOneWidget);
-    expect(find.text('Répartir Tutelle'),findsOneWidget);
-    expect(find.text('Accepter'),findsOneWidget);
-    await expectLater(find.byType(AbonnementScreen),matchesGoldenFile('goldens/stockage_partage_smart_390.png'));
-    await tester.ensureVisible(find.text('Répartir Tutelle')); await tester.pump();
-    await tester.tap(find.text('Répartir Tutelle')); await tester.pump(const Duration(milliseconds:300));
-    expect(find.byType(Slider),findsNWidgets(2));
-    expect(find.textContaining('Somme limites'),findsOneWidget);
+    api.demandesEspaceTest = [
+      const DemandeEspace(
+        id: 'd1',
+        churchId: 'tutelle',
+        nom: 'Tutelle',
+        demandeOctets: 512 * 1024 * 1024,
+      ),
+    ];
+    await _pomper(tester, const AbonnementScreen(), api, admin: true);
+    await tester.scrollUntilVisible(
+      find.text('Stockage partagé'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('réserve'), findsOneWidget);
+    expect(find.text('Répartir Tutelle'), findsOneWidget);
+    expect(find.text('Accepter'), findsOneWidget);
+    await expectLater(
+      find.byType(AbonnementScreen),
+      matchesGoldenFile('goldens/stockage_partage_smart_390.png'),
+    );
+    await tester.ensureVisible(find.text('Répartir Tutelle'));
+    await tester.pump();
+    await tester.tap(find.text('Répartir Tutelle'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(Slider), findsNWidgets(2));
+    expect(find.textContaining('Limites distribuées'), findsOneWidget);
   });
   testWidgets('stockage smart tutelle demande sans packs', (tester) async {
     final api = await _connecter(tester);
-    api.estMerePoolTest=false;
-    api.detailPoolTest=const [EglisePoolDetail(churchId:'tutelle',nom:'Tutelle',utiliseOctets:50*1024*1024)];
-    await _pomper(tester,const AbonnementScreen(vueAnnexe:true),api,admin:true);
-    await tester.scrollUntilVisible(find.text('Stockage partagé'),300,scrollable:find.byType(Scrollable).first);
-    expect(find.text('Demander espace'),findsOneWidget);
-    expect(find.text('Packs d’espace'),findsNothing);
+    api.estMerePoolTest = false;
+    api.detailPoolTest = const [
+      EglisePoolDetail(
+        churchId: 'tutelle',
+        nom: 'Tutelle',
+        utiliseOctets: 50 * 1024 * 1024,
+      ),
+    ];
+    await _pomper(
+      tester,
+      const AbonnementScreen(vueAnnexe: true),
+      api,
+      admin: true,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Stockage partagé'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Demander espace'), findsOneWidget);
+    expect(find.text('Packs d’espace'), findsNothing);
   });
-  testWidgets('commande pack au paiement, total figé annoncé', (tester) async {
+  testWidgets('sélection pack sans paiement séparé, facture ensuite', (
+    tester,
+  ) async {
     final api = await _connecter(tester);
     api.cataloguePacksTest = const [
       PackCatalogue(
@@ -376,16 +420,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Choisir').first);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-    // Choisir ouvre directement la feuille Paiement maquette.
-    // Aperçu serveur, FCFA et CAD figés avant Payer.
-    expect(find.text('Paiement'), findsOneWidget);
-    expect(find.text('Total à payer'), findsOneWidget);
-    expect(find.textContaining('5 000 FCFA'), findsWidgets);
-    expect(find.textContaining('11,42 CAD'), findsWidgets);
-    expect(find.widgetWithText(FilledButton, 'Commander'), findsNothing);
-    expect(api.dernierPackPaypalGo, 5);
-    expect(api.dernierPackPaypalId, 'pack-paypal-test-5');
+    // Sélection seule, aucune feuille, aucune commande.
+    expect(find.text('Paiement'), findsNothing);
+    expect(find.text('Choisi'), findsOneWidget);
+    expect(find.text('Durée du pack'), findsOneWidget);
+    expect(api.appelsCommandePaypal, 0);
+    await tester.scrollUntilVisible(
+      find.text('Récapitulatif'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Abonnement, 1 an'), findsOneWidget);
+    expect(find.text('Pack 5 Go, 1 an'), findsOneWidget);
+    expect(find.text('205 000 FCFA'), findsWidgets);
   });
 
   testWidgets('inscription sans pack, packs au paiement seulement', (

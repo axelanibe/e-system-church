@@ -4,12 +4,13 @@ import '../config/app_theme.dart';
 import '../models/abonnement.dart';
 import '../utils/format.dart';
 
-String nombreEspace(int? n) => n == null
-    ? 'Sur mesure'
-    : n.toString().replaceAllMapped(
-        RegExp(r'\B(?=(\d{3})+(?!\d))'),
-        (_) => ' ',
-      );
+String nombreEspace(int? n) =>
+    n == null
+        ? 'Sur mesure'
+        : n.toString().replaceAllMapped(
+          RegExp(r'\B(?=(\d{3})+(?!\d))'),
+          (_) => ' ',
+        );
 String stockageLisible(int? octets) {
   if (octets == null) return 'Sur mesure';
   final go = octets / (1024 * 1024 * 1024);
@@ -37,7 +38,13 @@ class PlanAbonnementSmart extends StatelessWidget {
     this.titrePlan = 'Plan actuel',
   });
 
-  Widget _usage(String titre, int valeur, int? max, {String? valeurLibelle, String? maxLibelle}) {
+  Widget _usage(
+    String titre,
+    int valeur,
+    int? max, {
+    String? valeurLibelle,
+    String? maxLibelle,
+  }) {
     final part = max == null || max == 0 ? 0.0 : (valeur / max).clamp(0.0, 1.0);
     final plein = max != null && max > 0 && valeur >= max;
     return Padding(
@@ -97,75 +104,79 @@ class PlanAbonnementSmart extends StatelessWidget {
   Future<void> _comparer(BuildContext context) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Comparer les forfaits',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final plan in plans.where((p) => p.code != 'gratuit'))
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        plan.nom,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontWeight: FontWeight.w800,
+    builder:
+        (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Comparer les forfaits',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final plan in plans.where(
+                        (p) => p.code != 'gratuit',
+                      ))
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            plan.nom,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${nombreEspace(plan.membresMax)} membres · ${nombreEspace(plan.annexesMax)} annexes · ${stockageLisible(plan.stockageOctets)}${plan.publicationEnseignements ? ' · Enseignements' : ''}',
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (afficherPrix)
+                                Text(
+                                  formatFcfa(plan.prixAnnuelFcfa),
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              if (plan.code == planChoisi) ...[
+                                const SizedBox(width: 8),
+                                const Icon(
+                                  Icons.check_circle,
+                                  color: PaletteEsc.bleu,
+                                  size: 22,
+                                ),
+                              ],
+                            ],
+                          ),
+                          selected: plan.code == planChoisi,
+                          onTap:
+                              onChoisir == null
+                                  ? null
+                                  : () {
+                                    onChoisir!(plan.code);
+                                    Navigator.pop(ctx);
+                                  },
                         ),
-                      ),
-                      subtitle: Text(
-                        '${nombreEspace(plan.membresMax)} membres · ${nombreEspace(plan.annexesMax)} annexes · ${stockageLisible(plan.stockageOctets)}${plan.publicationEnseignements ? ' · Enseignements' : ''}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (afficherPrix)
-                            Text(
-                              formatFcfa(plan.prixAnnuelFcfa),
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          if (plan.code == planChoisi) ...[
-                            const SizedBox(width: 8),
-                            const Icon(
-                              Icons.check_circle,
-                              color: PaletteEsc.bleu,
-                              size: 22,
-                            ),
-                          ],
-                        ],
-                      ),
-                      selected: plan.code == planChoisi,
-                      onTap: onChoisir == null
-                          ? null
-                          : () {
-                              onChoisir!(plan.code);
-                              Navigator.pop(ctx);
-                            },
-                    ),
-                ],
-              ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
-    ),
   );
 
   @override
@@ -274,9 +285,8 @@ class PlanIosGratuit extends StatelessWidget {
   const PlanIosGratuit({super.key, required this.abonnement});
   @override
   Widget build(BuildContext context) {
-    final gratuit = abonnement.plans
-        .where((p) => p.code == 'gratuit')
-        .firstOrNull;
+    final gratuit =
+        abonnement.plans.where((p) => p.code == 'gratuit').firstOrNull;
     final anterieur =
         abonnement.planCode != 'gratuit' && abonnement.statut != 'gratuit';
     return Column(
@@ -311,18 +321,23 @@ class PlanIosGratuit extends StatelessWidget {
   }
 }
 
-
 /// Durée segmentée unique, 1 an, 3 ans, 10 ans.
 /// Une seule durée sélectionnée, aucun empilement de cartes.
 class DureeSegmentee extends StatelessWidget {
   final int duree;
   final ValueChanged<int> onChoisir;
-  const DureeSegmentee({super.key, required this.duree, required this.onChoisir});
+  final Key cle;
+  const DureeSegmentee({
+    super.key,
+    required this.duree,
+    required this.onChoisir,
+    this.cle = const Key('duree-segmentee'),
+  });
 
   @override
   Widget build(BuildContext context) {
     return SegmentedButton<int>(
-      key: const Key('duree-segmentee'),
+      key: cle,
       segments: const [
         ButtonSegment(value: 1, label: Text('1 an')),
         ButtonSegment(value: 3, label: Text('3 ans')),

@@ -82,10 +82,19 @@ const grillePrixSchema = z.object({
 
 const commanderPackSchema = z.object({
   taille_go: z.union([z.literal(5), z.literal(10), z.literal(25)]),
+  // Pack autonome, durée défaut un an si champ absent.
+  duree_annees: z
+    .union([z.literal(1), z.literal(3), z.literal(10)])
+    .nullable()
+    .optional(),
+  pack_duree_annees: z
+    .union([z.literal(1), z.literal(3), z.literal(10)])
+    .nullable()
+    .optional(),
 });
 
 const confirmerPaiementSchema = z.object({
-  duree_mois: z.number().int().positive().max(120).default(12),
+  duree_mois: z.number().int().positive().max(120).optional(),
   // Prix réel payé, seulement quand la grille du pays est absente.
   // Jamais inventé par le serveur, fourni par la plateforme.
   montant: z.number().min(0).max(100000000).optional(),
@@ -204,13 +213,14 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
     origine: string;
     prix_montant: string | null;
     prix_devise: string | null;
+    duree_annees: number | null;
     taux_change: string | null;
     total_fige_montant: string | null;
     total_fige_devise: string | null;
     date_expiration: string | null;
   }>(
     `SELECT id, taille_go, statut, origine, prix_montant, prix_devise,
-       taux_change, total_fige_montant, total_fige_devise,
+       duree_annees, taux_change, total_fige_montant, total_fige_devise,
        to_char(date_expiration, 'YYYY-MM-DD') AS date_expiration
        FROM enseignements_audio_packs
       WHERE church_id = $1
@@ -262,7 +272,10 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
     quota_octets: etat.quotaOctets,
     restant_octets: etat.restantOctets,
     base_octets: basePlanOctets, plan_code: aboPlan[0]?.plan_code ?? "base", publication_enseignements: publicationAutorisee,
-    packs_octets: quotaPool - basePlanOctets,
+    packs_octets: packsActifs.reduce(
+      (somme, pack) => somme + pack.taille_go * 1024 * 1024 * 1024,
+      0,
+    ),
     part_utilisee: partUtiliseePool(utilisePool, quotaPool),
     alerte_80: alerteEspace80(utilisePool, quotaPool),
     est_mere: mere.id === churchId,
@@ -283,6 +296,7 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
     packs_actifs: packsActifs.map((pack) => ({
       id: pack.id,
       taille_go: pack.taille_go,
+      duree_annees: pack.duree_annees ?? 1,
       date_expiration: pack.date_expiration,
       alerte_expiration: alerteExpirationPack(pack.date_expiration),
       total_fige_montant:
@@ -298,6 +312,7 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
       .map((pack) => ({
         id: pack.id,
         taille_go: pack.taille_go,
+        duree_annees: pack.duree_annees ?? 1,
         origine: pack.origine,
         prix_montant:
           pack.prix_montant === null ? null : Number(pack.prix_montant),
@@ -833,19 +848,32 @@ export function registerEnseignementsAudioRoutes(
             message: "Prix à configurer par la plateforme.",
           });
         }
+        const dureePack =
+          parsed.data.duree_annees ?? parsed.data.pack_duree_annees ?? 1;
+        if (
+          parsed.data.duree_annees != null &&
+          parsed.data.pack_duree_annees != null &&
+          parsed.data.duree_annees !== parsed.data.pack_duree_annees
+        ) {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Durée pack incohérente.",
+          });
+        }
         const { rows } = await db.query(
           `INSERT INTO enseignements_audio_packs
              (church_id, taille_go, statut, origine, prix_montant,
-              prix_devise, pays)
-           VALUES ($1, $2, 'en_attente_paiement', 'paiement', $3, $4, $5)
+              prix_devise, pays, duree_annees)
+           VALUES ($1, $2, 'en_attente_paiement', 'paiement', $3, $4, $5, $6)
            RETURNING id, church_id, taille_go, statut, origine,
-             prix_montant, prix_devise`,
+             prix_montant, prix_devise, duree_annees`,
           [
             req.session.churchId,
             parsed.data.taille_go,
             catalogue?.prix_montant ?? null,
             catalogue?.prix_devise ?? null,
             espace.pays,
+            dureePack,
           ],
         );
         await auditLog(db, {
@@ -887,8 +915,9 @@ export function registerEnseignementsAudioRoutes(
           church_id: string;
           taille_go: number;
           statut: string;
+          duree_annees: number | null;
         }>(
-          `SELECT id, church_id, taille_go, statut
+          `SELECT id, church_id, taille_go, statut, duree_annees
              FROM enseignements_audio_packs WHERE id = $1`,
           [id],
         );
@@ -910,7 +939,13 @@ export function registerEnseignementsAudioRoutes(
         const catalogue = espace.catalogue_packs.find(
           (pack) => pack.taille_go === commande.taille_go,
         );
-        const montant = parsed.data.montant ?? catalogue?.prix_montant ?? null;
+        // Prix grille annuel fois durée du pack, sauf montant
+        // réel payé fourni par la plateforme.
+        const montant =
+          parsed.data.montant ??
+          (catalogue?.prix_montant == null
+            ? null
+            : catalogue.prix_montant * (commande.duree_annees ?? 1));
         const devise = parsed.data.devise ?? catalogue?.prix_devise ?? null;
         if (montant === null || devise === null) {
           return reply.code(409).send({
@@ -931,7 +966,8 @@ export function registerEnseignementsAudioRoutes(
                   date_expiration =
                     CURRENT_DATE + ($8 || ' months')::interval
             WHERE id = $1 AND statut = 'en_attente_paiement'
-            RETURNING id, church_id, taille_go, statut, prix_montant,
+            RETURNING id, church_id, taille_go, statut, duree_annees,
+              prix_montant,
               prix_devise, taux_change, total_fige_montant,
               total_fige_devise,
               to_char(date_expiration, 'YYYY-MM-DD') AS date_expiration`,
@@ -943,7 +979,9 @@ export function registerEnseignementsAudioRoutes(
             parsed.data.taux_change,
             total,
             totalDevise,
-            String(parsed.data.duree_mois),
+            String(
+              parsed.data.duree_mois ?? (commande.duree_annees ?? 1) * 12,
+            ),
           ],
         );
         await auditLog(db, {

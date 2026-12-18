@@ -7,6 +7,7 @@ import { lirePrixPacksEspace, lireReglages } from "../reglages_plateforme.js";
 import { lirePlansAbonnement, lireUsageAbonnement, planJson } from "../grille_abonnement.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { inviteLink } from "../mailer.js";
+import { champsPackFacture } from "../pack_go.js";
 
 /**
  * Plateforme — super_admin seulement pour la gestion, chiffres ouverts
@@ -747,7 +748,11 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     async (_req, reply) => {
       try {
         const { rows } = await db.query(
-          `SELECT f.id, f.numero, f.montant_fcfa, f.devise, f.montant_devise,
+          `SELECT f.id, f.numero, f.montant_fcfa,
+                  f.montant_abonnement_fcfa, f.montant_pack_fcfa,
+                  f.pack_taille_go, f.pack_duree_annees,
+                  f.pack_prix_annuel, f.pack_devise, f.pack_pays,
+                  f.devise, f.montant_devise,
                   f.taux_change, f.taux_date, f.taux_source,
                   f.moyen_paiement, f.montant_recu_cad,
                   f.duree_annees, f.statut,
@@ -755,7 +760,12 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
                   c.devise AS eglise_devise, c.pays AS eglise_pays
              FROM factures_abonnement f JOIN churches c ON c.id = f.church_id
             ORDER BY f.created_at DESC LIMIT 200`);
-        return reply.send({ items: rows });
+        return reply.send({
+          items: rows.map((facture: Record<string, unknown>) => ({
+            ...facture,
+            ...champsPackFacture(facture),
+          })),
+        });
       } catch (e) { return dbError(reply, e); }
     });
 }
