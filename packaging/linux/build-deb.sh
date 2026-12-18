@@ -24,6 +24,7 @@ EOF
 chmod 755 "$ROOT/DEBIAN"
 dpkg-deb --build --root-owner-group "$ROOT" \
   "dist/e-System-Church-$VERSION-linux-amd64.deb"
+rm -rf "$ROOT"
 tar -C app/build/linux/x64/release -czf \
   "dist/e-System-Church-$VERSION-linux-x64.tar.gz" bundle
 # Désinstallation paquet conserve profil utilisateur et coffre système.
