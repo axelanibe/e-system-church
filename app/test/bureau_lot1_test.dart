@@ -134,7 +134,8 @@ void main() {
     expect(modulesPourRole('tresorier'), contains(BureauModule.comptabilite));
     expect(modulesPourRole('tresorier'), isNot(contains(BureauModule.membres)));
     expect(roleBureauAutorise('membre'), isFalse);
-    expect(roleBureauAutorise('super_admin'), isFalse);
+    expect(roleBureauAutorise('super_admin'), isTrue);
+    expect(modulesPourRole('super_admin'), hasLength(12));
   });
 
   test('conflit hors ligne jamais écrasé', () {
