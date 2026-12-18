@@ -32,10 +32,7 @@ Future<List<BureauEcranSortie>> ecransSortie() async {
     for (var i = 0; i < tous.length; i++)
       BureauEcranSortie(
         id: tous[i].id,
-        nom:
-            tous[i].name?.trim().isNotEmpty == true
-                ? tous[i].name!.trim()
-                : 'Écran ${i + 1}',
+        nom: _nomEcran(tous[i].name, i, tous[i].id == principalId),
         x: tous[i].visiblePosition?.dx ?? 0,
         y: tous[i].visiblePosition?.dy ?? 0,
         largeur: tous[i].size.width,
@@ -43,6 +40,15 @@ Future<List<BureauEcranSortie>> ecransSortie() async {
         principal: tous[i].id == principalId,
       ),
   ];
+}
+
+/// Nom lisible. Windows donne \\.\\DISPLAY1, jamais affiché tel quel.
+String _nomEcran(String? brut, int index, bool principal) {
+  final nom = brut?.trim() ?? '';
+  if (nom.isEmpty || nom.contains('DISPLAY') || nom.startsWith(r'\\')) {
+    return principal ? 'Écran principal' : 'Écran ${index + 1} · télévision';
+  }
+  return nom;
 }
 
 class _FenetreSortie implements BureauFenetreSortie {
@@ -53,7 +59,7 @@ class _FenetreSortie implements BureauFenetreSortie {
   Future<void> envoyer(BureauEtatSortie etat) async {
     // La fenêtre fille enregistre son écoute au démarrage.
     // Quelques essais courts couvrent ce délai, sans bloquer.
-    for (var essai = 0; essai < 12; essai++) {
+    for (var essai = 0; essai < 40; essai++) {
       try {
         await DesktopMultiWindow.invokeMethod(
           _controleur.windowId,
@@ -96,7 +102,9 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
     Rect.fromLTWH(ecran.x, ecran.y, ecran.largeur, ecran.hauteur),
   );
   await controleur.setTitle('e-System Church · Sortie télévision');
-  await controleur.show();
+  // Pas de show ici. La fenêtre fille s'affiche elle-même en
+  // plein écran après son premier rendu, jamais fenêtre blanche
+  // cadrée sur l'écran principal.
   final fenetre = _FenetreSortie(controleur);
   await fenetre.envoyer(etat);
   return fenetre;
@@ -139,21 +147,24 @@ Future<bool> demarrerFenetreSortie(
     }
   });
   await windowManager.ensureInitialized();
-  final options = WindowOptions(
-    size: Size(ecran.largeur, ecran.hauteur),
-    backgroundColor: const Color(0xFF000000),
-    skipTaskbar: false,
-    title: 'e-System Church · Sortie télévision',
-    titleBarStyle: TitleBarStyle.hidden,
-    windowButtonVisibility: false,
-  );
-  await windowManager.waitUntilReadyToShow(options, () async {
-    await windowManager.setPosition(Offset(ecran.x, ecran.y));
-    await windowManager.setSize(Size(ecran.largeur, ecran.hauteur));
-    await windowManager.setFullScreen(true);
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  // Rendu d'abord. Attendre la fenêtre avant runApp laissait
+  // une fenêtre blanche cadrée, jamais plein écran, sur Windows.
   runApp(construire(etat));
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    try {
+      await windowManager.setTitleBarStyle(
+        TitleBarStyle.hidden,
+        windowButtonVisibility: false,
+      );
+      await windowManager.setPosition(Offset(ecran.x, ecran.y));
+      await windowManager.setSize(Size(ecran.largeur, ecran.hauteur));
+      await windowManager.setFullScreen(true);
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (_) {
+      // Repli, fenêtre visible à la taille de l'écran choisi.
+      await windowManager.show();
+    }
+  });
   return true;
 }

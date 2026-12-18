@@ -85,11 +85,12 @@ class BureauRenduDiapo extends StatelessWidget {
           final base =
               (contraintes.maxHeight / (compact ? 9.5 : 11)) * reglages.taille;
           final tailleTexte = base.clamp(13.0, 96.0);
-          final marge = contraintes.maxWidth * 0.07;
+          // Marges sûres télévision, texte jamais au bord.
+          final marge = math.max(24.0, contraintes.maxWidth * 0.08);
           return Padding(
             padding: EdgeInsets.symmetric(
               horizontal: marge,
-              vertical: contraintes.maxHeight * 0.07,
+              vertical: math.max(18.0, contraintes.maxHeight * 0.08),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -127,17 +128,11 @@ class BureauRenduDiapo extends StatelessWidget {
                     ),
                 ] else ...[
                   Flexible(
-                    child: SingleChildScrollView(
-                      child: Text(
-                        diapo.texte,
-                        textAlign: alignement,
-                        style: TextStyle(
-                          color: texte,
-                          fontSize: tailleTexte,
-                          height: 1.32,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                    child: _TexteAjuste(
+                      texte: diapo.texte,
+                      tailleMax: tailleTexte,
+                      couleur: texte,
+                      alignement: alignement,
                     ),
                   ),
                   SizedBox(height: contraintes.maxHeight * 0.045),
@@ -148,7 +143,7 @@ class BureauRenduDiapo extends StatelessWidget {
                     textAlign: alignement,
                     style: TextStyle(
                       color: _or,
-                      fontSize: tailleTexte * 0.52,
+                      fontSize: math.max(compact ? 11.0 : 18.0, tailleTexte * 0.52),
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -158,6 +153,79 @@ class BureauRenduDiapo extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+
+/// Taille automatique. Le texte entier tient dans la zone,
+/// jamais coupé, jamais défilement caché sur la télévision.
+/// Pagination en régie pour les versets très longs.
+class _TexteAjuste extends StatelessWidget {
+  const _TexteAjuste({
+    required this.texte,
+    required this.tailleMax,
+    required this.couleur,
+    required this.alignement,
+  });
+
+  final String texte;
+  final double tailleMax;
+  final Color couleur;
+  final TextAlign alignement;
+
+  double _tailleQuiTient(double largeur, double hauteur) {
+    var bas = 12.0;
+    var haut = tailleMax;
+    bool tient(double taille) {
+      final peintre = TextPainter(
+        text: TextSpan(
+          text: texte,
+          style: TextStyle(
+            fontSize: taille,
+            height: 1.32,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        textAlign: alignement,
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: largeur);
+      return peintre.height <= hauteur && peintre.width <= largeur;
+    }
+
+    if (tient(haut)) return haut;
+    for (var i = 0; i < 18; i++) {
+      final milieu = (bas + haut) / 2;
+      if (tient(milieu)) {
+        bas = milieu;
+      } else {
+        haut = milieu;
+      }
+    }
+    return bas;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final taille = _tailleQuiTient(
+          contraintes.maxWidth,
+          contraintes.maxHeight,
+        );
+        return Center(
+          child: Text(
+            texte,
+            textAlign: alignement,
+            style: TextStyle(
+              color: couleur,
+              fontSize: taille,
+              height: 1.32,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -439,15 +507,28 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   BureauEcranSortie? _ecranChoisi;
   BureauFenetreSortie? _fenetre;
   int _minutes = 5;
+  List<BureauLivreReference> _livres = const [];
+  List<BureauSuggestionReference> _suggestions = const [];
+  int _suggestionActive = 0;
+  List<BureauDiapo> _pagesDirect = const [];
+  int _pageDirect = 0;
+  bool _navigationVersets = true;
+  String _livreActuelCode = 'GEN';
+  String _livreActuelNom = 'Genèse';
+  int _chapitreActuel = 1;
+  Timer? _renvoiSortie;
 
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_clavierGlobal);
     _demarrer();
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_clavierGlobal);
+    _renvoiSortie?.cancel();
     _recherche.dispose();
     _chantTitre.dispose();
     _chantParoles.dispose();
@@ -461,6 +542,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     // Bible d'abord, cache et écrans en parallèle sans bloquer.
     unawaited(_lireCache());
     unawaited(_chargerEcrans());
+    unawaited(_chargerLivres());
     await _versetDemarrage();
   }
 
@@ -525,6 +607,39 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     }
   }
 
+  Future<void> _chargerLivres() async {
+    try {
+      final livres = await _bible.getLivresBible();
+      if (!mounted) return;
+      setState(() {
+        _livres = [
+          for (final l in livres)
+            BureauLivreReference(l.code, l.nomCourt, l.nom),
+        ];
+      });
+    } catch (_) {
+      // Suggestions absentes, recherche exacte gardée.
+    }
+  }
+
+  void _majSuggestions(String saisie) {
+    setState(() {
+      _suggestions = suggestionsReferences(saisie, _livres);
+      _suggestionActive = 0;
+    });
+  }
+
+  void _choisirSuggestion(BureauSuggestionReference suggestion) {
+    _recherche.text = suggestion.saisie;
+    _recherche.selection = TextSelection.collapsed(
+      offset: suggestion.saisie.length,
+    );
+    setState(() => _suggestions = const []);
+    if (analyserReference(suggestion.saisie) != null) {
+      unawaited(_chercher());
+    }
+  }
+
   Future<void> _versetDemarrage() async {
     try {
       final chapitre = await _bible.getChapitreBible(code: 'GEN', chapitre: 1);
@@ -568,31 +683,37 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       _message = '';
     });
     try {
-      final reference = analyserReference(saisie);
+      final reference =
+          analyserReference(saisie) ??
+          analyserPlageSeule(saisie, _livreActuelNom);
       if (reference != null) {
         final livres = await _bible.getLivresBible();
-        final cible = normaliserProjection(reference.livre);
+        if (_livres.isEmpty) {
+          _livres = [
+            for (final l in livres)
+              BureauLivreReference(l.code, l.nomCourt, l.nom),
+          ];
+        }
+        final resolu = resoudreLivreReference(reference.livre, _livres);
         final livre =
-            livres.where((l) {
-              return normaliserProjection(l.nomCourt) == cible ||
-                  normaliserProjection(l.nom) == cible ||
-                  normaliserProjection(l.code) == cible;
-            }).firstOrNull ??
-            livres
-                .where(
-                  (l) => normaliserProjection(l.nomCourt).startsWith(cible),
-                )
-                .firstOrNull;
+            resolu == null
+                ? null
+                : livres.where((l) => l.code == resolu.code).firstOrNull;
         if (livre == null) throw const FormatException('Livre introuvable.');
         final chapitre = await _bible.getChapitreBible(
           code: livre.code,
           chapitre: reference.chapitre,
         );
+        final fin = reference.versetFin ?? reference.verset;
         final versets =
             reference.verset == null
                 ? chapitre.versets
                 : chapitre.versets
-                    .where((v) => v.numero == reference.verset)
+                    .where(
+                      (v) =>
+                          v.numero >= reference.verset! &&
+                          v.numero <= (fin ?? reference.verset!),
+                    )
                     .toList();
         if (versets.isEmpty) {
           throw const FormatException('Verset introuvable.');
@@ -608,6 +729,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               ),
           ];
           _apercu = _resultats.first;
+          _navigationVersets = true;
+          _livreActuelCode = livre.code;
+          _livreActuelNom = livre.nomCourt;
+          _chapitreActuel = reference.chapitre;
+          _suggestions = const [];
           _chargementBible = false;
         });
         return;
@@ -653,15 +779,26 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   void _mettreDirect(BureauDiapo diapo, {int? index}) {
+    // Texte long paginé, aucun mot coupé sur la télévision.
+    final pages = paginerDiapo(diapo);
     final pret =
-        diapo.type == BureauDiapoType.minuteur
-            ? diapo.demarrerMinuteur(widget.heureFixe ?? DateTime.now())
-            : diapo;
+        pages.first.type == BureauDiapoType.minuteur
+            ? pages.first.demarrerMinuteur(
+              widget.heureFixe ?? DateTime.now(),
+            )
+            : pages.first;
     setState(() {
+      _pagesDirect = pages;
+      _pageDirect = 0;
       _direct = pret;
-      _apercu = diapo;
+      _apercu = pages.first;
       _pause = false;
-      if (index != null) _indexDirect = index;
+      if (index != null) {
+        _indexDirect = index;
+        _navigationVersets = false;
+      } else if (diapo.type == BureauDiapoType.verset) {
+        _navigationVersets = true;
+      }
       _recents =
           [
             diapo,
@@ -680,26 +817,104 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   void _suivant(int pas) {
-    if (_pause || _programme.isEmpty) return;
+    if (_pause) return;
+    // Page suivante du texte long d'abord.
+    if (_pagesDirect.length > 1) {
+      final page = _pageDirect + pas;
+      if (page >= 0 && page < _pagesDirect.length) {
+        setState(() {
+          _pageDirect = page;
+          _direct = _pagesDirect[page];
+          _apercu = _pagesDirect[page];
+        });
+        _envoyerFenetre();
+        return;
+      }
+    }
+    // Versets, flèches comme les logiciels de projection.
+    if (_navigationVersets && _resultats.isNotEmpty) {
+      final actuel = _resultats.indexWhere(
+        (d) =>
+            d.titre == _apercu.titre.split(' · ').first ||
+            d.titre == _direct.titre.split(' · ').first,
+      );
+      if (actuel >= 0) {
+        final cible = actuel + pas;
+        if (cible >= 0 && cible < _resultats.length) {
+          _mettreDirect(_resultats[cible]);
+          return;
+        }
+        unawaited(_chapitreSuivant(pas));
+        return;
+      }
+    }
+    if (_programme.isEmpty) return;
     final index = (_indexDirect + pas).clamp(0, _programme.length - 1);
     _mettreDirect(_programme[index], index: index);
   }
 
+  /// Fin de chapitre, chapitre suivant ou précédent chargé.
+  Future<void> _chapitreSuivant(int pas) async {
+    final chapitre = _chapitreActuel + pas;
+    if (chapitre < 1) return;
+    try {
+      final charge = await _bible.getChapitreBible(
+        code: _livreActuelCode,
+        chapitre: chapitre,
+      );
+      if (!mounted || charge.versets.isEmpty) return;
+      setState(() {
+        _chapitreActuel = chapitre;
+        _resultats = [
+          for (final v in charge.versets)
+            BureauDiapo(
+              type: BureauDiapoType.verset,
+              titre: '$_livreActuelNom $chapitre:${v.numero}',
+              texte: v.texte,
+            ),
+        ];
+      });
+      _mettreDirect(pas > 0 ? _resultats.first : _resultats.last);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message = 'Fin du livre.');
+      }
+    }
+  }
+
   Future<void> _ouvrirSortie() async {
-    final ecran = _ecranChoisi;
-    if (ecran == null) {
+    await _chargerEcrans();
+    if (!mounted) return;
+    final secondaire =
+        _ecrans.where((e) => !e.principal).firstOrNull;
+    if (secondaire == null) {
       setState(
-        () => _message = 'Aucun second écran détecté. Branche la télévision.',
+        () => _message =
+            'Un seul écran détecté. Branche la télévision, '
+            'puis Win + P, Étendre. Plein écran local possible.',
       );
       return;
     }
+    final ecran = _ecranChoisi?.principal == false
+        ? _ecranChoisi!
+        : secondaire;
+    // Le texte en aperçu part en direct sur la télévision.
+    _mettreDirect(_apercu);
     try {
       final fenetre = await ouvrirFenetreSortie(ecran, _etatSortie);
       if (!mounted) return;
       setState(() {
+        _ecranChoisi = ecran;
         _fenetre = fenetre;
         _message = 'Sortie ouverte sur ${ecran.nom}.';
       });
+      _envoyerFenetre();
+      // Renvoi régulier, état direct toujours synchronisé.
+      _renvoiSortie?.cancel();
+      _renvoiSortie = Timer.periodic(
+        const Duration(seconds: 2),
+        (_) => _envoyerFenetre(),
+      );
     } catch (_) {
       if (mounted) {
         setState(
@@ -710,6 +925,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   Future<void> _fermerSortie() async {
+    _renvoiSortie?.cancel();
     await _fenetre?.fermer();
     if (mounted) setState(() => _fenetre = null);
   }
@@ -728,39 +944,76 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
-  KeyEventResult _clavier(FocusNode node, KeyEvent evenement) {
-    if (evenement is! KeyDownEvent) return KeyEventResult.ignored;
+  bool get _enSaisie {
+    final contexte = FocusManager.instance.primaryFocus?.context;
+    return contexte?.widget is EditableText;
+  }
+
+  /// Clavier global régie. Flèches, espace, Entrée marchent
+  /// même après un clic bouton, focus jamais perdu.
+  bool _clavierGlobal(KeyEvent evenement) {
+    if (evenement is! KeyDownEvent && evenement is! KeyRepeatEvent) {
+      return false;
+    }
+    if (!mounted) return false;
     final touche = evenement.logicalKey;
+    if (_enSaisie) {
+      if (_suggestions.isNotEmpty &&
+          (touche == LogicalKeyboardKey.arrowDown ||
+              touche == LogicalKeyboardKey.arrowUp)) {
+        setState(() {
+          final pas = touche == LogicalKeyboardKey.arrowDown ? 1 : -1;
+          _suggestionActive =
+              (_suggestionActive + pas).clamp(0, _suggestions.length - 1);
+        });
+        return true;
+      }
+      if (_suggestions.isNotEmpty &&
+          touche == LogicalKeyboardKey.enter &&
+          evenement is KeyDownEvent) {
+        _choisirSuggestion(_suggestions[_suggestionActive]);
+        return true;
+      }
+      if (touche == LogicalKeyboardKey.escape) {
+        setState(() => _suggestions = const []);
+        _focus.requestFocus();
+        return true;
+      }
+      return false;
+    }
     if (touche == LogicalKeyboardKey.arrowRight ||
         touche == LogicalKeyboardKey.arrowDown ||
-        touche == LogicalKeyboardKey.space) {
+        touche == LogicalKeyboardKey.space ||
+        touche == LogicalKeyboardKey.pageDown) {
       _suivant(1);
-      return KeyEventResult.handled;
+      return true;
     }
     if (touche == LogicalKeyboardKey.arrowLeft ||
-        touche == LogicalKeyboardKey.arrowUp) {
+        touche == LogicalKeyboardKey.arrowUp ||
+        touche == LogicalKeyboardKey.pageUp) {
       _suivant(-1);
-      return KeyEventResult.handled;
+      return true;
     }
+    if (evenement is! KeyDownEvent) return false;
     if (touche == LogicalKeyboardKey.escape ||
         touche == LogicalKeyboardKey.keyB) {
       _mettreDirect(BureauDiapo.noir);
-      return KeyEventResult.handled;
+      return true;
     }
     if (touche == LogicalKeyboardKey.keyP) {
       setState(() => _pause = !_pause);
       _envoyerFenetre();
-      return KeyEventResult.handled;
+      return true;
     }
     if (touche == LogicalKeyboardKey.keyL) {
       _mettreDirect(BureauDiapo.logo);
-      return KeyEventResult.handled;
+      return true;
     }
     if (touche == LogicalKeyboardKey.enter) {
       _mettreDirect(_apercu);
-      return KeyEventResult.handled;
+      return true;
     }
-    return KeyEventResult.ignored;
+    return false;
   }
 
   @override
@@ -797,7 +1050,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       child: Focus(
         focusNode: _focus,
         autofocus: true,
-        onKeyEvent: _clavier,
         child: LayoutBuilder(
           builder: (context, contraintes) {
             final compact = contraintes.maxWidth < 1080;
@@ -938,10 +1190,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   controller: _recherche,
                   decoration: const InputDecoration(
                     isDense: true,
-                    hintText: 'Jean 3:16',
+                    hintText: '1 Jean 1:9 · Matthieu 1:1-3',
                     prefixIcon: Icon(Icons.search_rounded, size: 18),
                     border: OutlineInputBorder(),
                   ),
+                  onChanged: _majSuggestions,
                   onSubmitted: (_) => _chercher(),
                 ),
               ),
@@ -956,6 +1209,42 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ],
           ),
         ),
+        if (_suggestions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Material(
+              color: BureauCouleurs.fondDoux,
+              borderRadius: BorderRadius.circular(10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < _suggestions.length; i++)
+                    InkWell(
+                      onTap: () => _choisirSuggestion(_suggestions[i]),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        color:
+                            i == _suggestionActive
+                                ? BureauCouleurs.bleuDoux
+                                : Colors.transparent,
+                        child: Text(
+                          _suggestions[i].libelle,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: BureauCouleurs.texte,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
         if (_message.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
@@ -1397,7 +1686,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Flèches et espace, programme · Entrée, direct · P, pause logo · B, noir · L, logo',
+              'Flèches et espace, verset suivant · Entrée, direct · P, pause logo · B, noir · L, logo',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11.5, color: BureauCouleurs.attenue),
             ),
@@ -1561,14 +1850,26 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Sortie télévision',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Sortie télévision',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Redétecter les écrans',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => unawaited(_chargerEcrans()),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           if (_ecrans.isEmpty)
             const Text(
-              'Aucun écran détecté ici. Plein écran local disponible.',
+              'Aucun second écran détecté. Branche la télévision, Win + P, Étendre.',
               style: TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
             )
           else
@@ -1582,9 +1883,22 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               ),
               items: [
                 for (final e in _ecrans)
-                  DropdownMenuItem(value: e, child: Text(e.libelle)),
+                  DropdownMenuItem(
+                    value: e,
+                    child: Text(
+                      e.libelle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
               ],
-              onChanged: (e) => setState(() => _ecranChoisi = e),
+              onChanged: (e) async {
+                setState(() => _ecranChoisi = e);
+                if (_fenetre != null && e != null && !e.principal) {
+                  await _fermerSortie();
+                  await _ouvrirSortie();
+                }
+              },
             ),
           const SizedBox(height: 8),
           Row(
