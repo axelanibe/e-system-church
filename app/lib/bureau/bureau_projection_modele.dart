@@ -30,6 +30,16 @@ class BureauDiapo {
   static const logo = BureauDiapo(type: BureauDiapoType.logo);
   static const noir = BureauDiapo(type: BureauDiapoType.noir);
 
+  BureauDiapo avecTexte(String nouveauTitre, String nouveauTexte) =>
+      BureauDiapo(
+        type: type,
+        titre: nouveauTitre,
+        texte: nouveauTexte,
+        section: section,
+        dureeSecondes: dureeSecondes,
+        debutEpochMs: debutEpochMs,
+      );
+
   BureauDiapo demarrerMinuteur(DateTime maintenant) => BureauDiapo(
     type: type,
     titre: titre,
@@ -190,28 +200,306 @@ List<BureauDiapo> sectionsChant(String titre, String paroles) {
 }
 
 class BureauReferenceBible {
-  const BureauReferenceBible(this.livre, this.chapitre, this.verset);
+  const BureauReferenceBible(
+    this.livre,
+    this.chapitre,
+    this.verset, [
+    this.versetFin,
+  ]);
   final String livre;
   final int chapitre;
   final int? verset;
+
+  /// Fin de plage, « Matthieu 1:1-3 » donne verset 1, fin 3.
+  final int? versetFin;
 }
 
-/// Analyse « Jean 3:16 », « Genèse 1 1 », « 1 Corinthiens 13:4-7 ».
-/// Retourne null si la saisie est une recherche par mot.
+/// Analyse « Jean 3:16 », « Genèse 1 1 », « 1 Jean 1:1-3 »,
+/// « Matthieu 1:1-3 », « Jn3:16 ». Null si recherche par mot.
 BureauReferenceBible? analyserReference(String saisie) {
-  final texte = saisie.trim().replaceAll(RegExp(r'\s+'), ' ');
-  final motif = RegExp(
-    r'^(.+?)\s+(\d{1,3})(?:\s*[:. ]\s*(\d{1,3}))?(?:\s*-\s*\d{1,3})?$',
-  );
-  final trouve = motif.firstMatch(texte);
-  if (trouve == null) return null;
-  final livre = trouve.group(1)!.trim();
-  if (livre.isEmpty || RegExp(r'^\d+$').hasMatch(livre)) return null;
+  final texte =
+      saisie.trim().replaceAll('–', '-').replaceAll(RegExp(r'\s+'), ' ');
+  final motifs = [
+    RegExp(
+      r'^(.+?)\s*(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?$',
+    ),
+    RegExp(r'^(.+?)\s+(\d{1,3})(?:\s+(\d{1,3})(?:\s*-\s*(\d{1,3}))?)?$'),
+  ];
+  for (final motif in motifs) {
+    final trouve = motif.firstMatch(texte);
+    if (trouve == null) continue;
+    final livre = trouve.group(1)!.trim();
+    if (livre.isEmpty || RegExp(r'^\d+$').hasMatch(livre)) continue;
+    final verset =
+        trouve.group(3) == null ? null : int.parse(trouve.group(3)!);
+    var fin = trouve.group(4) == null ? null : int.parse(trouve.group(4)!);
+    if (verset != null && fin != null && fin < verset) fin = verset;
+    return BureauReferenceBible(
+      livre,
+      int.parse(trouve.group(2)!),
+      verset,
+      fin,
+    );
+  }
+  return null;
+}
+
+/// Plage seule « 1:1-3 », appliquée au livre en aperçu régie.
+BureauReferenceBible? analyserPlageSeule(String saisie, String livreActuel) {
+  final trouve = RegExp(
+    r'^(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?$',
+  ).firstMatch(saisie.trim());
+  if (trouve == null || livreActuel.isEmpty) return null;
+  final verset = int.parse(trouve.group(2)!);
+  var fin = trouve.group(3) == null ? null : int.parse(trouve.group(3)!);
+  if (fin != null && fin < verset) fin = verset;
   return BureauReferenceBible(
-    livre,
-    int.parse(trouve.group(2)!),
-    trouve.group(3) == null ? null : int.parse(trouve.group(3)!),
+    livreActuel,
+    int.parse(trouve.group(1)!),
+    verset,
+    fin,
   );
+}
+
+/// Livre candidat pour les suggestions de référence.
+class BureauLivreReference {
+  const BureauLivreReference(this.code, this.nomCourt, this.nom);
+  final String code;
+  final String nomCourt;
+  final String nom;
+}
+
+class BureauSuggestionReference {
+  const BureauSuggestionReference(this.libelle, this.saisie);
+  final String libelle;
+
+  /// Saisie complète à mettre dans le champ, livre corrigé.
+  final String saisie;
+}
+
+/// Abréviations françaises courantes, par code canon.
+const abreviationsLivresBible = <String, List<String>>{
+  'GEN': ['gn', 'gen'],
+  'EXO': ['ex'],
+  'LEV': ['lv', 'lev'],
+  'NUM': ['nb', 'nom'],
+  'DEU': ['dt', 'deut'],
+  'JOS': ['jos'],
+  'JDG': ['jg', 'jug'],
+  'RUT': ['rt', 'rut'],
+  '1SA': ['1s', '1sam'],
+  '2SA': ['2s', '2sam'],
+  '1KI': ['1r', '1rois'],
+  '2KI': ['2r', '2rois'],
+  '1CH': ['1ch', '1chr'],
+  '2CH': ['2ch', '2chr'],
+  'EZR': ['esd'],
+  'NEH': ['ne', 'neh'],
+  'EST': ['est'],
+  'JOB': ['job', 'jb'],
+  'PSA': ['ps', 'psa', 'psaume'],
+  'PRO': ['pr', 'prov'],
+  'ECC': ['ec', 'ecc'],
+  'SNG': ['ct', 'cant'],
+  'ISA': ['es', 'isa', 'esaie'],
+  'JER': ['jr', 'jer'],
+  'LAM': ['lm', 'lam'],
+  'EZK': ['ez', 'eze'],
+  'DAN': ['dn', 'dan'],
+  'HOS': ['os', 'osee'],
+  'JOL': ['jl', 'joel'],
+  'AMO': ['am', 'amos'],
+  'OBA': ['ab', 'abd'],
+  'JON': ['jon', 'jonas'],
+  'MIC': ['mi', 'michee'],
+  'NAM': ['na', 'nah'],
+  'HAB': ['ha', 'hab'],
+  'ZEP': ['so', 'soph'],
+  'HAG': ['ag', 'aggee'],
+  'ZEC': ['za', 'zach'],
+  'MAL': ['ml', 'mal'],
+  'MAT': ['mt', 'mat', 'mathieu', 'matt'],
+  'MRK': ['mc', 'marc'],
+  'LUK': ['lc', 'luc'],
+  'JHN': ['jn', 'jean'],
+  'ACT': ['ac', 'actes'],
+  'ROM': ['rm', 'rom'],
+  '1CO': ['1co', '1cor'],
+  '2CO': ['2co', '2cor'],
+  'GAL': ['ga', 'gal'],
+  'EPH': ['ep', 'eph'],
+  'PHP': ['ph', 'php', 'phil'],
+  'COL': ['col'],
+  '1TH': ['1th', '1thes'],
+  '2TH': ['2th', '2thes'],
+  '1TI': ['1ti', '1tim'],
+  '2TI': ['2ti', '2tim'],
+  'TIT': ['tt', 'tite'],
+  'PHM': ['phm', 'philem'],
+  'HEB': ['he', 'heb', 'hebreux'],
+  'JAS': ['jc', 'jac', 'jacques'],
+  '1PE': ['1p', '1pi', '1pierre'],
+  '2PE': ['2p', '2pi', '2pierre'],
+  '1JN': ['1jn', '1jean', '1j'],
+  '2JN': ['2jn', '2jean', '2j'],
+  '3JN': ['3jn', '3jean', '3j'],
+  'JUD': ['jude', 'jud'],
+  'REV': ['ap', 'apo', 'apocalypse'],
+};
+
+String _compactReference(String texte) => normaliserProjection(
+  texte,
+).replaceAll(RegExp(r"[\s\-'.]"), '');
+
+int _distanceReference(String a, String b) {
+  var precedente = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    final courante = <int>[i];
+    for (var j = 1; j <= b.length; j++) {
+      final cout = a[i - 1] == b[j - 1] ? 0 : 1;
+      var valeur = precedente[j] + 1;
+      if (courante[j - 1] + 1 < valeur) valeur = courante[j - 1] + 1;
+      if (precedente[j - 1] + cout < valeur) {
+        valeur = precedente[j - 1] + cout;
+      }
+      courante.add(valeur);
+    }
+    precedente = courante;
+  }
+  return precedente[b.length];
+}
+
+int _scoreLivre(String saisie, BureauLivreReference livre) {
+  final cherche = _compactReference(saisie);
+  if (cherche.isEmpty) return 0;
+  final noms = [
+    _compactReference(livre.nomCourt),
+    _compactReference(livre.nom),
+    _compactReference(livre.code),
+    ...(abreviationsLivresBible[livre.code] ?? const <String>[]),
+  ];
+  var meilleur = 0;
+  for (final nom in noms) {
+    if (nom == cherche) {
+      meilleur = meilleur < 100 ? 100 : meilleur;
+    } else if (nom.startsWith(cherche)) {
+      final score = 80 - (nom.length - cherche.length).clamp(0, 20);
+      if (score > meilleur) meilleur = score;
+    } else if (cherche.length >= 3) {
+      final distance = _distanceReference(cherche, nom);
+      if (distance <= 2) {
+        final score = 62 - distance * 8;
+        if (score > meilleur) meilleur = score;
+      }
+    }
+  }
+  // Début de chaque mot, « 1 j » vise « 1 Jean », « mat » Matthieu.
+  final motsCherches = normaliserProjection(
+    saisie,
+  ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  final motsLivre = normaliserProjection(
+    livre.nomCourt,
+  ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  if (motsCherches.isNotEmpty && motsCherches.length <= motsLivre.length) {
+    var tous = true;
+    for (var i = 0; i < motsCherches.length; i++) {
+      if (!motsLivre[i].startsWith(motsCherches[i])) tous = false;
+    }
+    if (tous && meilleur < 88) meilleur = 88;
+  }
+  return meilleur;
+}
+
+/// Suggestions pendant la frappe. « 1 J » propose 1 Jean,
+/// « Mathieu » propose Matthieu, suffixe « 1:1-3 » gardé.
+List<BureauSuggestionReference> suggestionsReferences(
+  String saisie,
+  List<BureauLivreReference> livres, {
+  int maximum = 6,
+}) {
+  final texte = saisie.trim();
+  if (texte.isEmpty || livres.isEmpty) return const [];
+  var livreSaisi = texte;
+  var suffixe = ' ';
+  final reference = analyserReference(texte);
+  if (reference != null) {
+    livreSaisi = reference.livre;
+    suffixe = ' ${reference.chapitre}';
+    if (reference.verset != null) {
+      suffixe += ':${reference.verset}';
+      if (reference.versetFin != null &&
+          reference.versetFin != reference.verset) {
+        suffixe += '-${reference.versetFin}';
+      }
+    }
+  }
+  final notes = <(int, int, BureauLivreReference)>[];
+  for (var i = 0; i < livres.length; i++) {
+    final score = _scoreLivre(livreSaisi, livres[i]);
+    if (score >= 45) notes.add((score, i, livres[i]));
+  }
+  notes.sort((a, b) {
+    final parScore = b.$1.compareTo(a.$1);
+    return parScore != 0 ? parScore : a.$2.compareTo(b.$2);
+  });
+  return [
+    for (final note in notes.take(maximum))
+      BureauSuggestionReference(
+        '${note.$3.nomCourt}${suffixe.trim().isEmpty ? '' : suffixe}',
+        '${note.$3.nomCourt}$suffixe',
+      ),
+  ];
+}
+
+/// Livre exact ou meilleur candidat pour une saisie de référence.
+/// « Mathieu » résout Matthieu, « 1 J » résout 1 Jean.
+BureauLivreReference? resoudreLivreReference(
+  String saisie,
+  List<BureauLivreReference> livres,
+) {
+  BureauLivreReference? meilleur;
+  var meilleurScore = 0;
+  for (final livre in livres) {
+    final score = _scoreLivre(saisie, livre);
+    if (score > meilleurScore) {
+      meilleurScore = score;
+      meilleur = livre;
+    }
+  }
+  return meilleurScore >= 45 ? meilleur : null;
+}
+
+/// Pagination texte long. Aucun texte coupé à l'écran sortie.
+/// Pages par mots entiers, référence gardée, page numérotée.
+List<BureauDiapo> paginerDiapo(
+  BureauDiapo diapo, {
+  int caracteresMax = 260,
+}) {
+  if (diapo.type == BureauDiapoType.logo ||
+      diapo.type == BureauDiapoType.noir ||
+      diapo.type == BureauDiapoType.minuteur ||
+      diapo.texte.trim().length <= caracteresMax) {
+    return [diapo];
+  }
+  final mots = diapo.texte.trim().split(RegExp(r'\s+'));
+  final pages = <String>[];
+  var courante = '';
+  for (final mot in mots) {
+    if (courante.isEmpty) {
+      courante = mot;
+    } else if (courante.length + 1 + mot.length <= caracteresMax) {
+      courante = '$courante $mot';
+    } else {
+      pages.add(courante);
+      courante = mot;
+    }
+  }
+  if (courante.isNotEmpty) pages.add(courante);
+  if (pages.length < 2) return [diapo];
+  return [
+    for (var i = 0; i < pages.length; i++)
+      diapo.avecTexte('${diapo.titre} · ${i + 1}/${pages.length}', pages[i]),
+  ];
 }
 
 String normaliserProjection(String texte) {

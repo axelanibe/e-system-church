@@ -130,6 +130,48 @@ void main() {
     expect(analyserReference('Genèse 1 1')?.verset, 1);
     expect(analyserReference('1 Corinthiens 13:4')?.livre, '1 Corinthiens');
     expect(analyserReference('amour'), isNull);
+    final plage = analyserReference('Matthieu 1:1-3');
+    expect(plage?.livre, 'Matthieu');
+    expect(plage?.verset, 1);
+    expect(plage?.versetFin, 3);
+    expect(analyserReference('1 Jean 1:9')?.livre, '1 Jean');
+    expect(analyserPlageSeule('1:1-3', 'Matthieu')?.versetFin, 3);
+  });
+
+  test('suggestions intelligentes, 1 J, Mathieu, plage', () {
+    const livres = [
+      BureauLivreReference('MAT', 'Matthieu', 'Évangile selon Matthieu'),
+      BureauLivreReference('JHN', 'Jean', 'Évangile selon Jean'),
+      BureauLivreReference('1JN', '1 Jean', 'Première épître de Jean'),
+      BureauLivreReference('JAS', 'Jacques', 'Épître de Jacques'),
+      BureauLivreReference('GEN', 'Genèse', 'Genèse'),
+    ];
+    expect(suggestionsReferences('1 J', livres).first.libelle, '1 Jean');
+    expect(suggestionsReferences('Mathieu', livres).first.libelle, 'Matthieu');
+    expect(
+      suggestionsReferences('Mathieu 1:1-3', livres).first.saisie,
+      'Matthieu 1:1-3',
+    );
+    expect(resoudreLivreReference('Mathieu', livres)?.code, 'MAT');
+    expect(resoudreLivreReference('1 J', livres)?.code, '1JN');
+    expect(resoudreLivreReference('jn', livres)?.code, 'JHN');
+  });
+
+  test('texte long paginé, aucun mot perdu', () {
+    final texte = List.filled(90, 'parole').join(' ');
+    final pages = paginerDiapo(
+      BureauDiapo(
+        type: BureauDiapoType.verset,
+        titre: 'Genèse 1:2',
+        texte: texte,
+      ),
+    );
+    expect(pages.length, greaterThan(1));
+    expect(pages.first.titre, contains('1/'));
+    expect(pages.map((p) => p.texte).join(' '), texte);
+    for (final page in pages) {
+      expect(page.texte.length, lessThanOrEqualTo(260));
+    }
   });
 
   test('paroles découpées couplet refrain, texte gardé', () {
@@ -305,6 +347,69 @@ void main() {
       );
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('flèches verset suivant, plage Matthieu 1:1-3', (
+    tester,
+  ) async {
+    await _taille(tester, const Size(1536, 864));
+    await tester.pumpWidget(_app());
+    await _ouvrirRegie(tester);
+    await tester.enterText(find.byType(TextField).first, 'Mathieu 1:1-3');
+    await _stabiliser(tester);
+    expect(find.text('Matthieu 1:1-3'), findsWidgets);
+    await tester.tap(find.text('Chercher'));
+    await _attendre(tester);
+    expect(find.textContaining('Matthieu 1:1'), findsWidgets);
+    expect(find.textContaining('Matthieu 1:3'), findsWidgets);
+    await tester.tap(find.text('Envoyer en direct'));
+    await _stabiliser(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _stabiliser(tester);
+    expect(find.textContaining('Matthieu 1:2'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await _stabiliser(tester);
+    expect(find.textContaining('Matthieu 1:3'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await _stabiliser(tester);
+    expect(find.textContaining('Matthieu 1:2'), findsWidgets);
+    await _capture(tester, 'bureau_projection_regie_1536x864.png');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sortie texte long ajusté 1536x864 et télévision', (
+    tester,
+  ) async {
+    final long = List.filled(55, 'parole de vie').join(' ');
+    for (final taille in [const Size(1536, 864), const Size(1920, 1080)]) {
+      await _taille(tester, taille);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BureauRenduDiapo(
+              diapo: BureauDiapo(
+                type: BureauDiapoType.verset,
+                titre: 'Genèse 1:2 · 1/2',
+                texte: long,
+              ),
+              reglages: const BureauReglagesProjection(),
+              eglise: 'Temple Exemple',
+            ),
+          ),
+        ),
+      );
+      await _stabiliser(tester);
+      expect(find.textContaining('Louis Segond 1910'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final nom =
+          'bureau_projection_sortie_${taille.width.round()}x${taille.height.round()}.png';
+      if (File('test/goldens/$nom').existsSync()) {
+        await expectLater(
+          find.byType(BureauRenduDiapo),
+          matchesGoldenFile('goldens/$nom'),
+        );
+      }
+    }
   });
 
   testWidgets('sortie télévision pause logo blanc animé', (tester) async {
