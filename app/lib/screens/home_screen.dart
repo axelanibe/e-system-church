@@ -87,7 +87,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _ecrireRoute({bool remplacer = false}) {
     if (_applicationFragment) return;
-    _pont.ecrire(_routeActuelle, remplacer: remplacer);
+    // Écriture URL jamais bloquante pour la navigation.
+    try {
+      _pont.ecrire(_routeActuelle, remplacer: remplacer);
+    } catch (_) {}
   }
 
   void _surFragment(String fragment) {
