@@ -134,15 +134,23 @@ jobs:
           $profil = "$env:APPDATA\e-System Church"
           New-Item -ItemType Directory -Force $profil | Out-Null
           Set-Content "$profil\preuve-conservation.txt" "donnee fictive"
+          function AttendreExe([bool]$present, [string]$message) {
+            for ($i = 0; $i -lt 60; $i++) {
+              if ((Test-Path "$dir\e_system_church_bureau.exe") -eq $present) { return }
+              Start-Sleep -Seconds 2
+            }
+            throw $message
+          }
           Start-Process $installer -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait
-          if (-not (Test-Path "$dir\e_system_church_bureau.exe")) { throw "Exe absent apres installation" }
+          AttendreExe $true "Exe absent apres installation"
           Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
-          if (Test-Path "$dir\e_system_church_bureau.exe") { throw "Exe present apres desinstallation" }
+          AttendreExe $false "Exe present apres desinstallation"
           if (-not (Test-Path "$profil\preuve-conservation.txt")) { throw "Profil perdu apres desinstallation" }
           Start-Process $installer -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait
-          if (-not (Test-Path "$dir\e_system_church_bureau.exe")) { throw "Retour arriere echoue" }
+          AttendreExe $true "Retour arriere echoue"
           if (-not (Test-Path "$profil\preuve-conservation.txt")) { throw "Profil perdu apres retour" }
           Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          AttendreExe $false "Exe present apres desinstallation finale"
           "Windows installation desinstallation conservation retour OK" | Out-File dist\preuve-windows.txt
       - name: Preuve installation macOS conservation retour
         if: matrix.cible == 'macos'
