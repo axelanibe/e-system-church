@@ -7,6 +7,7 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { genererRecuPdf } from "../pdf.js";
 import { chargerLogo } from "../logo_pdf.js";
 import { verifierCampagneAffectation } from "./campagnes.js";
+import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 
 /**
  * Finances de l'église de la session (dons sur le compte de CHAQUE église,
@@ -68,12 +69,9 @@ async function prochainNumeroRecu(
   churchId: string,
   annee: number,
 ): Promise<string> {
-  const { rows } = await client.query(
-    `SELECT coalesce(max(CAST(substr(recu_numero, 10) AS int)), 0)::int AS n
-       FROM contributions WHERE church_id = $1 AND recu_numero LIKE $2`,
-    [churchId, `REC-${annee}-%`],
+  return prochaineReferenceAutomatique(
+    client, churchId, "recu", "REC", "contributions", "recu_numero", annee,
   );
-  return `REC-${annee}-${String(rows[0].n + 1).padStart(4, "0")}`;
 }
 
 /** Résultat d'une tentative de confirmation. */

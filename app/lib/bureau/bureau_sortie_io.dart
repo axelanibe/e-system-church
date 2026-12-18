@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,14 +10,16 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'bureau_projection_modele.dart';
-import 'bureau_sortie_stub.dart' show BureauFenetreSortie;
+import 'bureau_sortie_stub.dart' show BureauFenetreSortie, BureauJournalSortie;
 
-export 'bureau_sortie_stub.dart' show BureauFenetreSortie;
+export 'bureau_sortie_stub.dart' show BureauFenetreSortie, BureauJournalSortie;
 
 bool get _bureau => Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
 /// Vrai seulement sur le logiciel natif bureau.
 bool get sortieDoubleEcranPossible => _bureau;
+
+void _journal(String message) => BureauJournalSortie.instance.ajouter(message);
 
 /// Écrans réels de l'ordinateur, principal marqué.
 Future<List<BureauEcranSortie>> ecransSortie() async {
@@ -28,7 +31,7 @@ Future<List<BureauEcranSortie>> ecransSortie() async {
   } catch (_) {
     principalId = tous.isEmpty ? null : tous.first.id;
   }
-  return [
+  final ecrans = [
     for (var i = 0; i < tous.length; i++)
       BureauEcranSortie(
         id: tous[i].id,
@@ -38,8 +41,14 @@ Future<List<BureauEcranSortie>> ecransSortie() async {
         largeur: tous[i].size.width,
         hauteur: tous[i].size.height,
         principal: tous[i].id == principalId,
+        echelle: (tous[i].scaleFactor ?? 1).toDouble(),
       ),
   ];
+  _journal(
+    'Écrans détectés ${ecrans.length} · '
+    '${ecrans.map((e) => '${e.libelle} à ${e.x.round()},${e.y.round()}').join(' · ')}',
+  );
+  return ecrans;
 }
 
 /// Nom lisible. Windows donne \\.\\DISPLAY1, jamais affiché tel quel.
@@ -51,39 +60,81 @@ String _nomEcran(String? brut, int index, bool principal) {
   return nom;
 }
 
+/// Signaux fille vers régie, fenêtre prête ou erreur précise.
+final Map<int, Completer<Map<String, dynamic>>> _pretes = {};
+bool _ecouteRegie = false;
+
+void _installerEcouteRegie() {
+  if (_ecouteRegie) return;
+  _ecouteRegie = true;
+  DesktopMultiWindow.setMethodHandler((MethodCall appel, int depuis) async {
+    if (appel.method == 'prete') {
+      Map<String, dynamic> charge = {};
+      try {
+        charge = Map<String, dynamic>.from(
+          jsonDecode(appel.arguments as String) as Map,
+        );
+      } catch (_) {
+        charge = {'erreur': 'Signal fille illisible.'};
+      }
+      _journal(
+        'Fille prête, plein écran ${charge['pleinEcran'] == true ? 'oui' : 'non'}'
+        '${charge['erreur'] != null ? ' · ${charge['erreur']}' : ''}',
+      );
+      final completer = _pretes.remove(depuis);
+      if (completer != null && !completer.isCompleted) {
+        completer.complete(charge);
+      }
+      return true;
+    }
+    throw MissingPluginException('Méthode inconnue ${appel.method}');
+  });
+}
+
 class _FenetreSortie implements BureauFenetreSortie {
-  _FenetreSortie(this._controleur);
+  _FenetreSortie(this._controleur, this.diagnostic);
   final WindowController _controleur;
 
   @override
+  final String diagnostic;
+
+  @override
   Future<void> envoyer(BureauEtatSortie etat) async {
-    // La fenêtre fille enregistre son écoute au démarrage.
-    // Quelques essais courts couvrent ce délai, sans bloquer.
-    for (var essai = 0; essai < 40; essai++) {
+    for (var essai = 0; essai < 12; essai++) {
       try {
         await DesktopMultiWindow.invokeMethod(
           _controleur.windowId,
           'diapo',
           etat.versJson(),
-        );
+        ).timeout(const Duration(seconds: 2));
         return;
       } catch (_) {
         await Future<void>.delayed(const Duration(milliseconds: 250));
       }
     }
+    _journal('Envoi diapo sans réponse fille.');
   }
 
   @override
   Future<void> fermer() async {
     try {
-      await DesktopMultiWindow.invokeMethod(_controleur.windowId, 'fermer');
+      await DesktopMultiWindow.invokeMethod(
+        _controleur.windowId,
+        'fermer',
+      ).timeout(const Duration(seconds: 2));
     } catch (_) {
-      await _controleur.close();
+      try {
+        await _controleur.close();
+      } catch (_) {
+        _journal('Fermeture sortie sans réponse.');
+      }
     }
   }
 }
 
 /// Ouvre la sortie télévision plein écran sur l'écran choisi.
+/// Attend le signal fille. Sans plein écran confirmé, repli
+/// visible forcé sur l'écran choisi, jamais fenêtre cachée.
 Future<BureauFenetreSortie> ouvrirFenetreSortie(
   BureauEcranSortie ecran,
   BureauEtatSortie etat,
@@ -91,6 +142,8 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
   if (!_bureau) {
     throw UnsupportedError('Double écran, logiciel natif seulement.');
   }
+  _installerEcouteRegie();
+  _journal('Ouverture sortie sur ${ecran.libelle}.');
   final controleur = await DesktopMultiWindow.createWindow(
     jsonEncode({
       'type': 'sortie-television',
@@ -98,21 +151,49 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
       'etat': etat.versJson(),
     }),
   );
-  await controleur.setFrame(
-    Rect.fromLTWH(ecran.x, ecran.y, ecran.largeur, ecran.hauteur),
-  );
   await controleur.setTitle('e-System Church · Sortie télévision');
-  // Pas de show ici. La fenêtre fille s'affiche elle-même en
-  // plein écran après son premier rendu, jamais fenêtre blanche
-  // cadrée sur l'écran principal.
-  final fenetre = _FenetreSortie(controleur);
+  final completer = Completer<Map<String, dynamic>>();
+  _pretes[controleur.windowId] = completer;
+  Map<String, dynamic>? signal;
+  try {
+    signal = await completer.future.timeout(const Duration(seconds: 6));
+  } on TimeoutException {
+    _pretes.remove(controleur.windowId);
+    _journal('Aucun signal fille après 6 secondes, repli visible.');
+  }
+  String diagnostic;
+  if (signal != null && signal['pleinEcran'] == true) {
+    diagnostic = 'Plein écran confirmé sur ${ecran.nom}.';
+  } else {
+    // Repli visible, cadre physique, échelle DPI appliquée.
+    final e = ecran.echelle <= 0 ? 1.0 : ecran.echelle;
+    try {
+      await controleur.setFrame(
+        Rect.fromLTWH(
+          ecran.x * e,
+          ecran.y * e,
+          ecran.largeur * e,
+          ecran.hauteur * e,
+        ),
+      );
+      await controleur.show();
+      diagnostic =
+          'Sortie visible sur ${ecran.nom}, plein écran non confirmé. '
+          '${signal?['erreur'] ?? 'Diagnostic exportable en régie.'}';
+    } catch (erreur) {
+      diagnostic = 'Sortie non affichée, $erreur';
+      _journal(diagnostic);
+    }
+  }
+  _journal(diagnostic);
+  final fenetre = _FenetreSortie(controleur, diagnostic);
   await fenetre.envoyer(etat);
   return fenetre;
 }
 
 /// Démarre la fenêtre télévision si ce processus est la sortie.
-/// Arguments fille, multi_window, identifiant, contenu JSON.
-/// Retourne vrai quand la sortie a pris la main.
+/// Rendu d'abord, fenêtre ensuite, chaque étape protégée.
+/// Un plugin absent ne doit jamais tuer l'image.
 Future<bool> demarrerFenetreSortie(
   List<String> args,
   Widget Function(ValueListenable<BureauEtatSortie> etat) construire,
@@ -139,31 +220,64 @@ Future<bool> demarrerFenetreSortie(
         etat.value = BureauEtatSortie.depuisJson(appel.arguments as String);
         return true;
       case 'fermer':
-        await windowManager.setFullScreen(false);
-        await windowManager.close();
+        try {
+          await windowManager.setFullScreen(false);
+        } catch (_) {}
+        try {
+          await windowManager.close();
+        } catch (_) {}
         return true;
       default:
         throw MissingPluginException('Méthode inconnue ${appel.method}');
     }
   });
-  await windowManager.ensureInitialized();
-  // Rendu d'abord. Attendre la fenêtre avant runApp laissait
-  // une fenêtre blanche cadrée, jamais plein écran, sur Windows.
+  // Image d'abord. Avant, ensureInitialized attendu avant runApp
+  // tuait la fille quand window_manager manquait au moteur fille.
   runApp(construire(etat));
   WidgetsBinding.instance.addPostFrameCallback((_) async {
-    try {
-      await windowManager.setTitleBarStyle(
+    final erreurs = <String>[];
+    Future<void> etape(String nom, Future<void> Function() action) async {
+      try {
+        await action().timeout(const Duration(seconds: 2));
+      } catch (erreur) {
+        erreurs.add('$nom, $erreur');
+      }
+    }
+
+    await etape('initialisation', windowManager.ensureInitialized);
+    await etape(
+      'barre titre',
+      () => windowManager.setTitleBarStyle(
         TitleBarStyle.hidden,
         windowButtonVisibility: false,
-      );
-      await windowManager.setPosition(Offset(ecran.x, ecran.y));
-      await windowManager.setSize(Size(ecran.largeur, ecran.hauteur));
+      ),
+    );
+    await etape(
+      'position',
+      () => windowManager.setPosition(Offset(ecran.x, ecran.y)),
+    );
+    await etape(
+      'taille',
+      () => windowManager.setSize(Size(ecran.largeur, ecran.hauteur)),
+    );
+    var pleinEcran = false;
+    await etape('plein écran', () async {
       await windowManager.setFullScreen(true);
-      await windowManager.show();
-      await windowManager.focus();
+      pleinEcran = await windowManager.isFullScreen();
+    });
+    await etape('affichage', windowManager.show);
+    await etape('focus', windowManager.focus);
+    try {
+      await DesktopMultiWindow.invokeMethod(
+        0,
+        'prete',
+        jsonEncode({
+          'pleinEcran': pleinEcran && erreurs.isEmpty,
+          if (erreurs.isNotEmpty) 'erreur': erreurs.join(' · '),
+        }),
+      ).timeout(const Duration(seconds: 2));
     } catch (_) {
-      // Repli, fenêtre visible à la taille de l'écran choisi.
-      await windowManager.show();
+      // Régie, repli visible après délai.
     }
   });
   return true;

@@ -4334,6 +4334,7 @@ class FauxApiService implements ApiService {
     required String nom,
     String? responsableMemberId,
     bool effacerResponsable = false,
+    bool? archive,
   }) async {
     await _latence();
     _requireAuth();
@@ -4350,6 +4351,7 @@ class FauxApiService implements ApiService {
           effacerResponsable
               ? null
               : responsableMemberId ?? ancien.responsableMemberId,
+      archive: archive ?? ancien.archive,
       createdAt: ancien.createdAt,
     );
     _data.departements[index] = maj;
@@ -5723,7 +5725,7 @@ class FauxApiService implements ApiService {
     required String type,
     required int montantFcfa,
     required String motif,
-    String? reference,
+    String? canal,
   }) async {
     await _latence();
     _requireAuth();
@@ -5732,7 +5734,8 @@ class FauxApiService implements ApiService {
       type: type,
       montantFcfa: montantFcfa,
       motif: motif,
-      reference: reference,
+      reference: 'CAI-${DateTime.now().year}-${(_data.caisseMouvements.length + 1).toString().padLeft(4, '0')}',
+      canal: canal,
       createdAt: DateTime.now(),
     );
     _data.caisseMouvements.add(mouvement);

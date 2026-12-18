@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../services/bible_hors_ligne_service.dart';
 import 'bureau_app.dart' show BureauCouleurs;
 import 'bureau_projection_modele.dart';
+import 'bureau_mise_a_jour.dart' show versionBureau;
 import 'bureau_sortie.dart';
 
 /// Régie projection lot 4, module secondaire bureau.
@@ -143,7 +144,10 @@ class BureauRenduDiapo extends StatelessWidget {
                     textAlign: alignement,
                     style: TextStyle(
                       color: _or,
-                      fontSize: math.max(compact ? 11.0 : 18.0, tailleTexte * 0.52),
+                      fontSize: math.max(
+                        compact ? 11.0 : 18.0,
+                        tailleTexte * 0.52,
+                      ),
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -156,7 +160,6 @@ class BureauRenduDiapo extends StatelessWidget {
     );
   }
 }
-
 
 /// Taille automatique. Le texte entier tient dans la zone,
 /// jamais coupé, jamais défilement caché sur la télévision.
@@ -280,12 +283,14 @@ class _LogoPauseAnimeState extends State<_LogoPauseAnime>
       animation: _controleur,
       builder: (context, _) {
         final phase = animationsReduites ? 0.5 : _controleur.value;
-        final fondu = animationsReduites
-            ? 1.0
-            : Curves.easeOut.transform((phase / 0.22).clamp(0.0, 1.0));
-        final pulsation = animationsReduites
-            ? 1.0
-            : 1 + math.sin(phase * math.pi * 2) * 0.012;
+        final fondu =
+            animationsReduites
+                ? 1.0
+                : Curves.easeOut.transform((phase / 0.22).clamp(0.0, 1.0));
+        final pulsation =
+            animationsReduites
+                ? 1.0
+                : 1 + math.sin(phase * math.pi * 2) * 0.012;
         return Opacity(
           key: const ValueKey('logo-pause-blanc-anime'),
           opacity: fondu,
@@ -367,11 +372,12 @@ class _ArcsLogoPainter extends CustomPainter {
       (BureauCouleurs.nuit2, 0.18, rotation * 0.55 + 4.1, 0.58),
     ];
     for (final (couleur, opacite, debut, balayage) in arcs) {
-      final pinceau = Paint()
-        ..color = couleur.withValues(alpha: opacite)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.4, rayon * 0.018)
-        ..strokeCap = StrokeCap.round;
+      final pinceau =
+          Paint()
+            ..color = couleur.withValues(alpha: opacite)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(1.4, rayon * 0.018)
+            ..strokeCap = StrokeCap.round;
       canvas.drawArc(
         Rect.fromCircle(center: centre, radius: rayon),
         debut,
@@ -783,9 +789,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     final pages = paginerDiapo(diapo);
     final pret =
         pages.first.type == BureauDiapoType.minuteur
-            ? pages.first.demarrerMinuteur(
-              widget.heureFixe ?? DateTime.now(),
-            )
+            ? pages.first.demarrerMinuteur(widget.heureFixe ?? DateTime.now())
             : pages.first;
     setState(() {
       _pagesDirect = pages;
@@ -885,19 +889,17 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   Future<void> _ouvrirSortie() async {
     await _chargerEcrans();
     if (!mounted) return;
-    final secondaire =
-        _ecrans.where((e) => !e.principal).firstOrNull;
+    final secondaire = _ecrans.where((e) => !e.principal).firstOrNull;
     if (secondaire == null) {
       setState(
-        () => _message =
-            'Un seul écran détecté. Branche la télévision, '
-            'puis Win + P, Étendre. Plein écran local possible.',
+        () =>
+            _message =
+                'Un seul écran détecté. Branche la télévision, '
+                'puis Win + P, Étendre. Plein écran local possible.',
       );
       return;
     }
-    final ecran = _ecranChoisi?.principal == false
-        ? _ecranChoisi!
-        : secondaire;
+    final ecran = _ecranChoisi?.principal == false ? _ecranChoisi! : secondaire;
     // Le texte en aperçu part en direct sur la télévision.
     _mettreDirect(_apercu);
     try {
@@ -906,7 +908,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       setState(() {
         _ecranChoisi = ecran;
         _fenetre = fenetre;
-        _message = 'Sortie ouverte sur ${ecran.nom}.';
+        _message = fenetre.diagnostic;
       });
       _envoyerFenetre();
       // Renvoi régulier, état direct toujours synchronisé.
@@ -963,8 +965,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               touche == LogicalKeyboardKey.arrowUp)) {
         setState(() {
           final pas = touche == LogicalKeyboardKey.arrowDown ? 1 : -1;
-          _suggestionActive =
-              (_suggestionActive + pas).clamp(0, _suggestions.length - 1);
+          _suggestionActive = (_suggestionActive + pas).clamp(
+            0,
+            _suggestions.length - 1,
+          );
         });
         return true;
       }
@@ -1926,6 +1930,49 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 6),
+          ValueListenableBuilder<List<String>>(
+            valueListenable: BureauJournalSortie.instance.entrees,
+            builder:
+                (context, entrees, _) => Material(
+                  type: MaterialType.transparency,
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'Diagnostic · Version $versionBureau',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Copier le diagnostic',
+                      visualDensity: VisualDensity.compact,
+                      onPressed:
+                          () => Clipboard.setData(
+                            ClipboardData(
+                              text:
+                                  'e-System Church $versionBureau\n'
+                                  '${BureauJournalSortie.instance.texte}',
+                            ),
+                          ),
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                    ),
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SelectableText(
+                          entrees.isEmpty
+                              ? 'Aucun événement.'
+                              : entrees.reversed.take(8).join('\n'),
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
           ),
           const SizedBox(height: 10),
           Row(

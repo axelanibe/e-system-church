@@ -322,6 +322,37 @@ class BureauMembre {
   );
 }
 
+/// Listes préétablies, modifiables par ajout dans les modules.
+const bureauDepartementsPreetablis = <String>[
+  'Conseil de l’église', 'Collège pastoral', 'Secrétariat',
+  'Écodim', 'Jeunesse', 'Musical et choral', 'Accueil',
+  'Prière et intercession', 'Évangélisation et missions',
+  'Département social', 'Département financier',
+  'Formation biblique', 'Femmes, hommes et familles',
+  'Logistique et patrimoine', 'Communication et médias',
+];
+const bureauFonctionsPreetablies = <String>[
+  'Pasteur', 'Ancien', 'Diacre', 'Diaconesse', 'Intercesseur',
+  'Chantre', 'Responsable', 'Secrétaire', 'Trésorier', 'Leader',
+  'Membre', 'Aucun',
+];
+const bureauCategoriesDocument = <String, String>{
+  'statuts': 'Statuts', 'reglement': 'Règlement',
+  'decision': 'Décision', 'courrier': 'Courrier',
+  'modele': 'Modèle', 'autre': 'Autre',
+};
+const bureauCategoriesPatrimoine = <String, String>{
+  'batiment': 'Bâtiment', 'terrain': 'Terrain',
+  'vehicule': 'Véhicule', 'equipement': 'Équipement',
+  'autre': 'Autre',
+};
+const bureauTypesPaiement = <String, String>{
+  'especes': 'Espèces', 'wave': 'Wave',
+  'orange_money': 'Orange Money', 'mtn_momo': 'MTN MoMo',
+  'virement': 'Virement', 'cheque': 'Chèque',
+  'en_nature': 'En nature', 'mobile_money': 'Mobile money',
+};
+
 enum BureauGroupeType { departement, famille, cellule }
 
 extension BureauGroupeTypeLibelle on BureauGroupeType {
@@ -344,10 +375,12 @@ class BureauGroupe {
     this.detail = '',
     this.responsableId = '',
     this.membres = 0,
+    this.archive = false,
   });
   final String id, nom, detail, responsableId;
   final BureauGroupeType type;
   final int membres;
+  final bool archive;
   Map<String, dynamic> toJson() => {
     'id': id,
     'type': type.name,
@@ -355,6 +388,7 @@ class BureauGroupe {
     'detail': detail,
     'responsableId': responsableId,
     'membres': membres,
+    'archive': archive,
   };
   factory BureauGroupe.fromJson(Map<String, dynamic> j) => BureauGroupe(
     id: '${j['id'] ?? ''}',
@@ -366,6 +400,7 @@ class BureauGroupe {
     detail: '${j['detail'] ?? ''}',
     responsableId: '${j['responsableId'] ?? ''}',
     membres: (j['membres'] as num?)?.toInt() ?? 0,
+    archive: j['archive'] == true,
   );
 }
 

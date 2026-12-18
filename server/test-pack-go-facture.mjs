@@ -63,8 +63,11 @@ function racine(id) {
 const uuid = (n) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
+let compteurReference = 0;
 async function fausseRequete(sql, params = []) {
   const q = sql.replace(/\s+/g, " ").trim();
+  if (q.includes("compteurs_references")) { compteurReference += 1; return { rows: [{ dernier: compteurReference }] }; }
+  if (q.includes("substr(numero")) return { rows: [{ n: 0 }] };
   if (/^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/.test(q)) return { rows: [] };
   if (q.includes("token_version")) return { rows: [{ token_version: 0 }] };
   if (q.startsWith("SELECT role FROM church_users")) {

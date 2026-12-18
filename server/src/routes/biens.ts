@@ -8,6 +8,7 @@ import {
   memberInChurch,
   registerCrud,
 } from "../crud.js";
+import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 
 /**
  * Module 10 — Biens et inventaire : salles et réservations (avec contrôle
@@ -30,11 +31,23 @@ export function registerBiensRoutes(app: FastifyInstance, db: Pool) {
       valeur_fcfa: z.number().int().min(0).max(10_000_000_000).optional(),
       assurance: z.string().max(300).optional(),
       photo_url: z.string().url().max(500).optional(),
-      code_inventaire: z.string().max(60).optional(),
+    }),
+    updateSchema: z.object({
+      nom: z.string().min(2).max(200).optional(),
+      categorie: z.enum(["batiment", "terrain", "vehicule", "equipement", "autre"]).optional(),
+      valeur_fcfa: z.number().int().min(0).max(10_000_000_000).optional(),
+      assurance: z.string().max(300).optional(),
+      photo_url: z.string().url().max(500).optional(),
     }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
     audit: "bien_patrimoine",
+    validate: async (db2, churchId, data) => {
+      data.code_inventaire = await prochaineReferenceAutomatique(
+        db2, churchId, "patrimoine", "INV", "biens_patrimoine", "code_inventaire",
+      );
+      return null;
+    },
     filters: { categorie: "categorie" },
     searchColumn: "nom",
   });

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auditLog } from "../auth.js";
 import { existsInChurch, READ_ALL, WRITE_FINANCES, invalidInput } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 import {
   formaterMontant,
   genererRapportPdf,
@@ -110,12 +111,9 @@ async function prochaineReferenceDepense(
   churchId: string,
   annee: number,
 ): Promise<string> {
-  const { rows } = await client.query(
-    `SELECT coalesce(max(CAST(substr(reference, 10) AS int)), 0)::int AS n
-       FROM depenses WHERE church_id = $1 AND reference LIKE $2`,
-    [churchId, `DEP-${annee}-%`],
+  return prochaineReferenceAutomatique(
+    client, churchId, "depense", "DEP", "depenses", "reference", annee,
   );
-  return `DEP-${annee}-${String(rows[0].n + 1).padStart(4, "0")}`;
 }
 
 function bornesPeriode(

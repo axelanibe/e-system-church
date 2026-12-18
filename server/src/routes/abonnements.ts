@@ -16,6 +16,7 @@ import {
   creerPackLieFacture,
   resoudreLignePack,
 } from "../pack_go.js";
+import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 
 /**
  * Tranche P3 — Mon abonnement : abonnement annuel de l'église mère
@@ -700,7 +701,7 @@ export function registerAbonnementsRoutes(
           `SELECT full_name FROM users WHERE id = $1`,
           [req.session.userId],
         );
-        const numero = `DON-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+        const numero = await prochaineReferenceAutomatique(db, mere.id, "facture_don", "DON", "factures_abonnement", "numero", new Date().getFullYear(), true);
         // Facture et pack pending lié, même transaction.
         const client = await db.connect();
         let rows;

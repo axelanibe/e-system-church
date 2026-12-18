@@ -83,8 +83,11 @@ function racine(churchId) {
   return eglise;
 }
 
+let compteurReference = 0;
 async function fausseRequete(sql, params = []) {
   const q = sql.replace(/\s+/g, " ").trim();
+  if (q.includes("compteurs_references")) { compteurReference += 1; return { rows: [{ dernier: compteurReference }] }; }
+  if (q.includes("substr(numero")) return { rows: [{ n: 0 }] };
   if (/^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/.test(q)) {
     return { rows: [] };
   }

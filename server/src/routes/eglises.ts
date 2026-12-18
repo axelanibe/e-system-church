@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, generateChurchCode, tirerCodeFideleLibre } from "../auth.js";
+import { auditLog, generateChurchCode, seedCatalogues, tirerCodeFideleLibre } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { seedPostesPrevisibles } from "../postes_previsibles.js";
 
@@ -114,6 +114,7 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
         );
 
         // Postes de dépense prévisibles, déjà prêts pour la trésorerie.
+        await seedCatalogues(client, sub.id);
         await seedPostesPrevisibles(client, sub.id);
 
         await auditLog(client, {

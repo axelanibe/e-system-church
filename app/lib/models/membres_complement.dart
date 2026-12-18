@@ -32,7 +32,8 @@ class Famille {
 class MembreStatut {
   final String id;
   final String memberId;
-  final String statut; // membre | sympathisant | nouveau_converti | en_formation | suspendu | parti
+  final String
+      statut; // membre | sympathisant | nouveau_converti | en_formation | suspendu | parti
   final String? ancienStatut;
   final String? motif;
   final DateTime? createdAt;
@@ -160,6 +161,7 @@ class Departement {
   final String nom;
   final String? description;
   final String? responsableMemberId;
+  final bool archive;
   final DateTime? createdAt;
 
   const Departement({
@@ -167,6 +169,7 @@ class Departement {
     required this.nom,
     this.description,
     this.responsableMemberId,
+    this.archive = false,
     this.createdAt,
   });
 
@@ -175,6 +178,7 @@ class Departement {
         nom: json['nom'] as String,
         description: json['description'] as String?,
         responsableMemberId: json['responsable_member_id'] as String?,
+        archive: json['archive'] == true,
         createdAt: parseDate(json['created_at'] as String?),
       );
 }
@@ -322,7 +326,6 @@ class Cellule {
         createdAt: parseDate(json['created_at'] as String?),
       );
 }
-
 
 /// Affectation d'un membre à un département (`membre_departements`).
 /// Un membre peut servir dans plusieurs départements, en plus de son
