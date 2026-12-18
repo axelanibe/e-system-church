@@ -8,6 +8,7 @@ import { lirePlansAbonnement, lireUsageAbonnement, planJson } from "../grille_ab
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { inviteLink } from "../mailer.js";
 import { champsPackFacture } from "../pack_go.js";
+import { CODE_PROMO_SQL_NORMALISE, normaliserCodePromo } from "./abonnements.js";
 
 /**
  * Plateforme — super_admin seulement pour la gestion, chiffres ouverts
@@ -75,6 +76,212 @@ const accesSchema = z.object({
   droits: z.array(z.enum(DROITS_PLATEFORME)).min(1),
 });
 
+export interface ErreurChamp {
+  champ: string;
+  message: string;
+}
+
+/** Réponse 400 précise par champ, jamais un message général seul. */
+function reponseErreursChamps(reply: FastifyReply, erreurs: ErreurChamp[]) {
+  return reply.code(400).send({
+    error: "invalid_input",
+    champ: erreurs[0].champ,
+    message: erreurs[0].message,
+    erreurs: Object.fromEntries(erreurs.map((e) => [e.champ, e.message])),
+    details: erreurs,
+  });
+}
+
+export interface PeriodeChiffres {
+  debut: string | null;
+  fin: string | null;
+  debutIso: string | null;
+  /** Borne haute exclue : jour de fin entier inclus si date seule. */
+  finExclusiveIso: string | null;
+}
+
+function dateReelle(annee: number, mois: number, jour: number): boolean {
+  const d = new Date(Date.UTC(annee, mois - 1, jour));
+  return d.getUTCFullYear() === annee && d.getUTCMonth() === mois - 1
+    && d.getUTCDate() === jour;
+}
+
+/**
+ * debut et fin ISO optionnels de GET /plateforme/chiffres.
+ * Date seule AAAA-MM-JJ ou date-heure ISO. Aucun des deux :
+ * période par défaut, les 12 derniers mois comme avant.
+ */
+export function analyserPeriodeChiffres(
+  query: Record<string, unknown>,
+): { periode: PeriodeChiffres } | { erreurs: ErreurChamp[] } {
+  const erreurs: ErreurChamp[] = [];
+  const bornes: Record<"debut" | "fin", { brut: string; instant: number; exclusive: number } | null> = {
+    debut: null,
+    fin: null,
+  };
+  for (const champ of ["debut", "fin"] as const) {
+    const brut = query[champ];
+    if (brut === undefined || brut === "") continue;
+    const libelle = champ === "debut" ? "de début" : "de fin";
+    if (typeof brut !== "string") {
+      erreurs.push({ champ, message: `Date ${libelle} invalide : une seule date ISO attendue.` });
+      continue;
+    }
+    const dateSeule = /^(\d{4})-(\d{2})-(\d{2})$/.exec(brut);
+    const dateHeure = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(brut);
+    if (dateSeule) {
+      const [annee, mois, jour] = dateSeule.slice(1).map(Number);
+      if (!dateReelle(annee, mois, jour)) {
+        erreurs.push({ champ, message: `Date ${libelle} invalide : ce jour n'existe pas.` });
+        continue;
+      }
+      const instant = Date.UTC(annee, mois - 1, jour);
+      bornes[champ] = { brut, instant, exclusive: instant + 24 * 3600 * 1000 };
+    } else if (dateHeure) {
+      const [annee, mois, jour, heure, minute, seconde] = dateHeure.slice(1, 7).map((v) => Number(v ?? 0));
+      if (!dateReelle(annee, mois, jour) || heure > 23 || minute > 59 || seconde > 59) {
+        erreurs.push({ champ, message: `Date ${libelle} invalide : ce moment n'existe pas.` });
+        continue;
+      }
+      const instant = Date.parse(dateHeure[8] ? brut : `${brut}Z`);
+      if (Number.isNaN(instant)) {
+        erreurs.push({ champ, message: `Date ${libelle} invalide : format ISO attendu.` });
+        continue;
+      }
+      // Fin incluse à la précision donnée : seconde ou milliseconde.
+      const exclusive = instant + (dateHeure[7] ? 1 : dateHeure[6] ? 1000 : 60 * 1000);
+      bornes[champ] = { brut, instant, exclusive };
+    } else {
+      erreurs.push({
+        champ,
+        message: `Date ${libelle} invalide : format ISO attendu, par exemple 2026-12-01.`,
+      });
+    }
+  }
+  if (erreurs.length === 0 && bornes.debut && bornes.fin
+      && bornes.debut.instant >= bornes.fin.exclusive) {
+    erreurs.push({
+      champ: "fin",
+      message: "Date de fin invalide : elle doit être après la date de début.",
+    });
+  }
+  if (erreurs.length > 0) return { erreurs };
+  return {
+    periode: {
+      debut: bornes.debut?.brut ?? null,
+      fin: bornes.fin?.brut ?? null,
+      debutIso: bornes.debut ? new Date(bornes.debut.instant).toISOString() : null,
+      finExclusiveIso: bornes.fin ? new Date(bornes.fin.exclusive).toISOString() : null,
+    },
+  };
+}
+
+export interface CreationCodePromo {
+  code: string;
+  type_reduction: "pourcentage" | "montant";
+  valeur: number;
+  date_fin: string;
+  utilisations_max: number | null;
+}
+
+/** Validation création promo, une erreur précise par champ fautif. */
+export function validerCreationCodePromo(
+  corps: unknown,
+): { donnees: CreationCodePromo } | { erreurs: ErreurChamp[] } {
+  const d = (corps ?? {}) as Record<string, unknown>;
+  const erreurs: ErreurChamp[] = [];
+
+  let code = "";
+  if (typeof d.code !== "string" || d.code.trim() === "") {
+    erreurs.push({ champ: "code", message: "Code requis, par exemple NOEL." });
+  } else {
+    code = normaliserCodePromo(d.code);
+    if (code.length < 3 || code.length > 40) {
+      erreurs.push({
+        champ: "code",
+        message: "Code invalide : 3 à 40 caractères, accents acceptés (NOËL devient NOEL).",
+      });
+    } else if (!/^[A-Z0-9-]+$/.test(code)) {
+      erreurs.push({
+        champ: "code",
+        message: "Code invalide : lettres, chiffres et tirets seulement, accents acceptés (NOËL devient NOEL).",
+      });
+    }
+  }
+
+  const typeReduction = d.type_reduction;
+  if (typeReduction !== "pourcentage" && typeReduction !== "montant") {
+    erreurs.push({
+      champ: "type_reduction",
+      message: "Type de réduction invalide : pourcentage ou montant.",
+    });
+  }
+
+  let valeur = 0;
+  if (typeof d.valeur !== "number" || !Number.isInteger(d.valeur) || d.valeur <= 0) {
+    erreurs.push({
+      champ: "valeur",
+      message: typeReduction === "montant"
+        ? "Valeur invalide : montant entier positif en FCFA."
+        : "Valeur invalide : pourcentage entier positif, 100 maximum.",
+    });
+  } else if (typeReduction === "pourcentage" && d.valeur > 100) {
+    erreurs.push({
+      champ: "valeur",
+      message: "Valeur invalide : pourcentage de 100 maximum.",
+    });
+  } else {
+    valeur = d.valeur;
+  }
+
+  let dateFin = "";
+  if (typeof d.date_fin !== "string" || d.date_fin.trim() === "") {
+    erreurs.push({
+      champ: "date_fin",
+      message: "Date de fin requise, par exemple 2026-12-31.",
+    });
+  } else {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.date_fin.trim());
+    if (!m || !dateReelle(Number(m[1]), Number(m[2]), Number(m[3]))) {
+      erreurs.push({
+        champ: "date_fin",
+        message: "Date de fin invalide : jour réel au format AAAA-MM-JJ.",
+      });
+    } else if (d.date_fin.trim() < new Date().toISOString().slice(0, 10)) {
+      erreurs.push({
+        champ: "date_fin",
+        message: "Date de fin passée : choisissez aujourd'hui ou plus tard.",
+      });
+    } else {
+      dateFin = d.date_fin.trim();
+    }
+  }
+
+  let utilisationsMax: number | null = null;
+  if (d.utilisations_max !== undefined && d.utilisations_max !== null) {
+    if (typeof d.utilisations_max !== "number"
+        || !Number.isInteger(d.utilisations_max) || d.utilisations_max <= 0) {
+      erreurs.push({
+        champ: "utilisations_max",
+        message: "Utilisations invalides : nombre entier positif, ou vide pour illimité.",
+      });
+    } else {
+      utilisationsMax = d.utilisations_max;
+    }
+  }
+
+  if (erreurs.length > 0) return { erreurs };
+  return {
+    donnees: {
+      code,
+      type_reduction: typeReduction as CreationCodePromo["type_reduction"],
+      valeur,
+      date_fin: dateFin,
+      utilisations_max: utilisationsMax,
+    },
+  };
+}
+
 export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
   app.get(
     "/plateforme/chiffres",
@@ -86,6 +293,29 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
       ],
     },
     async (req, reply) => {
+      const analyse = analyserPeriodeChiffres(
+        (req.query ?? {}) as Record<string, unknown>,
+      );
+      if ("erreurs" in analyse) return reponseErreursChamps(reply, analyse.erreurs);
+      const periode = analyse.periode;
+      // Sans debut ni fin : 12 derniers mois, comme avant.
+      // Sinon bornes données, jour de fin entier inclus.
+      const parametresPeriode: string[] = [];
+      let conditionPeriode: string;
+      if (!periode.debutIso && !periode.finExclusiveIso) {
+        conditionPeriode = "coalesce(payee_at, created_at) >= now() - interval '365 days'";
+      } else {
+        const conditions: string[] = [];
+        if (periode.debutIso) {
+          parametresPeriode.push(periode.debutIso);
+          conditions.push(`coalesce(payee_at, created_at) >= $${parametresPeriode.length}::timestamptz`);
+        }
+        if (periode.finExclusiveIso) {
+          parametresPeriode.push(periode.finExclusiveIso);
+          conditions.push(`coalesce(payee_at, created_at) < $${parametresPeriode.length}::timestamptz`);
+        }
+        conditionPeriode = conditions.join(" AND ");
+      }
       try {
         const { rows } = await db.query(
           `SELECT
@@ -114,6 +344,14 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
              (SELECT coalesce(sum(montant_fcfa), 0)::bigint FROM factures_abonnement
                WHERE statut = 'payee'
                  AND coalesce(payee_at, created_at) >= now() - interval '365 days') AS revenus_12_mois_fcfa,
+             (SELECT coalesce(sum(montant_fcfa), 0)::bigint FROM factures_abonnement
+               WHERE statut = 'payee' AND ${conditionPeriode}) AS revenus_periode_fcfa,
+             (SELECT count(*)::int FROM factures_abonnement
+               WHERE statut = 'payee' AND ${conditionPeriode}) AS factures_periode,
+             (SELECT count(*)::int FROM factures_abonnement
+               WHERE statut = 'payee' AND ${conditionPeriode}) AS factures_payees_periode,
+             (SELECT count(*)::int FROM factures_abonnement
+               WHERE ${conditionPeriode}) AS factures_total_periode,
              (SELECT count(*)::int FROM demandes_support_abonnement
                WHERE statut = 'ouverte') AS assistance_ouvertes,
              (SELECT count(*)::int FROM abonnements ab
@@ -122,17 +360,25 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
                  AND ab.statut <> 'annule'
                  AND ab.date_expiration IS NOT NULL
                  AND ab.date_expiration <= CURRENT_DATE + 30) AS expirations_proches`,
+          parametresPeriode,
         );
-        const chiffres = rows[0];
+        const chiffres = {
+          ...rows[0],
+          periode_debut: periode.debut,
+          periode_fin: periode.fin,
+        };
 
         await auditLog(db, {
           churchId: req.session.churchId,
           userId: req.session.userId,
           action: "plateforme.chiffres_consultes",
-          details: {},
+          details: { debut: periode.debut, fin: periode.fin },
         });
 
-        return reply.send({ chiffres });
+        return reply.send({
+          chiffres,
+          periode: { debut: periode.debut, fin: periode.fin },
+        });
       } catch (e) {
         return dbError(reply, e);
       }
@@ -688,14 +934,8 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
         return reply.send({ demande: rows[0] });
       } catch (e) { return dbError(reply, e); }
     });
-  const promoSchema = z.object({
-    code: z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9-]+$/),
-    type_reduction: z.enum(["pourcentage", "montant"]),
-    valeur: z.number().int().positive(),
-    date_fin: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    utilisations_max: z.number().int().positive().optional(),
-  }).refine((d) => d.type_reduction !== "pourcentage" || d.valeur <= 100,
-    { message: "Pourcentage supérieur à 100." });
+  // Création code promo : accents acceptés, code stocké normalisé
+  // (NOËL devient NOEL), erreur précise par champ.
   app.get("/plateforme/codes-promo",
     { preHandler: [requireAuth(db), requireRole("super_admin")] },
     async (_req, reply) => {
@@ -704,29 +944,43 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
           `SELECT id, code, type_reduction, valeur, date_debut, date_fin,
                   actif, utilisations, utilisations_max, created_at
              FROM codes_promo ORDER BY created_at DESC`);
-        return reply.send({ items: rows });
+        return reply.send({
+          items: rows.map((r: Record<string, unknown>) => ({
+            ...r,
+            code: normaliserCodePromo(String(r.code ?? "")),
+          })),
+        });
       } catch (e) { return dbError(reply, e); }
     });
   app.post("/plateforme/codes-promo",
     { preHandler: [requireAuth(db), requireRole("super_admin")] },
     async (req, reply) => {
-      const parsed = promoSchema.safeParse(req.body);
-      if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Code promo invalide, date de fin obligatoire, pourcentage de 100 maximum." });
-      const fin = new Date(`${parsed.data.date_fin}T12:00:00Z`);
-      if (Number.isNaN(fin.getTime()) || fin < new Date(new Date().toISOString().slice(0, 10))) {
-        return reply.code(400).send({ error: "invalid_input", message: "Date de fin passée ou invalide." });
-      }
+      const analyse = validerCreationCodePromo(req.body);
+      if ("erreurs" in analyse) return reponseErreursChamps(reply, analyse.erreurs);
+      const d = analyse.donnees;
+      const doublon = () => reply.code(409).send({
+        error: "duplicate",
+        champ: "code",
+        message: `Ce code promo existe déjà (${d.code}).`,
+        erreurs: { code: `Ce code promo existe déjà (${d.code}).` },
+        details: [{ champ: "code", message: `Ce code promo existe déjà (${d.code}).` }],
+      });
       try {
-        const d = parsed.data;
+        // Doublon aussi contre une ancienne ligne accentuée.
+        const existant = await db.query(
+          `SELECT 1 FROM codes_promo WHERE ${CODE_PROMO_SQL_NORMALISE} = $1 LIMIT 1`,
+          [d.code]);
+        if (existant.rows.length > 0) return doublon();
         const { rows } = await db.query(
           `INSERT INTO codes_promo (code, type_reduction, valeur, date_fin, utilisations_max)
            VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-          [d.code.trim().toUpperCase(), d.type_reduction, d.valeur, d.date_fin, d.utilisations_max ?? null]);
-        return reply.code(201).send(rows[0]);
+          [d.code, d.type_reduction, d.valeur, d.date_fin, d.utilisations_max]);
+        return reply.code(201).send({
+          ...rows[0],
+          code: normaliserCodePromo(String(rows[0].code ?? d.code)),
+        });
       } catch (e) {
-        if ((e as { code?: string })?.code === "23505") {
-          return reply.code(409).send({ error: "duplicate", message: "Ce code promo existe déjà." });
-        }
+        if ((e as { code?: string })?.code === "23505") return doublon();
         return dbError(reply, e);
       }
     });

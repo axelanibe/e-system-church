@@ -9605,7 +9605,10 @@ class FauxApiService implements ApiService {
   // -- Plateforme --------------------------------------------------------------------
 
   @override
-  Future<ChiffresPlateforme> getPlateforme() async {
+  Future<ChiffresPlateforme> getPlateforme({
+    DateTime? debut,
+    DateTime? fin,
+  }) async {
     await _latence();
     _requireAuth();
     var membres = 0;
@@ -9638,6 +9641,24 @@ class FauxApiService implements ApiService {
               .length,
       revenus12MoisFcfa: facturesPlateforme
           .where((f) => f['statut'] == 'payee')
+          .fold<int>(
+            0,
+            (somme, f) => somme + ((f['montant_fcfa'] as num?)?.toInt() ?? 0),
+          ),
+      revenusPeriodeFcfa: facturesPlateforme
+          .where((f) {
+            if (f['statut'] != 'payee') return false;
+            final date = DateTime.tryParse(
+              '${f['payee_at'] ?? f['created_at'] ?? ''}',
+            );
+            if (date == null) return debut == null && fin == null;
+            if (debut != null && date.isBefore(debut)) return false;
+            if (fin != null &&
+                !date.isBefore(fin.add(const Duration(days: 1)))) {
+              return false;
+            }
+            return true;
+          })
           .fold<int>(
             0,
             (somme, f) => somme + ((f['montant_fcfa'] as num?)?.toInt() ?? 0),
