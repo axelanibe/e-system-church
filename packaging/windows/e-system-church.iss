@@ -6,7 +6,7 @@
 #define MyAppExeName "e_system_church_bureau.exe"
 
 [Setup]
-AppId={{8F6E2B7D-4B7A-4C6D-9A2E-ESCBUREAU001}
+AppId={{8F6E2B7D-4B7A-4C6D-9A2E-1B2C3D4E5F60}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
