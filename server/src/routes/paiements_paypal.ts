@@ -30,6 +30,17 @@ import {
   validerCodePromoAbonnement,
 } from "./abonnements.js";
 import {
+  annulerPackLieFacture,
+  champsPackFacture,
+  choixPackGo,
+  creerPackLieFacture,
+  prixPackAnnuel,
+  resoudreLignePack,
+  LIGNE_PACK_VIDE,
+  type ChoixPackGo,
+  type LignePackGo,
+} from "../pack_go.js";
+import {
   enregistrerCarteVaultPaypal,
   lierCustomerIdPaypal,
   lireCustomerIdPaypal,
@@ -77,6 +88,14 @@ const apercuSchema = z.object({
   duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
   plan_code: z.enum(["mission","base","croissance","grande","reseau","sur_mesure"]).default("base"),
   code_promo: z.string().min(1).max(50).optional(),
+  pack_taille_go: z
+    .union([z.literal(5), z.literal(10), z.literal(25)])
+    .nullable()
+    .optional(),
+  pack_duree_annees: z
+    .union([z.literal(1), z.literal(3), z.literal(10)])
+    .nullable()
+    .optional(),
 });
 
 const commandeSchema = apercuSchema.extend({
@@ -91,7 +110,26 @@ const offrirCommandeSchema = commandeSchema.omit({ code_promo: true });
 
 const packApercuSchema = z.object({
   taille_go: z.union([z.literal(5), z.literal(10), z.literal(25)]),
+  // Pack autonome, durée défaut un an si champ absent.
+  duree_annees: z
+    .union([z.literal(1), z.literal(3), z.literal(10)])
+    .nullable()
+    .optional(),
+  pack_duree_annees: z
+    .union([z.literal(1), z.literal(3), z.literal(10)])
+    .nullable()
+    .optional(),
 });
+
+function dureePackAutonome(corps: {
+  duree_annees?: number | null;
+  pack_duree_annees?: number | null;
+}): number | "incoherent" {
+  const a = corps.duree_annees ?? null;
+  const b = corps.pack_duree_annees ?? null;
+  if (a !== null && b !== null && a !== b) return "incoherent";
+  return a ?? b ?? 1;
+}
 
 const packCommandeSchema = packApercuSchema.extend({
   pack_id: z.string().uuid().optional(),
@@ -119,6 +157,13 @@ interface FacturePaypalRow {
   donateur_nom?: string | null;
   eglise_donatrice_id?: string | null;
   code_promo?: string | null;
+  montant_abonnement_fcfa?: number | string | null;
+  montant_pack_fcfa?: number | string | null;
+  pack_taille_go?: number | null;
+  pack_duree_annees?: number | null;
+  pack_prix_annuel?: string | number | null;
+  pack_devise?: string | null;
+  pack_pays?: string | null;
   taux_change?: string | number | null;
   taux_date?: string | null;
   taux_source?: string | null;
@@ -144,6 +189,7 @@ interface PackPaypalRow {
   taux_source?: string | null;
   paypal_order_id: string | null;
   paypal_capture_id?: string | null;
+  duree_annees?: number | null;
   date_expiration?: string | null;
   created_at?: string;
 }
@@ -365,6 +411,7 @@ export function registerPaiementsPaypalRoutes(
             [facture.id],
           )
           .catch(() => undefined);
+        await annulerPackLieFacture(db, facture.id).catch(() => undefined);
       }
       throw e;
     }
@@ -624,7 +671,7 @@ export function registerPaiementsPaypalRoutes(
                   total_fige_montant = montant_cad,
                   total_fige_devise = 'CAD', paye_le = now(),
                   date_debut = CURRENT_DATE,
-                  date_expiration = CURRENT_DATE + INTERVAL '12 months'
+                  date_expiration = CURRENT_DATE + (COALESCE(duree_annees, 1) * INTERVAL '1 year')
             WHERE id = $1 AND statut = 'en_attente_paiement'`,
           [pack.id, montantRecuCad, capture.captureId],
         );
@@ -711,11 +758,20 @@ export function registerPaiementsPaypalRoutes(
     tauxSource: string | null;
   }
 
+  /**
+   * Facture de commande, jamais d'aperçu. Ligne abonnement
+   * après promo, ligne pack ajoutée ensuite, total en
+   * montant_fcfa. Pack pending lié créé dans la même
+   * transaction, reprise pending seulement à plan, durée,
+   * promo et pack identiques.
+   */
   async function apercuFacture(params: {
     churchId: string;
     dureeAnnees: number;
     planCode?: CodePlanAbonnement;
     montantFcfa: number;
+    montantAbonnementFcfa?: number;
+    lignePack?: LignePackGo;
     codePromo: string | null;
     numeroPrefixe: string;
     donateurUserId?: string | null;
@@ -724,6 +780,10 @@ export function registerPaiementsPaypalRoutes(
     reutiliser?: boolean;
     figes?: { montantCad: string; taux: number; tauxDate: string | null; tauxSource: string | null };
   }): Promise<ApercuFacture | null> {
+    const lignePack = params.lignePack ?? LIGNE_PACK_VIDE;
+    const montantAbonnementFcfa =
+      params.montantAbonnementFcfa ??
+      params.montantFcfa - lignePack.montant_pack_fcfa;
     const { rows: recentes } = params.reutiliser === false
       ? { rows: [] as FacturePaypalRow[] }
       : await db.query<FacturePaypalRow>(
@@ -735,6 +795,9 @@ export function registerPaiementsPaypalRoutes(
           AND donateur_user_id IS NOT DISTINCT FROM $5
           AND eglise_donatrice_id IS NOT DISTINCT FROM $6
           AND COALESCE(plan_code, 'base') = $7
+          AND pack_taille_go IS NOT DISTINCT FROM $8
+          AND pack_duree_annees IS NOT DISTINCT FROM $9
+          AND COALESCE(montant_pack_fcfa, 0) = $10
           AND created_at >= now() - INTERVAL '30 minutes'
         ORDER BY created_at DESC LIMIT 1`,
       [
@@ -745,10 +808,14 @@ export function registerPaiementsPaypalRoutes(
         params.donateurUserId ?? null,
         params.egliseDonatriceId ?? null,
         params.planCode ?? "base",
+        lignePack.pack_taille_go,
+        lignePack.pack_duree_annees,
+        lignePack.montant_pack_fcfa,
       ],
     );
     const recente = recentes[0];
     if (recente?.montant_devise !== null && recente?.montant_devise !== undefined) {
+      await creerPackLieFacture(db, recente.id, params.churchId, lignePack);
       return {
         facture: recente,
         montantFcfa: Number(recente.montant_fcfa),
@@ -770,31 +837,53 @@ export function registerPaiementsPaypalRoutes(
       .toString(36)
       .slice(2, 8)
       .toUpperCase()}`;
-    const { rows } = await db.query<FacturePaypalRow>(
-      `INSERT INTO factures_abonnement
-         (church_id, numero, montant_fcfa, duree_annees, plan_code, statut,
-          code_promo, devise, montant_devise, taux_change,
-          taux_date, taux_source, moyen_paiement,
-          donateur_user_id, donateur_nom, eglise_donatrice_id)
-       VALUES ($1,$2,$3,$4,$13,'en_attente',$5,'CAD',$6,$7,$8,$9,'paypal',
-               $10,$11,$12)
-       RETURNING *`,
-      [
-        params.churchId,
-        numero,
-        params.montantFcfa,
-        params.dureeAnnees,
-        params.codePromo,
-        montantCad,
-        taux.taux,
-        taux.dateTaux,
-        taux.source,
-        params.donateurUserId ?? null,
-        params.donateurNom ?? null,
-        params.egliseDonatriceId ?? null,
-        params.planCode ?? "base",
-      ],
-    );
+    const client = await db.connect();
+    let rows: FacturePaypalRow[];
+    try {
+      await client.query("BEGIN");
+      ({ rows } = await client.query<FacturePaypalRow>(
+        `INSERT INTO factures_abonnement
+           (church_id, numero, montant_fcfa, duree_annees, plan_code, statut,
+            code_promo, devise, montant_devise, taux_change,
+            taux_date, taux_source, moyen_paiement,
+            donateur_user_id, donateur_nom, eglise_donatrice_id,
+            montant_abonnement_fcfa, montant_pack_fcfa,
+            pack_taille_go, pack_duree_annees, pack_prix_annuel,
+            pack_devise, pack_pays)
+         VALUES ($1,$2,$3,$4,$13,'en_attente',$5,'CAD',$6,$7,$8,$9,'paypal',
+                 $10,$11,$12,$14,$15,$16,$17,$18,$19,$20)
+         RETURNING *`,
+        [
+          params.churchId,
+          numero,
+          params.montantFcfa,
+          params.dureeAnnees,
+          params.codePromo,
+          montantCad,
+          taux.taux,
+          taux.dateTaux,
+          taux.source,
+          params.donateurUserId ?? null,
+          params.donateurNom ?? null,
+          params.egliseDonatriceId ?? null,
+          params.planCode ?? "base",
+          montantAbonnementFcfa,
+          lignePack.montant_pack_fcfa,
+          lignePack.pack_taille_go,
+          lignePack.pack_duree_annees,
+          lignePack.pack_prix_annuel,
+          lignePack.pack_devise,
+          lignePack.pack_pays,
+        ],
+      ));
+      await creerPackLieFacture(client, rows[0].id, params.churchId, lignePack);
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw e;
+    } finally {
+      client.release();
+    }
     return {
       facture: rows[0],
       montantFcfa: params.montantFcfa,
@@ -811,6 +900,9 @@ export function registerPaiementsPaypalRoutes(
       numero: apercu.facture.numero,
       duree_annees: apercu.facture.duree_annees,
       plan_code: apercu.facture.plan_code ?? "base",
+      ...champsPackFacture(
+        apercu.facture as unknown as Record<string, unknown>,
+      ),
       montant_fcfa: apercu.montantFcfa,
       devise: "CAD",
       montant_cad: Number(apercu.montantCad),
@@ -821,9 +913,69 @@ export function registerPaiementsPaypalRoutes(
     };
   }
 
-  // Aperçu signé sans facture. Payer ouvre la carte avant
-  // toute demande en attente. La facture naît à la commande,
-  // quand la carte est soumise, total de l'aperçu gardé.
+  /**
+   * Choix pack d'une requête, résolu contre la grille mère.
+   * Erreur prête à répondre, prix à configurer ou taux absent.
+   */
+  async function lignePackDepuisChoix(
+    mereId: string,
+    corps: {
+      pack_taille_go?: number | null;
+      pack_duree_annees?: number | null;
+    },
+  ): Promise<
+    | { ligne: LignePackGo; choix: ChoixPackGo | null }
+    | { statutHttp: number; error: string; message: string }
+  > {
+    const choix = choixPackGo(corps);
+    if (choix === "incoherent") {
+      return {
+        statutHttp: 400,
+        error: "invalid_input",
+        message: "Pack incomplet, taille et durée requises ensemble.",
+      };
+    }
+    const resultat = await resoudreLignePack(
+      db,
+      mereId,
+      choix,
+      fetchImpl,
+      env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
+    );
+    if ("erreur" in resultat) {
+      return resultat.erreur === "prix_a_configurer"
+        ? {
+            statutHttp: 409,
+            error: "prix_a_configurer",
+            message: "Prix à configurer par la plateforme.",
+          }
+        : {
+            statutHttp: 503,
+            error: "taux_indisponible",
+            message: "Taux du jour indisponible, aucun taux inventé.",
+          };
+    }
+    return { ligne: resultat.ligne, choix };
+  }
+
+  function packFactureConforme(
+    facture: FacturePaypalRow,
+    corps: {
+      pack_taille_go?: number | null;
+      pack_duree_annees?: number | null;
+    },
+  ): boolean {
+    const choix = choixPackGo(corps);
+    if (choix === "incoherent") return false;
+    return (
+      (facture.pack_taille_go ?? null) === (choix?.taille_go ?? null) &&
+      (facture.pack_duree_annees ?? null) === (choix?.duree_annees ?? null)
+    );
+  }
+
+  // Aperçu signé sans facture ni pack. Payer ouvre la carte
+  // avant toute demande en attente. Facture et pack pending
+  // naissent à la commande, total de l'aperçu gardé.
   interface ApercuSigne {
     church_id: string;
     donateur_user_id: string | null;
@@ -832,6 +984,13 @@ export function registerPaiementsPaypalRoutes(
     plan_code: string;
     code_promo: string | null;
     montant_fcfa: number;
+    montant_abonnement_fcfa?: number;
+    montant_pack_fcfa?: number;
+    pack_taille_go?: number | null;
+    pack_duree_annees?: number | null;
+    pack_prix_annuel?: number | null;
+    pack_devise?: string | null;
+    pack_pays?: string | null;
     montant_cad: string;
     taux_change: number;
     taux_date: string | null;
@@ -870,12 +1029,15 @@ export function registerPaiementsPaypalRoutes(
     planCode: string;
     codePromo: string | null;
     montantFcfa: number;
+    montantAbonnementFcfa?: number;
+    lignePack?: LignePackGo;
   }) {
     const taux = await tauxCadDuJour(
       fetchImpl,
       env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
     );
     if (!taux) return null;
+    const lignePack = params.lignePack ?? LIGNE_PACK_VIDE;
     const payload: ApercuSigne = {
       church_id: params.churchId,
       donateur_user_id: params.donateurUserId ?? null,
@@ -884,6 +1046,15 @@ export function registerPaiementsPaypalRoutes(
       plan_code: params.planCode,
       code_promo: params.codePromo,
       montant_fcfa: params.montantFcfa,
+      montant_abonnement_fcfa:
+        params.montantAbonnementFcfa ??
+        params.montantFcfa - lignePack.montant_pack_fcfa,
+      montant_pack_fcfa: lignePack.montant_pack_fcfa,
+      pack_taille_go: lignePack.pack_taille_go,
+      pack_duree_annees: lignePack.pack_duree_annees,
+      pack_prix_annuel: lignePack.pack_prix_annuel,
+      pack_devise: lignePack.pack_devise,
+      pack_pays: lignePack.pack_pays,
       montant_cad: totalCadFige(params.montantFcfa, taux.taux),
       taux_change: taux.taux,
       taux_date: taux.dateTaux,
@@ -895,7 +1066,14 @@ export function registerPaiementsPaypalRoutes(
       apercu_token: signerApercu(payload),
       duree_annees: payload.duree_annees,
       plan_code: payload.plan_code,
+      montant_abonnement_fcfa: payload.montant_abonnement_fcfa,
+      montant_pack_fcfa: payload.montant_pack_fcfa,
       montant_fcfa: payload.montant_fcfa,
+      pack_taille_go: payload.pack_taille_go ?? null,
+      pack_duree_annees: payload.pack_duree_annees ?? null,
+      pack_prix_annuel: payload.pack_prix_annuel ?? null,
+      pack_devise: payload.pack_devise ?? null,
+      pack_pays: payload.pack_pays ?? null,
       devise: "CAD",
       montant_cad: Number(payload.montant_cad),
       taux_change: payload.taux_change,
@@ -913,6 +1091,8 @@ export function registerPaiementsPaypalRoutes(
       dureeAnnees: number;
       planCode: string;
       codePromo: string | null;
+      packTailleGo?: number | null;
+      packDureeAnnees?: number | null;
     },
   ) {
     const payload = verifierApercu(token);
@@ -923,12 +1103,25 @@ export function registerPaiementsPaypalRoutes(
       payload.eglise_donatrice_id !== attendu.egliseDonatriceId ||
       payload.duree_annees !== attendu.dureeAnnees ||
       payload.plan_code !== attendu.planCode ||
-      (payload.code_promo ?? null) !== (attendu.codePromo ?? null)
+      (payload.code_promo ?? null) !== (attendu.codePromo ?? null) ||
+      (payload.pack_taille_go ?? null) !== (attendu.packTailleGo ?? null) ||
+      (payload.pack_duree_annees ?? null) !== (attendu.packDureeAnnees ?? null)
     ) {
       return null;
     }
     return {
       montantFcfa: payload.montant_fcfa,
+      montantAbonnementFcfa:
+        payload.montant_abonnement_fcfa ??
+        payload.montant_fcfa - (payload.montant_pack_fcfa ?? 0),
+      lignePack: {
+        pack_taille_go: payload.pack_taille_go ?? null,
+        pack_duree_annees: payload.pack_duree_annees ?? null,
+        pack_prix_annuel: payload.pack_prix_annuel ?? null,
+        pack_devise: payload.pack_devise ?? null,
+        pack_pays: payload.pack_pays ?? null,
+        montant_pack_fcfa: payload.montant_pack_fcfa ?? 0,
+      } as LignePackGo,
       figes: {
         montantCad: payload.montant_cad,
         taux: payload.taux_change,
@@ -941,27 +1134,8 @@ export function registerPaiementsPaypalRoutes(
   async function prixPackGrille(churchId: string, tailleGo: number) {
     const mere = await racineMereAbonnement(db, churchId);
     if (!mere) return { mere: null, prix: null };
-    const { rows: eglises } = await db.query<{
-      pays: string | null;
-      devise: string | null;
-    }>(`SELECT pays, devise FROM churches WHERE id = $1`, [mere.id]);
-    const pays = eglises[0]?.pays ?? null;
-    const devise = eglises[0]?.devise ?? null;
-    if (!pays || !devise) return { mere, prix: null };
-    const { rows } = await db.query<{ montant: string | number }>(
-      `SELECT montant FROM enseignements_audio_grille_prix
-        WHERE pays = $1 AND devise = $2 AND taille_go = $3
-          AND actif = true`,
-      [pays, devise, tailleGo],
-    );
-    const montant = rows[0] ? Number(rows[0].montant) : null;
-    return {
-      mere,
-      prix:
-        montant !== null && Number.isFinite(montant) && montant > 0
-          ? { montant, devise, pays }
-          : null,
-    };
+    const prix = await prixPackAnnuel(db, mere.id, tailleGo);
+    return { mere, prix };
   }
 
   async function apercuPack(params: {
@@ -970,6 +1144,7 @@ export function registerPaiementsPaypalRoutes(
     prixMontant: number;
     prixDevise: string;
     pays: string;
+    dureeAnnees?: number;
     reutiliser?: boolean;
   }): Promise<PackPaypalRow | null> {
     const { rows: recents } = params.reutiliser === false
@@ -979,6 +1154,8 @@ export function registerPaiementsPaypalRoutes(
         WHERE church_id = $1 AND taille_go = $2
           AND statut = 'en_attente_paiement' AND origine = 'paiement'
           AND prix_montant = $3 AND prix_devise = $4
+          AND COALESCE(duree_annees, 1) = $5
+          AND facture_abonnement_id IS NULL
           AND montant_fcfa IS NOT NULL AND montant_cad IS NOT NULL
           AND created_at >= now() - INTERVAL '30 minutes'
         ORDER BY created_at DESC LIMIT 1`,
@@ -987,6 +1164,7 @@ export function registerPaiementsPaypalRoutes(
         params.tailleGo,
         params.prixMontant,
         params.prixDevise,
+        params.dureeAnnees ?? 1,
       ],
     );
     if (recents[0]) return recents[0];
@@ -1004,19 +1182,21 @@ export function registerPaiementsPaypalRoutes(
       ? null
       : await tauxConversionDuJour(devise, "XOF", fetchImpl, baseUrl);
     if (!tauxCad || (!estFcfa && !tauxFcfa)) return null;
-    const montantCad = montantConvertiFige(params.prixMontant, tauxCad.taux);
+    // Prix grille annuel, total selon la durée propre du pack.
+    const totalDevise = params.prixMontant * (params.dureeAnnees ?? 1);
+    const montantCad = montantConvertiFige(totalDevise, tauxCad.taux);
     const montantFcfa = estFcfa
-      ? params.prixMontant.toFixed(2)
-      : montantConvertiFige(params.prixMontant, tauxFcfa!.taux);
+      ? totalDevise.toFixed(2)
+      : montantConvertiFige(totalDevise, tauxFcfa!.taux);
     if (Number(montantCad) <= 0 || Number(montantFcfa) <= 0) return null;
     const { rows } = await db.query<PackPaypalRow>(
       `INSERT INTO enseignements_audio_packs
          (church_id, taille_go, statut, origine, prix_montant,
           prix_devise, pays, taux_change, total_fige_montant,
           total_fige_devise, montant_fcfa, montant_cad,
-          taux_date, taux_source, moyen_paiement)
+          taux_date, taux_source, moyen_paiement, duree_annees)
        VALUES ($1,$2,'en_attente_paiement','paiement',$3,$4,$5,$6,$7,
-               'CAD',$8,$7,$9,$10,'paypal')
+               'CAD',$8,$7,$9,$10,'paypal',$11)
        RETURNING *`,
       [
         params.churchId,
@@ -1029,6 +1209,7 @@ export function registerPaiementsPaypalRoutes(
         montantFcfa,
         tauxCad.dateTaux,
         tauxCad.source,
+        params.dureeAnnees ?? 1,
       ],
     );
     return rows[0] ?? null;
@@ -1038,6 +1219,8 @@ export function registerPaiementsPaypalRoutes(
     return {
       pack_id: pack.id,
       taille_go: pack.taille_go,
+      duree_annees: pack.duree_annees ?? 1,
+      pack_duree_annees: pack.duree_annees ?? 1,
       statut: pack.statut,
       prix_montant:
         pack.prix_montant === null ? null : Number(pack.prix_montant),
@@ -1095,7 +1278,7 @@ export function registerPaiementsPaypalRoutes(
             message: "Seule l'église mère paie son abonnement.",
           });
         }
-        let montantFcfa: number;
+        let montantAbonnementFcfa: number;
         let codePromoApplique: string | null = null;
         if (parsed.data.code_promo) {
           const promo = await validerCodePromoAbonnement(
@@ -1110,12 +1293,22 @@ export function registerPaiementsPaypalRoutes(
               message: "Code promo invalide.",
             });
           }
-          montantFcfa = promo.total_apres;
+          // Promo sur l'abonnement seulement, pack ajouté après.
+          montantAbonnementFcfa = promo.total_apres;
           codePromoApplique = promo.code;
         } else {
-          montantFcfa = prixPlanDuree(await lirePlanAbonnement(db, parsed.data.plan_code), parsed.data.duree_annees);
+          montantAbonnementFcfa = prixPlanDuree(await lirePlanAbonnement(db, parsed.data.plan_code), parsed.data.duree_annees);
         }
-        if (!montantFcfa || montantFcfa <= 0) {
+        const resultatPack = await lignePackDepuisChoix(mere.id, parsed.data);
+        if (!("ligne" in resultatPack)) {
+          return reply.code(resultatPack.statutHttp).send({
+            error: resultatPack.error,
+            message: resultatPack.message,
+          });
+        }
+        const montantFcfa =
+          montantAbonnementFcfa + resultatPack.ligne.montant_pack_fcfa;
+        if (montantAbonnementFcfa < 0 || montantFcfa <= 0) {
           return reply.code(400).send({
             error: "montant_invalide",
             message: "Montant invalide.",
@@ -1126,6 +1319,8 @@ export function registerPaiementsPaypalRoutes(
           dureeAnnees: parsed.data.duree_annees,
           planCode: parsed.data.plan_code,
           montantFcfa,
+          montantAbonnementFcfa,
+          lignePack: resultatPack.ligne,
           codePromo: codePromoApplique?.toUpperCase() ?? null,
         });
         if (!quote) {
@@ -1263,6 +1458,8 @@ export function registerPaiementsPaypalRoutes(
             dureeAnnees: duree_annees,
             planCode: parsed.data.plan_code,
             codePromo: code_promo?.trim().toUpperCase() ?? null,
+            packTailleGo: parsed.data.pack_taille_go ?? null,
+            packDureeAnnees: parsed.data.pack_duree_annees ?? null,
           });
           if (!signe) {
             return reply.code(409).send({
@@ -1275,6 +1472,8 @@ export function registerPaiementsPaypalRoutes(
             dureeAnnees: duree_annees,
             planCode: parsed.data.plan_code,
             montantFcfa: signe.montantFcfa,
+            montantAbonnementFcfa: signe.montantAbonnementFcfa,
+            lignePack: signe.lignePack,
             codePromo: code_promo?.trim().toUpperCase() ?? null,
             numeroPrefixe: "ABO",
             reutiliser: false,
@@ -1288,9 +1487,8 @@ export function registerPaiementsPaypalRoutes(
           );
           const facture = rows[0];
           const promoOk =
-            !code_promo ||
-            (facture?.code_promo ?? "").toUpperCase() ===
-              code_promo.trim().toUpperCase();
+            ((facture?.code_promo ?? "").trim().toUpperCase() || null) ===
+            (code_promo?.trim().toUpperCase() || null);
           if (
             !facture ||
             facture.duree_annees !== duree_annees ||
@@ -1299,7 +1497,8 @@ export function registerPaiementsPaypalRoutes(
             facture.statut !== "en_attente" ||
             facture.devise !== "CAD" ||
             facture.montant_devise === null ||
-            !promoOk
+            !promoOk ||
+            !packFactureConforme(facture, parsed.data)
           ) {
             return reply.code(409).send({
               error: "apercu_invalide",
@@ -1315,7 +1514,7 @@ export function registerPaiementsPaypalRoutes(
             tauxSource: facture.taux_source ?? null,
           };
         } else {
-          let montantFcfa: number;
+          let montantAbonnementFcfa: number;
           let codePromoApplique: string | null = null;
           if (code_promo) {
             const promo = await validerCodePromoAbonnement(
@@ -1330,12 +1529,21 @@ export function registerPaiementsPaypalRoutes(
                 message: "Code promo invalide.",
               });
             }
-            montantFcfa = promo.total_apres;
+            montantAbonnementFcfa = promo.total_apres;
             codePromoApplique = promo.code;
           } else {
-            montantFcfa = prixPlanDuree(await lirePlanAbonnement(db, parsed.data.plan_code), duree_annees);
+            montantAbonnementFcfa = prixPlanDuree(await lirePlanAbonnement(db, parsed.data.plan_code), duree_annees);
           }
-          if (!montantFcfa || montantFcfa <= 0) {
+          const resultatPack = await lignePackDepuisChoix(mere.id, parsed.data);
+          if (!("ligne" in resultatPack)) {
+            return reply.code(resultatPack.statutHttp).send({
+              error: resultatPack.error,
+              message: resultatPack.message,
+            });
+          }
+          const montantFcfa =
+            montantAbonnementFcfa + resultatPack.ligne.montant_pack_fcfa;
+          if (montantAbonnementFcfa < 0 || montantFcfa <= 0) {
             return reply.code(400).send({
               error: "montant_invalide",
               message: "Montant invalide.",
@@ -1346,6 +1554,8 @@ export function registerPaiementsPaypalRoutes(
             dureeAnnees: duree_annees,
             planCode: parsed.data.plan_code,
             montantFcfa,
+            montantAbonnementFcfa,
+            lignePack: resultatPack.ligne,
             codePromo: codePromoApplique,
             numeroPrefixe: "ABO",
             reutiliser: false,
@@ -1467,11 +1677,13 @@ export function registerPaiementsPaypalRoutes(
     userId: string,
     dureeAnnees: number,
     planCode: CodePlanAbonnement = "base",
+    lignePack: LignePackGo = LIGNE_PACK_VIDE,
   ) {
     const mere = await racineMereAbonnement(db, churchId);
     if (!mere) return { mere: null, apercu: null, montantInvalide: false };
-    const montantFcfa = prixPlanDuree(await lirePlanAbonnement(db, planCode), dureeAnnees);
-    if (!montantFcfa || montantFcfa <= 0) {
+    const montantAbonnementFcfa = prixPlanDuree(await lirePlanAbonnement(db, planCode), dureeAnnees);
+    const montantFcfa = montantAbonnementFcfa + lignePack.montant_pack_fcfa;
+    if (montantAbonnementFcfa < 0 || montantFcfa <= 0) {
       return { mere, apercu: null, montantInvalide: true };
     }
     const { rows: user } = await db.query<{ full_name: string | null }>(
@@ -1483,6 +1695,8 @@ export function registerPaiementsPaypalRoutes(
       dureeAnnees,
       planCode,
       montantFcfa,
+      montantAbonnementFcfa,
+      lignePack,
       codePromo: null,
       numeroPrefixe: "DON",
       donateurUserId: userId,
@@ -1511,10 +1725,23 @@ export function registerPaiementsPaypalRoutes(
       }
       try {
         const mere = await racineMereAbonnement(db, req.session.churchId);
-        const montantFcfaOffrir = mere
+        const montantAbonnementOffrir = mere
           ? prixPlanDuree(await lirePlanAbonnement(db, parsed.data.plan_code), parsed.data.duree_annees)
           : 0;
-        const montantInvalide = !montantFcfaOffrir || montantFcfaOffrir <= 0;
+        const resultatPack = mere
+          ? await lignePackDepuisChoix(mere.id, parsed.data)
+          : null;
+        if (resultatPack && !("ligne" in resultatPack)) {
+          return reply.code(resultatPack.statutHttp).send({
+            error: resultatPack.error,
+            message: resultatPack.message,
+          });
+        }
+        const lignePack = resultatPack?.ligne ?? LIGNE_PACK_VIDE;
+        const montantFcfaOffrir =
+          montantAbonnementOffrir + lignePack.montant_pack_fcfa;
+        const montantInvalide =
+          montantAbonnementOffrir < 0 || montantFcfaOffrir <= 0;
         const apercu = mere && !montantInvalide
           ? await quoteSigne({
               churchId: mere.id,
@@ -1523,6 +1750,8 @@ export function registerPaiementsPaypalRoutes(
               dureeAnnees: parsed.data.duree_annees,
               planCode: parsed.data.plan_code,
               montantFcfa: montantFcfaOffrir,
+              montantAbonnementFcfa: montantAbonnementOffrir,
+              lignePack,
               codePromo: null,
             })
           : null;
@@ -1616,6 +1845,8 @@ export function registerPaiementsPaypalRoutes(
             dureeAnnees: parsed.data.duree_annees,
             planCode: parsed.data.plan_code,
             codePromo: null,
+            packTailleGo: parsed.data.pack_taille_go ?? null,
+            packDureeAnnees: parsed.data.pack_duree_annees ?? null,
           });
           if (!signe) {
             return reply.code(409).send({
@@ -1632,6 +1863,8 @@ export function registerPaiementsPaypalRoutes(
             dureeAnnees: parsed.data.duree_annees,
             planCode: parsed.data.plan_code,
             montantFcfa: signe.montantFcfa,
+            montantAbonnementFcfa: signe.montantAbonnementFcfa,
+            lignePack: signe.lignePack,
             codePromo: null,
             numeroPrefixe: "DON",
             donateurUserId: req.session.userId,
@@ -1655,7 +1888,8 @@ export function registerPaiementsPaypalRoutes(
             facture.eglise_donatrice_id !== req.session.churchId ||
             facture.statut !== "en_attente" ||
             facture.devise !== "CAD" ||
-            facture.montant_devise === null
+            facture.montant_devise === null ||
+            !packFactureConforme(facture, parsed.data)
           ) {
             return reply.code(409).send({
               error: "apercu_invalide",
@@ -1671,11 +1905,19 @@ export function registerPaiementsPaypalRoutes(
             tauxSource: facture.taux_source ?? null,
           };
         } else {
+          const resultatPack = await lignePackDepuisChoix(mere.id, parsed.data);
+          if (!("ligne" in resultatPack)) {
+            return reply.code(resultatPack.statutHttp).send({
+              error: resultatPack.error,
+              message: resultatPack.message,
+            });
+          }
           const resultat = await apercuOffrir(
             req.session.churchId,
             req.session.userId,
             parsed.data.duree_annees,
             parsed.data.plan_code,
+            resultatPack.ligne,
           );
           if (resultat.montantInvalide) {
             return reply.code(400).send({
@@ -1818,6 +2060,7 @@ export function registerPaiementsPaypalRoutes(
         if (!rows[0]) {
           return reply.code(404).send({ error: "not_found", message: "Demande en attente introuvable." });
         }
+        await annulerPackLieFacture(db, parsed.data.facture_id);
         return reply.send({ ...rows[0], annulee: true });
       } catch (e) { return dbError(reply, e); }
     },
@@ -1840,6 +2083,7 @@ export function registerPaiementsPaypalRoutes(
         if (!rows[0]) {
           return reply.code(404).send({ error: "not_found", message: "Demande en attente introuvable." });
         }
+        await annulerPackLieFacture(db, parsed.data.facture_id);
         return reply.send({ ...rows[0], annulee: true });
       } catch (e) { return dbError(reply, e); }
     },
@@ -1888,12 +2132,20 @@ export function registerPaiementsPaypalRoutes(
             message: "Prix à configurer par la plateforme.",
           });
         }
+        const dureePack = dureePackAutonome(parsed.data);
+        if (dureePack === "incoherent") {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Durée pack incohérente.",
+          });
+        }
         const pack = await apercuPack({
           churchId: mere.id,
           tailleGo: parsed.data.taille_go,
           prixMontant: prix.montant,
           prixDevise: prix.devise,
           pays: prix.pays,
+          dureeAnnees: dureePack,
         });
         if (!pack) {
           return reply.code(503).send({
@@ -1964,6 +2216,13 @@ export function registerPaiementsPaypalRoutes(
           });
         }
 
+        const dureePack = dureePackAutonome(parsed.data);
+        if (dureePack === "incoherent") {
+          return reply.code(400).send({
+            error: "invalid_input",
+            message: "Durée pack incohérente.",
+          });
+        }
         let pack: PackPaypalRow | null;
         if (parsed.data.pack_id) {
           const { rows } = await db.query<PackPaypalRow>(
@@ -1975,6 +2234,7 @@ export function registerPaiementsPaypalRoutes(
           if (
             !pack ||
             pack.taille_go !== parsed.data.taille_go ||
+            (pack.duree_annees ?? 1) !== dureePack ||
             pack.statut !== "en_attente_paiement" ||
             pack.montant_fcfa === null ||
             pack.montant_cad === null ||
@@ -2002,6 +2262,7 @@ export function registerPaiementsPaypalRoutes(
             prixMontant: prix.montant,
             prixDevise: prix.devise,
             pays: prix.pays,
+            dureeAnnees: dureePack,
             reutiliser: false,
           });
           if (!pack) {
@@ -2087,6 +2348,7 @@ export function registerPaiementsPaypalRoutes(
           statut: resultat.statut,
           pack_id: pack.id,
           taille_go: pack.taille_go,
+          duree_annees: apres[0]?.duree_annees ?? pack.duree_annees ?? 1,
           date_expiration: apres[0]?.date_expiration ?? null,
           carte_id: resultat.carteId,
           enregistrement_carte: resultat.enregistrementCarte,

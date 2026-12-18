@@ -19,6 +19,7 @@ import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
 import '../utils/plateforme.dart';
 import '../widgets/en_tete_esc.dart';
+import '../widgets/pack_espace_selection.dart';
 import '../widgets/paiement_paypal_sheet.dart';
 import '../widgets/plan_abonnement_smart.dart';
 import 'offrir_abonnement_screen.dart';
@@ -57,6 +58,12 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   String _devise = 'FCFA';
   TauxChange? _tauxFige;
   bool _tauxCharge = false;
+  PackCatalogue? _packChoisi;
+  int _dureePackAnnees = 1;
+  bool _dureePackManuelle = false;
+  int? _montantPackRepriseFcfa;
+  Map<String, dynamic>? _demandeReprise;
+  int _rafraichissementStockage = 0;
 
   bool get _surIos => surIosNatif;
 
@@ -110,13 +117,30 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
     _facturesFuture.ignore();
   }
 
-  int get _totalAffiche =>
+  /// Abonnement seul, promo appliquée ici seulement.
+  int get _montantAbonnementAffiche =>
       _promoValidee?.totalApres ??
       _dernierAbonnement?.plans
           .where((p) => p.code == _planCode)
           .firstOrNull
           ?.prixDuree(_dureeAnnees) ??
       tarifsAbonnement[_dureeAnnees]!;
+
+  /// Pack exact en FCFA, reprise facture ou catalogue FCFA.
+  /// Null si autre devise, total exact à l'aperçu serveur.
+  int? get _montantPackAfficheFcfa {
+    final pack = _packChoisi;
+    if (pack == null) return 0;
+    return _montantPackRepriseFcfa ?? pack.montantFcfaDuree(_dureePackAnnees);
+  }
+
+  int get _totalAffiche =>
+      _montantAbonnementAffiche + (_montantPackAfficheFcfa ?? 0);
+
+  void _oublierReprise() {
+    _demandeReprise = null;
+    _montantPackRepriseFcfa = null;
+  }
 
   Future<void> _appliquerCodePromo() async {
     final code = _codePromo.text.trim();
@@ -135,7 +159,10 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
         planCode: _planCode,
       );
       if (!mounted) return;
-      setState(() => _promoValidee = resultat);
+      setState(() {
+        _promoValidee = resultat;
+        _oublierReprise();
+      });
     } on ApiException catch (_) {
       if (mounted) setState(() => _promoErreur = 'Code invalide');
     } catch (e) {
@@ -148,28 +175,58 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   bool _paiementEnCours = false;
 
   /// Paiement carte PayPal, Android et site seulement.
-  /// Total et durée figés avant la feuille. Carte
-  /// enregistrée ou Autre carte hébergée. Activation
-  /// seulement après capture vérifiée côté serveur.
-  Future<void> _renouveler() async {
+  /// Aperçu serveur d'abord, feuille carte ensuite, demande
+  /// créée seulement à la commande quand la carte part.
+  /// Pack inclus dans la même facture, aucun paiement séparé.
+  /// Reprise pending, même facture, état restauré avant.
+  Future<void> _renouveler({Map<String, dynamic>? demande}) async {
     if (_surIos || _paiementEnCours) return;
-    final dureeFigee = _dureeAnnees;
-    final planFige = _planCode;
-    final codePromoFige = _promoValidee?.code;
+    final reprise = demande ?? _demandeReprise;
+    final dureeFigee =
+        (reprise?['duree_annees'] as num?)?.toInt() ?? _dureeAnnees;
+    final planFige = reprise?['plan_code'] as String? ?? _planCode;
+    final codePromoFige =
+        reprise?['code_promo'] as String? ?? _promoValidee?.code;
+    final packTailleFigee =
+        (reprise?['pack_taille_go'] as num?)?.toInt() ?? _packChoisi?.tailleGo;
+    final packDureeFigee =
+        packTailleFigee == null
+            ? null
+            : (reprise?['pack_duree_annees'] as num?)?.toInt() ??
+                _dureePackAnnees;
     setState(() => _paiementEnCours = true);
     try {
       final api = context.read<AppState>().api;
-      final apercu = await api.apercuPaypalAbonnement(
-        dureeAnnees: dureeFigee,
-        planCode: planFige,
-        codePromo: codePromoFige,
-      );
-      final montantFcfa = (apercu['montant_fcfa'] as num?)?.toInt();
-      final montantCad = (apercu['montant_cad'] as num?)?.toDouble();
-      final apercuToken = apercu['apercu_token'] as String?;
-      if (montantFcfa == null || montantCad == null || apercuToken == null) {
+      final Map<String, dynamic> lignes;
+      final String? apercuToken;
+      if (reprise != null) {
+        lignes = reprise;
+        apercuToken = null;
+      } else {
+        lignes = await api.apercuPaypalAbonnement(
+          dureeAnnees: dureeFigee,
+          planCode: planFige,
+          codePromo: codePromoFige,
+          packTailleGo: packTailleFigee,
+          packDureeAnnees: packDureeFigee,
+        );
+        apercuToken = lignes['apercu_token'] as String?;
+      }
+      final montantFcfa = (lignes['montant_fcfa'] as num?)?.toInt();
+      final montantCad =
+          ((lignes['montant_cad'] ?? lignes['montant_devise']) as num?)
+              ?.toDouble();
+      if (montantFcfa == null ||
+          montantCad == null ||
+          (reprise == null && apercuToken == null)) {
         throw StateError('Paiement indisponible pour le moment. Réessayez.');
       }
+      final lignesRecap = _lignesRecapServeur(
+        lignes,
+        dureeAnnees: dureeFigee,
+        packTailleGo: packTailleFigee,
+        packDureeAnnees: packDureeFigee,
+      );
       if (!mounted) return;
       final capture = await montrerPaiementPaypalSheet(
         context,
@@ -177,12 +234,16 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
         totalSecondaireLibelle: formatMontantDevise(montantCad, 'CAD'),
         monnaie: 'CAD',
         mentionBas: 'Activation immédiate',
+        lignesRecap: lignesRecap,
         creerCommande:
             ({required enregistrerCarte, carteId}) =>
                 api.creerCommandePaypalAbonnement(
                   dureeAnnees: dureeFigee,
                   planCode: planFige,
                   codePromo: codePromoFige,
+                  packTailleGo: packTailleFigee,
+                  packDureeAnnees: packDureeFigee,
+                  factureId: reprise?['id'] as String?,
                   apercuToken: apercuToken,
                   enregistrerCarte: enregistrerCarte,
                   carteId: carteId,
@@ -204,6 +265,10 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
           ),
         ),
       );
+      setState(() {
+        _oublierReprise();
+        _rafraichissementStockage += 1;
+      });
       _refresh();
       _refreshFactures();
     } catch (e) {
@@ -213,6 +278,93 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
     } finally {
       if (mounted) setState(() => _paiementEnCours = false);
     }
+  }
+
+  /// Lignes exactes serveur, abonnement, pack, total.
+  List<({String libelle, String valeur})> _lignesRecapServeur(
+    Map<String, dynamic> lignes, {
+    required int dureeAnnees,
+    int? packTailleGo,
+    int? packDureeAnnees,
+  }) {
+    if (packTailleGo == null) return const [];
+    final montantPack = (lignes['montant_pack_fcfa'] as num?)?.toInt();
+    final total = (lignes['montant_fcfa'] as num?)?.toInt() ?? 0;
+    final montantAbonnement =
+        (lignes['montant_abonnement_fcfa'] as num?)?.toInt() ??
+        total - (montantPack ?? 0);
+    final pack = PackCatalogue(
+      tailleGo: packTailleGo,
+      prixMontant: lignes['pack_prix_annuel'] as num?,
+      prixDevise: lignes['pack_devise'] as String?,
+      pays: lignes['pack_pays'] as String?,
+      etat: lignes['pack_prix_annuel'] == null ? 'a_configurer' : 'configure',
+    );
+    return lignesRecapAbonnementPack(
+      libelleAbonnement:
+          'Abonnement, $dureeAnnees ${dureeAnnees == 1 ? 'an' : 'ans'}',
+      montantAbonnementFcfa: montantAbonnement,
+      pack: pack,
+      dureePackAnnees: packDureeAnnees ?? dureeAnnees,
+      montantPackFcfaExact: montantPack,
+    );
+  }
+
+  /// Reprise demande en attente. Restaure plan, durée, promo
+  /// si présente, pack taille et durée, lignes et total,
+  /// puis ouvre la carte sur la même facture.
+  Future<void> _reprendreDemande(Map<String, dynamic> facture) async {
+    final duree = (facture['duree_annees'] as num?)?.toInt() ?? 1;
+    final packTaille = (facture['pack_taille_go'] as num?)?.toInt();
+    final codePromo = facture['code_promo'] as String?;
+    setState(() {
+      _segment = 0;
+      _planInitialise = true;
+      _planCode = facture['plan_code'] as String? ?? _planCode;
+      _dureeAnnees = duree;
+      _packChoisi =
+          packTaille == null
+              ? null
+              : PackCatalogue(
+                tailleGo: packTaille,
+                prixMontant: facture['pack_prix_annuel'] as num?,
+                prixDevise: facture['pack_devise'] as String?,
+                pays: facture['pack_pays'] as String?,
+                etat:
+                    facture['pack_prix_annuel'] == null
+                        ? 'a_configurer'
+                        : 'configure',
+              );
+      _dureePackAnnees =
+          (facture['pack_duree_annees'] as num?)?.toInt() ?? duree;
+      _dureePackManuelle = packTaille != null;
+      _montantPackRepriseFcfa = (facture['montant_pack_fcfa'] as num?)?.toInt();
+      _demandeReprise = facture;
+      _promoErreur = null;
+      if (codePromo != null && codePromo.isNotEmpty) {
+        final montantPack =
+            (facture['montant_pack_fcfa'] as num?)?.toInt() ?? 0;
+        final totalApres =
+            (facture['montant_abonnement_fcfa'] as num?)?.toInt() ??
+            ((facture['montant_fcfa'] as num?)?.toInt() ?? 0) - montantPack;
+        _codePromo.text = codePromo;
+        _promoValidee = ValidationCodePromo(
+          valide: true,
+          code: codePromo,
+          typeReduction: '',
+          valeur: 0,
+          totalAvant:
+              (facture['montant_abonnement_avant_promo_fcfa'] as num?)
+                  ?.toInt() ??
+              totalApres,
+          totalApres: totalApres,
+        );
+      } else {
+        _codePromo.clear();
+        _promoValidee = null;
+      }
+    });
+    await _renouveler(demande: facture);
   }
 
   @override
@@ -254,6 +406,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                         key: ValueKey(_facturesFuture),
                         future: _facturesFuture,
                         onRetry: _refreshFactures,
+                        onReprendre: _reprendreDemande,
                       )
                       : FutureBuilder<Abonnement>(
                         future: _future,
@@ -306,8 +459,31 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                                 _planCode = plan;
                                                 _promoValidee = null;
                                                 _promoErreur = null;
+                                                _oublierReprise();
                                               }),
                                           totalAffiche: _totalAffiche,
+                                          montantAbonnementAffiche:
+                                              _montantAbonnementAffiche,
+                                          packChoisi: _packChoisi,
+                                          dureePackAnnees: _dureePackAnnees,
+                                          montantPackRepriseFcfa:
+                                              _montantPackRepriseFcfa,
+                                          onPack:
+                                              (pack) => setState(() {
+                                                _packChoisi = pack;
+                                                if (pack != null &&
+                                                    !_dureePackManuelle) {
+                                                  _dureePackAnnees =
+                                                      _dureeAnnees;
+                                                }
+                                                _oublierReprise();
+                                              }),
+                                          onDureePack:
+                                              (duree) => setState(() {
+                                                _dureePackAnnees = duree;
+                                                _dureePackManuelle = true;
+                                                _oublierReprise();
+                                              }),
                                           promoValidee: _promoValidee,
                                           promoErreur: _promoErreur,
                                           codePromo: _codePromo,
@@ -315,8 +491,12 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                           onDuree:
                                               (duree) => setState(() {
                                                 _dureeAnnees = duree;
+                                                if (!_dureePackManuelle) {
+                                                  _dureePackAnnees = duree;
+                                                }
                                                 _promoValidee = null;
                                                 _promoErreur = null;
+                                                _oublierReprise();
                                               }),
                                           onAppliquer: _appliquerCodePromo,
                                           onRetirerPromo:
@@ -324,8 +504,11 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                                 _promoValidee = null;
                                                 _promoErreur = null;
                                                 _codePromo.clear();
+                                                _oublierReprise();
                                               }),
                                           onRenouveler: _renouveler,
+                                          rafraichissementStockage:
+                                              _rafraichissementStockage,
                                           estMere:
                                               context.read<AppState>().church !=
                                               null,
@@ -371,10 +554,12 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
 class _FacturesAbonnement extends StatefulWidget {
   final Future<List<Map<String, dynamic>>> future;
   final VoidCallback onRetry;
+  final ValueChanged<Map<String, dynamic>> onReprendre;
   const _FacturesAbonnement({
     super.key,
     required this.future,
     required this.onRetry,
+    required this.onReprendre,
   });
 
   @override
@@ -553,6 +738,13 @@ class _FacturesAbonnementState extends State<_FacturesAbonnement> {
                                               null
                                       ? () => _annulerDemande(affichees[i])
                                       : null,
+                              onReprendre:
+                                  affichees[i]['statut'] == 'en_attente' &&
+                                          affichees[i]['id'] != null &&
+                                          affichees[i]['donateur_user_id'] ==
+                                              null
+                                      ? () => widget.onReprendre(affichees[i])
+                                      : null,
                             ),
                         ],
                       ),
@@ -595,6 +787,11 @@ class _FacturesAbonnementState extends State<_FacturesAbonnement> {
   final detail = <String>[
     if (date != null) formatDate(date),
     '${f['duree_annees'] ?? 1} an(s)',
+    if (f['montant_abonnement_fcfa'] != null)
+      'Abonnement ${formatFcfa((f['montant_abonnement_fcfa'] as num).toInt())}',
+    if (f['pack_taille_go'] != null)
+      'Pack ${f['pack_taille_go']} Go, ${f['pack_duree_annees'] ?? 1} an(s)'
+          '${f['montant_pack_fcfa'] == null ? '' : ', ${formatFcfa((f['montant_pack_fcfa'] as num).toInt())}'}',
     if (totalFige != null)
       'Base ${formatFcfa(((f['montant_fcfa'] as num?) ?? 0).toInt())}',
     if (cad != null) 'Reçu PayPal, ${formatMontantDeviseMaquette(cad, 'CAD')}',
@@ -608,6 +805,7 @@ Widget _ligneFacture(
   String? paysIso, {
   required bool separateur,
   VoidCallback? onAnnuler,
+  VoidCallback? onReprendre,
 }) {
   final infos = _infosFacture(f, paysIso);
   return LigneMaquette(
@@ -645,6 +843,17 @@ Widget _ligneFacture(
             ),
           ),
         ),
+        if (onReprendre != null)
+          TextButton(
+            key: Key('reprendre-demande-${f['id']}'),
+            onPressed: onReprendre,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 44),
+              foregroundColor: PaletteEsc.bleu,
+              padding: EdgeInsets.zero,
+            ),
+            child: const Text('Reprendre'),
+          ),
         if (onAnnuler != null)
           TextButton(
             key: Key('annuler-demande-${f['id']}'),
@@ -782,8 +991,34 @@ class _FactureDetailScreen extends StatelessWidget {
                   kv('Depuis', '${facture['eglise_donatrice_nom']}'),
                 if (facture['donateur_nom'] != null)
                   kv('Donateur', '${facture['donateur_nom']}'),
+                if (facture['montant_abonnement_fcfa'] != null)
+                  kv(
+                    'Abonnement',
+                    formatFcfa(
+                      (facture['montant_abonnement_fcfa'] as num).toInt(),
+                    ),
+                  ),
+                if (facture['pack_taille_go'] != null)
+                  kv(
+                    'Pack',
+                    '${facture['pack_taille_go']} Go, '
+                        '${facture['pack_duree_annees'] ?? 1} an(s)',
+                  ),
+                if (facture['montant_pack_fcfa'] != null &&
+                    facture['pack_taille_go'] != null)
+                  kv(
+                    'Montant pack',
+                    formatFcfa((facture['montant_pack_fcfa'] as num).toInt()),
+                  ),
+                if (facture['pack_prix_annuel'] != null)
+                  kv(
+                    'Prix pack annuel',
+                    '${facture['pack_prix_annuel']} '
+                            '${facture['pack_devise'] ?? ''}'
+                        .trim(),
+                  ),
                 kv(
-                  'Montant FCFA',
+                  'Total FCFA',
                   formatFcfa(((facture['montant_fcfa'] as num?) ?? 0).toInt()),
                 ),
                 if (facture['montant_devise'] != null)
@@ -1123,6 +1358,12 @@ class _VueMere extends StatelessWidget {
   final String planCode;
   final ValueChanged<String> onPlan;
   final int totalAffiche;
+  final int montantAbonnementAffiche;
+  final PackCatalogue? packChoisi;
+  final int dureePackAnnees;
+  final int? montantPackRepriseFcfa;
+  final ValueChanged<PackCatalogue?> onPack;
+  final ValueChanged<int> onDureePack;
   final ValidationCodePromo? promoValidee;
   final String? promoErreur;
   final TextEditingController codePromo;
@@ -1131,6 +1372,7 @@ class _VueMere extends StatelessWidget {
   final VoidCallback onAppliquer;
   final VoidCallback onRetirerPromo;
   final VoidCallback onRenouveler;
+  final int rafraichissementStockage;
   final bool estMere;
   final String devise;
   final TauxChange? tauxFige;
@@ -1142,6 +1384,12 @@ class _VueMere extends StatelessWidget {
     required this.planCode,
     required this.onPlan,
     required this.totalAffiche,
+    required this.montantAbonnementAffiche,
+    required this.packChoisi,
+    required this.dureePackAnnees,
+    required this.montantPackRepriseFcfa,
+    required this.onPack,
+    required this.onDureePack,
     required this.promoValidee,
     required this.promoErreur,
     required this.codePromo,
@@ -1150,6 +1398,7 @@ class _VueMere extends StatelessWidget {
     required this.onAppliquer,
     required this.onRetirerPromo,
     required this.onRenouveler,
+    required this.rafraichissementStockage,
     required this.estMere,
     required this.devise,
     required this.tauxFige,
@@ -1223,9 +1472,7 @@ class _VueMere extends StatelessWidget {
         ),
         PlanAbonnementSmart(
           titrePlan: 'Forfait choisi',
-          actuel: abonnement.plans
-              .where((p) => p.code == planCode)
-              .firstOrNull,
+          actuel: abonnement.plans.where((p) => p.code == planCode).firstOrNull,
           recommande: abonnement.recommande,
           usage: abonnement.usage,
           plans: abonnement.plans,
@@ -1249,7 +1496,17 @@ class _VueMere extends StatelessWidget {
         DureeSegmentee(duree: dureeAnnees, onChoisir: onDuree),
         const SizedBox(height: 10),
         _offre(dureeAnnees),
-        const _PacksEspaceSection(),
+        _PacksEspaceSection(
+          key: ValueKey(rafraichissementStockage),
+          planChoisi:
+              abonnement.plans
+                  .where((plan) => plan.code == planCode)
+                  .firstOrNull,
+          packChoisi: packChoisi,
+          dureePackAnnees: dureePackAnnees,
+          onPack: onPack,
+          onDureePack: onDureePack,
+        ),
         const SizedBox(height: 4),
         if (promoValidee != null)
           Container(
@@ -1268,7 +1525,7 @@ class _VueMere extends StatelessWidget {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    '${promoValidee!.code}, ${prixAffiche(promoValidee!.totalApres)}',
+                    '${promoValidee!.code}, abonnement ${prixAffiche(promoValidee!.totalApres)}',
                     style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13.5,
@@ -1376,21 +1633,35 @@ class _VueMere extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '$dureeAnnees ${dureeAnnees == 1 ? 'an' : 'ans'}, '
-                  '${prixAffiche(totalAffiche)}, '
-                  '${prixAffiche(parMoisTotal)} / mois',
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: PaletteEsc.texte,
+              if (packChoisi != null)
+                LignesRecapPack(
+                  lignes: lignesRecapAbonnementPack(
+                    libelleAbonnement:
+                        'Abonnement, $dureeAnnees '
+                        '${dureeAnnees == 1 ? 'an' : 'ans'}',
+                    montantAbonnementFcfa: montantAbonnementAffiche,
+                    pack: packChoisi!,
+                    dureePackAnnees: dureePackAnnees,
+                    montantPackFcfaExact: montantPackRepriseFcfa,
+                    formatAbonnement: prixAffiche,
+                  ),
+                )
+              else
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$dureeAnnees ${dureeAnnees == 1 ? 'an' : 'ans'}, '
+                    '${prixAffiche(totalAffiche)}, '
+                    '${prixAffiche(parMoisTotal)} / mois',
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texte,
+                    ),
                   ),
                 ),
-              ),
               if (!estFcfa(devise) && tauxCharge && tauxFige == null) ...[
                 const SizedBox(height: 6),
                 const Text(
@@ -1492,129 +1763,129 @@ class _VueMere extends StatelessWidget {
         color: PaletteEsc.bleuPale,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-            constraints: const BoxConstraints(minHeight: 64),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: selectionnee ? PaletteEsc.bleu : Colors.transparent,
-                width: 2,
-              ),
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selectionnee ? PaletteEsc.bleu : Colors.transparent,
+              width: 2,
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: selectionnee ? PaletteEsc.bleu : PaletteEsc.blanc,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selectionnee ? PaletteEsc.bleu : PaletteEsc.ligne,
-                      width: 2,
-                    ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: selectionnee ? PaletteEsc.bleu : PaletteEsc.blanc,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selectionnee ? PaletteEsc.bleu : PaletteEsc.ligne,
+                    width: 2,
                   ),
-                  child:
-                      selectionnee
-                          ? const Center(
-                            child: IconeLucide(
-                              nom: 'check',
-                              taille: 14,
-                              couleur: PaletteEsc.blanc,
-                            ),
-                          )
-                          : null,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Total',
-                        style: TextStyle(
+                child:
+                    selectionnee
+                        ? const Center(
+                          child: IconeLucide(
+                            nom: 'check',
+                            taille: 14,
+                            couleur: PaletteEsc.blanc,
+                          ),
+                        )
+                        : null,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Total',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                    if (economie != null) ...[
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              duree == 10
+                                  ? PaletteEsc.blanc
+                                  : PaletteEsc.bleuPale,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            duree == 10
+                                ? 'Meilleure valeur, économie ${prixAffiche(economie)}'
+                                : 'Économie ${prixAffiche(economie)}',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: PaletteEsc.bleuFonce,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        prixAffiche(tarif),
+                        maxLines: 1,
+                        style: const TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
                           color: PaletteEsc.texte,
                         ),
                       ),
-                      if (economie != null) ...[
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                duree == 10
-                                    ? PaletteEsc.blanc
-                                    : PaletteEsc.bleuPale,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              duree == 10
-                                  ? 'Meilleure valeur, économie ${prixAffiche(economie)}'
-                                  : 'Économie ${prixAffiche(economie)}',
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: PaletteEsc.bleuFonce,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          prixAffiche(tarif),
-                          maxLines: 1,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            color: PaletteEsc.texte,
-                          ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${prixAffiche(parMois)} / mois',
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: PaletteEsc.texteSecondaire,
                         ),
                       ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          '${prixAffiche(parMois)} / mois',
-                          maxLines: 1,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: PaletteEsc.texteSecondaire,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
+      ),
     );
   }
 }
@@ -1637,71 +1908,34 @@ class _VueIosStatut extends StatelessWidget {
   }
 }
 
-/// Packs espace, Abonnement seulement. Prix monnaie du pays
-/// depuis serveur, total figé au paiement, aucun prix inventé.
+/// Stockage partagé et packs espace, Abonnement seulement.
+/// Pool actif, plan actif plus packs actifs. Sélection pack
+/// unique sans paiement séparé, facture abonnement ensuite.
 class _PacksEspaceSection extends StatefulWidget {
-  const _PacksEspaceSection();
+  final PlanAbonnement? planChoisi;
+  final PackCatalogue? packChoisi;
+  final int dureePackAnnees;
+  final ValueChanged<PackCatalogue?>? onPack;
+  final ValueChanged<int>? onDureePack;
+  const _PacksEspaceSection({
+    super.key,
+    this.planChoisi,
+    this.packChoisi,
+    this.dureePackAnnees = 1,
+    this.onPack,
+    this.onDureePack,
+  });
   @override
   State<_PacksEspaceSection> createState() => _PacksEspaceSectionState();
 }
 
 class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
   late Future<EnseignementsAudioPage> _future;
-  bool _enCours = false;
 
   @override
   void initState() {
     super.initState();
     _future = context.read<AppState>().api.getEnseignementsAudio();
-  }
-
-  Future<void> _commander(PackCatalogue pack) async {
-    if (_enCours || !pack.prixConfigure) return;
-    setState(() => _enCours = true);
-    try {
-      final api = context.read<AppState>().api;
-      final apercu = await api.apercuPaypalPack(pack.tailleGo);
-      final montantFcfa = (apercu['montant_fcfa'] as num?)?.toDouble();
-      final montantCad = (apercu['montant_cad'] as num?)?.toDouble();
-      final packId = apercu['pack_id'] as String?;
-      if (montantFcfa == null || montantCad == null || packId == null) {
-        throw StateError('Paiement indisponible pour le moment. Réessayez.');
-      }
-      if (!mounted) return;
-      final capture = await montrerPaiementPaypalSheet(
-        context,
-        totalLibelle: formatMontantDevise(montantFcfa, 'FCFA'),
-        totalSecondaireLibelle: formatMontantDevise(montantCad, 'CAD'),
-        monnaie: 'CAD',
-        mentionBas: 'Activation immédiate',
-        creerCommande:
-            ({required enregistrerCarte, carteId}) =>
-                api.creerCommandePaypalPack(
-                  tailleGo: pack.tailleGo,
-                  packId: packId,
-                  enregistrerCarte: enregistrerCarte,
-                  carteId: carteId,
-                ),
-        capturerCommande: api.capturerCommandePaypalPack,
-      );
-      if (!mounted || capture == null) return;
-      final statut = capture['statut'] as String?;
-      showSuccess(
-        context,
-        statut == 'active' || statut == 'deja_active'
-            ? 'Pack ${pack.tailleGo} Go actif.'
-            : 'Paiement en vérification.',
-      );
-      setState(() {
-        _future = api.getEnseignementsAudio();
-      });
-    } catch (e) {
-      if (mounted) {
-        showApiError(context, messageErreurPaiementPropre(e));
-      }
-    } finally {
-      if (mounted) setState(() => _enCours = false);
-    }
   }
 
   void _recharger() {
@@ -1710,76 +1944,156 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
     );
   }
 
+  String _goTexte(double go) {
+    final texte = go.toStringAsFixed(1).replaceAll('.', ',');
+    return '${texte.endsWith(',0') ? texte.substring(0, texte.length - 2) : texte} Go';
+  }
+
+  /// Répartition sur le pool actif seulement. Curseurs min 0,
+  /// max reste réel du pool, aucun minimum forcé. Réserve
+  /// incluse dans la limite. Enregistrer désactivé si les
+  /// limites ou les réserves dépassent le pool actif.
   Future<void> _repartir(QuotaAudio quota, EglisePoolDetail detail) async {
-    const goOctets = 1024 * 1024 * 1024;
-    final autresLimites = quota.detailEglises
-        .where((e) => e.churchId != detail.churchId)
-        .fold<int>(0, (a, e) => a + (e.limiteOctets ?? 0));
-    final maxGo = math.max(0.5, (quota.quotaOctets - autresLimites) / goOctets);
-    var limiteGo =
-        ((detail.limiteOctets ?? detail.utiliseOctets) / goOctets)
-            .clamp(0.5, maxGo)
-            .toDouble();
-    var reserveGo =
-        (detail.reserveOctets / goOctets).clamp(0, limiteGo).toDouble();
+    final poolOctets = quota.poolActifOctets;
+    final autres = quota.detailEglises.where(
+      (e) => e.churchId != detail.churchId,
+    );
+    final autresLimites = autres.fold<int>(
+      0,
+      (a, e) => a + (e.limiteOctets ?? 0),
+    );
+    final autresReserves = autres.fold<int>(0, (a, e) => a + e.reserveOctets);
+    final resteOctets = math.max(0, poolOctets - autresLimites);
+    final maxGo = resteOctets / octetsParGo;
+    var limiteGo = (detail.limiteOctets ?? 0) / octetsParGo;
+    var reserveGo = detail.reserveOctets / octetsParGo;
+    final existantDepasse =
+        quota.limitesDepassentPool || quota.reservesDepassentPool;
     final ok = await showDialog<bool>(
       context: context,
       builder:
           (ctx) => StatefulBuilder(
-            builder:
-                (ctx, setLocal) => AlertDialog(
-                  title: Text(detail.nom),
-                  content: Column(
+            builder: (ctx, setLocal) {
+              final distribueesOctets =
+                  autresLimites + (limiteGo * octetsParGo).round();
+              final reservesOctets =
+                  autresReserves + (reserveGo * octetsParGo).round();
+              final resteApresOctets = poolOctets - distribueesOctets;
+              final depasse =
+                  distribueesOctets > poolOctets ||
+                  reservesOctets > poolOctets ||
+                  reserveGo > limiteGo;
+              final maxReserveGo = math.min(limiteGo, maxGo);
+              return AlertDialog(
+                title: Text(detail.nom),
+                content: SingleChildScrollView(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Limite ${limiteGo.toStringAsFixed(1).replaceAll('.', ',')} Go',
-                      ),
-                      Slider(
-                        value: limiteGo,
-                        min: 0.5,
-                        max: maxGo,
-                        divisions: math.max(1, (maxGo * 2).round() - 1),
-                        onChanged:
-                            (v) => setLocal(() {
-                              limiteGo = v;
-                              reserveGo = math.min(reserveGo, v);
-                            }),
+                        'Pool actif, ${_goTexte(poolOctets / octetsParGo)}',
+                        key: const Key('pool-actif-repartition'),
                       ),
                       Text(
-                        'Réserve ${reserveGo.toStringAsFixed(1).replaceAll('.', ',')} Go',
+                        'Base ${_goTexte(quota.baseOctets / octetsParGo)}, '
+                        'packs ${_goTexte(quota.packsOctets / octetsParGo)}',
                       ),
+                      if (existantDepasse)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Limites actuelles au dessus du pool actif.',
+                            style: TextStyle(
+                              color: PaletteEsc.rouge,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      Text('Limite ${_goTexte(limiteGo)}'),
                       Slider(
-                        value: reserveGo,
+                        key: const Key('curseur-limite-repartition'),
+                        value: limiteGo.clamp(0, maxGo).toDouble(),
                         min: 0,
-                        max: limiteGo,
-                        divisions: math.max(1, (limiteGo * 2).round()),
-                        onChanged: (v) => setLocal(() => reserveGo = v),
+                        max: maxGo,
+                        divisions:
+                            maxGo <= 0
+                                ? null
+                                : math.max(1, (maxGo * 2).round()),
+                        onChanged:
+                            maxGo <= 0
+                                ? null
+                                : (v) => setLocal(() {
+                                  limiteGo = v;
+                                  reserveGo = math.min(reserveGo, v);
+                                }),
                       ),
                       Text(
-                        'Somme limites ${((autresLimites + limiteGo * goOctets) / goOctets).toStringAsFixed(1).replaceAll('.', ',')} / ${(quota.quotaOctets / goOctets).toStringAsFixed(1).replaceAll('.', ',')} Go',
+                        'Réserve incluse dans la limite, '
+                        '${_goTexte(reserveGo)}',
                       ),
+                      Slider(
+                        key: const Key('curseur-reserve-repartition'),
+                        value: reserveGo.clamp(0, maxReserveGo).toDouble(),
+                        min: 0,
+                        max: maxReserveGo,
+                        divisions:
+                            maxReserveGo <= 0
+                                ? null
+                                : math.max(1, (maxReserveGo * 2).round()),
+                        onChanged:
+                            maxReserveGo <= 0
+                                ? null
+                                : (v) => setLocal(() => reserveGo = v),
+                      ),
+                      Text(
+                        'Limites distribuées, '
+                        '${_goTexte(distribueesOctets / octetsParGo)} / '
+                        '${_goTexte(poolOctets / octetsParGo)}',
+                      ),
+                      Text(
+                        'Reste, ${_goTexte(resteApresOctets / octetsParGo)}',
+                      ),
+                      Text(
+                        'Réserves incluses, '
+                        '${_goTexte(reservesOctets / octetsParGo)}',
+                      ),
+                      if (depasse)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Au dessus du pool actif, réduisez la limite.',
+                            style: TextStyle(
+                              color: PaletteEsc.rouge,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Annuler'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Enregistrer'),
-                    ),
-                  ],
                 ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Annuler'),
+                  ),
+                  FilledButton(
+                    key: const Key('enregistrer-repartition'),
+                    onPressed: depasse ? null : () => Navigator.pop(ctx, true),
+                    child: const Text('Enregistrer'),
+                  ),
+                ],
+              );
+            },
           ),
     );
     if (ok != true || !mounted) return;
     try {
       await context.read<AppState>().api.poserLimiteAnnexeAudio(
         detail.churchId,
-        (limiteGo * goOctets).round(),
-        reserveOctets: (reserveGo * goOctets).round(),
+        (limiteGo * octetsParGo).round(),
+        reserveOctets: (reserveGo * octetsParGo).round(),
       );
       _recharger();
     } catch (e) {
@@ -1787,8 +2101,10 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
     }
   }
 
-  Future<void> _demander() async {
-    var go = 1.0;
+  Future<void> _demander(QuotaAudio quota) async {
+    final maxGo = math.max(0, quota.restePoolOctets) / octetsParGo;
+    if (maxGo <= 0) return;
+    var go = math.min(1.0, maxGo);
     final ok = await showDialog<bool>(
       context: context,
       builder:
@@ -1799,14 +2115,16 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('${go.toStringAsFixed(1).replaceAll('.', ',')} Go'),
+                      Text(_goTexte(go)),
                       Slider(
-                        value: go,
-                        min: 0.5,
-                        max: 10,
-                        divisions: 19,
+                        key: const Key('curseur-demande-espace'),
+                        value: go.clamp(0, maxGo).toDouble(),
+                        min: 0,
+                        max: maxGo,
+                        divisions: math.max(1, (maxGo * 2).round()),
                         onChanged: (v) => setLocal(() => go = v),
                       ),
+                      Text('Reste du pool actif, ${_goTexte(maxGo)}'),
                     ],
                   ),
                   actions: [
@@ -1815,7 +2133,8 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                       child: const Text('Annuler'),
                     ),
                     FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
+                      onPressed:
+                          go <= 0 ? null : () => Navigator.pop(ctx, true),
                       child: const Text('Envoyer'),
                     ),
                   ],
@@ -1825,7 +2144,7 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
     if (ok != true || !mounted) return;
     try {
       await context.read<AppState>().api.demanderEspaceAudio(
-        (go * 1024 * 1024 * 1024).round(),
+        (go * octetsParGo).round(),
       );
       if (mounted) showSuccess(context, 'Demande envoyée.');
       _recharger();
@@ -1852,11 +2171,15 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
       future: _future,
       builder: (context, snapshot) {
         final quota = snapshot.data?.quota;
-        if (quota == null || quota.cataloguePacks.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        String go(int octets) =>
-            '${(octets / 1000000000).toStringAsFixed(1).replaceAll('.', ',')} Go';
+        if (quota == null) return const SizedBox.shrink();
+        String go(int octets) => _goTexte(octets / octetsParGo);
+        final planChoisi = widget.planChoisi;
+        final stockageChoisi = planChoisi?.stockageOctets;
+        final planChoisiNonPaye =
+            planChoisi != null &&
+            stockageChoisi != null &&
+            stockageChoisi != quota.baseOctets &&
+            (quota.planCode == null || quota.planCode != planChoisi.code);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1874,7 +2197,7 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${go(quota.utiliseOctets)} sur ${go(quota.quotaOctets)}',
+                          '${go(quota.utiliseOctets)} sur ${go(quota.poolActifOctets)}',
                           style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 15,
@@ -1943,6 +2266,30 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                         ),
                       ),
                     ),
+                  if (planChoisiNonPaye)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                        'Plan choisi, ${go(stockageChoisi)} après paiement.',
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: PaletteEsc.bleuFonce,
+                        ),
+                      ),
+                    ),
+                  if (quota.limitesDepassentPool || quota.reservesDepassentPool)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 10),
+                      child: Text(
+                        'Limites actuelles au dessus du pool actif.',
+                        style: TextStyle(
+                          color: PaletteEsc.rouge,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   for (final pack in quota.packsActifs.where(
                     (p) => p.alerteExpiration,
                   ))
@@ -1971,7 +2318,7 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: _demander,
+                        onPressed: () => _demander(quota),
                         child: const Text('Demander espace'),
                       ),
                     ),
@@ -2001,7 +2348,9 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                 ],
               ),
             ),
-            if (quota.estMere)
+            if (quota.estMere &&
+                quota.cataloguePacks.isNotEmpty &&
+                widget.onPack != null)
               const TitreSectionMaquette(titre: 'Packs d’espace', haut: 14),
             if (quota.estMere)
               for (final pack in quota.packsActifs)
@@ -2017,86 +2366,16 @@ class _PacksEspaceSectionState extends State<_PacksEspaceSection> {
                     ),
                   ),
                 ),
-            if (quota.estMere)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final pack in quota.cataloguePacks)
-                      Container(
-                        width: 164,
-                        margin: const EdgeInsets.only(right: 10),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: PaletteEsc.blanc,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: PaletteEsc.ligne),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'Pack ${pack.tailleGo} Go',
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                                color: PaletteEsc.texte,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Espace partagé',
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13.5,
-                                color: PaletteEsc.texteSecondaire,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              pack.prixConfigure
-                                  ? pack.prixLisible
-                                  : 'À configurer',
-                              maxLines: 2,
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                                height: 1.2,
-                                color: PaletteEsc.bleuFonce,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              key: Key('choisir-pack-${pack.tailleGo}'),
-                              onPressed:
-                                  _enCours || !pack.prixConfigure
-                                      ? null
-                                      : () => _commander(pack),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: PaletteEsc.bleu,
-                                minimumSize: const Size(44, 44),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: const Text(
-                                'Choisir',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+            if (quota.estMere &&
+                quota.cataloguePacks.isNotEmpty &&
+                widget.onPack != null &&
+                widget.onDureePack != null)
+              PackEspaceSelection(
+                catalogue: quota.cataloguePacks,
+                tailleChoisieGo: widget.packChoisi?.tailleGo,
+                dureePackAnnees: widget.dureePackAnnees,
+                onChoisir: widget.onPack!,
+                onDureePack: widget.onDureePack!,
               ),
           ],
         );

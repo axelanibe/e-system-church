@@ -8,6 +8,14 @@ import { lirePlanAbonnement, lirePlansAbonnement, lireUsageAbonnement,
   planJson, planRecommande, prixPlanDuree, statutAbonnementAffiche, type CodePlanAbonnement } from "../grille_abonnement.js";
 import type { FetchLike } from "../paiements_paypal.js";
 import { tauxCadDuJour, totalCadFige } from "../taux_change_serveur.js";
+import {
+  activerPackLieFacture,
+  cataloguePacksMere,
+  champsPackFacture,
+  choixPackGo,
+  creerPackLieFacture,
+  resoudreLignePack,
+} from "../pack_go.js";
 
 /**
  * Tranche P3 — Mon abonnement : abonnement annuel de l'église mère
@@ -112,6 +120,13 @@ export interface FactureAbonnementVerrouillee {
   taux_date?: string | null;
   taux_source?: string | null;
   plan_code?: string | null;
+  montant_abonnement_fcfa?: number | string | null;
+  montant_pack_fcfa?: number | string | null;
+  pack_taille_go?: number | null;
+  pack_duree_annees?: number | null;
+  pack_prix_annuel?: number | string | null;
+  pack_devise?: string | null;
+  pack_pays?: string | null;
   donateur_user_id?: string | null;
   donateur_nom?: string | null;
   eglise_donatrice_id?: string | null;
@@ -175,6 +190,7 @@ export async function lireRecuDonateur(
   const montantDevise = nombreOuNull(facture.montant_devise);
   return {
     ...facture,
+    ...champsPackFacture(facture),
     montant_fcfa: nombreOuNull(facture.montant_fcfa),
     montant_devise: montantDevise,
     montant_cad:
@@ -227,7 +243,8 @@ export async function appliquerPaiementFacture(
          + ($2 * INTERVAL '1 year'),
        updated_at = now()
      RETURNING date_expiration`,
-    [facture.church_id, facture.duree_annees, facture.montant_fcfa, plan.code,
+    [facture.church_id, facture.duree_annees,
+     champsPackFacture(facture as unknown as Record<string, unknown>).montant_abonnement_fcfa, plan.code,
      plan.membres_max, plan.annexes_max, plan.stockage_octets, plan.publication_enseignements],
   );
   const { rows: maj } = await client.query(
@@ -245,6 +262,17 @@ export async function appliquerPaiementFacture(
       aboRows[0].date_expiration,
       paypalCaptureId ?? null,
     ],
+  );
+  // Pack Go de la même facture, activé dans la même
+  // transaction, expiration selon sa durée propre.
+  await activerPackLieFacture(
+    client,
+    facture as unknown as Record<string, unknown> & {
+      id: string;
+      church_id: string;
+    },
+    moyenPaiement,
+    paypalCaptureId ?? null,
   );
   if (facture.donateur_user_id) {
     // Reçu complet en notification, donateur et admins de
@@ -272,6 +300,9 @@ export async function appliquerPaiementFacture(
         `Pour ${cibleNom}, depuis ${donatriceNom}.`,
         `Donateur, ${facture.donateur_nom ?? "compte donateur"}.`,
         `Durée, ${facture.duree_annees} an${facture.duree_annees > 1 ? "s" : ""}.`,
+        ...(facture.pack_taille_go
+          ? [`Pack, ${facture.pack_taille_go} Go, ${facture.pack_duree_annees} an${(facture.pack_duree_annees ?? 1) > 1 ? "s" : ""}.`]
+          : []),
         `Montant, ${montantLisible(Number(facture.montant_fcfa), "FCFA")}` +
           (montantDevise !== null
             ? ` · ${montantLisible(montantDevise, devise)}.`
@@ -460,7 +491,10 @@ export function registerAbonnementsRoutes(
         // tutelle, ses reçus donateur vers la racine aussi.
         // Aucune facture d'une autre église sans don personnel.
         const { rows } = await db.query(
-          `SELECT f.id, f.church_id, f.numero, f.montant_fcfa, f.devise,
+          `SELECT f.id, f.church_id, f.numero, f.montant_fcfa,
+                  f.montant_abonnement_fcfa, f.montant_pack_fcfa,
+                  f.pack_taille_go, f.pack_duree_annees,
+                  f.pack_prix_annuel, f.pack_devise, f.pack_pays, f.devise,
                   f.montant_devise, f.taux_change, f.taux_date, f.taux_source,
                   f.moyen_paiement, f.montant_recu_cad, f.duree_annees,
                   f.statut, f.code_promo, f.donateur_user_id, f.donateur_nom,
@@ -477,7 +511,12 @@ export function registerAbonnementsRoutes(
             ORDER BY f.created_at DESC`,
           [req.session.churchId, req.session.userId],
         );
-        return reply.send({ items: rows });
+        return reply.send({
+          items: rows.map((facture: Record<string, unknown>) => ({
+            ...facture,
+            ...champsPackFacture(facture),
+          })),
+        });
       } catch (e) { return dbError(reply, e); }
     });
 
@@ -489,6 +528,14 @@ export function registerAbonnementsRoutes(
   const offreSchema = z.object({
     duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
     plan_code: codePlanSchema.default("base"),
+    pack_taille_go: z
+      .union([z.literal(5), z.literal(10), z.literal(25)])
+      .nullable()
+      .optional(),
+    pack_duree_annees: z
+      .union([z.literal(1), z.literal(3), z.literal(10)])
+      .nullable()
+      .optional(),
   });
 
   const racineMere = (churchId: string) => racineMereAbonnement(db, churchId);
@@ -530,6 +577,7 @@ export function registerAbonnementsRoutes(
           [req.session.userId],
         );
         const plans = await lirePlansAbonnement(db);
+        const packs = await cataloguePacksMere(db, mere.id);
         const usage = await lireUsageAbonnement(db, mere.id);
         const recommande = usage ? planRecommande(plans.filter(p=>p.code!=="gratuit"), usage) : plans[2];
         const tarifs: Record<number,number> = {1:prixPlanDuree(recommande,1),3:prixPlanDuree(recommande,3),10:prixPlanDuree(recommande,10)};
@@ -557,7 +605,8 @@ export function registerAbonnementsRoutes(
           devise: "CAD",
           statut_mere: abo[0]?.statut ?? null, plan_actuel: abo[0]?.plan_code ?? 'base',
           date_expiration_mere: abo[0]?.date_expiration ?? null,
-          tarifs_fcfa: tarifs, plans: plans.map(planJson), usage,
+          tarifs_fcfa: tarifs, plans: plans.map(planJson), packs,
+          catalogue_packs: packs, usage,
           plan_recommande: recommande.code,
           offres,
           taux_cad: taux
@@ -569,6 +618,7 @@ export function registerAbonnementsRoutes(
             : null,
           historique: historique.map((facture) => ({
             ...facture,
+            ...champsPackFacture(facture),
             montant_fcfa: nombreOuNull(facture.montant_fcfa),
             montant_devise: nombreOuNull(facture.montant_devise),
             montant_cad:
@@ -593,10 +643,28 @@ export function registerAbonnementsRoutes(
         const mere = await racineMere(req.session.churchId);
         if (!mere) return reply.code(404).send({ error: "not_found", message: "Église cible introuvable." });
         const plan = await lirePlanAbonnement(db, parsed.data.plan_code);
-        const montantFcfa = prixPlanDuree(plan, parsed.data.duree_annees);
-        if (!montantFcfa || montantFcfa <= 0) {
+        const montantAbonnementFcfa = prixPlanDuree(plan, parsed.data.duree_annees);
+        if (!montantAbonnementFcfa || montantAbonnementFcfa <= 0) {
           return reply.code(400).send({ error: "montant_invalide", message: "Montant invalide." });
         }
+        const choix = choixPackGo(parsed.data);
+        if (choix === "incoherent") {
+          return reply.code(400).send({ error: "invalid_input", message: "Pack incomplet, taille et durée requises ensemble." });
+        }
+        const resultatPack = await resoudreLignePack(
+          db, mere.id, choix, fetchImpl,
+          env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
+        );
+        if ("erreur" in resultatPack) {
+          return reply.code(resultatPack.erreur === "prix_a_configurer" ? 409 : 503).send({
+            error: resultatPack.erreur,
+            message: resultatPack.erreur === "prix_a_configurer"
+              ? "Prix à configurer par la plateforme."
+              : "Taux du jour indisponible, aucun taux inventé.",
+          });
+        }
+        const lignePack = resultatPack.ligne;
+        const montantFcfa = montantAbonnementFcfa + lignePack.montant_pack_fcfa;
         const taux = await tauxCadDuJour(
           fetchImpl,
           env.TAUX_CHANGE_BASE_URL?.trim() || undefined,
@@ -613,22 +681,48 @@ export function registerAbonnementsRoutes(
           [req.session.userId],
         );
         const numero = `DON-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-        const { rows } = await db.query(
-          `INSERT INTO factures_abonnement
-             (church_id, numero, montant_fcfa, duree_annees, plan_code, statut,
-              devise, montant_devise, taux_change, taux_date, taux_source,
-              donateur_user_id, donateur_nom, eglise_donatrice_id)
-           VALUES ($1,$2,$3,$4,$12,'en_attente','CAD',$5,$6,$7,$8,$9,$10,$11)
-           RETURNING id`,
-          [mere.id, numero, montantFcfa, parsed.data.duree_annees,
-           montantCad, taux.taux, taux.dateTaux, taux.source,
-           req.session.userId, user[0]?.full_name ?? null, req.session.churchId, plan.code],
-        );
+        // Facture et pack pending lié, même transaction.
+        const client = await db.connect();
+        let rows;
+        try {
+          await client.query("BEGIN");
+          ({ rows } = await client.query(
+            `INSERT INTO factures_abonnement
+               (church_id, numero, montant_fcfa, duree_annees, plan_code, statut,
+                devise, montant_devise, taux_change, taux_date, taux_source,
+                donateur_user_id, donateur_nom, eglise_donatrice_id,
+                montant_abonnement_fcfa, montant_pack_fcfa,
+                pack_taille_go, pack_duree_annees, pack_prix_annuel,
+                pack_devise, pack_pays)
+             VALUES ($1,$2,$3,$4,$12,'en_attente','CAD',$5,$6,$7,$8,$9,$10,$11,
+                     $13,$14,$15,$16,$17,$18,$19)
+             RETURNING id`,
+            [mere.id, numero, montantFcfa, parsed.data.duree_annees,
+             montantCad, taux.taux, taux.dateTaux, taux.source,
+             req.session.userId, user[0]?.full_name ?? null, req.session.churchId, plan.code,
+             montantAbonnementFcfa, lignePack.montant_pack_fcfa,
+             lignePack.pack_taille_go, lignePack.pack_duree_annees,
+             lignePack.pack_prix_annuel, lignePack.pack_devise,
+             lignePack.pack_pays],
+          ));
+          await creerPackLieFacture(client, rows[0].id, mere.id, lignePack);
+          await client.query("COMMIT");
+        } catch (e) {
+          await client.query("ROLLBACK").catch(() => undefined);
+          throw e;
+        } finally { client.release(); }
         return reply.code(201).send({
           recu_donateur: await lireRecuDonateur(db, rows[0].id),
           eglise_cible_nom: mere.name,
           eglise_mere_nom: mere.name,
+          montant_abonnement_fcfa: montantAbonnementFcfa,
+          montant_pack_fcfa: lignePack.montant_pack_fcfa,
           montant_fcfa: montantFcfa,
+          pack_taille_go: lignePack.pack_taille_go,
+          pack_duree_annees: lignePack.pack_duree_annees,
+          pack_prix_annuel: lignePack.pack_prix_annuel,
+          pack_devise: lignePack.pack_devise,
+          pack_pays: lignePack.pack_pays,
           devise: "CAD",
           montant_cad: Number(montantCad),
           taux_change: taux.taux,
