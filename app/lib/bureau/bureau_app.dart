@@ -154,7 +154,7 @@ class BureauApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => AppState()..init(),
+      create: (_) => AppState(bureau: true)..init(),
       child: MaterialApp(
         title: 'e-System Church',
         debugShowCheckedModeBanner: false,
@@ -194,11 +194,21 @@ class _BureauConnexionState extends State<BureauConnexion> {
   bool _enCours = false;
   bool _visible = false;
   String? _erreur;
+  bool _creation = false;
+  String _typeCompte = 'mere';
+  final _nomEglise = TextEditingController();
+  final _ville = TextEditingController();
+  final _nomAdmin = TextEditingController();
+  final _code = TextEditingController();
 
   @override
   void dispose() {
     _identifiant.dispose();
     _motDePasse.dispose();
+    _nomEglise.dispose();
+    _ville.dispose();
+    _nomAdmin.dispose();
+    _code.dispose();
     super.dispose();
   }
 
@@ -211,12 +221,51 @@ class _BureauConnexionState extends State<BureauConnexion> {
       await context.read<AppState>().login(
         identifiant: _identifiant.text.trim(),
         password: _motDePasse.text,
+        bureau: true,
       );
     } on ApiException catch (e) {
       if (mounted) setState(() => _erreur = e.message);
     } catch (_) {
       if (mounted) {
         setState(() => _erreur = 'Connexion impossible. Vérifiez le réseau.');
+      }
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  Future<void> _creerCompte() async {
+    setState(() {
+      _enCours = true;
+      _erreur = null;
+    });
+    try {
+      final etat = context.read<AppState>();
+      if (_typeCompte == 'fidele') {
+        final r = await etat.registerMembreParCode(
+          nomPrenom: _nomAdmin.text.trim(),
+          email: _identifiant.text.trim(),
+          password: _motDePasse.text,
+          codeEglise: _code.text.trim(),
+        );
+        if (r.auth == null && mounted) {
+          setState(() => _erreur = r.message);
+        }
+      } else {
+        await etat.register(
+          churchName: _nomEglise.text.trim(),
+          city: _ville.text.trim(),
+          adminName: _nomAdmin.text.trim(),
+          adminEmail: _identifiant.text.trim(),
+          password: _motDePasse.text,
+          parentCode: _typeCompte == 'annexe' ? _code.text.trim() : null,
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _erreur = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _erreur = 'Création impossible. Vérifiez les champs.');
       }
     } finally {
       if (mounted) setState(() => _enCours = false);
@@ -257,7 +306,85 @@ class _BureauConnexionState extends State<BureauConnexion> {
                       color: BureauCouleurs.texte,
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Connexion')),
+                      ButtonSegment(
+                        value: true,
+                        label: Text('Créer un compte'),
+                      ),
+                    ],
+                    selected: {_creation},
+                    onSelectionChanged:
+                        (v) => setState(() => _creation = v.first),
+                  ),
+                  if (_creation) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final t in [
+                          ('mere', 'Église mère'),
+                          ('annexe', 'Annexe'),
+                          ('fidele', 'Fidèle'),
+                        ])
+                          ChoiceChip(
+                            label: Text(t.$2),
+                            selected: _typeCompte == t.$1,
+                            onSelected:
+                                (_) => setState(() => _typeCompte = t.$1),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (_typeCompte != 'fidele') ...[
+                      TextField(
+                        controller: _nomEglise,
+                        decoration: const InputDecoration(
+                          labelText: 'Nom de l’église',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _ville,
+                        decoration: const InputDecoration(
+                          labelText: 'Ville',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    TextField(
+                      controller: _nomAdmin,
+                      decoration: InputDecoration(
+                        labelText:
+                            _typeCompte == 'fidele'
+                                ? 'Nom complet'
+                                : 'Nom administrateur',
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_typeCompte != 'mere')
+                      TextField(
+                        controller: _code,
+                        decoration: InputDecoration(
+                          labelText:
+                              _typeCompte == 'annexe'
+                                  ? 'Code tutelle mère'
+                                  : 'Code église',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    if (_typeCompte != 'mere') const SizedBox(height: 12),
+                  ],
+                  const SizedBox(height: 12),
                   TextField(
                     controller: _identifiant,
                     autofocus: true,
@@ -295,12 +422,19 @@ class _BureauConnexionState extends State<BureauConnexion> {
                   ],
                   const SizedBox(height: 18),
                   FilledButton(
-                    onPressed: _enCours ? null : _connecter,
+                    onPressed:
+                        _enCours
+                            ? null
+                            : (_creation ? _creerCompte : _connecter),
                     style: FilledButton.styleFrom(
                       backgroundColor: BureauCouleurs.bleu,
                       minimumSize: const Size.fromHeight(44),
                     ),
-                    child: Text(_enCours ? 'Connexion…' : 'Se connecter'),
+                    child: Text(
+                      _enCours
+                          ? 'En cours…'
+                          : (_creation ? 'Créer mon compte' : 'Se connecter'),
+                    ),
                   ),
                 ],
               ),
@@ -1225,6 +1359,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               style: style,
             ),
           ),
+          if (_donnees.dureeChargementMs > 0)
+            Text(
+              '${_donnees.dureeChargementMs} ms',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: BureauCouleurs.attenue,
+              ),
+            ),
           if (_donnees.fileEnAttente > 0 && !horsLigne)
             TextButton(
               onPressed: _rejouer,
@@ -2400,15 +2542,17 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     });
     await autosave.demarrer();
     if (!mounted) return;
-    final categories = module == BureauModule.documents
-        ? bureauCategoriesDocument
-        : module == BureauModule.patrimoine
+    final categories =
+        module == BureauModule.documents
+            ? bureauCategoriesDocument
+            : module == BureauModule.patrimoine
             ? bureauCategoriesPatrimoine
             : const <String, String>{};
     if (categories.isNotEmpty &&
         !categories.containsKey(champs[1].text.trim())) {
       final brut = champs[1].text.trim().toLowerCase();
-      champs[1].text = categories.entries
+      champs[1].text =
+          categories.entries
               .where((e) => e.value.toLowerCase() == brut)
               .map((e) => e.key)
               .firstOrNull ??
@@ -2431,68 +2575,85 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   for (var i = 0; i < 3; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: i == 1 && categories.isNotEmpty
-                          ? StatefulBuilder(
-                              builder: (context, maj) =>
-                                  DropdownButtonFormField<String>(
-                                initialValue: champs[1].text,
-                                decoration: InputDecoration(
-                                  labelText: config.$2[i],
-                                  border: const OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                                items: [
-                                  for (final e in categories.entries)
-                                    DropdownMenuItem(
-                                        value: e.key, child: Text(e.value)),
-                                ],
-                                onChanged: (v) =>
-                                    maj(() => champs[1].text = v ?? 'autre'),
-                              ),
-                            )
-                          : i == 2 && module == BureauModule.communication
+                      child:
+                          i == 1 && categories.isNotEmpty
                               ? StatefulBuilder(
-                                  builder: (context, maj) =>
-                                      DropdownButtonFormField<String>(
-                                    initialValue: champs[2].text,
-                                    decoration: InputDecoration(
-                                      labelText: config.$2[i],
-                                      border: const OutlineInputBorder(),
-                                      isDense: true,
-                                    ),
-                                    items: const [
-                                      DropdownMenuItem(
-                                          value: 'oui', child: Text('Oui')),
-                                      DropdownMenuItem(
-                                          value: 'non', child: Text('Non')),
-                                    ],
-                                    onChanged: (v) =>
-                                        maj(() => champs[2].text = v ?? 'oui'),
-                                  ),
-                                )
-                              : i == 2 &&
-                                      const {
-                                        BureauModule.documents,
-                                        BureauModule.patrimoine,
-                                      }.contains(module)
-                                  ? ListTile(
-                                      dense: true,
-                                      leading: const Icon(
-                                          Icons.lock_outline_rounded),
-                                      title: Text(config.$2[i]),
-                                      subtitle: const Text(
-                                          'Généré à l’enregistrement, non modifiable'),
-                                    )
-                                  : TextField(
-                                      controller: champs[i],
+                                builder:
+                                    (
+                                      context,
+                                      maj,
+                                    ) => DropdownButtonFormField<String>(
+                                      initialValue: champs[1].text,
                                       decoration: InputDecoration(
-                                        labelText: i == 0
-                                            ? '${config.$2[i]} *'
-                                            : config.$2[i],
+                                        labelText: config.$2[i],
                                         border: const OutlineInputBorder(),
                                         isDense: true,
                                       ),
+                                      items: [
+                                        for (final e in categories.entries)
+                                          DropdownMenuItem(
+                                            value: e.key,
+                                            child: Text(e.value),
+                                          ),
+                                      ],
+                                      onChanged:
+                                          (v) => maj(
+                                            () => champs[1].text = v ?? 'autre',
+                                          ),
                                     ),
+                              )
+                              : i == 2 && module == BureauModule.communication
+                              ? StatefulBuilder(
+                                builder:
+                                    (context, maj) =>
+                                        DropdownButtonFormField<String>(
+                                          initialValue: champs[2].text,
+                                          decoration: InputDecoration(
+                                            labelText: config.$2[i],
+                                            border: const OutlineInputBorder(),
+                                            isDense: true,
+                                          ),
+                                          items: const [
+                                            DropdownMenuItem(
+                                              value: 'oui',
+                                              child: Text('Oui'),
+                                            ),
+                                            DropdownMenuItem(
+                                              value: 'non',
+                                              child: Text('Non'),
+                                            ),
+                                          ],
+                                          onChanged:
+                                              (v) => maj(
+                                                () =>
+                                                    champs[2].text = v ?? 'oui',
+                                              ),
+                                        ),
+                              )
+                              : i == 2 &&
+                                  const {
+                                    BureauModule.documents,
+                                    BureauModule.patrimoine,
+                                  }.contains(module)
+                              ? ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.lock_outline_rounded),
+                                title: Text(config.$2[i]),
+                                subtitle: const Text(
+                                  'Généré à l’enregistrement, non modifiable',
+                                ),
+                              )
+                              : TextField(
+                                controller: champs[i],
+                                decoration: InputDecoration(
+                                  labelText:
+                                      i == 0
+                                          ? '${config.$2[i]} *'
+                                          : config.$2[i],
+                                  border: const OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                              ),
                     ),
                   ValueListenableBuilder<String>(
                     valueListenable: BureauAutosave.etat,
@@ -2735,6 +2896,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               eglise: eglise?.nomAffiche ?? 'e-System Church',
               cleCache: 'bureau_projection_${eglise?.id ?? 'sans-eglise'}',
               heureFixe: widget.heureFixe,
+              importerChants: etat.api.importerChantsProjection,
+              importerBible: etat.api.importerBibleProjection,
+              chargerChants: etat.api.getChantsProjection,
             ),
           ),
         ],
