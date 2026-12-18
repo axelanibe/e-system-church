@@ -2123,6 +2123,107 @@ class HttpApiService implements ApiService {
         .toList();
   }
 
+  // -- Import général : groupes, finances, reçus, cultes, annexes ----------
+  @override
+  Future<Map<String, dynamic>> typesImportGeneral() =>
+      _call('GET', '/import-general/types');
+
+  @override
+  Future<Uint8List> telechargerModeleImportGeneral(String type) =>
+      _getBytes('/import-general/modeles/$type');
+
+  Map<String, dynamic> _corpsImportGeneral({
+    required String type,
+    String? contenuCsv,
+    List<Map<String, String>>? lignes,
+    Map<String, String>? mapping,
+    String? nomFichier,
+  }) => {
+    'type': type,
+    if (contenuCsv != null) 'contenu_csv': contenuCsv,
+    if (lignes != null) 'lignes': lignes,
+    if (mapping != null) 'mapping': mapping,
+    if (nomFichier != null) 'nom_fichier': nomFichier,
+  };
+
+  @override
+  Future<Map<String, dynamic>> apercuImportGeneral({
+    required String type,
+    String? contenuCsv,
+    List<Map<String, String>>? lignes,
+    Map<String, String>? mapping,
+    String? nomFichier,
+  }) => _call(
+    'POST',
+    '/import-general/apercu',
+    body: _corpsImportGeneral(
+      type: type,
+      contenuCsv: contenuCsv,
+      lignes: lignes,
+      mapping: mapping,
+      nomFichier: nomFichier,
+    ),
+  );
+
+  @override
+  Future<Map<String, dynamic>> confirmerImportGeneral({
+    required String type,
+    String? contenuCsv,
+    List<Map<String, String>>? lignes,
+    Map<String, String>? mapping,
+    String? nomFichier,
+  }) => _call(
+    'POST',
+    '/import-general/confirmer',
+    body: _corpsImportGeneral(
+      type: type,
+      contenuCsv: contenuCsv,
+      lignes: lignes,
+      mapping: mapping,
+      nomFichier: nomFichier,
+    ),
+  );
+
+  @override
+  Future<List<Map<String, dynamic>>> historiqueImportsGeneraux() async {
+    final data = await _call('GET', '/import-general/historique');
+    return (data['imports'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> annulerImportGeneral(String importId) =>
+      _call('POST', '/import-general/$importId/annuler', body: {});
+
+  @override
+  Future<List<Map<String, dynamic>>> annexesImportEnAttente() async {
+    final data = await _call('GET', '/import-general/annexes/en-attente');
+    return (data['annexes'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> validerAnnexeImport(
+    String annexeId,
+    String decision,
+  ) => _call(
+    'POST',
+    '/import-general/annexes/$annexeId/valider',
+    body: {'decision': decision},
+  );
+
+  @override
+  Future<Map<String, dynamic>> apercuRecuImport(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/import-general/recus/apercu', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> confirmerRecuImport(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/import-general/recus/confirmer', body: champs);
+
   /// GET binaire générique (modèle CSV, comme le PDF d'attestation) :
   /// octets bruts ou [ApiException] avec le message du serveur.
   Future<Uint8List> _getBytes(String path) async {
