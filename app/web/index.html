@@ -31,6 +31,8 @@
   <style>body{background-color:#FFFFFF}</style>
 </head>
 <body>
-  <script src="flutter_bootstrap.js" async></script>
+  <!-- Nettoie l'ancien cache Flutter, puis charge flutter_bootstrap.js.
+       Évite l'ancien écran après un déploiement, session gardée. -->
+  <script src="mise_a_jour.js"></script>
 </body>
 </html>

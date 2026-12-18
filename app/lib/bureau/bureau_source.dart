@@ -103,6 +103,7 @@ class BureauSourceApi
 
   @override
   Future<BureauDonnees> charger(AppState etat) async {
+    final chrono = Stopwatch()..start();
     final api = etat.api;
     final modules = modulesPourRole(etat.role).toSet();
     bool voit(BureauModule m) => modules.contains(m);
@@ -129,35 +130,51 @@ class BureauSourceApi
       );
     }
 
-    final membres =
-        voit(BureauModule.membres)
-            ? await _lire(() => api.getMembers(limit: 50))
-            : null;
-    final cultes =
-        voit(BureauModule.cultes) ? await _lire(api.getCultes) : null;
-    final visiteurs =
-        voit(BureauModule.visiteurs) ? await _lire(api.getVisiteurs) : null;
-    final departements =
-        voit(BureauModule.departements)
-            ? await _lire(api.getDepartements)
-            : null;
-    final cellules =
-        voit(BureauModule.departements) ? await _lire(api.getCellules) : null;
-    final activites =
-        voit(BureauModule.evenements) ? await _lire(api.getActivites) : null;
-    final annonces =
-        voit(BureauModule.communication) ? await _lire(api.getAnnonces) : null;
-    final documents =
-        voit(BureauModule.documents) ? await _lire(api.getDocuments) : null;
-    final biens =
-        voit(BureauModule.patrimoine)
-            ? await _lire(api.getBiensPatrimoine)
-            : null;
-    final annexes =
-        voit(BureauModule.annexes) ? await _lire(api.getAnnexes) : null;
-    final notifications = await _lire(api.getNotifications);
-    final lot2 = await _chargerLot2(etat, modules);
-    final finances = await _chargerFinances(etat);
+    // Rapidité mesurée, tous les appels en parallèle.
+    final resultats = await Future.wait<Object?>([
+      voit(BureauModule.membres)
+          ? _lire(() => api.getMembers(limit: 50))
+          : Future.value(null),
+      voit(BureauModule.cultes) ? _lire(api.getCultes) : Future.value(null),
+      voit(BureauModule.visiteurs)
+          ? _lire(api.getVisiteurs)
+          : Future.value(null),
+      voit(BureauModule.departements)
+          ? _lire(api.getDepartements)
+          : Future.value(null),
+      voit(BureauModule.departements)
+          ? _lire(api.getCellules)
+          : Future.value(null),
+      voit(BureauModule.evenements)
+          ? _lire(api.getActivites)
+          : Future.value(null),
+      voit(BureauModule.communication)
+          ? _lire(api.getAnnonces)
+          : Future.value(null),
+      voit(BureauModule.documents)
+          ? _lire(api.getDocuments)
+          : Future.value(null),
+      voit(BureauModule.patrimoine)
+          ? _lire(api.getBiensPatrimoine)
+          : Future.value(null),
+      voit(BureauModule.annexes) ? _lire(api.getAnnexes) : Future.value(null),
+      _lire(api.getNotifications),
+      _chargerLot2(etat, modules),
+      _chargerFinances(etat),
+    ]);
+    final membres = resultats[0] as dynamic;
+    final cultes = resultats[1] as List<dynamic>?;
+    final visiteurs = resultats[2] as List<dynamic>?;
+    final departements = resultats[3] as List<dynamic>?;
+    final cellules = resultats[4] as List<dynamic>?;
+    final activites = resultats[5] as List<dynamic>?;
+    final annonces = resultats[6] as List<dynamic>?;
+    final documents = resultats[7] as List<dynamic>?;
+    final biens = resultats[8] as List<dynamic>?;
+    final annexes = resultats[9] as List<dynamic>?;
+    final notifications = resultats[10] as List<dynamic>?;
+    final lot2 = resultats[11] as dynamic;
+    final finances = resultats[12] as BureauFinances;
 
     final lignesAnnexes = <BureauLigne>[
       if (annexes != null)
@@ -283,6 +300,7 @@ class BureauSourceApi
       finances: finances,
       fileEnAttente: await _fileEnAttente(etat),
       synchroniseLe: DateTime.now(),
+      dureeChargementMs: chrono.elapsedMilliseconds,
     );
     await _cache.sauver(etat, donnees);
     final synchro = await etatSynchro(etat);

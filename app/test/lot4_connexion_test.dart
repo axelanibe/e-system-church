@@ -30,6 +30,7 @@ class _Etat extends AppState {
     required String identifiant,
     required String password,
     bool plateforme = false,
+    bool bureau = false,
     String? code2fa,
   }) async {
     appels++;
