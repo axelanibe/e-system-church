@@ -228,8 +228,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('codes-nouveau-code-promo')));
     await tester.pumpAndSettle();
     expect(find.text('Retour'), findsOneWidget);
-    expect(find.text('Nouveau code'), findsOneWidget);
-    expect(find.text('Créer le code'), findsOneWidget);
+    expect(find.text('Programmer un code'), findsOneWidget);
+    expect(find.text('Programmer le code'), findsOneWidget);
     await tester.tap(find.text('Retour'));
     await tester.pumpAndSettle();
 

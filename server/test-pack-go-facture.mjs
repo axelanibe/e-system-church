@@ -76,9 +76,15 @@ async function fausseRequete(sql, params = []) {
     return { rows: mere ? [{ id: mere.id, name: mere.name, code: mere.code }] : [] };
   }
   if (q.includes("to_regclass")) return { rows: [{ existe: false }] };
+  if (q.includes("FROM codes_promo_utilisations")) return { rows: [{ total: 0 }] };
   if (q.includes("FROM codes_promo")) {
     return params[0] === "PROMO10"
-      ? { rows: [{ code: "PROMO10", type_reduction: "pourcentage", valeur: 10 }] }
+      ? { rows: [{ id: "promo-pack-go", code: "PROMO10", type_reduction: "pourcentage", valeur: 10,
+          date_debut: null, date_fin: "2099-12-31", debut_at: null, fin_at: null,
+          actif: true, archive_at: null, plans_cibles: [], cible_eglises: "toutes",
+          eglises_cibles: [], utilisations: 0, utilisations_max: null,
+          utilisations_max_par_eglise: null, repetition_annuelle: false,
+          notification_active: false, notification_avant_jours: 0 }] }
       : { rows: [] };
   }
   if (q.includes("SELECT pays, devise FROM churches")) {
