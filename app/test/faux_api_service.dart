@@ -48,6 +48,7 @@ import 'package:esystem_church/models/plateforme.dart';
 import 'package:esystem_church/models/acces_plateforme.dart';
 import 'package:esystem_church/models/reglages_plateforme.dart';
 import 'package:esystem_church/models/presences.dart';
+import 'package:esystem_church/models/qr_presence.dart';
 import 'package:esystem_church/models/prieres.dart';
 import 'package:esystem_church/models/chaine_priere.dart';
 import 'package:esystem_church/models/profil.dart';
@@ -5727,6 +5728,50 @@ class FauxApiService implements ApiService {
   Future<void> ajouterVisiteurCulte(String culteId, {String? nom}) async {}
   @override
   Future<void> retirerPresence(String id) async {}
+  @override
+  Future<VueQrPresence> ouvrirSessionQrPresence(String culteId) async =>
+      const VueQrPresence();
+  @override
+  Future<VueQrPresence> sessionQrPresenceActive(String culteId) async =>
+      const VueQrPresence();
+  @override
+  Future<VueQrPresence> sessionQrPresence(String sessionId) async =>
+      const VueQrPresence();
+  @override
+  Future<VueQrPresence> reglerSessionQrPresence(
+    String sessionId, {
+    String? statut,
+    bool? invitationZone,
+    int? rayonMetres,
+    bool? visiteursQr,
+    bool? baliseEntree,
+  }) async =>
+      const VueQrPresence();
+  @override
+  Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId) async =>
+      const VueQrPresence();
+  @override
+  Future<Map<String, dynamic>> pointerBorneQrPresence(
+    String sessionId,
+    String code,
+  ) async =>
+      const {};
+  @override
+  Future<List<MembreRechercheQr>> rechercherMembresQrPresence(
+    String sessionId,
+    String requete,
+  ) async =>
+      const [];
+  @override
+  Future<Map<String, dynamic>> pointerRechercheQrPresence(
+    String sessionId,
+    String memberId,
+  ) async =>
+      const {};
+  @override
+  Future<Map<String, dynamic>> scannerQrPresence(String jeton) async =>
+      const {};
+
   @override
   Future<PresenceStats> getPresenceStats({String? from, String? to}) async {
     await _latence();

@@ -9,6 +9,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../screens/import_general_screen.dart';
+import '../models/cultes.dart';
+import '../models/qr_presence.dart';
 import '../models/sycebnl.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
@@ -27,6 +29,7 @@ import 'bureau_synchro.dart';
 part 'bureau_lot2_ecrans.dart';
 part 'bureau_lot3_ecrans.dart';
 part 'bureau_lot5_ecrans.dart';
+part 'bureau_qr_presence.dart';
 
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.

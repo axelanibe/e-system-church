@@ -42,6 +42,7 @@ import '../models/paiements.dart';
 import '../models/parametres.dart';
 import '../models/pastoral.dart';
 import '../models/presences.dart';
+import '../models/qr_presence.dart';
 import '../models/prieres.dart';
 import '../models/chaine_priere.dart';
 import '../models/profil.dart';
@@ -3246,6 +3247,82 @@ class HttpApiService implements ApiService {
   Future<void> retirerPresence(String id) async {
     await _call('DELETE', '/presences/$id');
   }
+
+  // -- QR intelligent de présence (migration 091) ---------------------------
+  @override
+  Future<VueQrPresence> ouvrirSessionQrPresence(String culteId) async =>
+      VueQrPresence.fromJson(
+        await _call('POST', '/qr-presence/sessions', body: {'culte_id': culteId}),
+      );
+
+  @override
+  Future<VueQrPresence> sessionQrPresenceActive(String culteId) async =>
+      VueQrPresence.fromJson(
+        await _call('GET', '/qr-presence/sessions/active',
+            query: _q({'culte_id': culteId})),
+      );
+
+  @override
+  Future<VueQrPresence> sessionQrPresence(String sessionId) async =>
+      VueQrPresence.fromJson(
+        await _call('GET', '/qr-presence/sessions/$sessionId'),
+      );
+
+  @override
+  Future<VueQrPresence> reglerSessionQrPresence(
+    String sessionId, {
+    String? statut,
+    bool? invitationZone,
+    int? rayonMetres,
+    bool? visiteursQr,
+    bool? baliseEntree,
+  }) async =>
+      VueQrPresence.fromJson(
+        await _call('PATCH', '/qr-presence/sessions/$sessionId', body: {
+          if (statut != null) 'statut': statut,
+          if (invitationZone != null) 'invitation_zone': invitationZone,
+          if (rayonMetres != null) 'rayon_metres': rayonMetres,
+          if (visiteursQr != null) 'visiteurs_qr': visiteursQr,
+          if (baliseEntree != null) 'balise_entree': baliseEntree,
+        }),
+      );
+
+  @override
+  Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId) async =>
+      VueQrPresence.fromJson(
+        await _call('POST', '/qr-presence/sessions/$sessionId/renouveler'),
+      );
+
+  @override
+  Future<Map<String, dynamic>> pointerBorneQrPresence(
+    String sessionId,
+    String code,
+  ) =>
+      _call('POST', '/qr-presence/sessions/$sessionId/borne',
+          body: {'code': code});
+
+  @override
+  Future<List<MembreRechercheQr>> rechercherMembresQrPresence(
+    String sessionId,
+    String requete,
+  ) async =>
+      _items(
+        await _call('GET', '/qr-presence/sessions/$sessionId/recherche',
+            query: _q({'q': requete})),
+        MembreRechercheQr.fromJson,
+      );
+
+  @override
+  Future<Map<String, dynamic>> pointerRechercheQrPresence(
+    String sessionId,
+    String memberId,
+  ) =>
+      _call('POST', '/qr-presence/sessions/$sessionId/recherche/pointer',
+          body: {'member_id': memberId});
+
+  @override
+  Future<Map<String, dynamic>> scannerQrPresence(String jeton) =>
+      _call('POST', '/qr-presence/scan', body: {'jeton': jeton});
 
   @override
   Future<PresenceStats> getPresenceStats({String? from, String? to}) async =>
