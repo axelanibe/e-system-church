@@ -112,6 +112,8 @@ export const loginSchema = z
      *  normale refuse au contraire ces comptes (chaque interface est
      *  indépendante, 13/11/2026). */
     plateforme: z.boolean().optional(),
+    /** Connexion logiciel bureau, administrateur direct reconnu. */
+    bureau: z.boolean().optional(),
   })
   .refine((d) => d.identifiant !== undefined || d.email !== undefined, {
     message: "Identifiant manquant.",
@@ -1267,7 +1269,7 @@ export const ROLES_PLATEFORME = ["super_admin", "aide_plateforme"] as const;
 export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
   const parsed = loginSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
-  const { identifiant, email, password, channel, church_id, plateforme, code_2fa } = parsed.data;
+  const { identifiant, email, password, channel, church_id, plateforme, bureau, code_2fa } = parsed.data;
   // Identifiant : e-mail ou numéro de téléphone. Un e-mail saisi en
   // majuscules trouve son compte (minuscules) ; un téléphone est
   // normalisé avant la recherche. Un même message d'erreur couvre les
@@ -1351,13 +1353,16 @@ export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
   // (super_admin d'abord), la connexion normale que parmi les églises.
   const estPlateforme = (role: string) =>
     (ROLES_PLATEFORME as readonly string[]).includes(role);
-  const candidates = plateforme === true
-    ? eglises.filter((e) => estPlateforme(e.role))
-    : eglises.filter((e) => !estPlateforme(e.role));
+  const rolesBureau = ["admin_eglise", "super_admin", "tresorier", "responsable_culte"];
+  const candidates = bureau === true
+    ? eglises.filter((e) => rolesBureau.includes(e.role))
+    : plateforme === true
+      ? eglises.filter((e) => estPlateforme(e.role))
+      : eglises.filter((e) => !estPlateforme(e.role));
   if (plateforme === true && candidates.length === 0) {
     return { ok: false, reason: "pas_acces_plateforme" };
   }
-  if (plateforme !== true && candidates.length === 0) {
+  if (plateforme !== true && bureau !== true && candidates.length === 0) {
     // Compte sans église, ou compte Plateforme seulement : fidèle en
     // attente de validation, compte orphelin, ou accès Plateforme à
     // utiliser par la connexion Plateforme.
@@ -1368,9 +1373,13 @@ export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
   }
 
   let chosen: Membership | undefined =
-    plateforme === true
-      ? (candidates.find((e) => e.role === "super_admin") ?? candidates[0])
-      : candidates[0];
+    bureau === true
+      ? (candidates.find((e) => e.role === "admin_eglise") ??
+        candidates.find((e) => e.role === "super_admin") ??
+        candidates[0])
+      : plateforme === true
+        ? (candidates.find((e) => e.role === "super_admin") ?? candidates[0])
+        : candidates[0];
   if (church_id) {
     chosen = candidates.find((e) => e.church.id === church_id);
     if (!chosen) return { ok: false, reason: "invalid_church" };

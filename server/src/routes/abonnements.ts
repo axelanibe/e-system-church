@@ -8,7 +8,7 @@ import { lirePlanAbonnement, lirePlansAbonnement, lireUsageAbonnement,
   planJson, planRecommande, prixPlanDuree, statutAbonnementAffiche, type CodePlanAbonnement } from "../grille_abonnement.js";
 import type { FetchLike } from "../paiements_paypal.js";
 import { tauxCadDuJour, totalCadFige } from "../taux_change_serveur.js";
-import { ajouterHistoriquePromo, cycleCodePromo, promoEligible, type LigneCodePromo } from "../codes_promo.js";
+import { ajouterHistoriquePromo, cycleCodePromo, promoEligible, raisonRefusPromo, type LigneCodePromo, type RefusCodePromo } from "../codes_promo.js";
 import {
   activerPackLieFacture,
   cataloguePacksMere,
@@ -121,6 +121,28 @@ export async function validerCodePromoAbonnement(
     total_avant: totalAvant,
     total_apres: totalApres,
   };
+}
+
+/**
+ * Raison exacte du refus d'un code saisi, code inconnu ou
+ * raison période, plan, église, plafond. Lecture seule.
+ */
+export async function refusCodePromoAbonnement(
+  db: Pool,
+  code: string,
+  planCode: CodePlanAbonnement = "base",
+  churchId?: string,
+): Promise<RefusCodePromo> {
+  const { rows } = await db.query<LigneCodePromo>(
+    `SELECT * FROM codes_promo WHERE ${CODE_PROMO_SQL_NORMALISE} = $1`,
+    [normaliserCodePromo(code)],
+  );
+  const promo = rows[0];
+  if (!promo) {
+    return { error: "code_inconnu", message: "Code inconnu. Vérifiez l'écriture du code." };
+  }
+  return (await raisonRefusPromo(db, promo, planCode, churchId)) ??
+    { error: "code_invalide", message: "Code promo invalide." };
 }
 
 export interface FactureAbonnementVerrouillee {
@@ -510,10 +532,9 @@ export function registerAbonnementsRoutes(
         const racine = await racineMereAbonnement(db, req.session.churchId);
         const promo = await validerCodePromoAbonnement(db, code, duree_annees, plan_code, racine?.id ?? req.session.churchId);
         if (!promo) {
-          return reply.code(404).send({
-            error: "code_invalide",
-            message: "Code promo invalide.",
-          });
+          const refus = await refusCodePromoAbonnement(
+            db, code, plan_code, racine?.id ?? req.session.churchId);
+          return reply.code(404).send(refus);
         }
         return reply.send({ valide: true, ...promo });
       } catch (e) {

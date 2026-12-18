@@ -28,6 +28,7 @@ import {
   lireRecuDonateur,
   normaliserCodePromo,
   racineMereAbonnement,
+  refusCodePromoAbonnement,
   validerCodePromoAbonnement,
 } from "./abonnements.js";
 import { prochaineReferenceAutomatique } from "../references_automatiques.js";
@@ -1296,10 +1297,8 @@ export function registerPaiementsPaypalRoutes(
             mere.id,
           );
           if (!promo) {
-            return reply.code(404).send({
-              error: "code_invalide",
-              message: "Code promo invalide.",
-            });
+            return reply.code(404).send(await refusCodePromoAbonnement(
+              db, parsed.data.code_promo, parsed.data.plan_code, mere.id));
           }
           // Promo sur l'abonnement seulement, pack ajouté après.
           montantAbonnementFcfa = promo.total_apres;
@@ -1533,10 +1532,8 @@ export function registerPaiementsPaypalRoutes(
               mere.id,
             );
             if (!promo) {
-              return reply.code(404).send({
-                error: "code_invalide",
-                message: "Code promo invalide.",
-              });
+              return reply.code(404).send(await refusCodePromoAbonnement(
+                db, code_promo, parsed.data.plan_code, mere.id));
             }
             montantAbonnementFcfa = promo.total_apres;
             codePromoApplique = promo.code;

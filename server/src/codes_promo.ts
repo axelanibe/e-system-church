@@ -135,17 +135,62 @@ export async function usagesCyclePromo(db: Pool | PoolClient, ligne: LigneCodePr
   const detaille = total.rows[0]?.total ?? 0;
   return { total: Math.max(detaille, Number(ligne.utilisations ?? 0) && detaille === 0 ? Number(ligne.utilisations) : detaille), eglise };
 }
+export interface RefusCodePromo { error: string; message: string }
+const NOMS_PLANS_PROMO: Record<string, string> = {
+  mission: "Mission", base: "Base", croissance: "Croissance",
+  grande: "Grande", reseau: "Réseau", sur_mesure: "Sur mesure",
+};
+function jourLisible(d: Date | null): string {
+  if (!d) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+}
+/**
+ * Raison exacte du refus, période, plan ciblé, église ciblée
+ * ou plafond. Null si le code est utilisable ici maintenant.
+ * Aucun message générique, la personne sait quoi corriger.
+ */
+export async function raisonRefusPromo(db: Pool | PoolClient, ligne: LigneCodePromo,
+  planCode: string, churchId?: string): Promise<RefusCodePromo | null> {
+  const etat = etatCodePromo(ligne);
+  const { debut, fin } = cycleCodePromo(ligne);
+  if (etat === "archive") return { error: "code_archive", message: "Ce code est archivé." };
+  if (etat === "pause") return { error: "code_en_pause", message: "Ce code est en pause." };
+  if (etat === "programme") {
+    return { error: "code_programme", message: `Ce code commence le ${jourLisible(debut)}.` };
+  }
+  if (etat === "termine") {
+    return { error: "code_termine", message: `Ce code a pris fin le ${jourLisible(fin)}.` };
+  }
+  const plans = ligne.plans_cibles ?? [];
+  if (plans.length && !plans.includes(planCode)) {
+    const noms = plans.map((p) => NOMS_PLANS_PROMO[p] ?? p).join(", ");
+    return { error: "code_plan_non_cible", message: `Ce code vise les plans ${noms}. Choisissez un de ces plans.` };
+  }
+  if (churchId && !(await egliseCiblePromo(db, ligne, churchId))) {
+    const cible = ligne.cible_eglises ?? "toutes";
+    const message = cible === "nouvelles"
+      ? "Ce code vise les nouvelles églises, 30 jours ou moins."
+      : cible === "essai"
+        ? "Ce code vise les églises en essai."
+        : cible === "abonnees"
+          ? "Ce code vise les églises abonnées."
+          : "Ce code ne vise pas cette église.";
+    return { error: "code_eglise_non_ciblee", message };
+  }
+  const usages = await usagesCyclePromo(db, ligne, churchId);
+  if (ligne.utilisations_max !== null && usages.total >= ligne.utilisations_max) {
+    return { error: "code_plafond_atteint", message: "Ce code a atteint son nombre d'utilisations." };
+  }
+  if (churchId && ligne.utilisations_max_par_eglise !== null
+      && usages.eglise >= ligne.utilisations_max_par_eglise) {
+    return { error: "code_plafond_eglise", message: "Cette église a déjà utilisé ce code." };
+  }
+  return null;
+}
 export async function promoEligible(db: Pool | PoolClient, ligne: LigneCodePromo,
   planCode: string, churchId?: string) {
-  if (etatCodePromo(ligne) !== "actif") return false;
-  const plans = ligne.plans_cibles ?? [];
-  if (plans.length && !plans.includes(planCode)) return false;
-  if (churchId && !(await egliseCiblePromo(db, ligne, churchId))) return false;
-  const usages = await usagesCyclePromo(db, ligne, churchId);
-  if (ligne.utilisations_max !== null && usages.total >= ligne.utilisations_max) return false;
-  if (churchId && ligne.utilisations_max_par_eglise !== null
-      && usages.eglise >= ligne.utilisations_max_par_eglise) return false;
-  return true;
+  return (await raisonRefusPromo(db, ligne, planCode, churchId)) === null;
 }
 export async function programmerNotificationsPromo(db: Pool | PoolClient, ligne: LigneCodePromo) {
   if (!ligne.notification_active || ligne.archive_at || !ligne.actif) return 0;

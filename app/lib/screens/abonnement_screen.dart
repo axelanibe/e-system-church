@@ -163,8 +163,9 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
         _promoValidee = resultat;
         _oublierReprise();
       });
-    } on ApiException catch (_) {
-      if (mounted) setState(() => _promoErreur = 'Code invalide');
+    } on ApiException catch (e) {
+      // Raison exacte du serveur, période, plan, église, plafond.
+      if (mounted) setState(() => _promoErreur = e.message);
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -386,8 +387,9 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!_surIos)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+              Container(
+                color: PaletteEsc.surface,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
@@ -436,7 +438,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                           final vueAnnexe =
                               widget.vueAnnexe || abonnement.estAnnexe;
                           return SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+                            padding: const EdgeInsets.fromLTRB(14, 2, 14, 104),
                             child: Center(
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
@@ -692,7 +694,7 @@ class _FacturesAbonnementState extends State<_FacturesAbonnement> {
                 return '${b['numero'] ?? ''}'.compareTo('${a['numero'] ?? ''}');
               });
         return ListView(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
+          padding: const EdgeInsets.fromLTRB(14, 2, 14, 104),
           children: [
             Center(
               child: ConstrainedBox(

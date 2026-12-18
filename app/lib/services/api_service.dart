@@ -93,6 +93,7 @@ abstract class ApiService {
     required String identifiant,
     required String password,
     bool plateforme = false,
+    bool bureau = false,
     String? code2fa,
   });
 
@@ -2668,6 +2669,16 @@ abstract class ApiService {
 
   /// Base de l'API et jeton JWT courant : le client WebSocket s'y
   /// connecte (`wss://<base>/messagerie/ws?token=<jeton>`).
+  /// Import projection paroles et Bible, lot idempotent.
+  Future<Map<String, dynamic>> importerChantsProjection(
+    Map<String, dynamic> lot,
+  );
+  Future<Map<String, dynamic>> importerBibleProjection(
+    Map<String, dynamic> lot,
+  );
+  Future<Map<String, dynamic>> getChantsProjection();
+  Future<Map<String, dynamic>> getBiblesProjection();
+
   String get baseUrl;
   String? get token;
 }
