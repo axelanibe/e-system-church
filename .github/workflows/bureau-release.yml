@@ -1,0 +1,244 @@
+name: Logiciel ordinateur release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version sans v
+        required: true
+        default: 0.2.0
+  push:
+    tags: ['bureau-v*']
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/bureau-release.yml'
+      - 'packaging/**'
+      - 'app/lib/main_bureau.dart'
+      - 'app/lib/bureau/**'
+      - 'app/windows/**'
+      - 'app/macos/**'
+      - 'app/linux/**'
+      - 'app/pubspec.yaml'
+      - 'app/pubspec.lock'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.nom }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: Windows x64
+            runner: windows-latest
+            cible: windows
+          - nom: macOS
+            runner: macos-latest
+            cible: macos
+          - nom: Linux x64
+            runner: ubuntu-latest
+            cible: linux
+    env:
+      VERSION: ${{ inputs.version || '0.2.0' }}
+      ESC_UPDATE_PUBLIC_KEY: ${{ vars.ESC_UPDATE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+      - name: Dépendances Linux
+        if: matrix.cible == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgtk-3-dev libsecret-1-dev
+      - name: Analyse et tests bureau
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test test/bureau_lot1_test.dart test/bureau_lot2_test.dart test/bureau_lot3_test.dart test/bureau_lot4_test.dart test/bureau_lot5_test.dart test/bureau_lot6_test.dart test/bureau_lot7_test.dart
+      - name: Build natif
+        working-directory: app
+        run: flutter build ${{ matrix.cible }} --release -t lib/main_bureau.dart --dart-define=ESC_UPDATE_PUBLIC_KEY=$ESC_UPDATE_PUBLIC_KEY
+      - name: Installateur Windows
+        if: matrix.cible == 'windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION" packaging\windows\e-system-church.iss
+          if ($env:WINDOWS_CERTIFICATE_BASE64) {
+            [IO.File]::WriteAllBytes("cert.pfx", [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
+            & $signtool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f cert.pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD "dist\e-System-Church-$env:VERSION-windows-x64.exe"
+            & $signtool.FullName verify /pa /v "dist\e-System-Church-$env:VERSION-windows-x64.exe"
+            Remove-Item cert.pfx
+          } else { Write-Warning "Certificat Windows absent, installateur non signé." }
+      - name: Signature notarisation macOS
+        if: matrix.cible == 'macos'
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          APP="app/build/macos/Build/Products/Release/esystem_church.app"
+          if [ -n "$MACOS_CERTIFICATE_BASE64" ]; then
+            echo "$MACOS_CERTIFICATE_BASE64" | base64 --decode > cert.p12
+            security create-keychain -p actions build.keychain
+            security import cert.p12 -k build.keychain -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+            security list-keychains -d user -s build.keychain
+            security unlock-keychain -p actions build.keychain
+            codesign --force --deep --options runtime --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$APP"
+            codesign --verify --deep --strict --verbose=2 "$APP"
+            rm cert.p12
+          else
+            echo "::warning::Certificat Developer ID absent, application non signée."
+          fi
+          sh packaging/macos/creer-dmg.sh "$VERSION"
+          if [ -n "$APPLE_ID" ]; then
+            xcrun notarytool submit "dist/e-System-Church-$VERSION-macos.dmg" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+            xcrun stapler staple "dist/e-System-Church-$VERSION-macos.dmg"
+            spctl --assess --type open --context context:primary-signature --verbose "dist/e-System-Church-$VERSION-macos.dmg"
+          else
+            echo "::warning::Compte Apple absent, DMG non notarisé."
+          fi
+      - name: Paquets Linux
+        if: matrix.cible == 'linux'
+        env:
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+        run: |
+          sh packaging/linux/build-deb.sh "$VERSION"
+          if [ -n "$LINUX_GPG_PRIVATE_KEY" ]; then
+            echo "$LINUX_GPG_PRIVATE_KEY" | gpg --batch --import
+            for f in dist/e-System-Church-$VERSION-linux-*; do gpg --batch --yes --detach-sign --armor "$f"; done
+          else
+            echo "::warning::Clé GPG Linux absente, paquets non signés."
+          fi
+
+      - name: Preuve installation Windows conservation retour
+        if: matrix.cible == 'windows'
+        shell: pwsh
+        run: |
+          $installer = "dist\e-System-Church-$env:VERSION-windows-x64.exe"
+          $dir = "$env:RUNNER_TEMP\eSystemChurch"
+          $profil = "$env:APPDATA\e-System Church"
+          New-Item -ItemType Directory -Force $profil | Out-Null
+          Set-Content "$profil\preuve-conservation.txt" "donnee fictive"
+          Start-Process $installer -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait
+          if (-not (Test-Path "$dir\e_system_church_bureau.exe")) { throw "Exe absent apres installation" }
+          Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          if (Test-Path "$dir\e_system_church_bureau.exe") { throw "Exe present apres desinstallation" }
+          if (-not (Test-Path "$profil\preuve-conservation.txt")) { throw "Profil perdu apres desinstallation" }
+          Start-Process $installer -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait
+          if (-not (Test-Path "$dir\e_system_church_bureau.exe")) { throw "Retour arriere echoue" }
+          if (-not (Test-Path "$profil\preuve-conservation.txt")) { throw "Profil perdu apres retour" }
+          Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          "Windows installation desinstallation conservation retour OK" | Out-File dist\preuve-windows.txt
+      - name: Preuve installation macOS conservation retour
+        if: matrix.cible == 'macos'
+        run: |
+          DMG="dist/e-System-Church-$VERSION-macos.dmg"
+          PROFIL="$HOME/Library/Application Support/e-System Church"
+          mkdir -p "$PROFIL" "$RUNNER_TEMP/Applications"
+          echo "donnee fictive" > "$PROFIL/preuve-conservation.txt"
+          hdiutil attach "$DMG" -mountpoint "$RUNNER_TEMP/dmg" -nobrowse
+          cp -R "$RUNNER_TEMP/dmg/e-System Church.app" "$RUNNER_TEMP/Applications/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          test -d "$RUNNER_TEMP/Applications/e-System Church.app"
+          rm -rf "$RUNNER_TEMP/Applications/e-System Church.app"
+          test ! -d "$RUNNER_TEMP/Applications/e-System Church.app"
+          test -f "$PROFIL/preuve-conservation.txt"
+          hdiutil attach "$DMG" -mountpoint "$RUNNER_TEMP/dmg" -nobrowse
+          cp -R "$RUNNER_TEMP/dmg/e-System Church.app" "$RUNNER_TEMP/Applications/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          test -d "$RUNNER_TEMP/Applications/e-System Church.app"
+          test -f "$PROFIL/preuve-conservation.txt"
+          rm -rf "$RUNNER_TEMP/Applications/e-System Church.app"
+          echo "macOS installation desinstallation conservation retour OK" > dist/preuve-macos.txt
+      - name: Preuve installation Linux conservation retour
+        if: matrix.cible == 'linux'
+        run: |
+          DEB="dist/e-System-Church-$VERSION-linux-amd64.deb"
+          PROFIL="$HOME/.local/share/e-System Church"
+          mkdir -p "$PROFIL"
+          echo "donnee fictive" > "$PROFIL/preuve-conservation.txt"
+          dpkg-deb --info "$DEB"
+          sudo dpkg -i "$DEB"
+          test -x /opt/e-system-church/e_system_church_bureau
+          sudo dpkg -r e-system-church
+          test ! -e /opt/e-system-church/e_system_church_bureau
+          test -f "$PROFIL/preuve-conservation.txt"
+          sudo dpkg -i "$DEB"
+          test -x /opt/e-system-church/e_system_church_bureau
+          test -f "$PROFIL/preuve-conservation.txt"
+          sudo dpkg -r e-system-church
+          echo "Linux installation desinstallation conservation retour OK" > dist/preuve-linux.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bureau-${{ matrix.cible }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version || '0.2.0' }}
+      ESC_UPDATE_PRIVATE_KEY: ${{ secrets.ESC_UPDATE_PRIVATE_KEY }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Empreintes et manifeste signé
+        run: |
+          cd dist
+          sha256sum e-System-Church-* > SHA256SUMS.txt
+          python3 - <<'PY'
+          import hashlib, json, os
+          version=os.environ['VERSION']
+          files={'windows':f'e-System-Church-{version}-windows-x64.exe','macos':f'e-System-Church-{version}-macos.dmg','linux':f'e-System-Church-{version}-linux-amd64.deb'}
+          artefacts={}
+          for key,name in files.items():
+              data=open(name,'rb').read()
+              artefacts[key]={'url':f'https://github.com/axelanibe/e-system-church/releases/download/bureau-v{version}/{name}','sha256':hashlib.sha256(data).hexdigest()}
+          manifest={'version':version,'notes':'Logiciel ordinateur e-System Church','artefacts':artefacts,'signature':''}
+          open('update-manifest.json','w').write(json.dumps(manifest,ensure_ascii=False,indent=2))
+          PY
+          if [ -n "$ESC_UPDATE_PRIVATE_KEY" ]; then
+            printf '%s' "$ESC_UPDATE_PRIVATE_KEY" > update-key.pem
+            python3 - <<'PY'
+          import base64, json, subprocess
+          m=json.load(open('update-manifest.json'))
+          payload='\n'.join([m['version']]+[f"{k}\n{m['artefacts'][k]['url']}\n{m['artefacts'][k]['sha256']}" for k in ['windows','macos','linux']]+[m['notes']])
+          open('payload.txt','w').write(payload)
+          subprocess.run(['openssl','pkeyutl','-sign','-inkey','update-key.pem','-rawin','-in','payload.txt','-out','signature.bin'],check=True)
+          m['signature']=base64.b64encode(open('signature.bin','rb').read()).decode()
+          open('update-manifest.json','w').write(json.dumps(m,ensure_ascii=False,indent=2))
+          PY
+            rm update-key.pem payload.txt signature.bin
+          else
+            echo "::warning::Clé Ed25519 absente, manifeste non signé, mise à jour refusée par logiciel."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bureau-release
+          path: dist/*
+      - name: Publier release tag
+        if: startsWith(github.ref, 'refs/tags/bureau-v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          tag_name: bureau-v${{ env.VERSION }}
+          name: Logiciel ordinateur ${{ env.VERSION }}
+          generate_release_notes: true
