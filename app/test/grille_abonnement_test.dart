@@ -58,7 +58,7 @@ void main(){
        planChoisi:'mission',onChoisir:(_){})))));
    expect(find.text('Plafond atteint, ajouts verrouillés.'),findsOneWidget);
    expect(find.textContaining('Publication des enseignements fermée'),findsOneWidget);
-   expect(find.text('Comparer'),findsOneWidget);
+   expect(find.text('Changer'),findsOneWidget);
    await expectLater(find.byType(PlanAbonnementSmart),
      matchesGoldenFile('goldens/abonnement_smart_gratuit_390.png'));
  });

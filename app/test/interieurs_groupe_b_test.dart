@@ -340,7 +340,8 @@ void main() {
     expect(find.text('Enseignements'), findsNothing);
     expect(find.textContaining('Tout inclus'), findsNothing);
     expect(find.text('Annexes couvertes'), findsNothing);
-    expect(find.text('Offres'), findsOneWidget);
+    expect(find.text('Durée'), findsOneWidget);
+    expect(find.byKey(const Key('duree-segmentee')), findsOneWidget);
     await expectLater(
       find.byType(AbonnementScreen),
       matchesGoldenFile('goldens/groupe_b_abonnement_390.png'),

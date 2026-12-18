@@ -2038,6 +2038,8 @@ class FauxApiService implements ApiService {
   int? derniereDureePaypal;
   String? derniereFactureAbonnement;
   int appelsCommandePaypal = 0;
+  String? dernierApercuToken;
+  int appelsAnnulerDemande = 0;
   int appelsCapturePaypal = 0;
   int appelsSetupCartePaypal = 0;
   int appelsEnregistrerCartePaypal = 0;
@@ -2050,8 +2052,9 @@ class FauxApiService implements ApiService {
   }) async {
     derniereDureePaypal = dureeAnnees;
     return {
-      'facture_id': 'facture-test',
-      'numero': 'ABO-2026-TEST',
+      'facture_id': null,
+      'apercu_token': 'apercu-test-abonnement',
+      'numero': null,
       'duree_annees': dureeAnnees,
       'montant_fcfa': tarifsAbonnement[dureeAnnees],
       'devise': 'CAD',
@@ -2059,7 +2062,7 @@ class FauxApiService implements ApiService {
       'taux_change': 0.002283,
       'taux_date': '2026-12-16',
       'taux_source': 'ExchangeRate-API',
-      'statut': 'en_attente',
+      'statut': 'apercu',
     };
   }
 
@@ -2069,15 +2072,29 @@ class FauxApiService implements ApiService {
     String planCode = 'base',
     String? codePromo,
     String? factureId,
+    String? apercuToken,
     bool enregistrerCarte = false,
     String? carteId,
   }) async {
     appelsCommandePaypal += 1;
+    dernierApercuToken = apercuToken;
     dernierEnregistrerCarte = enregistrerCarte;
     derniereCarteId = carteId;
     derniereDureePaypal = dureeAnnees;
     derniereFactureAbonnement = factureId;
     return commandePaypalTest;
+  }
+
+  @override
+  Future<Map<String, dynamic>> annulerDemandePaypalAbonnement(
+    String factureId,
+  ) async {
+    appelsAnnulerDemande += 1;
+    facturesAbonnement = [
+      for (final f in facturesAbonnement)
+        if (f['id'] == factureId) {...f, 'statut': 'annulee'} else f,
+    ];
+    return {'id': factureId, 'statut': 'annulee', 'annulee': true};
   }
 
   @override
@@ -2205,8 +2222,9 @@ class FauxApiService implements ApiService {
     derniereDureePaypal = dureeAnnees;
     final offre = _offreTest(dureeAnnees);
     return {
-      'facture_id': 'facture-offrir-test',
-      'numero': 'DON-2026-TEST01',
+      'facture_id': null,
+      'apercu_token': 'apercu-test-offrir',
+      'numero': null,
       ...offre,
       'eglise_cible_nom': offrirMere['eglise_cible_nom'],
       'eglise_mere_nom': offrirMere['eglise_mere_nom'],
@@ -2219,9 +2237,11 @@ class FauxApiService implements ApiService {
     required int dureeAnnees,
     String planCode = 'base',
     String? factureId,
+    String? apercuToken,
     bool enregistrerCarte = false,
     String? carteId,
   }) async {
+    dernierApercuToken = apercuToken;
     dernierEnregistrerCarte = enregistrerCarte;
     derniereCarteId = carteId;
     derniereDureePaypal = dureeAnnees;
@@ -2250,6 +2270,25 @@ class FauxApiService implements ApiService {
       'facture_id': factureId ?? 'facture-offrir-test',
       ...offre,
     };
+  }
+
+  @override
+  Future<Map<String, dynamic>> annulerDemandePaypalOffrir(
+    String factureId,
+  ) async {
+    appelsAnnulerDemande += 1;
+    final historique = offrirMere['historique'] as List<dynamic>? ?? const [];
+    offrirMere = {
+      ...offrirMere,
+      'historique': [
+        for (final h in historique.whereType<Map>())
+          if (h['id'] == factureId)
+            {...Map<String, dynamic>.from(h), 'statut': 'annulee'}
+          else
+            Map<String, dynamic>.from(h),
+      ],
+    };
+    return {'id': factureId, 'statut': 'annulee', 'annulee': true};
   }
 
   @override

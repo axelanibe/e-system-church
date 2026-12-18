@@ -130,8 +130,13 @@ void main() {
     );
     expect(find.text('Pour Église Mère Shalom'), findsOneWidget);
     expect(find.text('Votre église'), findsOneWidget);
+    expect(find.text('Forfait choisi'), findsOneWidget);
+    expect(find.text('Changer'), findsOneWidget);
+    expect(find.byKey(const Key('duree-segmentee')), findsOneWidget);
+    expect(find.byKey(const Key('resume-offre-offrir')), findsOneWidget);
     expect(find.textContaining('200 000 FCFA · 456,60 CAD'), findsOneWidget);
-    expect(find.textContaining('1 600 000 FCFA · 3 652,80 CAD'), findsOneWidget);
+    expect(find.textContaining('1 600 000 FCFA'), findsNothing);
+    expect(find.textContaining('60 000 FCFA'), findsNothing);
     expect(find.textContaining('environ '), findsWidgets);
     expect(find.textContaining('Soit'), findsNothing);
     expect(find.textContaining('/mois'), findsWidgets);
@@ -189,6 +194,87 @@ void main() {
     expect(find.textContaining('456,60 CAD'), findsWidgets);
     expect(find.text('payé, activation immédiate'), findsOneWidget);
     await _capture(tester, 'offrir_recu_historique_390');
+  });
+
+  testWidgets('durée segmentée, résumé unique, Changer feuille', (
+    tester,
+  ) async {
+    final api = await _api(tester);
+    await _pomper(
+      tester,
+      const OffrirAbonnementScreen(),
+      _Etat(api, admin: false, tutelle: false),
+    );
+    await tester.tap(find.text('10 ans'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('resume-offre-offrir')), findsOneWidget);
+    expect(
+      find.textContaining('1 600 000 FCFA · 3 652,80 CAD'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('200 000 FCFA ·'), findsNothing);
+    await tester.tap(find.text('Changer'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Comparer les forfaits'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    await tester.tap(find.text('Mission'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Mission'), findsOneWidget);
+  });
+
+  testWidgets('Payer ouvre la carte avant toute attente', (tester) async {
+    final api = await _api(tester);
+    await _pomper(
+      tester,
+      const OffrirAbonnementScreen(),
+      _Etat(api, admin: false, tutelle: false),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Payer'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Payer'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Paiement'), findsOneWidget);
+    expect(find.text('Nom sur la carte'), findsWidgets);
+    expect(find.text('Numéro de carte'), findsWidgets);
+    expect(api.dernierApercuToken, isNull);
+    expect(api.appelsAnnulerDemande, 0);
+  });
+
+  testWidgets('demande en attente annulable et reprenable', (tester) async {
+    final api = await _api(tester);
+    final recu = Map<String, dynamic>.from(
+      api.captureOffrirTest['recu_donateur'] as Map,
+    );
+    api.offrirMere = {
+      ...api.offrirMere,
+      'historique': [
+        {...recu, 'statut': 'en_attente', 'payee_at': null},
+      ],
+    };
+    await _pomper(
+      tester,
+      const OffrirAbonnementScreen(),
+      _Etat(api, admin: false, tutelle: true),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Annuler la demande'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Annuler la demande'), findsOneWidget);
+    await tester.tap(find.text('Annuler la demande'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Annuler la demande ?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirmer-annuler-demande')));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(api.appelsAnnulerDemande, 1);
+    expect(find.text('Annuler la demande'), findsNothing);
+    expect(find.textContaining('annulée, aucun paiement'), findsOneWidget);
   });
 
   testWidgets('notification Offrir ouvre le reçu, iOS absent', (tester) async {

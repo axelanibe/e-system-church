@@ -130,15 +130,27 @@ class PlanAbonnementSmart extends StatelessWidget {
                       subtitle: Text(
                         '${nombreEspace(plan.membresMax)} membres · ${nombreEspace(plan.annexesMax)} annexes · ${stockageLisible(plan.stockageOctets)}${plan.publicationEnseignements ? ' · Enseignements' : ''}',
                       ),
-                      trailing: afficherPrix
-                          ? Text(
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (afficherPrix)
+                            Text(
                               formatFcfa(plan.prixAnnuelFcfa),
                               style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontWeight: FontWeight.w800,
                               ),
-                            )
-                          : null,
+                            ),
+                          if (plan.code == planChoisi) ...[
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.check_circle,
+                              color: PaletteEsc.bleu,
+                              size: 22,
+                            ),
+                          ],
+                        ],
+                      ),
                       selected: plan.code == planChoisi,
                       onTap: onChoisir == null
                           ? null
@@ -198,7 +210,7 @@ class PlanAbonnementSmart extends StatelessWidget {
               if (plans.isNotEmpty && afficherPrix)
                 TextButton(
                   onPressed: () => _comparer(context),
-                  child: const Text('Comparer'),
+                  child: Text(onChoisir == null ? 'Comparer' : 'Changer'),
                 ),
             ],
           ),
@@ -295,6 +307,43 @@ class PlanIosGratuit extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// Durée segmentée unique, 1 an, 3 ans, 10 ans.
+/// Une seule durée sélectionnée, aucun empilement de cartes.
+class DureeSegmentee extends StatelessWidget {
+  final int duree;
+  final ValueChanged<int> onChoisir;
+  const DureeSegmentee({super.key, required this.duree, required this.onChoisir});
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<int>(
+      key: const Key('duree-segmentee'),
+      segments: const [
+        ButtonSegment(value: 1, label: Text('1 an')),
+        ButtonSegment(value: 3, label: Text('3 ans')),
+        ButtonSegment(value: 10, label: Text('10 ans')),
+      ],
+      selected: {duree},
+      onSelectionChanged: (choix) => onChoisir(choix.first),
+      showSelectedIcon: true,
+      style: SegmentedButton.styleFrom(
+        minimumSize: const Size(44, 48),
+        selectedBackgroundColor: PaletteEsc.bleu,
+        selectedForegroundColor: PaletteEsc.blanc,
+        foregroundColor: PaletteEsc.texte,
+        backgroundColor: PaletteEsc.blanc,
+        side: const BorderSide(color: PaletteEsc.ligne),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }

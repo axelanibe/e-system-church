@@ -1131,6 +1131,7 @@ class HttpApiService implements ApiService {
     String planCode = 'base',
     String? codePromo,
     String? factureId,
+    String? apercuToken,
     bool enregistrerCarte = false,
     String? carteId,
   }) async => Map<String, dynamic>.from(
@@ -1142,9 +1143,22 @@ class HttpApiService implements ApiService {
         'plan_code': planCode,
         if (codePromo != null && codePromo.isNotEmpty) 'code_promo': codePromo,
         if (factureId != null && factureId.isNotEmpty) 'facture_id': factureId,
+        if (apercuToken != null && apercuToken.isNotEmpty)
+          'apercu_token': apercuToken,
         'enregistrer_carte': enregistrerCarte,
         if (carteId != null && carteId.isNotEmpty) 'carte_id': carteId,
       },
+    ),
+  );
+
+  @override
+  Future<Map<String, dynamic>> annulerDemandePaypalAbonnement(
+    String factureId,
+  ) async => Map<String, dynamic>.from(
+    await _call(
+      'POST',
+      '/moi/abonnement/paypal/annuler',
+      body: {'facture_id': factureId},
     ),
   );
 
@@ -1182,6 +1196,7 @@ class HttpApiService implements ApiService {
     required int dureeAnnees,
     String planCode = 'base',
     String? factureId,
+    String? apercuToken,
     bool enregistrerCarte = false,
     String? carteId,
   }) async => Map<String, dynamic>.from(
@@ -1192,9 +1207,22 @@ class HttpApiService implements ApiService {
         'duree_annees': dureeAnnees,
         'plan_code': planCode,
         if (factureId != null && factureId.isNotEmpty) 'facture_id': factureId,
+        if (apercuToken != null && apercuToken.isNotEmpty)
+          'apercu_token': apercuToken,
         'enregistrer_carte': enregistrerCarte,
         if (carteId != null && carteId.isNotEmpty) 'carte_id': carteId,
       },
+    ),
+  );
+
+  @override
+  Future<Map<String, dynamic>> annulerDemandePaypalOffrir(
+    String factureId,
+  ) async => Map<String, dynamic>.from(
+    await _call(
+      'POST',
+      '/moi/abonnement/offrir-mere/paypal/annuler',
+      body: {'facture_id': factureId},
     ),
   );
 
