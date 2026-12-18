@@ -2332,6 +2332,140 @@ class HttpApiService implements ApiService {
     Map<String, dynamic> champs,
   ) => _call('POST', '/import-general/recus/confirmer', body: champs);
 
+  // -- Personnel et paie -----------------------------------------------------
+  @override
+  Future<Map<String, dynamic>> resumePersonnel({String? periode}) => _call(
+    'GET',
+    '/personnel/resume${periode == null ? '' : '?periode=$periode'}',
+  );
+
+  @override
+  Future<List<Map<String, dynamic>>> listePersonnel({
+    String? q,
+    String? statut,
+  }) async {
+    final params = <String>[
+      if (q != null && q.trim().isNotEmpty)
+        'q=${Uri.encodeQueryComponent(q.trim())}',
+      if (statut != null) 'statut=$statut',
+    ];
+    final data = await _call(
+      'GET',
+      '/personnel${params.isEmpty ? '' : '?${params.join('&')}'}',
+    );
+    return (data['personnel'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> creerPersonnel(Map<String, dynamic> champs) =>
+      _call('POST', '/personnel', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> detailPersonnel(String id) =>
+      _call('GET', '/personnel/$id');
+
+  @override
+  Future<Map<String, dynamic>> corrigerPersonnel(
+    String id,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/personnel/$id', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> creerContratPersonnel(
+    String personnelId,
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/personnel/$personnelId/contrats', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> corrigerContratPersonnel(
+    String contratId,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/personnel/contrats/$contratId', body: champs);
+
+  @override
+  Future<List<Map<String, dynamic>>> listePaiesPersonnel({
+    String? periode,
+  }) async {
+    final data = await _call(
+      'GET',
+      '/personnel/paies${periode == null ? '' : '?periode=$periode'}',
+    );
+    return (data['paies'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> genererPaiesPersonnel(String periode) =>
+      _call('POST', '/personnel/paies/generer', body: {'periode': periode});
+
+  @override
+  Future<Map<String, dynamic>> corrigerPaiePersonnel(
+    String paieId,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/personnel/paies/$paieId', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> validerPaiePersonnel(String paieId) =>
+      _call('POST', '/personnel/paies/$paieId/valider', body: {});
+
+  @override
+  Future<Map<String, dynamic>> annulerPaiePersonnel(String paieId) =>
+      _call('POST', '/personnel/paies/$paieId/annuler', body: {});
+
+  @override
+  Future<Map<String, dynamic>> payerPaiePersonnel(
+    String paieId, {
+    required String modePaiement,
+    String? datePaiement,
+  }) => _call(
+    'POST',
+    '/personnel/paies/$paieId/payer',
+    body: {
+      'mode_paiement': modePaiement,
+      if (datePaiement != null) 'date_paiement': datePaiement,
+    },
+  );
+
+  @override
+  Future<List<Map<String, dynamic>>> mesBulletinsPersonnel() async {
+    final data = await _call('GET', '/personnel/mes-bulletins');
+    return (data['bulletins'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Uint8List> telechargerBulletinPaie(String paieId) =>
+      _getBytes('/personnel/paies/$paieId/bulletin.pdf');
+
+  @override
+  Future<List<Map<String, dynamic>>> listeDeclarationsPersonnel({
+    String? annee,
+  }) async {
+    final data = await _call(
+      'GET',
+      '/personnel/declarations${annee == null ? '' : '?annee=$annee'}',
+    );
+    return (data['declarations'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> creerDeclarationPersonnel(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/personnel/declarations', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> corrigerDeclarationPersonnel(
+    String declarationId,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/personnel/declarations/$declarationId', body: champs);
+
+
   /// GET binaire générique (modèle CSV, comme le PDF d'attestation) :
   /// octets bruts ou [ApiException] avec le message du serveur.
   Future<Uint8List> _getBytes(String path) async {
