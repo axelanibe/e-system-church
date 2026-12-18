@@ -60,6 +60,7 @@ toute migration « 001bis » casserait la traçabilité.
 |---|---|
 | 017 | Trou historique dans la numérotation (aucun fichier 017). |
 | 038 | Réservé à la phase 3 du module identité (modèles de carte, émissions, modèles de document, documents générés). |
+| 088 | Pris par la PR 262 parallèle (logiciel), trou comblé à sa fusion. Import général prend 089. |
 
 Le numéro 035, anciennement réservé par la PR #127 (push FCM, non fusionnée), est comblé par la PR #128 (`035_jetons_appareil_fcm.sql`, jetons d'appareil FCM).
 
