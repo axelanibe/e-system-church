@@ -36,6 +36,8 @@
 <body>
   <div id="chargement" role="status" aria-label="Chargement de l'application"><div class="spinner"></div></div>
   <script>window.addEventListener('flutter-first-frame',function(){var e=document.getElementById('chargement');if(e)e.remove();});</script>
-  <script src="flutter_bootstrap.js" async></script>
+  <!-- Nettoie l'ancien cache Flutter, puis charge flutter_bootstrap.js.
+       Évite l'ancien écran après un déploiement, session gardée. -->
+  <script src="mise_a_jour.js"></script>
 </body>
 </html>
