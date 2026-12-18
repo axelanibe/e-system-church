@@ -13,6 +13,10 @@ class ChiffresPlateforme {
   final int essaisEnCours;
   final int abonnementsActifs;
   final int revenus12MoisFcfa;
+
+  /// Revenus de la période demandée (`revenus_periode_fcfa`).
+  /// Null quand le serveur ne le renvoie pas encore, repli 12 mois.
+  final int? revenusPeriodeFcfa;
   final int assistanceOuvertes;
   final int expirationsProches;
 
@@ -28,6 +32,7 @@ class ChiffresPlateforme {
     this.essaisEnCours = 0,
     this.abonnementsActifs = 0,
     this.revenus12MoisFcfa = 0,
+    this.revenusPeriodeFcfa,
     this.assistanceOuvertes = 0,
     this.expirationsProches = 0,
   });
@@ -55,8 +60,15 @@ class ChiffresPlateforme {
       essaisEnCours: lire('essais_en_cours'),
       abonnementsActifs: lire('abonnements_actifs'),
       revenus12MoisFcfa: lire('revenus_12_mois_fcfa'),
+      revenusPeriodeFcfa:
+          json.containsKey('revenus_periode_fcfa')
+              ? lire('revenus_periode_fcfa')
+              : null,
       assistanceOuvertes: lire('assistance_ouvertes'),
       expirationsProches: lire('expirations_proches'),
     );
   }
+
+  /// Revenus affichés, période choisie, repli 12 mois.
+  int get revenusPeriode => revenusPeriodeFcfa ?? revenus12MoisFcfa;
 }

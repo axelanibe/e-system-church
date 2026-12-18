@@ -26,6 +26,7 @@ import { lirePlanAbonnement, prixPlanDuree, type CodePlanAbonnement } from "../g
 import {
   appliquerPaiementFacture,
   lireRecuDonateur,
+  normaliserCodePromo,
   racineMereAbonnement,
   validerCodePromoAbonnement,
 } from "./abonnements.js";
@@ -781,6 +782,10 @@ export function registerPaiementsPaypalRoutes(
     reutiliser?: boolean;
     figes?: { montantCad: string; taux: number; tauxDate: string | null; tauxSource: string | null };
   }): Promise<ApercuFacture | null> {
+    params = {
+      ...params,
+      codePromo: params.codePromo ? normaliserCodePromo(params.codePromo) : null,
+    };
     const lignePack = params.lignePack ?? LIGNE_PACK_VIDE;
     const montantAbonnementFcfa =
       params.montantAbonnementFcfa ??
@@ -1045,7 +1050,7 @@ export function registerPaiementsPaypalRoutes(
       eglise_donatrice_id: params.egliseDonatriceId ?? null,
       duree_annees: params.dureeAnnees,
       plan_code: params.planCode,
-      code_promo: params.codePromo,
+      code_promo: params.codePromo ? normaliserCodePromo(params.codePromo) : null,
       montant_fcfa: params.montantFcfa,
       montant_abonnement_fcfa:
         params.montantAbonnementFcfa ??
@@ -1104,7 +1109,8 @@ export function registerPaiementsPaypalRoutes(
       payload.eglise_donatrice_id !== attendu.egliseDonatriceId ||
       payload.duree_annees !== attendu.dureeAnnees ||
       payload.plan_code !== attendu.planCode ||
-      (payload.code_promo ?? null) !== (attendu.codePromo ?? null) ||
+      (payload.code_promo ? normaliserCodePromo(payload.code_promo) : null) !==
+        (attendu.codePromo ? normaliserCodePromo(attendu.codePromo) : null) ||
       (payload.pack_taille_go ?? null) !== (attendu.packTailleGo ?? null) ||
       (payload.pack_duree_annees ?? null) !== (attendu.packDureeAnnees ?? null)
     ) {
@@ -1322,7 +1328,7 @@ export function registerPaiementsPaypalRoutes(
           montantFcfa,
           montantAbonnementFcfa,
           lignePack: resultatPack.ligne,
-          codePromo: codePromoApplique?.toUpperCase() ?? null,
+          codePromo: codePromoApplique ? normaliserCodePromo(codePromoApplique) : null,
         });
         if (!quote) {
           return reply.code(503).send({
@@ -1458,7 +1464,7 @@ export function registerPaiementsPaypalRoutes(
             egliseDonatriceId: null,
             dureeAnnees: duree_annees,
             planCode: parsed.data.plan_code,
-            codePromo: code_promo?.trim().toUpperCase() ?? null,
+            codePromo: code_promo ? normaliserCodePromo(code_promo) : null,
             packTailleGo: parsed.data.pack_taille_go ?? null,
             packDureeAnnees: parsed.data.pack_duree_annees ?? null,
           });
@@ -1475,7 +1481,7 @@ export function registerPaiementsPaypalRoutes(
             montantFcfa: signe.montantFcfa,
             montantAbonnementFcfa: signe.montantAbonnementFcfa,
             lignePack: signe.lignePack,
-            codePromo: code_promo?.trim().toUpperCase() ?? null,
+            codePromo: code_promo ? normaliserCodePromo(code_promo) : null,
             numeroPrefixe: "ABO",
             reutiliser: false,
             figes: signe.figes,
@@ -1488,8 +1494,8 @@ export function registerPaiementsPaypalRoutes(
           );
           const facture = rows[0];
           const promoOk =
-            ((facture?.code_promo ?? "").trim().toUpperCase() || null) ===
-            (code_promo?.trim().toUpperCase() || null);
+            (facture?.code_promo ? normaliserCodePromo(facture.code_promo) : null) ===
+            (code_promo ? normaliserCodePromo(code_promo) : null);
           if (
             !facture ||
             facture.duree_annees !== duree_annees ||

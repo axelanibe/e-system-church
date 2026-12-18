@@ -192,6 +192,14 @@ void main() {
     expect(find.text('Essais en cours'), findsOneWidget);
     expect(find.text('Abonnements actifs'), findsOneWidget);
     expect(find.text('Revenus, 12 mois'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('accueil-nouveau-code-promo')),
+      findsOneWidget,
+    );
+    expect(find.text('Églises récentes'), findsOneWidget);
+    expect(find.text('Aucun nouveau message'), findsNothing);
+    expect(find.text('Expirations proches'), findsNothing);
+    expect(find.byKey(const ValueKey('periode-7_jours')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('onglet-Églises')));
     await tester.pump(const Duration(milliseconds: 700));
@@ -206,13 +214,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('onglet-Codes promo')));
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('EXEMPLE'), findsOneWidget);
-    expect(find.text('Créer un code promo'), findsOneWidget);
-    expect(find.text('Code promo'), findsNothing);
     expect(
-      tester.getTopLeft(find.text('Créer un code promo')).dy,
-      greaterThan(tester.getBottomLeft(find.text('EXEMPLE')).dy),
+      find.byKey(const ValueKey('codes-nouveau-code-promo')),
+      findsOneWidget,
     );
-    await tester.tap(find.text('Créer un code promo'));
+    expect(find.text('Créer un code promo'), findsNothing);
+    expect(
+      tester
+          .getTopLeft(find.byKey(const ValueKey('codes-nouveau-code-promo')))
+          .dy,
+      lessThan(tester.getTopLeft(find.text('EXEMPLE')).dy),
+    );
+    await tester.tap(find.byKey(const ValueKey('codes-nouveau-code-promo')));
     await tester.pumpAndSettle();
     expect(find.text('Retour'), findsOneWidget);
     expect(find.text('Nouveau code'), findsOneWidget);
@@ -225,7 +238,8 @@ void main() {
     expect(find.textContaining('Factures ('), findsOneWidget);
     expect(find.text('30 jours'), findsOneWidget);
     expect(find.text('12 mois'), findsOneWidget);
-    expect(find.text('Revenus'), findsOneWidget);
+    expect(find.byKey(const ValueKey('factures-imprimer')), findsOneWidget);
+    expect(find.text('Revenus, 12 mois'), findsOneWidget);
     expect(find.text('Factures émises'), findsOneWidget);
     expect(find.text('FAC-EXEMPLE'), findsOneWidget);
     expect(find.text('Payée'), findsOneWidget);
@@ -233,7 +247,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Qui gère'), findsOneWidget);
-    expect(find.text('Nommer une personne'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistance-nommer')), findsOneWidget);
+    expect(find.text('Nommer une personne'), findsNothing);
     expect(find.text('Nouveau'), findsOneWidget);
     expect(find.text('Répondu'), findsOneWidget);
 
@@ -341,7 +356,10 @@ void main() {
     // Pilule chaque icône.
     await tester.tap(find.byKey(const ValueKey('onglet-Codes promo')));
     await tester.pump(const Duration(milliseconds: 700));
-    expect(find.text('Créer un code promo'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('codes-nouveau-code-promo')),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Qui gère'), findsOneWidget);

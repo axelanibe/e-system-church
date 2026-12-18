@@ -2275,7 +2275,8 @@ abstract class ApiService {
   // -- Plateforme ------------------------------------------------------------
   /// Chiffres globaux seulement (`GET /plateforme/chiffres`, super_admin
   /// seulement). Aucun détail nominatif, aucune gestion des membres.
-  Future<ChiffresPlateforme> getPlateforme();
+  /// [debut] et [fin] bornent les revenus, jours inclus.
+  Future<ChiffresPlateforme> getPlateforme({DateTime? debut, DateTime? fin});
 
   /// Accès Plateforme (`GET /plateforme/acces`, super_admin seulement).
   Future<List<AccesPlateforme>> listerAccesPlateforme();

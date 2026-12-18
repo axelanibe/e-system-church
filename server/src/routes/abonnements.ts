@@ -39,6 +39,26 @@ import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 // par Axel le 12 novembre 2026 si la table ou la ligne manque.
 
 export const codePlanSchema = z.enum(["gratuit","mission","base","croissance","grande","reseau","sur_mesure"]);
+
+/**
+ * Forme canonique d'un code promo : majuscules, sans accents.
+ * NOËL, Noël et noel désignent le même code NOEL, à la création,
+ * au doublon, à la validation et au paiement.
+ */
+export function normaliserCodePromo(code: string): string {
+  return code
+    .trim()
+    .replace(/œ/gi, "OE")
+    .replace(/æ/gi, "AE")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase();
+}
+
+/** Même normalisation côté SQL, pour les lignes anciennes accentuées. */
+export const CODE_PROMO_SQL_NORMALISE =
+  "translate(replace(replace(upper(code), 'Œ', 'OE'), 'Æ', 'AE'), " +
+  "'ÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÝŸÇÑ', 'AAAAAAEEEEIIIIOOOOOUUUUYYCN')";
 const codePromoSchema = z.object({
   code: z.string().min(1).max(50),
   duree_annees: z.union([z.literal(1), z.literal(3), z.literal(10)]),
@@ -82,11 +102,11 @@ export async function validerCodePromoAbonnement(
 ): Promise<PromoValidee | null> {
   const { rows } = await db.query(
     `SELECT code, type_reduction, valeur FROM codes_promo
-      WHERE upper(code) = $1 AND actif = true
+      WHERE ${CODE_PROMO_SQL_NORMALISE} = $1 AND actif = true
         AND (date_debut IS NULL OR date_debut <= CURRENT_DATE)
         AND date_fin IS NOT NULL AND date_fin >= CURRENT_DATE
         AND (utilisations_max IS NULL OR utilisations < utilisations_max)`,
-    [code.trim().toUpperCase()],
+    [normaliserCodePromo(code)],
   );
   if (rows.length === 0) return null;
   const promo = rows[0] as {
@@ -101,7 +121,7 @@ export async function validerCodePromoAbonnement(
       ? Math.round(totalAvant * (1 - Math.min(100, promo.valeur) / 100))
       : Math.max(0, totalAvant - promo.valeur);
   return {
-    code: promo.code,
+    code: normaliserCodePromo(promo.code),
     type_reduction: promo.type_reduction,
     valeur: promo.valeur,
     total_avant: totalAvant,

@@ -6086,8 +6086,20 @@ class HttpApiService implements ApiService {
   );
 
   @override
-  Future<ChiffresPlateforme> getPlateforme() async {
-    final data = await _call('GET', '/plateforme/chiffres');
+  Future<ChiffresPlateforme> getPlateforme({
+    DateTime? debut,
+    DateTime? fin,
+  }) async {
+    String jour(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final data = await _call(
+      'GET',
+      '/plateforme/chiffres',
+      query: {
+        if (debut != null) 'debut': jour(debut),
+        if (fin != null) 'fin': jour(fin),
+      },
+    );
     return ChiffresPlateforme.fromJson(
       data['chiffres'] as Map<String, dynamic>,
     );

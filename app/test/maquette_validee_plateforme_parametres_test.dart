@@ -167,14 +167,16 @@ void main() {
       _Etat(api, superAdmin: true),
     );
     expect(find.text('Abonnement EXEMPLE'), findsNothing);
-    expect(find.text('Temple Shalom EXEMPLE'), findsNothing);
+    expect(find.text('Églises récentes'), findsOneWidget);
+    expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
+    expect(find.text('Expirations proches'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('cloche-plateforme')));
     await tester.pumpAndSettle();
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Assistance'), findsWidgets);
     expect(find.text('Expirations proches'), findsWidgets);
     expect(find.text('Abonnement EXEMPLE'), findsNothing);
-    expect(find.text('Temple Shalom EXEMPLE'), findsNothing);
+    expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
     await tester.tap(find.text('Expirations proches').last);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));

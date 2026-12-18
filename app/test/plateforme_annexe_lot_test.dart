@@ -330,7 +330,10 @@ void main() {
       expect(find.text('Églises mères'), findsNothing);
       expect(find.text('Membres actifs'), findsNothing);
       expect(find.text('Abonnement EXEMPLE'), findsNothing);
-      expect(find.text('Temple Shalom EXEMPLE'), findsNothing);
+      expect(find.text('Églises récentes'), findsOneWidget);
+      expect(find.text('Temple Shalom EXEMPLE'), findsOneWidget);
+      expect(find.text('Assistance'), findsNothing);
+      expect(find.text('Expirations proches'), findsNothing);
       expect(find.byKey(const ValueKey('cloche-plateforme')), findsOneWidget);
       expect(find.text('3'), findsWidgets);
       expect(find.text('Accès Plateforme'), findsNothing);
@@ -346,7 +349,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('onglet-Assistance')));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Qui gère'), findsOneWidget);
-      expect(find.text('Nommer une personne'), findsOneWidget);
+      expect(find.text('Nommer'), findsOneWidget);
       expect(find.text('Abonnement EXEMPLE'), findsOneWidget);
       expect(find.text('Autre sujet EXEMPLE'), findsOneWidget);
       expect(tester.takeException(), isNull);

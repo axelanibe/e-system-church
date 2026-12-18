@@ -37,6 +37,342 @@ import 'verrouillage_screen.dart';
 /// membres, elle voit seulement les chiffres de toutes les églises
 /// mères ensemble. Le super_admin y ajoute aussi les personnes qui
 /// l'aident (droits limités, révocables).
+
+/// Période partagée accueil et factures, jours inclus.
+/// Revenus serveur et filtre factures client, même bornes.
+class _PeriodePlateforme {
+  const _PeriodePlateforme({
+    required this.cle,
+    required this.debut,
+    required this.fin,
+  });
+
+  final String cle;
+  final DateTime debut;
+  final DateTime fin;
+
+  static DateTime _jour(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  static _PeriodePlateforme preset(String cle) {
+    final aujourdhui = _jour(DateTime.now());
+    final recul = switch (cle) {
+      'aujourdhui' => 0,
+      '7_jours' => 6,
+      '30_jours' => 29,
+      _ => 364,
+    };
+    return _PeriodePlateforme(
+      cle: cle,
+      debut: aujourdhui.subtract(Duration(days: recul)),
+      fin: aujourdhui,
+    );
+  }
+
+  factory _PeriodePlateforme.personnalisee(DateTimeRange plage) =>
+      _PeriodePlateforme(
+        cle: 'personnalise',
+        debut: _jour(plage.start),
+        fin: _jour(plage.end),
+      );
+
+  String get libelle => switch (cle) {
+    'aujourdhui' => "Aujourd'hui",
+    '7_jours' => '7 jours',
+    '30_jours' => '30 jours',
+    'personnalise' =>
+      '${_dateFrPlateforme(debut.toIso8601String())} au '
+          '${_dateFrPlateforme(fin.toIso8601String())}',
+    _ => '12 mois',
+  };
+
+  String get libelleRevenus => switch (cle) {
+    'aujourdhui' => "Revenus, aujourd'hui",
+    'personnalise' => 'Revenus, $libelle',
+    _ => 'Revenus, $libelle',
+  };
+
+  bool contient(DateTime date) =>
+      !date.isBefore(debut) && date.isBefore(fin.add(const Duration(days: 1)));
+}
+
+/// Sélection période compacte, sous le titre, accueil et factures.
+class _SelecteurPeriodePlateforme extends StatelessWidget {
+  const _SelecteurPeriodePlateforme({
+    required this.periode,
+    required this.onChanged,
+  });
+
+  final _PeriodePlateforme periode;
+  final ValueChanged<_PeriodePlateforme> onChanged;
+
+  Future<void> _personnalise(BuildContext context) async {
+    final aujourdhui = DateTime.now();
+    final plage = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: aujourdhui,
+      initialDateRange: DateTimeRange(start: periode.debut, end: periode.fin),
+      helpText: 'Période',
+      saveText: 'Choisir',
+    );
+    if (plage != null) onChanged(_PeriodePlateforme.personnalisee(plage));
+  }
+
+  Widget _chip(BuildContext context, String cle, String libelle) {
+    final actif = periode.cle == cle;
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Material(
+        color: actif ? MaquetteTokens.bleu : MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          key: ValueKey('periode-$cle'),
+          borderRadius: BorderRadius.circular(999),
+          onTap:
+              () =>
+                  cle == 'personnalise'
+                      ? _personnalise(context)
+                      : onChanged(_PeriodePlateforme.preset(cle)),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 38),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Text(
+              libelle,
+              maxLines: 1,
+              style: MaquetteTokens.texte(
+                taille: 11.5,
+                poids: FontWeight.w700,
+                couleur: actif ? MaquetteTokens.blanc : MaquetteTokens.gris,
+                hauteur: 1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _chip(context, 'aujourdhui', "Aujourd'hui"),
+          _chip(context, '7_jours', '7 jours'),
+          _chip(context, '30_jours', '30 jours'),
+          _chip(context, '12_mois', '12 mois'),
+          _chip(
+            context,
+            'personnalise',
+            periode.cle == 'personnalise' ? periode.libelle : 'Personnalisé',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chargement squelette, fond blanc, barres claires, jamais gris.
+class _ChargementSquelettePlateforme extends StatelessWidget {
+  const _ChargementSquelettePlateforme();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget barre(double fraction) => FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: fraction,
+      child: Container(
+        height: 14,
+        margin: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEEF0F3),
+          borderRadius: BorderRadius.circular(7),
+        ),
+      ),
+    );
+    return Container(
+      key: const ValueKey('chargement-squelette-plateforme'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [barre(0.55), barre(0.85), barre(0.70)],
+      ),
+    );
+  }
+}
+
+/// Vide compact, titre et phrase courte, aucun immense vide.
+class _VideCompactPlateforme extends StatelessWidget {
+  const _VideCompactPlateforme({required this.titre, this.message});
+
+  final String titre;
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          Text(
+            titre,
+            textAlign: TextAlign.center,
+            style: MaquetteTokens.texte(taille: 16, poids: FontWeight.w700),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 5),
+            Text(
+              message!,
+              textAlign: TextAlign.center,
+              style: MaquetteTokens.texte(
+                taille: 13.5,
+                couleur: MaquetteTokens.gris,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Bouton pilule près d'un titre, création à sa place utile.
+class _BoutonActionPlateforme extends StatelessWidget {
+  const _BoutonActionPlateforme({
+    required this.libelle,
+    required this.onTap,
+    this.cle,
+  });
+
+  final String libelle;
+  final VoidCallback onTap;
+  final Key? cle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: MaquetteTokens.bleu,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        key: cle,
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const IconeLucide(
+                nom: 'plus',
+                taille: 18,
+                couleur: MaquetteTokens.blanc,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                libelle,
+                maxLines: 1,
+                style: MaquetteTokens.texte(
+                  taille: 14,
+                  poids: FontWeight.w700,
+                  couleur: MaquetteTokens.blanc,
+                  hauteur: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bouton icône rond près d'un titre, imprimer factures.
+class _BoutonIconePlateforme extends StatelessWidget {
+  const _BoutonIconePlateforme({
+    required this.icone,
+    required this.libelle,
+    required this.onTap,
+    this.cle,
+  });
+
+  final String icone;
+  final String libelle;
+  final VoidCallback? onTap;
+  final Key? cle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: libelle,
+      child: Material(
+        color: PaletteEsc.bleuPale,
+        shape: const CircleBorder(),
+        child: InkWell(
+          key: cle,
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Center(
+              child: IconeLucide(
+                nom: icone,
+                taille: 21,
+                couleur: PaletteEsc.bleu,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Statut église affiché, accueil récentes et onglet églises.
+String _statutEglisePlateforme(Map<String, dynamic> eglise) {
+  final statut = '${eglise['statut'] ?? ''}';
+  final abonnement = '${eglise['abonnement_statut'] ?? ''}';
+  final jours = (eglise['jours_restants'] as num?)?.toInt();
+  if (statut == 'suspendue') return 'Suspendue';
+  if (jours != null && jours < 0) return 'Expirée';
+  if (abonnement == 'essai') return 'Essai';
+  if (abonnement == 'actif' || statut == 'active') return 'Actif';
+  if (statut == 'en_attente') return 'En attente';
+  return statut.isEmpty ? 'En attente' : statut;
+}
+
+/// Code promo normalisé, accents retirés, NOËL devient NOEL.
+String _normaliserCodePromo(String brut) {
+  const accents = {
+    'À': 'A', 'Á': 'A', 'Â': 'A', 'Ã': 'A', 'Ä': 'A', 'Å': 'A',
+    'È': 'E', 'É': 'E', 'Ê': 'E', 'Ë': 'E',
+    'Ì': 'I', 'Í': 'I', 'Î': 'I', 'Ï': 'I',
+    'Ò': 'O', 'Ó': 'O', 'Ô': 'O', 'Õ': 'O', 'Ö': 'O',
+    'Ù': 'U', 'Ú': 'U', 'Û': 'U', 'Ü': 'U',
+    'Ý': 'Y', 'Ÿ': 'Y', 'Ç': 'C', 'Ñ': 'N',
+    'Æ': 'AE', 'Œ': 'OE',
+  };
+  final majuscules = brut.trim().toUpperCase();
+  final tampon = StringBuffer();
+  for (final rune in majuscules.runes) {
+    final caractere = String.fromCharCode(rune);
+    if (rune >= 0x0300 && rune <= 0x036F) continue;
+    tampon.write(accents[caractere] ?? caractere);
+  }
+  return tampon.toString();
+}
+
 class PlateformeScreen extends StatefulWidget {
   const PlateformeScreen({super.key, this.pontRoute});
 
@@ -52,6 +388,9 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
   late final PontRouteFragment _pont;
   void Function()? _arreterEcoute;
   final _cleMenu = GlobalKey<_MenuPlateformeSectionState>();
+  final _cleCodes = GlobalKey<_CodesPromoSectionState>();
+  _PeriodePlateforme _periode = _PeriodePlateforme.preset('12_mois');
+  Future<List<Map<String, dynamic>>>? _eglisesRecentes;
   bool _applicationFragment = false;
   bool _ignorerEcritureMenu = false;
   String? _ecranMenu;
@@ -75,6 +414,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     }
     _arreterEcoute = _pont.ecouter(_surFragment);
     _future = _demanderChiffres();
+    if (_superAdmin) _eglisesRecentes = _demanderEglisesRecentes();
   }
 
   @override
@@ -136,7 +476,10 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
   }
 
   Future<ChiffresPlateforme> _demanderChiffres() {
-    final futur = context.read<AppState>().api.getPlateforme();
+    final futur = context.read<AppState>().api.getPlateforme(
+      debut: _periode.debut,
+      fin: _periode.fin,
+    );
     futur.then<void>((chiffres) {
       if (mounted) setState(() => _chiffres = chiffres);
     }, onError: (_) {});
@@ -147,7 +490,38 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     if (!mounted) return;
     setState(() {
       _future = _demanderChiffres();
+      if (_superAdmin) _eglisesRecentes = _demanderEglisesRecentes();
     });
+  }
+
+  /// Églises clientes récentes, tri création décroissant, trois.
+  Future<List<Map<String, dynamic>>> _demanderEglisesRecentes() async {
+    final toutes = await context.read<AppState>().api.getEglisesPlateforme();
+    final meres =
+        toutes.where((e) => e['parent_church_id'] == null).toList()
+          ..sort(
+            (a, b) => '${b['created_at'] ?? ''}'.compareTo(
+              '${a['created_at'] ?? ''}',
+            ),
+          );
+    return meres.take(3).toList();
+  }
+
+  /// Période partagée, accueil et factures, revenus rechargés.
+  void _changerPeriode(_PeriodePlateforme periode) {
+    if (!mounted) return;
+    setState(() {
+      _periode = periode;
+      _future = _demanderChiffres();
+    });
+  }
+
+  /// Bouton accueil, nouveau code direct, liste codes rafraîchie.
+  Future<void> _ouvrirNouveauCode() async {
+    final cree = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => const _NouveauCodePromoScreen()),
+    );
+    if (cree == true && mounted) _cleCodes.currentState?._refresh();
   }
 
   void _accueil() {
@@ -170,6 +544,66 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
       _ecranMenu = null;
     });
     _ecrireRoute();
+  }
+
+  /// Églises récentes réelles, touche ouvre onglet églises.
+  Widget _eglisesRecentesWidget() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 16, 2, 9),
+          child: Text(
+            'Églises récentes',
+            style: MaquetteTokens.texte(taille: 16.5, poids: FontWeight.w700),
+          ),
+        ),
+        FutureBuilder<List<Map<String, dynamic>>>(
+          future: _eglisesRecentes,
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData) {
+              return const _ChargementSquelettePlateforme();
+            }
+            if (snap.hasError) {
+              return const _VideCompactPlateforme(
+                titre: 'Églises indisponibles',
+                message: 'Tirez pour actualiser.',
+              );
+            }
+            final eglises = snap.data ?? const <Map<String, dynamic>>[];
+            if (eglises.isEmpty) {
+              return const _VideCompactPlateforme(
+                titre: 'Aucune église',
+                message: 'Les églises clientes apparaîtront ici.',
+              );
+            }
+            return _CarteListePlateforme(
+              lignes: [
+                for (final eglise in eglises)
+                  _LigneListePlateforme(
+                    icone: 'church',
+                    titre: _nomEglisePlateforme(eglise),
+                    sousTitre: [
+                      _statutEglisePlateforme(eglise),
+                      if ('${eglise['ville'] ?? eglise['commune'] ?? ''}'
+                          .trim()
+                          .isNotEmpty)
+                        '${eglise['ville'] ?? eglise['commune']}'.trim(),
+                    ].join(', '),
+                    trailing: const IconeLucide(
+                      nom: 'chevron-right',
+                      taille: 20,
+                      couleur: MaquetteTokens.gris,
+                    ),
+                    onTap: () => _definirOnglet(1, filtre: 'toutes'),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
   }
 
   Future<void> _ouvrirNotifications() async {
@@ -339,7 +773,10 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting &&
                   _chiffres == null) {
-                return const AppLoading();
+                return const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: _ChargementSquelettePlateforme(),
+                );
               }
               if (snapshot.hasError && _chiffres == null) {
                 return AppError(
@@ -364,16 +801,41 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            _bonjourPlateforme(state.user?.fullName),
-                            style: MaquetteTokens.texte(
-                              taille: 28,
-                              poids: FontWeight.w800,
-                            ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _bonjourPlateforme(state.user?.fullName),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: MaquetteTokens.texte(
+                                    taille: 26,
+                                    poids: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              if (superAdmin) ...[
+                                const SizedBox(width: 10),
+                                _BoutonActionPlateforme(
+                                  cle: const ValueKey(
+                                    'accueil-nouveau-code-promo',
+                                  ),
+                                  libelle: 'Code promo',
+                                  onTap: _ouvrirNouveauCode,
+                                ),
+                              ],
+                            ],
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
+                          _SelecteurPeriodePlateforme(
+                            periode: _periode,
+                            onChanged: _changerPeriode,
+                          ),
+                          const SizedBox(height: 12),
                           _ChiffresAccueilPlateforme(
                             chiffres: chiffres,
+                            libelleRevenus: _periode.libelleRevenus,
                             onCarte:
                                 superAdmin
                                     ? (carte) {
@@ -390,45 +852,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                     }
                                     : null,
                           ),
-                          if (superAdmin) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              decoration: BoxDecoration(
-                                color: MaquetteTokens.blanc,
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              child: Column(
-                                children: [
-                                  _LigneNotificationPlateforme(
-                                    icone: 'message-circle',
-                                    titre: 'Assistance',
-                                    sousTitre:
-                                        assistance == 0
-                                            ? 'Aucun nouveau message'
-                                            : '$assistance en attente',
-                                    badge: assistance,
-                                    onTap: () => _definirOnglet(4),
-                                  ),
-                                  const Divider(height: 1, indent: 58),
-                                  _LigneNotificationPlateforme(
-                                    icone: 'clock',
-                                    titre: 'Expirations proches',
-                                    sousTitre:
-                                        '$expirations églises, 30 jours ou moins',
-                                    badge: expirations,
-                                    onTap:
-                                        () => _definirOnglet(
-                                          1,
-                                          filtre: 'expiration_proche',
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                          if (superAdmin) _eglisesRecentesWidget(),
                         ],
                       ),
                     ),
@@ -444,8 +868,11 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                   (valeur) => setState(() => _filtreEglises = valeur),
               onChangement: _rechargerChiffres,
             ),
-            const _CodesPromoSection(),
-            const _FacturesPlateformeSection(),
+            _CodesPromoSection(key: _cleCodes),
+            _FacturesPlateformeSection(
+              periode: _periode,
+              onPeriodeChanged: _changerPeriode,
+            ),
             _SupportPlateformeSection(onChangement: _rechargerChiffres),
           ],
           _MenuPlateformeSection(
@@ -557,15 +984,20 @@ String _bonjourPlateforme(String? nomComplet) {
   return prenom.isEmpty ? 'Bonjour' : 'Bonjour $prenom';
 }
 
-/// Chiffres réels de l'accueil Plateforme.
-/// Quatre cartes blanches, deux par deux, fond gris doux.
+/// Chiffres réels accueil Plateforme, KPI compacts horizontaux.
+/// Icône et chiffre même ligne, hauteur 76, deux par deux.
 class _ChiffresAccueilPlateforme extends StatelessWidget {
   final ChiffresPlateforme chiffres;
+  final String libelleRevenus;
 
   /// Chaque carte ouvre le contenu dessous, aucune carte morte.
   final ValueChanged<int>? onCarte;
 
-  const _ChiffresAccueilPlateforme({required this.chiffres, this.onCarte});
+  const _ChiffresAccueilPlateforme({
+    required this.chiffres,
+    this.libelleRevenus = 'Revenus, 12 mois',
+    this.onCarte,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -573,7 +1005,7 @@ class _ChiffresAccueilPlateforme extends StatelessWidget {
       ('church', '${chiffres.eglisesClientes}', 'Églises clientes'),
       ('clock', '${chiffres.essaisEnCours}', 'Essais en cours'),
       ('circle-check', '${chiffres.abonnementsActifs}', 'Abonnements actifs'),
-      ('wallet', formatFcfa(chiffres.revenus12MoisFcfa), 'Revenus, 12 mois'),
+      ('wallet', formatFcfa(chiffres.revenusPeriode), libelleRevenus),
     ];
     return LayoutBuilder(
       builder: (context, contraintes) {
@@ -586,25 +1018,27 @@ class _ChiffresAccueilPlateforme extends StatelessWidget {
             crossAxisCount: colonnes,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
-            mainAxisExtent: 136,
+            mainAxisExtent: 76,
           ),
           itemBuilder: (context, index) {
             final carte = cartes[index];
             return Material(
               color: MaquetteTokens.blanc,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(18),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 key: ValueKey('carte-accueil-$index'),
                 onTap: onCarte == null ? null : () => onCarte!(index),
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 10,
+                  ),
+                  child: Row(
                     children: [
                       Container(
-                        width: 44,
-                        height: 44,
+                        width: 38,
+                        height: 38,
                         decoration: const BoxDecoration(
                           color: PaletteEsc.bleuPale,
                           shape: BoxShape.circle,
@@ -612,37 +1046,42 @@ class _ChiffresAccueilPlateforme extends StatelessWidget {
                         child: Center(
                           child: IconeLucide(
                             nom: carte.$1,
-                            taille: 22,
+                            taille: 21,
                             couleur: PaletteEsc.bleu,
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          carte.$2,
-                          maxLines: 1,
-                          style: MaquetteTokens.texte(
-                            taille: 24,
-                            poids: FontWeight.w800,
-                            hauteur: 1.1,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          carte.$3,
-                          maxLines: 1,
-                          style: MaquetteTokens.texte(
-                            taille: 15,
-                            couleur: MaquetteTokens.gris,
-                            hauteur: 1.25,
-                          ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                carte.$2,
+                                maxLines: 1,
+                                style: MaquetteTokens.texte(
+                                  taille: 19,
+                                  poids: FontWeight.w800,
+                                  hauteur: 1.1,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              carte.$3,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: MaquetteTokens.texte(
+                                taille: 12.5,
+                                couleur: MaquetteTokens.gris,
+                                hauteur: 1.15,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -951,6 +1390,12 @@ class _RechercheFiltresPlateforme extends StatelessWidget {
   final String filtre;
   final ValueChanged<String> onFiltre;
 
+  /// Bouton près du titre, haut droite, créer ou imprimer.
+  final Widget? action;
+
+  /// Rangée sous le titre, sélecteur période factures.
+  final Widget? sousTitre;
+
   const _RechercheFiltresPlateforme({
     required this.titre,
     required this.total,
@@ -958,6 +1403,8 @@ class _RechercheFiltresPlateforme extends StatelessWidget {
     required this.filtres,
     required this.filtre,
     required this.onFiltre,
+    this.action,
+    this.sousTitre,
   });
 
   @override
@@ -965,10 +1412,20 @@ class _RechercheFiltresPlateforme extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '$titre ($total)',
-          style: MaquetteTokens.texte(taille: 19, poids: FontWeight.w800),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '$titre ($total)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MaquetteTokens.texte(taille: 20, poids: FontWeight.w800),
+              ),
+            ),
+            if (action != null) ...[const SizedBox(width: 10), action!],
+          ],
         ),
+        if (sousTitre != null) ...[const SizedBox(height: 10), sousTitre!],
         const SizedBox(height: 10),
         TextField(
           onChanged: onRecherche,
@@ -1937,7 +2394,7 @@ class _CreationEgliseMereSectionState
 /// Détail et nouveau code en écrans internes, Retour visible.
 /// Copie, partage, activation, désactivation gardés.
 class _CodesPromoSection extends StatefulWidget {
-  const _CodesPromoSection();
+  const _CodesPromoSection({super.key});
   @override
   State<_CodesPromoSection> createState() => _CodesPromoSectionState();
 }
@@ -1990,8 +2447,9 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
         FutureBuilder<List<Map<String, dynamic>>>(
           future: _future,
           builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
-              return const AppLoading();
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData) {
+              return const _ChargementSquelettePlateforme();
             }
             if (snap.hasError) {
               return AppError(
@@ -2026,6 +2484,11 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
             final entete = _RechercheFiltresPlateforme(
               titre: 'Codes promo',
               total: codes.length,
+              action: _BoutonActionPlateforme(
+                cle: const ValueKey('codes-nouveau-code-promo'),
+                libelle: 'Créer',
+                onTap: _ouvrirNouveau,
+              ),
               onRecherche: (v) => setState(() => _requete = v),
               filtres: const [
                 ('tous', 'Tous'),
@@ -2041,24 +2504,9 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   entete,
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 26,
-                    ),
-                    decoration: BoxDecoration(
-                      color: MaquetteTokens.blanc,
-                      borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
-                    ),
-                    child: Text(
-                      'Aucun code promo',
-                      textAlign: TextAlign.center,
-                      style: MaquetteTokens.texte(
-                        taille: 16,
-                        poids: FontWeight.w700,
-                      ),
-                    ),
+                  const _VideCompactPlateforme(
+                    titre: 'Aucun code promo',
+                    message: 'Créez un code avec le bouton Créer.',
                   ),
                 ],
               );
@@ -2117,12 +2565,6 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
               ],
             );
           },
-        ),
-        const SizedBox(height: 2),
-        _BoutonPrimairePlateforme(
-          icone: 'tag',
-          libelle: 'Créer un code promo',
-          onTap: _ouvrirNouveau,
         ),
       ],
     );
@@ -2307,42 +2749,126 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
   String _type = 'pourcentage';
   DateTime? _dateFin;
   bool _envoi = false;
+  bool _tente = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final controleur in [_code, _valeur, _utilisations]) {
+      controleur.addListener(_rafraichir);
+    }
+  }
+
+  void _rafraichir() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
-    _code.dispose();
-    _valeur.dispose();
-    _utilisations.dispose();
+    for (final controleur in [_code, _valeur, _utilisations]) {
+      controleur.removeListener(_rafraichir);
+      controleur.dispose();
+    }
     super.dispose();
   }
 
+  String get _codeNormalise => _normaliserCodePromo(_code.text);
+  int? get _valeurNombre => int.tryParse(_valeur.text.trim());
+  int? get _utilisationsNombre => int.tryParse(_utilisations.text.trim());
+  bool get _pourcentage => _type == 'pourcentage';
+
+  /// Erreurs précises, une par champ, validation locale complète.
+  String? get _erreurCode {
+    if (_code.text.trim().isEmpty) return 'Code obligatoire.';
+    if (!RegExp(r'^[A-Z0-9-]{3,40}$').hasMatch(_codeNormalise)) {
+      return 'Code, 3 à 40 caractères, lettres, chiffres et tiret.';
+    }
+    return null;
+  }
+
+  String? get _erreurValeur {
+    final valeur = _valeurNombre;
+    if (_valeur.text.trim().isEmpty) return 'Réduction obligatoire.';
+    if (valeur == null) return 'Réduction, nombre entier seulement.';
+    if (_pourcentage && (valeur < 1 || valeur > 100)) {
+      return 'Pourcentage, 1 à 100.';
+    }
+    if (!_pourcentage && valeur <= 0) return 'Montant supérieur à 0 FCFA.';
+    return null;
+  }
+
+  String? get _erreurDate {
+    if (_dateFin == null) return 'Date de fin obligatoire.';
+    final aujourdhui = DateTime.now();
+    final jour = DateTime(aujourdhui.year, aujourdhui.month, aujourdhui.day);
+    if (_dateFin!.isBefore(jour)) return 'Date de fin passée.';
+    return null;
+  }
+
+  String? get _erreurUtilisations {
+    if (_utilisations.text.trim().isEmpty) return null;
+    final nombre = _utilisationsNombre;
+    if (nombre == null) return 'Utilisations, nombre entier seulement.';
+    if (nombre < 1) return 'Utilisations, 1 minimum.';
+    return null;
+  }
+
+  bool get _valide =>
+      _erreurCode == null &&
+      _erreurValeur == null &&
+      _erreurDate == null &&
+      _erreurUtilisations == null;
+
+  /// Hint code, accents acceptés, forme enregistrée annoncée.
+  Widget? _hintCode() {
+    if (_erreurCode != null) {
+      return _tente || _code.text.trim().isNotEmpty
+          ? _texteChamp(_erreurCode!, erreur: true)
+          : null;
+    }
+    final brut = _code.text.trim().toUpperCase();
+    return _texteChamp(
+      brut == _codeNormalise
+          ? 'Code valide.'
+          : 'Accepté, enregistré comme $_codeNormalise.',
+    );
+  }
+
+  Widget _texteChamp(String texte, {bool erreur = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        texte,
+        style: MaquetteTokens.texte(
+          taille: 13,
+          poids: FontWeight.w600,
+          couleur: erreur ? PaletteEsc.rouge : const Color(0xFF137333),
+        ),
+      ),
+    );
+  }
+
+  Widget? _erreurChamp(String? erreur, bool rempli) =>
+      erreur != null && (_tente || rempli)
+          ? _texteChamp(erreur, erreur: true)
+          : null;
+
   Future<void> _creer() async {
-    final valeur = int.tryParse(_valeur.text.trim());
-    if (_code.text.trim().length < 3 || valeur == null || valeur <= 0) {
-      showApiError(context, 'Code et réduction obligatoires.');
-      return;
-    }
-    if (_type == 'pourcentage' && valeur > 100) {
-      showApiError(context, 'Pourcentage de 100 maximum.');
-      return;
-    }
-    if (_dateFin == null) {
-      showApiError(context, 'Date de fin obligatoire.');
-      return;
-    }
+    setState(() => _tente = true);
+    if (!_valide) return;
     setState(() => _envoi = true);
     try {
       final d = _dateFin!;
       await context.read<AppState>().api.creerCodePromoPlateforme(
-        code: _code.text.trim(),
+        code: _codeNormalise,
         typeReduction: _type,
-        valeur: valeur,
+        valeur: _valeurNombre!,
         dateFin:
             '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
-        utilisationsMax: int.tryParse(_utilisations.text.trim()),
+        utilisationsMax: _utilisationsNombre,
       );
       if (!mounted) return;
-      showSuccess(context, 'Code promo créé.');
+      showSuccess(context, 'Code $_codeNormalise créé.');
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -2380,9 +2906,41 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
     );
   }
 
+  /// Aperçu avant création, valeurs réelles saisies seulement.
+  Widget _apercu() {
+    final code = _codeNormalise.isEmpty ? 'CODE' : _codeNormalise;
+    final valeur = _valeurNombre;
+    final reduction =
+        valeur == null
+            ? 'réduction à saisir'
+            : _pourcentage
+            ? '$valeur % de réduction'
+            : '${formatFcfa(valeur)} de réduction';
+    final date =
+        _dateFin == null
+            ? 'date de fin à choisir'
+            : "jusqu'au ${_dateFrPlateforme(_dateFin!.toIso8601String())}";
+    final utilisations =
+        _utilisationsNombre == null
+            ? 'utilisations illimitées'
+            : '$_utilisationsNombre utilisations maximum';
+    return Container(
+      key: const ValueKey('apercu-code-promo'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: PaletteEsc.bleuPale,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        '$code, $reduction, $date, $utilisations.',
+        style: MaquetteTokens.texte(taille: 14, poids: FontWeight.w600),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pourcentage = _type == 'pourcentage';
+    final pourcentage = _pourcentage;
     return Scaffold(
       backgroundColor: MaquetteTokens.surface,
       appBar: _barreRetourPlateforme('Nouveau code'),
@@ -2406,7 +2964,7 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
           ),
           Container(
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
             decoration: BoxDecoration(
               color: MaquetteTokens.blanc,
               borderRadius: BorderRadius.circular(18),
@@ -2417,10 +2975,11 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                 ChampEsc(
                   controller: _code,
                   libelle: 'Code',
-                  aide: 'EXEMPLE',
+                  aide: 'NOËL',
                   capitalisation: TextCapitalization.characters,
                   action: TextInputAction.next,
                 ),
+                if (_hintCode() != null) _hintCode()!,
                 const SizedBox(height: 12),
                 ChampEsc(
                   controller: _valeur,
@@ -2430,6 +2989,12 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                   clavier: TextInputType.number,
                   action: TextInputAction.next,
                 ),
+                if (_erreurChamp(
+                      _erreurValeur,
+                      _valeur.text.trim().isNotEmpty,
+                    ) !=
+                    null)
+                  _erreurChamp(_erreurValeur, _valeur.text.trim().isNotEmpty)!,
                 const SizedBox(height: 12),
                 Text(
                   'Date de fin',
@@ -2447,9 +3012,9 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                     onTap: () async {
                       final d = await showDatePicker(
                         context: context,
-                        initialDate: DateTime.now().add(
-                          const Duration(days: 30),
-                        ),
+                        initialDate:
+                            _dateFin ??
+                            DateTime.now().add(const Duration(days: 30)),
                         firstDate: DateTime.now(),
                         lastDate: DateTime.now().add(
                           const Duration(days: 365 * 3),
@@ -2473,7 +3038,9 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                             child: Text(
                               _dateFin == null
                                   ? 'jj/mm/aaaa'
-                                  : '${_dateFin!.day.toString().padLeft(2, '0')}/${_dateFin!.month.toString().padLeft(2, '0')}/${_dateFin!.year}',
+                                  : _dateFrPlateforme(
+                                    _dateFin!.toIso8601String(),
+                                  ),
                               style: MaquetteTokens.texte(
                                 taille: 15,
                                 couleur:
@@ -2493,22 +3060,37 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                     ),
                   ),
                 ),
+                if (_erreurChamp(_erreurDate, false) != null)
+                  _erreurChamp(_erreurDate, false)!,
                 const SizedBox(height: 12),
                 ChampEsc(
                   controller: _utilisations,
                   libelle: 'Utilisations maximum',
-                  aide: '50',
+                  aide: '50, vide illimité',
                   clavier: TextInputType.number,
                   action: TextInputAction.done,
                 ),
-                const SizedBox(height: 12),
+                if (_erreurChamp(
+                      _erreurUtilisations,
+                      _utilisations.text.trim().isNotEmpty,
+                    ) !=
+                    null)
+                  _erreurChamp(
+                    _erreurUtilisations,
+                    _utilisations.text.trim().isNotEmpty,
+                  )!,
               ],
             ),
           ),
-          _BoutonPrimairePlateforme(
-            icone: 'tag',
-            libelle: _envoi ? 'Création…' : 'Créer le code',
-            onTap: _envoi ? null : _creer,
+          _apercu(),
+          const SizedBox(height: 12),
+          Opacity(
+            opacity: _valide ? 1 : 0.55,
+            child: _BoutonPrimairePlateforme(
+              icone: 'tag',
+              libelle: _envoi ? 'Création…' : 'Créer le code',
+              onTap: _envoi ? null : _creer,
+            ),
           ),
         ],
       ),
@@ -2523,7 +3105,14 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
 /// cartes Revenus et Factures émises, liste montant et statut.
 /// Données réelles seulement, aucun EXEMPLE.
 class _FacturesPlateformeSection extends StatefulWidget {
-  const _FacturesPlateformeSection();
+  const _FacturesPlateformeSection({
+    required this.periode,
+    required this.onPeriodeChanged,
+  });
+
+  /// Période partagée avec accueil, même état parent.
+  final _PeriodePlateforme periode;
+  final ValueChanged<_PeriodePlateforme> onPeriodeChanged;
 
   @override
   State<_FacturesPlateformeSection> createState() =>
@@ -2533,7 +3122,6 @@ class _FacturesPlateformeSection extends StatefulWidget {
 class _FacturesPlateformeSectionState
     extends State<_FacturesPlateformeSection> {
   late Future<List<Map<String, dynamic>>> _future;
-  String _periode = 'annee';
   String _requete = '';
   String _filtreStatut = 'toutes';
 
@@ -2547,13 +3135,13 @@ class _FacturesPlateformeSectionState
     _future = context.read<AppState>().api.getFacturesPlateforme();
   });
 
+  /// Date facture dans période partagée, paiement sinon création.
   bool _dansPeriode(Map<String, dynamic> facture) {
-    if (_periode == 'tout') return true;
-    final brut = '${facture['created_at'] ?? facture['date'] ?? ''}';
+    final brut =
+        '${facture['payee_at'] ?? facture['created_at'] ?? facture['date'] ?? ''}';
     final date = DateTime.tryParse(brut);
-    if (date == null) return _periode == 'annee';
-    final jours = DateTime.now().difference(date).inDays;
-    return _periode == 'mois' ? jours <= 30 : jours <= 365;
+    if (date == null) return false;
+    return widget.periode.contient(date);
   }
 
   bool _payee(Map<String, dynamic> facture) {
@@ -2580,12 +3168,7 @@ class _FacturesPlateformeSectionState
     List<Map<String, dynamic>> factures,
     int revenus,
   ) async {
-    final libellePeriode =
-        _periode == 'mois'
-            ? '30 jours'
-            : _periode == 'annee'
-            ? '12 mois'
-            : 'Tout';
+    final libellePeriode = widget.periode.libelle;
     final lignes = <String>[
       'Factures',
       'Période, $libellePeriode',
@@ -2606,50 +3189,21 @@ class _FacturesPlateformeSectionState
     }
   }
 
-  Widget _segment(String valeur, String libelle) {
-    final actif = _periode == valeur;
-    return Expanded(
-      child: Material(
-        color: actif ? MaquetteTokens.bleu : MaquetteTokens.blanc,
-        borderRadius: BorderRadius.circular(9),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(9),
-          onTap: () => setState(() => _periode = valeur),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 9),
-            child: Text(
-              libelle,
-              maxLines: 1,
-              style: MaquetteTokens.texte(
-                taille: 13.5,
-                poids: FontWeight.w600,
-                couleur: actif ? MaquetteTokens.blanc : MaquetteTokens.gris,
-                hauteur: 1,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
+  /// KPI compact horizontal, icône et chiffre, hauteur 76.
   Widget _carteChiffre(String icone, String valeur, String libelle) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+        height: 76,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
         decoration: BoxDecoration(
           color: MaquetteTokens.blanc,
-          borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
+          borderRadius: BorderRadius.circular(18),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
             Container(
               width: 38,
               height: 38,
-              margin: const EdgeInsets.only(bottom: 8),
               decoration: const BoxDecoration(
                 color: Color(0xFFEAF2FE),
                 shape: BoxShape.circle,
@@ -2662,21 +3216,37 @@ class _FacturesPlateformeSectionState
                 ),
               ),
             ),
-            MaquetteNomUneLigne(
-              texte: valeur,
-              style: MaquetteTokens.texte(
-                taille: 17.5,
-                poids: FontWeight.w700,
-                hauteur: 1.15,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              libelle,
-              style: MaquetteTokens.texte(
-                taille: 13,
-                poids: FontWeight.w600,
-                couleur: MaquetteTokens.gris,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      valeur,
+                      maxLines: 1,
+                      style: MaquetteTokens.texte(
+                        taille: 19,
+                        poids: FontWeight.w800,
+                        hauteur: 1.1,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    libelle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: MaquetteTokens.texte(
+                      taille: 12.5,
+                      couleur: MaquetteTokens.gris,
+                      hauteur: 1.15,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -2690,9 +3260,8 @@ class _FacturesPlateformeSectionState
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
+        final chargement =
+            snap.connectionState == ConnectionState.waiting && !snap.hasData;
         final toutes = snap.data ?? const <Map<String, dynamic>>[];
         final factures =
             toutes.where(_dansPeriode).where((f) {
@@ -2716,6 +3285,19 @@ class _FacturesPlateformeSectionState
             _RechercheFiltresPlateforme(
               titre: 'Factures',
               total: factures.length,
+              action: _BoutonIconePlateforme(
+                cle: const ValueKey('factures-imprimer'),
+                icone: 'printer',
+                libelle: 'Imprimer',
+                onTap:
+                    chargement || snap.hasError
+                        ? null
+                        : () => _imprimer(factures, revenus),
+              ),
+              sousTitre: _SelecteurPeriodePlateforme(
+                periode: widget.periode,
+                onChanged: widget.onPeriodeChanged,
+              ),
               onRecherche: (v) => setState(() => _requete = v),
               filtres: const [
                 ('toutes', 'Toutes'),
@@ -2725,31 +3307,19 @@ class _FacturesPlateformeSectionState
               filtre: _filtreStatut,
               onFiltre: (v) => setState(() => _filtreStatut = v),
             ),
-            const SizedBox(height: 12),
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: MaquetteTokens.blanc,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  _segment('mois', '30 jours'),
-                  const SizedBox(width: 2),
-                  _segment('annee', '12 mois'),
-                  const SizedBox(width: 2),
-                  _segment('tout', 'Tout'),
-                ],
-              ),
-            ),
-            if (snap.hasError)
+            if (chargement)
+              const _ChargementSquelettePlateforme()
+            else if (snap.hasError)
               AppError(message: 'Factures indisponibles.', onRetry: _refresh)
             else ...[
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _carteChiffre('wallet', formatFcfa(revenus), 'Revenus'),
+                  _carteChiffre(
+                    'wallet',
+                    formatFcfa(revenus),
+                    widget.periode.libelleRevenus,
+                  ),
                   const SizedBox(width: 10),
                   _carteChiffre(
                     'file-text',
@@ -2759,30 +3329,11 @@ class _FacturesPlateformeSectionState
                 ],
               ),
               const SizedBox(height: 12),
-              _BoutonPrimairePlateforme(
-                icone: 'printer',
-                libelle: 'Imprimer',
-                onTap: () => _imprimer(factures, revenus),
-              ),
-              const SizedBox(height: 4),
               if (factures.isEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 26,
-                  ),
-                  decoration: BoxDecoration(
-                    color: MaquetteTokens.blanc,
-                    borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
-                  ),
-                  child: Text(
-                    'Aucune facture',
-                    textAlign: TextAlign.center,
-                    style: MaquetteTokens.texte(
-                      taille: 16,
-                      poids: FontWeight.w700,
-                    ),
-                  ),
+                const _VideCompactPlateforme(
+                  titre: 'Aucune facture',
+                  message:
+                      'Les factures payées et en attente apparaîtront ici.',
                 )
               else
                 _CarteListePlateforme(
@@ -3041,17 +3592,8 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
     };
   }
 
-  String _statutEglise(Map<String, dynamic> eglise) {
-    final statut = '${eglise['statut'] ?? ''}';
-    final abonnement = '${eglise['abonnement_statut'] ?? ''}';
-    final jours = _joursRestantsPlateforme(eglise);
-    if (statut == 'suspendue') return 'Suspendue';
-    if (jours != null && jours < 0) return 'Expirée';
-    if (abonnement == 'essai') return 'Essai';
-    if (abonnement == 'actif' || statut == 'active') return 'Actif';
-    if (statut == 'en_attente') return 'En attente';
-    return statut.isEmpty ? 'En attente' : statut;
-  }
+  String _statutEglise(Map<String, dynamic> eglise) =>
+      _statutEglisePlateforme(eglise);
 
   String _sousTitreEglise(Map<String, dynamic> eglise) {
     final ville = '${eglise['commune'] ?? eglise['ville'] ?? ''}'.trim();
@@ -3405,7 +3947,7 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
     if (mounted) _refresh();
   }
 
-  Widget _titreSection(String titre, {bool accesLimite = false}) {
+  Widget _titreSection(String titre, {Widget? action}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 4, 2, 9),
       child: Row(
@@ -3416,34 +3958,7 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
               style: MaquetteTokens.texte(taille: 16.5, poids: FontWeight.w700),
             ),
           ),
-          if (accesLimite)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(
-                color: MaquetteTokens.surface,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const IconeLucide(
-                    nom: 'lock',
-                    taille: 14,
-                    couleur: MaquetteTokens.gris,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    'Accès limité',
-                    style: MaquetteTokens.texte(
-                      taille: 11.5,
-                      poids: FontWeight.w700,
-                      couleur: MaquetteTokens.gris,
-                      hauteur: 1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          if (action != null) action,
         ],
       ),
     );
@@ -3466,31 +3981,21 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _titreSection('Qui gère', accesLimite: true),
-            if (snapshot.connectionState == ConnectionState.waiting)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 18),
-                child: AppLoading(),
-              )
+            _titreSection(
+              'Qui gère',
+              action: _BoutonActionPlateforme(
+                cle: const ValueKey('assistance-nommer'),
+                libelle: 'Nommer',
+                onTap: _nommer,
+              ),
+            ),
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData)
+              const _ChargementSquelettePlateforme()
             else if (responsables.isEmpty)
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 26,
-                ),
-                decoration: BoxDecoration(
-                  color: MaquetteTokens.blanc,
-                  borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
-                ),
-                child: Text(
-                  'Personne nommée',
-                  textAlign: TextAlign.center,
-                  style: MaquetteTokens.texte(
-                    taille: 16,
-                    poids: FontWeight.w700,
-                  ),
-                ),
+              const _VideCompactPlateforme(
+                titre: 'Personne nommée',
+                message: 'Nommez une personne pour aider.',
               )
             else
               _CarteListePlateforme(
@@ -3505,43 +4010,6 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
                     ),
                 ],
               ),
-            Material(
-              color: MaquetteTokens.blanc,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: _nommer,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const IconeLucide(
-                        nom: 'plus',
-                        taille: 21,
-                        couleur: MaquetteTokens.bleu,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Nommer une personne',
-                        style: MaquetteTokens.texte(
-                          taille: 15,
-                          poids: FontWeight.w700,
-                          couleur: MaquetteTokens.bleu,
-                          hauteur: 1,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
           ],
         );
       },
@@ -3553,12 +4021,9 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const AppLoading();
-        }
-        if (snapshot.hasError) {
-          return AppError(message: '${snapshot.error}', onRetry: _refresh);
-        }
+        final chargement =
+            snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData;
         final toutes = snapshot.data ?? const <Map<String, dynamic>>[];
         final demandes =
             toutes.where((d) {
@@ -3586,24 +4051,14 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
               filtre: _filtre,
               onFiltre: (v) => setState(() => _filtre = v),
             ),
-            if (demandes.isEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 26,
-                ),
-                decoration: BoxDecoration(
-                  color: MaquetteTokens.blanc,
-                  borderRadius: BorderRadius.circular(MaquetteTokens.rayon),
-                ),
-                child: Text(
-                  'Aucune demande',
-                  textAlign: TextAlign.center,
-                  style: MaquetteTokens.texte(
-                    taille: 16,
-                    poids: FontWeight.w700,
-                  ),
-                ),
+            if (chargement)
+              const _ChargementSquelettePlateforme()
+            else if (snapshot.hasError)
+              AppError(message: '${snapshot.error}', onRetry: _refresh)
+            else if (demandes.isEmpty)
+              const _VideCompactPlateforme(
+                titre: 'Aucune demande',
+                message: 'Les demandes des églises apparaîtront ici.',
               )
             else
               _CarteListePlateforme(
