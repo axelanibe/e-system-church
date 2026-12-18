@@ -85,7 +85,8 @@ export function requireAuth(db: Pool) {
  */
 export function requireRole(...roles: string[]) {
   return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    if (!roles.includes(req.session.role)) {
+    const adminDirect = req.session.role === "super_admin" && roles.includes("admin_eglise");
+    if (!adminDirect && !roles.includes(req.session.role)) {
       reply.code(403).send({
         error: "forbidden",
         message: `Action non autorisée pour le rôle « ${req.session.role} ».`,

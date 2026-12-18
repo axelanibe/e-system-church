@@ -19,7 +19,11 @@ import '../services/session_store.dart';
 /// jeton JWT persisté en stockage sécurisé. Aucune donnée de démonstration :
 /// tout vient de l'API, les listes vides restent vides.
 class AppState extends ChangeNotifier {
-  AppState();
+  AppState({this.bureau = false});
+
+  /// Surface logiciel ordinateur. Le super administrateur y est
+  /// reconnu directement, sans session Plateforme.
+  final bool bureau;
 
   /// Session déjà ouverte pour les tests bureau. Aucun réseau,
   /// aucun jeton réel. Jamais utilisé par les points d'entrée.
@@ -30,6 +34,7 @@ class AppState extends ChangeNotifier {
     required Church church,
     required String role,
     List<Membership> eglises = const [],
+    this.bureau = false,
   }) {
     _api = api;
     _initialized = true;
@@ -101,16 +106,22 @@ class AppState extends ChangeNotifier {
   /// ils sont déjà conditionnés à ce droit (T13, D04).
   bool get canManageMembers =>
       !lectureSeule &&
-      (_role == 'admin_eglise' || _role == 'responsable_culte');
+      (_role == 'admin_eglise' ||
+          _role == 'super_admin' ||
+          _role == 'responsable_culte');
 
   /// L'utilisateur peut voir et saisir les finances.
   /// Jamais en lecture seule (T13, D04).
   bool get canManageFinances =>
-      !lectureSeule && (_role == 'admin_eglise' || _role == 'tresorier');
+      !lectureSeule &&
+      (_role == 'admin_eglise' ||
+          _role == 'super_admin' ||
+          _role == 'tresorier');
 
   /// L'utilisateur peut lire les finances.
   bool get canReadFinances =>
       _role == 'admin_eglise' ||
+      _role == 'super_admin' ||
       _role == 'tresorier' ||
       _role == 'responsable_culte';
 
@@ -119,7 +130,7 @@ class AppState extends ChangeNotifier {
   bool get isMembre => _role == 'membre';
 
   /// L'utilisateur est admin de son église.
-  bool get isAdmin => _role == 'admin_eglise';
+  bool get isAdmin => _role == 'admin_eglise' || _role == 'super_admin';
 
   /// L'utilisateur est admin de la plateforme (chiffres globaux seulement).
   bool get isSuperAdmin => _role == 'super_admin';
@@ -228,7 +239,7 @@ class AppState extends ChangeNotifier {
   /// faire échouer la connexion : hors ligne, rôle sans abonnement ou
   /// route indisponible laissent simplement la lecture seule à faux.
   Future<void> _chargerAbonnement() async {
-    if (_role != 'admin_eglise') {
+    if (_role != 'admin_eglise' && !(_role == 'super_admin' && bureau)) {
       _abonnement = null;
       return;
     }
@@ -245,18 +256,43 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Réveil du serveur avant connexion, appelé à l'ouverture de
+  /// l'écran de connexion. Pendant la saisie, le serveur endormi
+  /// chez l'hébergeur se réveille. Échec silencieux, la connexion
+  /// reprise prend ensuite le relais.
+  void reveillerServeur() {
+    unawaited(() async {
+      try {
+        await api.getSante();
+      } catch (_) {
+        // Silencieux, aucun message avant la tentative de connexion.
+      }
+    }());
+  }
+
   Future<void> login({
     required String identifiant,
     required String password,
     bool plateforme = false,
+    bool bureau = false,
     String? code2fa,
+    void Function(String? message)? onMessageAttente,
   }) async {
-    final result = await api.login(
-      identifiant: identifiant,
-      password: password,
-      plateforme: plateforme,
-      code2fa: code2fa,
-    );
+    final http = api is HttpApiService ? api as HttpApiService : null;
+    http?.onMessageAttente = onMessageAttente;
+    final AuthResult result;
+    try {
+      result = await api.login(
+        identifiant: identifiant,
+        password: password,
+        plateforme: plateforme,
+        bureau: bureau,
+        code2fa: code2fa,
+      );
+    } finally {
+      http?.onMessageAttente = null;
+      onMessageAttente?.call(null);
+    }
     _applyAuth(result);
     await _chargerAbonnement();
     await _store.saveToken(result.token);

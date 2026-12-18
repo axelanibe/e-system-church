@@ -45,6 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late final ControleurPaysConnexion _pays;
   bool _loading = false;
   String? _error;
+  String? _attente;
   bool _demande2fa = false;
   late bool _formulaire;
 
@@ -57,6 +58,8 @@ class _LoginScreenState extends State<LoginScreen> {
       baseUrl: baseUrlPaysDepuisContexte(context),
     );
     _pays.charger();
+    // Réveil serveur pendant la saisie, échec silencieux.
+    context.read<AppState>().reveillerServeur();
   }
 
   @override
@@ -73,6 +76,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _attente = null;
     });
     try {
       final saisie = _identifiantController.text.trim();
@@ -80,6 +84,9 @@ class _LoginScreenState extends State<LoginScreen> {
         identifiant: identifiantConnexionCompose(_pays.iso, saisie),
         password: _passwordController.text,
         code2fa: _demande2fa ? _code2faController.text.trim() : null,
+        onMessageAttente: (message) {
+          if (mounted) setState(() => _attente = message);
+        },
       );
       await _pays.marquerSucces(saisie);
     } catch (e) {
@@ -94,7 +101,12 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _attente = null;
+        });
+      }
     }
   }
 
@@ -328,6 +340,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         libelle: _loading ? 'Connexion…' : 'Se connecter',
                         onPressed: _loading ? null : _login,
                       ),
+                      MessageAttenteConnexion(message: _attente),
                     ],
                   ),
                 ),

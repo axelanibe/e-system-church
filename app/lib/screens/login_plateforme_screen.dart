@@ -1079,6 +1079,7 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
   bool _loading = false;
   bool _demande2fa = false;
   String? _error;
+  String? _attente;
 
   @override
   void initState() {
@@ -1088,6 +1089,8 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
       baseUrl: baseUrlPaysDepuisContexte(context),
     );
     _pays.charger();
+    // Réveil serveur pendant la saisie, échec silencieux.
+    context.read<AppState>().reveillerServeur();
   }
 
   @override
@@ -1104,6 +1107,7 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _attente = null;
     });
     try {
       final saisie = _identifiantController.text.trim();
@@ -1112,6 +1116,9 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
         password: _passwordController.text,
         plateforme: true,
         code2fa: _demande2fa ? _code2faController.text.trim() : null,
+        onMessageAttente: (message) {
+          if (mounted) setState(() => _attente = message);
+        },
       );
       await _pays.marquerSucces(saisie);
       if (!mounted) return;
@@ -1128,7 +1135,12 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
         }
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _attente = null;
+        });
+      }
     }
   }
 
@@ -1204,6 +1216,7 @@ class _LoginPlateformeScreenState extends State<LoginPlateformeScreen> {
                       libelle: _loading ? 'Connexion…' : 'Se connecter',
                       onPressed: _loading ? null : _login,
                     ),
+                    MessageAttenteConnexion(message: _attente),
                   ],
                 ),
               ),

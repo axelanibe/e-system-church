@@ -34,7 +34,7 @@ enum BureauModule {
 /// Périmètre bureau selon le rôle serveur. Le serveur reste juge.
 /// Un rôle inconnu ne voit que le tableau de bord.
 List<BureauModule> modulesPourRole(String? role) => switch (role) {
-  'admin_eglise' => BureauModule.values,
+  'admin_eglise' || 'super_admin' => BureauModule.values,
   'tresorier' => const [
     BureauModule.tableauBord,
     BureauModule.comptabilite,
@@ -57,6 +57,7 @@ List<BureauModule> modulesPourRole(String? role) => switch (role) {
 
 bool roleBureauAutorise(String? role) =>
     role == 'admin_eglise' ||
+    role == 'super_admin' ||
     role == 'tresorier' ||
     role == 'responsable_culte';
 
@@ -104,6 +105,7 @@ class BureauDonnees {
     this.horsLigne = false,
     this.depuisCache = false,
     this.synchroniseLe,
+    this.dureeChargementMs = 0,
   });
 
   final int membresActifs;
@@ -127,6 +129,7 @@ class BureauDonnees {
   final bool horsLigne;
   final bool depuisCache;
   final DateTime? synchroniseLe;
+  final int dureeChargementMs;
 
   int get soldeMois => recettesMois - depensesMois;
   int get alertes => notifications.length;
@@ -160,6 +163,7 @@ class BureauDonnees {
     horsLigne: horsLigne ?? this.horsLigne,
     depuisCache: depuisCache ?? this.depuisCache,
     synchroniseLe: synchroniseLe,
+    dureeChargementMs: dureeChargementMs,
   );
 
   Map<String, dynamic> toJson() => {
@@ -324,33 +328,60 @@ class BureauMembre {
 
 /// Listes préétablies, modifiables par ajout dans les modules.
 const bureauDepartementsPreetablis = <String>[
-  'Conseil de l’église', 'Collège pastoral', 'Secrétariat',
-  'Écodim', 'Jeunesse', 'Musical et choral', 'Accueil',
-  'Prière et intercession', 'Évangélisation et missions',
-  'Département social', 'Département financier',
-  'Formation biblique', 'Femmes, hommes et familles',
-  'Logistique et patrimoine', 'Communication et médias',
+  'Conseil de l’église',
+  'Collège pastoral',
+  'Secrétariat',
+  'Écodim',
+  'Jeunesse',
+  'Musical et choral',
+  'Accueil',
+  'Prière et intercession',
+  'Évangélisation et missions',
+  'Département social',
+  'Département financier',
+  'Formation biblique',
+  'Femmes, hommes et familles',
+  'Logistique et patrimoine',
+  'Communication et médias',
 ];
 const bureauFonctionsPreetablies = <String>[
-  'Pasteur', 'Ancien', 'Diacre', 'Diaconesse', 'Intercesseur',
-  'Chantre', 'Responsable', 'Secrétaire', 'Trésorier', 'Leader',
-  'Membre', 'Aucun',
+  'Pasteur',
+  'Ancien',
+  'Diacre',
+  'Diaconesse',
+  'Intercesseur',
+  'Chantre',
+  'Responsable',
+  'Secrétaire',
+  'Trésorier',
+  'Leader',
+  'Membre',
+  'Aucun',
 ];
 const bureauCategoriesDocument = <String, String>{
-  'statuts': 'Statuts', 'reglement': 'Règlement',
-  'decision': 'Décision', 'courrier': 'Courrier',
-  'modele': 'Modèle', 'autre': 'Autre',
+  'statuts': 'Statuts',
+  'reglement': 'Règlement',
+  'decision': 'Décision',
+  'courrier': 'Courrier',
+  'modele': 'Modèle',
+  'autre': 'Autre',
 };
 const bureauCategoriesPatrimoine = <String, String>{
-  'batiment': 'Bâtiment', 'terrain': 'Terrain',
-  'vehicule': 'Véhicule', 'equipement': 'Équipement',
+  'batiment': 'Bâtiment',
+  'terrain': 'Terrain',
+  'vehicule': 'Véhicule',
+  'equipement': 'Équipement',
   'autre': 'Autre',
 };
 const bureauTypesPaiement = <String, String>{
-  'especes': 'Espèces', 'wave': 'Wave',
-  'orange_money': 'Orange Money', 'mtn_momo': 'MTN MoMo',
-  'virement': 'Virement', 'cheque': 'Chèque',
-  'en_nature': 'En nature', 'mobile_money': 'Mobile money',
+  'especes': 'Espèces',
+  'wave': 'Wave',
+  'orange_money': 'Orange Money',
+  'mtn_momo': 'MTN MoMo',
+  'virement': 'Virement',
+  'cheque': 'Chèque',
+  'en_nature': 'En nature',
+  'mobile_money': 'Mobile money',
 };
 
 enum BureauGroupeType { departement, famille, cellule }
