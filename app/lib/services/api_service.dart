@@ -762,6 +762,70 @@ abstract class ApiService {
 
   Future<Map<String, dynamic>> confirmerRecuImport(Map<String, dynamic> champs);
 
+  // -- Personnel et paie : pasteurs déclarés et payés ------------------------
+  // Accès confidentiel admin et trésorier, membre limité à ses bulletins.
+  Future<Map<String, dynamic>> resumePersonnel({String? periode});
+
+  Future<List<Map<String, dynamic>>> listePersonnel({
+    String? q,
+    String? statut,
+  });
+
+  Future<Map<String, dynamic>> creerPersonnel(Map<String, dynamic> champs);
+
+  Future<Map<String, dynamic>> detailPersonnel(String id);
+
+  Future<Map<String, dynamic>> corrigerPersonnel(
+    String id,
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> creerContratPersonnel(
+    String personnelId,
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> corrigerContratPersonnel(
+    String contratId,
+    Map<String, dynamic> champs,
+  );
+
+  Future<List<Map<String, dynamic>>> listePaiesPersonnel({String? periode});
+
+  Future<Map<String, dynamic>> genererPaiesPersonnel(String periode);
+
+  Future<Map<String, dynamic>> corrigerPaiePersonnel(
+    String paieId,
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> validerPaiePersonnel(String paieId);
+
+  Future<Map<String, dynamic>> annulerPaiePersonnel(String paieId);
+
+  Future<Map<String, dynamic>> payerPaiePersonnel(
+    String paieId, {
+    required String modePaiement,
+    String? datePaiement,
+  });
+
+  Future<List<Map<String, dynamic>>> mesBulletinsPersonnel();
+
+  Future<Uint8List> telechargerBulletinPaie(String paieId);
+
+  Future<List<Map<String, dynamic>>> listeDeclarationsPersonnel({
+    String? annee,
+  });
+
+  Future<Map<String, dynamic>> creerDeclarationPersonnel(
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> corrigerDeclarationPersonnel(
+    String declarationId,
+    Map<String, dynamic> champs,
+  );
+
   // -- Membres (complément, module 1) ----------------------------------------
   Future<List<Famille>> getFamilles();
 

@@ -60,7 +60,8 @@ toute migration « 001bis » casserait la traçabilité.
 |---|---|
 | 017 | Trou historique dans la numérotation (aucun fichier 017). |
 | 038 | Réservé à la phase 3 du module identité (modèles de carte, émissions, modèles de document, documents générés). |
-| 090 | Réservé au personnel paie, construction parallèle sur base 377ee99. Le QR intelligent de présence prend 091, PR 268. Trou comblé à la fusion du personnel paie, aucun renommage ensuite. |
+
+Les numéros 090 (personnel et paie, PR 269) et 091 (QR intelligent de présence, PR 268) sont présents, aucun trou entre eux.
 
 Le numéro 035, anciennement réservé par la PR #127 (push FCM, non fusionnée), est comblé par la PR #128 (`035_jetons_appareil_fcm.sql`, jetons d'appareil FCM).
 
