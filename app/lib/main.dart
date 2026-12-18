@@ -18,6 +18,7 @@ import 'screens/reset_password_screen.dart';
 import 'services/api_service.dart';
 import 'services/notifications_push_service.dart';
 import 'services/preferences_locales.dart';
+import 'services/route_fragment.dart';
 import 'services/verrouillage_securite.dart';
 import 'state/app_state.dart';
 import 'widgets/ecran_chargement_logo.dart';
@@ -29,6 +30,7 @@ final _cleNavigateur = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  desactiverHistoriqueFlutter();
   // Notifications push FCM : le gestionnaire d'arrière-plan se
   // branche avant `runApp()`. Sans configuration Firebase (projet
   // `e-system-church` non fourni), il ne fait rien et le démarrage
@@ -283,9 +285,10 @@ class _PontNotificationsPushState extends State<PontNotificationsPush> {
     final navigateur = _cle.currentState;
     if (navigateur == null || !mounted) return;
     final maintenant = DateTime.now();
-    final cle = message.activiteId != null
-        ? 'activite:${message.activiteId}'
-        : message.conversationId != null
+    final cle =
+        message.activiteId != null
+            ? 'activite:${message.activiteId}'
+            : message.conversationId != null
             ? 'conversation:${message.conversationId}'
             : null;
     if (cle != null &&
@@ -302,8 +305,7 @@ class _PontNotificationsPushState extends State<PontNotificationsPush> {
             message.type == 'activite_modifiee')) {
       navigateur.push(
         MaterialPageRoute(
-          builder: (_) =>
-              ActiviteNotificationScreen(activiteId: activiteId),
+          builder: (_) => ActiviteNotificationScreen(activiteId: activiteId),
         ),
       );
       return;

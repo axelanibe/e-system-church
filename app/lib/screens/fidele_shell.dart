@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../services/badge_menu_fidele.dart';
 import '../services/messagerie_lecture_service.dart';
+import '../services/route_fragment.dart';
 import '../state/app_state.dart';
 import '../maquette/composants.dart';
 import '../widgets/common_widgets.dart';
@@ -23,7 +24,14 @@ import 'recherche_globale_screen.dart';
 /// L'assistant vit dans le Menu et dans la recherche. Écrans
 /// larges, rail latéral, mêmes destinations, libellé actif seul.
 class FideleShell extends StatefulWidget {
-  const FideleShell({super.key, this.ongletInitial = 0, this.maintenant});
+  const FideleShell({
+    super.key,
+    this.ongletInitial = 0,
+    this.maintenant,
+    this.pontRoute,
+  });
+
+  final PontRouteFragment? pontRoute;
 
   /// Jour de référence, réel par défaut, injecté en test.
   final DateTime? maintenant;
@@ -38,8 +46,15 @@ class FideleShell extends StatefulWidget {
 
 class _FideleShellState extends State<FideleShell> {
   final _navKey = GlobalKey<NavigatorState>();
+  final _cleMenu = GlobalKey<MenuFideleScreenState>();
+  late final PontRouteFragment _pont;
+  void Function()? _arreterEcoute;
   bool _interieur = false;
+  bool _applicationFragment = false;
+  bool _ignorerFermetureEcran = false;
+  String? _ecranMenu;
   late int _index;
+  late final int _indexInitialRoute;
   int _messagesNonLus = 0;
   int _notifications = 0;
 
@@ -52,8 +67,59 @@ class _FideleShellState extends State<FideleShell> {
   @override
   void initState() {
     super.initState();
-    _index = widget.ongletInitial;
+    _pont = widget.pontRoute ?? pontRouteFragment;
+    final route = RouteFragment.analyser(_pont.lire());
+    if (widget.ongletInitial == 0 &&
+        route != null &&
+        route.role == RoleRouteFragment.fidele) {
+      _index = route.onglet;
+      _ecranMenu = route.ecranMenu;
+    } else {
+      _index = widget.ongletInitial;
+    }
+    _indexInitialRoute = _index;
+    _arreterEcoute = _pont.ecouter(_surFragment);
     _chargerCompteurs();
+  }
+
+  @override
+  void dispose() {
+    _arreterEcoute?.call();
+    super.dispose();
+  }
+
+  RouteFragment get _routeActuelle => RouteFragment(
+    role: RoleRouteFragment.fidele,
+    onglet: _index,
+    ecranMenu: _index == 4 ? _ecranMenu : null,
+  );
+
+  void _ecrireRoute() {
+    if (!_applicationFragment) _pont.ecrire(_routeActuelle);
+  }
+
+  void _surFragment(String fragment) {
+    final route = RouteFragment.analyser(fragment);
+    if (!mounted || route == null || route.role != RoleRouteFragment.fidele) {
+      return;
+    }
+    if (route == _routeActuelle) return;
+    _applicationFragment = true;
+    try {
+      if (route.onglet != _index) {
+        if (_ecranMenu != null) _ignorerFermetureEcran = true;
+        _ecranMenu = route.ecranMenu;
+        _aller(route.onglet, ecrire: false);
+      } else if (route.onglet == 4 && route.ecranMenu != null) {
+        _ecranMenu = route.ecranMenu;
+        _cleMenu.currentState?.ouvrirRoute(route.ecranMenu!, notifier: false);
+      } else if (_ecranMenu != null) {
+        _ecranMenu = null;
+        _navKey.currentState?.popUntil((r) => r.isFirst);
+      }
+    } finally {
+      _applicationFragment = false;
+    }
   }
 
   Future<void> _chargerCompteurs() async {
@@ -92,12 +158,32 @@ class _FideleShellState extends State<FideleShell> {
     1 => const BibleFideleScreen(),
     2 => const CarteFideleScreen(),
     3 => const MessagerieListeScreen(sansAppBar: true, avecFilEglise: true),
-    4 => const MenuFideleScreen(),
+    4 => MenuFideleScreen(
+      key: _cleMenu,
+      ecranInitial: _ecranMenu,
+      onOuvrirEcran: (ecran) {
+        _ecranMenu = ecran;
+        _ecrireRoute();
+      },
+      onFermerEcran: () {
+        if (_ignorerFermetureEcran) {
+          _ignorerFermetureEcran = false;
+          return;
+        }
+        if (_applicationFragment) return;
+        _ecranMenu = null;
+        _ecrireRoute();
+      },
+    ),
     _ => FideleHomeScreen(onAllerOnglet: _aller, maintenant: widget.maintenant),
   };
 
-  void _aller(int index) {
-    setState(() => _index = index);
+  void _aller(int index, {bool ecrire = true}) {
+    setState(() {
+      _index = index;
+      if (index != 4 || ecrire) _ecranMenu = null;
+    });
+    if (ecrire) _ecrireRoute();
     // Pilule figée : onglet remplacé dans le navigateur intérieur,
     // écrans poussés vidés, pilule et en-tête jamais déplacés.
     _navKey.currentState?.pushAndRemoveUntil(
@@ -259,7 +345,7 @@ class _FideleShellState extends State<FideleShell> {
                                 settings: const RouteSettings(
                                   name: 'onglet-fidele',
                                 ),
-                                builder: (_) => _ecranPour(courant),
+                                builder: (_) => _ecranPour(_indexInitialRoute),
                               ),
                         ),
                       ),

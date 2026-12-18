@@ -13,6 +13,7 @@ import '../models/nettoyage_test.dart';
 import '../models/plateforme.dart';
 import '../models/reglages_plateforme.dart';
 import '../models/abonnement.dart';
+import '../services/route_fragment.dart';
 import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -37,7 +38,9 @@ import 'verrouillage_screen.dart';
 /// mères ensemble. Le super_admin y ajoute aussi les personnes qui
 /// l'aident (droits limités, révocables).
 class PlateformeScreen extends StatefulWidget {
-  const PlateformeScreen({super.key});
+  const PlateformeScreen({super.key, this.pontRoute});
+
+  final PontRouteFragment? pontRoute;
 
   @override
   State<PlateformeScreen> createState() => _PlateformeScreenState();
@@ -46,13 +49,86 @@ class PlateformeScreen extends StatefulWidget {
 class _PlateformeScreenState extends State<PlateformeScreen> {
   late Future<ChiffresPlateforme> _future;
   ChiffresPlateforme? _chiffres;
+  late final PontRouteFragment _pont;
+  void Function()? _arreterEcoute;
+  final _cleMenu = GlobalKey<_MenuPlateformeSectionState>();
+  bool _applicationFragment = false;
+  bool _ignorerEcritureMenu = false;
+  String? _ecranMenu;
   int _index = 0;
   String _filtreEglises = 'toutes';
+
+  bool get _superAdmin => context.read<AppState>().isSuperAdmin;
+  int get _indexMenu => _superAdmin ? 5 : 1;
+  int get _ongletCanonique => _index == _indexMenu ? 5 : _index;
 
   @override
   void initState() {
     super.initState();
+    _pont = widget.pontRoute ?? pontRouteFragment;
+    final route = RouteFragment.analyser(_pont.lire());
+    if (route != null && route.role == RoleRouteFragment.plateforme) {
+      if (_superAdmin || route.onglet == 0 || route.onglet == 5) {
+        _index = route.onglet == 5 ? _indexMenu : route.onglet;
+        _ecranMenu = route.ecranMenu;
+      }
+    }
+    _arreterEcoute = _pont.ecouter(_surFragment);
     _future = _demanderChiffres();
+  }
+
+  @override
+  void dispose() {
+    _arreterEcoute?.call();
+    super.dispose();
+  }
+
+  RouteFragment get _routeActuelle => RouteFragment(
+    role: RoleRouteFragment.plateforme,
+    onglet: _ongletCanonique,
+    ecranMenu: _index == _indexMenu ? _ecranMenu : null,
+  );
+
+  void _ecrireRoute() {
+    if (!_applicationFragment) _pont.ecrire(_routeActuelle);
+  }
+
+  void _surFragment(String fragment) {
+    final route = RouteFragment.analyser(fragment);
+    if (!mounted ||
+        route == null ||
+        route.role != RoleRouteFragment.plateforme) {
+      return;
+    }
+    if (!_superAdmin && route.onglet != 0 && route.onglet != 5) return;
+    if (route == _routeActuelle) return;
+    _applicationFragment = true;
+    try {
+      final precedent = _ecranMenu;
+      setState(() {
+        _index = route.onglet == 5 ? _indexMenu : route.onglet;
+        _ecranMenu = route.ecranMenu;
+      });
+      if (precedent != null &&
+          route.ecranMenu == 'parametres' &&
+          precedent.startsWith('parametres/')) {
+        _ignorerEcritureMenu = true;
+        Navigator.of(context).maybePop();
+      } else if (route.onglet == 5 && route.ecranMenu != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _cleMenu.currentState?.ouvrirRoute(
+              route.ecranMenu!,
+              notifier: false,
+            );
+          }
+        });
+      } else if (precedent != null) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+      }
+    } finally {
+      _applicationFragment = false;
+    }
   }
 
   Future<ChiffresPlateforme> _demanderChiffres() {
@@ -72,11 +148,24 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
 
   void _accueil() {
     Navigator.of(context).popUntil((route) => route.isFirst);
-    setState(() => _index = 0);
+    _allerOnglet(0);
   }
 
-  void _allerOnglet(int index) {
-    setState(() => _index = index);
+  void _allerOnglet(int index, {bool ecrire = true}) {
+    setState(() {
+      _index = index;
+      if (index != _indexMenu || ecrire) _ecranMenu = null;
+    });
+    if (ecrire) _ecrireRoute();
+  }
+
+  void _definirOnglet(int index, {String? filtre}) {
+    setState(() {
+      if (filtre != null) _filtreEglises = filtre;
+      _index = index;
+      _ecranMenu = null;
+    });
+    _ecrireRoute();
   }
 
   Future<void> _ouvrirNotifications() async {
@@ -135,12 +224,9 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
     );
     if (!mounted || choix == null) return;
     if (choix == 'assistance') {
-      setState(() => _index = 4);
+      _definirOnglet(4);
     } else {
-      setState(() {
-        _filtreEglises = 'expiration_proche';
-        _index = 1;
-      });
+      _definirOnglet(1, filtre: 'expiration_proche');
     }
   }
 
@@ -286,21 +372,18 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                             chiffres: chiffres,
                             onCarte:
                                 superAdmin
-                                    ? (carte) => setState(() {
+                                    ? (carte) {
                                       switch (carte) {
                                         case 0:
-                                          _filtreEglises = 'toutes';
-                                          _index = 1;
+                                          _definirOnglet(1, filtre: 'toutes');
                                         case 1:
-                                          _filtreEglises = 'essai';
-                                          _index = 1;
+                                          _definirOnglet(1, filtre: 'essai');
                                         case 2:
-                                          _filtreEglises = 'actif';
-                                          _index = 1;
+                                          _definirOnglet(1, filtre: 'actif');
                                         default:
-                                          _index = 3;
+                                          _definirOnglet(3);
                                       }
-                                    })
+                                    }
                                     : null,
                           ),
                           if (superAdmin) ...[
@@ -323,7 +406,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                             ? 'Aucun nouveau message'
                                             : '$assistance en attente',
                                     badge: assistance,
-                                    onTap: () => setState(() => _index = 4),
+                                    onTap: () => _definirOnglet(4),
                                   ),
                                   const Divider(height: 1, indent: 58),
                                   _LigneNotificationPlateforme(
@@ -333,10 +416,10 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                         '$expirations églises, 30 jours ou moins',
                                     badge: expirations,
                                     onTap:
-                                        () => setState(() {
-                                          _filtreEglises = 'expiration_proche';
-                                          _index = 1;
-                                        }),
+                                        () => _definirOnglet(
+                                          1,
+                                          filtre: 'expiration_proche',
+                                        ),
                                   ),
                                 ],
                               ),
@@ -362,14 +445,29 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
             _SupportPlateformeSection(onChangement: _rechargerChiffres),
           ],
           _MenuPlateformeSection(
+            key: _cleMenu,
             superAdmin: superAdmin,
+            ecranInitial: _ecranMenu,
+            onOuvrirEcran: (ecran) {
+              _ecranMenu = ecran;
+              if (_ignorerEcritureMenu) {
+                _ignorerEcritureMenu = false;
+                return;
+              }
+              _ecrireRoute();
+            },
+            onFermerEcran: () {
+              if (_ignorerEcritureMenu) {
+                _ignorerEcritureMenu = false;
+                return;
+              }
+              if (_applicationFragment) return;
+              _ecranMenu = null;
+              _ecrireRoute();
+            },
             onOnglet: _allerOnglet,
             onNotifications: _ouvrirNotifications,
-            onExpirations:
-                () => setState(() {
-                  _filtreEglises = 'expiration_proche';
-                  _index = 1;
-                }),
+            onExpirations: () => _definirOnglet(1, filtre: 'expiration_proche'),
           ),
         ],
       ),
@@ -3913,16 +4011,23 @@ AppBarMaquette _barreRetourPlateforme(String titre, {List<Widget>? actions}) {
 /// recherche, groupe Compte ouvert, Paramètres seulement.
 class _MenuPlateformeSection extends StatefulWidget {
   const _MenuPlateformeSection({
+    super.key,
     required this.superAdmin,
     required this.onOnglet,
     required this.onNotifications,
     required this.onExpirations,
+    this.ecranInitial,
+    this.onOuvrirEcran,
+    this.onFermerEcran,
   });
 
   final bool superAdmin;
   final ValueChanged<int> onOnglet;
   final VoidCallback onNotifications;
   final VoidCallback onExpirations;
+  final String? ecranInitial;
+  final ValueChanged<String>? onOuvrirEcran;
+  final VoidCallback? onFermerEcran;
 
   @override
   State<_MenuPlateformeSection> createState() => _MenuPlateformeSectionState();
@@ -3930,7 +4035,36 @@ class _MenuPlateformeSection extends StatefulWidget {
 
 class _MenuPlateformeSectionState extends State<_MenuPlateformeSection> {
   final _recherche = TextEditingController();
+  final _cleParametres = GlobalKey<_ParametresPlateformeScreenState>();
   String _requete = '';
+  String? _ecranOuvert;
+  bool _ouvertureInitialeFaite = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ouvrirInitial();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MenuPlateformeSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.ecranInitial != widget.ecranInitial &&
+        widget.ecranInitial != null &&
+        _ecranOuvert == null) {
+      _ouvertureInitialeFaite = false;
+      _ouvrirInitial();
+    }
+  }
+
+  void _ouvrirInitial() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _ouvertureInitialeFaite) return;
+      _ouvertureInitialeFaite = true;
+      final ecran = widget.ecranInitial;
+      if (ecran != null) ouvrirRoute(ecran, notifier: false);
+    });
+  }
 
   @override
   void dispose() {
@@ -3938,12 +4072,69 @@ class _MenuPlateformeSectionState extends State<_MenuPlateformeSection> {
     super.dispose();
   }
 
-  void _ouvrir(Widget ecran) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
+  bool ouvrirRoute(String route, {bool notifier = true}) {
+    if (_ecranOuvert == route) return true;
+    if (route == 'parametres') {
+      _ouvrirParametres(notifier: notifier);
+      return true;
+    }
+    if (route.startsWith('parametres/')) {
+      final sousEcran = route.substring('parametres/'.length);
+      if (_ecranOuvert == 'parametres') {
+        return _cleParametres.currentState?.ouvrirRoute(
+              sousEcran,
+              notifier: notifier,
+            ) ??
+            false;
+      }
+      _ouvrirParametres(sousEcran: sousEcran, notifier: notifier);
+      return true;
+    }
+    return false;
   }
 
-  void _ouvrirParametres() {
-    _ouvrir(_ParametresPlateformeScreen(superAdmin: widget.superAdmin));
+  void _ouvrir(Widget ecran, {String? route, bool notifier = true}) {
+    if (route != null) {
+      _ecranOuvert = route;
+      if (notifier) widget.onOuvrirEcran?.call(route);
+    }
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            settings: RouteSettings(
+              name: route == null ? null : '/plateforme/menu/$route',
+            ),
+            builder: (_) => ecran,
+          ),
+        )
+        .then((_) {
+          if (!mounted || route == null) return;
+          if (_ecranOuvert == route || _ecranOuvert == 'parametres') {
+            _ecranOuvert = null;
+            widget.onFermerEcran?.call();
+          }
+        });
+  }
+
+  void _ouvrirParametres({String? sousEcran, bool notifier = true}) {
+    final route = sousEcran == null ? 'parametres' : 'parametres/$sousEcran';
+    _ouvrir(
+      _ParametresPlateformeScreen(
+        key: _cleParametres,
+        superAdmin: widget.superAdmin,
+        ecranInitial: sousEcran,
+        onOuvrirEcran: (sous) {
+          _ecranOuvert = 'parametres/$sous';
+          widget.onOuvrirEcran?.call(_ecranOuvert!);
+        },
+        onFermerEcran: () {
+          _ecranOuvert = 'parametres';
+          widget.onOuvrirEcran?.call('parametres');
+        },
+      ),
+      route: route,
+      notifier: notifier,
+    );
   }
 
   List<(String, String, VoidCallback)> _entreesRecherche() {
@@ -3963,38 +4154,28 @@ class _MenuPlateformeSectionState extends State<_MenuPlateformeSection> {
       (
         'Sécurité',
         'Paramètres',
-        () => _ouvrir(
-          ecranReglagesVerrouillage(context.read<VerrouillageSecurite?>()),
-        ),
+        () => _ouvrirParametres(sousEcran: 'securite'),
       ),
-      (
-        'Face ID',
-        'Paramètres',
-        () => _ouvrir(
-          ecranReglagesVerrouillage(context.read<VerrouillageSecurite?>()),
-        ),
-      ),
+      ('Face ID', 'Paramètres', () => _ouvrirParametres(sousEcran: 'securite')),
       (
         'Code PIN',
         'Paramètres',
-        () => _ouvrir(
-          ecranReglagesVerrouillage(context.read<VerrouillageSecurite?>()),
-        ),
+        () => _ouvrirParametres(sousEcran: 'securite'),
       ),
       (
         'Rôles et responsables',
         'Paramètres',
-        () => _ouvrir(_RolesPlateformeScreen(superAdmin: widget.superAdmin)),
+        () => _ouvrirParametres(sousEcran: 'roles'),
       ),
       (
         'Réglages plateforme',
         'Paramètres',
-        () => _ouvrir(_ReglagesPlateformeScreen(superAdmin: widget.superAdmin)),
+        () => _ouvrirParametres(sousEcran: 'reglages'),
       ),
       (
         'Prix des offres',
         'Menu',
-        () => _ouvrir(_ReglagesPlateformeScreen(superAdmin: widget.superAdmin)),
+        () => _ouvrirParametres(sousEcran: 'reglages'),
       ),
     ];
     final q = _requete.trim().toLowerCase();
@@ -4105,13 +4286,81 @@ class _MenuPlateformeSectionState extends State<_MenuPlateformeSection> {
 
 /// Paramètres Plateforme, maquette exacte. Liste blanche,
 /// Sécurité, Rôles, Réglages, déconnexion. Retour visible.
-class _ParametresPlateformeScreen extends StatelessWidget {
-  const _ParametresPlateformeScreen({required this.superAdmin});
+class _ParametresPlateformeScreen extends StatefulWidget {
+  const _ParametresPlateformeScreen({
+    super.key,
+    required this.superAdmin,
+    this.ecranInitial,
+    this.onOuvrirEcran,
+    this.onFermerEcran,
+  });
 
   final bool superAdmin;
+  final String? ecranInitial;
+  final ValueChanged<String>? onOuvrirEcran;
+  final VoidCallback? onFermerEcran;
 
-  void _ouvrir(BuildContext context, Widget ecran) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ecran));
+  @override
+  State<_ParametresPlateformeScreen> createState() =>
+      _ParametresPlateformeScreenState();
+}
+
+class _ParametresPlateformeScreenState
+    extends State<_ParametresPlateformeScreen> {
+  String? _ecranOuvert;
+  bool _ouvertureInitialeFaite = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _ouvertureInitialeFaite) return;
+      _ouvertureInitialeFaite = true;
+      final ecran = widget.ecranInitial;
+      if (ecran != null) ouvrirRoute(ecran, notifier: false);
+    });
+  }
+
+  bool ouvrirRoute(String route, {bool notifier = true}) {
+    if (_ecranOuvert == route) return true;
+    final verrouillage = context.read<VerrouillageSecurite?>();
+    final ecran = switch (route) {
+      'securite' => ecranReglagesVerrouillage(verrouillage),
+      'roles' => _RolesPlateformeScreen(superAdmin: widget.superAdmin),
+      'reglages' => _ReglagesPlateformeScreen(superAdmin: widget.superAdmin),
+      'a-propos' => const AProposScreen(),
+      'langue' => const LangueDonneesScreen(),
+      _ => null,
+    };
+    if (ecran == null) return false;
+    _ouvrir(context, ecran, route: route, notifier: notifier);
+    return true;
+  }
+
+  void _ouvrir(
+    BuildContext context,
+    Widget ecran, {
+    String? route,
+    bool notifier = true,
+  }) {
+    if (route != null) {
+      _ecranOuvert = route;
+      if (notifier) widget.onOuvrirEcran?.call(route);
+    }
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            settings: RouteSettings(
+              name: route == null ? null : '/plateforme/menu/parametres/$route',
+            ),
+            builder: (_) => ecran,
+          ),
+        )
+        .then((_) {
+          if (!mounted || route == null || _ecranOuvert != route) return;
+          _ecranOuvert = null;
+          widget.onFermerEcran?.call();
+        });
   }
 
   @override
@@ -4134,6 +4383,7 @@ class _ParametresPlateformeScreen extends StatelessWidget {
                     () => _ouvrir(
                       context,
                       ecranReglagesVerrouillage(verrouillage),
+                      route: 'securite',
                     ),
               ),
               _LigneListePlateforme(
@@ -4142,7 +4392,8 @@ class _ParametresPlateformeScreen extends StatelessWidget {
                 onTap:
                     () => _ouvrir(
                       context,
-                      _RolesPlateformeScreen(superAdmin: superAdmin),
+                      _RolesPlateformeScreen(superAdmin: widget.superAdmin),
+                      route: 'roles',
                     ),
               ),
               _LigneListePlateforme(
@@ -4151,19 +4402,30 @@ class _ParametresPlateformeScreen extends StatelessWidget {
                 onTap:
                     () => _ouvrir(
                       context,
-                      _ReglagesPlateformeScreen(superAdmin: superAdmin),
+                      _ReglagesPlateformeScreen(superAdmin: widget.superAdmin),
+                      route: 'reglages',
                     ),
               ),
               _LigneListePlateforme(
                 icone: 'church',
                 titre: 'À propos',
-                onTap: () => _ouvrir(context, const AProposScreen()),
+                onTap:
+                    () => _ouvrir(
+                      context,
+                      const AProposScreen(),
+                      route: 'a-propos',
+                    ),
               ),
               _LigneListePlateforme(
                 icone: 'book-open',
                 titre: 'Langue',
                 sousTitre: 'Français, English',
-                onTap: () => _ouvrir(context, const LangueDonneesScreen()),
+                onTap:
+                    () => _ouvrir(
+                      context,
+                      const LangueDonneesScreen(),
+                      route: 'langue',
+                    ),
               ),
               _LigneListePlateforme(
                 icone: 'log-out',
