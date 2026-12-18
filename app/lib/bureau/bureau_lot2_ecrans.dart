@@ -665,6 +665,34 @@ extension _Lot2Ecrans on _BureauCoquilleState {
     );
   }
 
+  Widget _choixListe(
+    TextEditingController c,
+    String label,
+    Iterable<String> valeurs,
+  ) {
+    final choix = <String>{'', ...valeurs}.toList();
+    if (c.text.isNotEmpty && !choix.contains(c.text)) choix.add(c.text);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: StatefulBuilder(
+        builder: (context, maj) => DropdownButtonFormField<String>(
+          initialValue: c.text,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+            isDense: true,
+          ),
+          items: [
+            for (final v in choix)
+              DropdownMenuItem(value: v, child: Text(v.isEmpty ? 'Aucun' : v)),
+          ],
+          onChanged: (v) => maj(() => c.text = v ?? ''),
+        ),
+      ),
+    );
+  }
+
   Future<bool> _dialogueFormulaire(
     String titre,
     List<Widget> champs, {
@@ -682,6 +710,17 @@ extension _Lot2Ecrans on _BureauCoquilleState {
               ),
             ),
             actions: [
+              ValueListenableBuilder<String>(
+                valueListenable: BureauAutosave.etat,
+                builder:
+                    (context, etat, _) => Text(
+                      etat,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: BureauCouleurs.attenue,
+                      ),
+                    ),
+              ),
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
                 child: const Text('Annuler'),
@@ -704,6 +743,17 @@ extension _Lot2Ecrans on _BureauCoquilleState {
     final fonction = TextEditingController(text: m?.fonction ?? '');
     final cellule = TextEditingController(text: m?.cellule ?? '');
     final motif = TextEditingController();
+    final autosave = BureauAutosave('membre_${m?.id ?? 'nouveau'}', {
+      'nom': nom,
+      'tel': tel,
+      'email': email,
+      'dep': dep,
+      'fonction': fonction,
+      'cellule': cellule,
+      'motif': motif,
+    });
+    await autosave.demarrer();
+    if (!mounted) return;
     final ok = await _dialogueFormulaire(
       m == null ? 'Nouveau membre' : 'Modifier · ${m.nom}',
       [
@@ -734,13 +784,31 @@ extension _Lot2Ecrans on _BureauCoquilleState {
           ],
         ),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _champ(dep, 'Département')),
+            Expanded(
+              child: _choixListe(dep, 'Département', [
+                ...bureauDepartementsPreetablis,
+                ..._donnees.groupes
+                    .where((g) =>
+                        g.type == BureauGroupeType.departement && !g.archive)
+                    .map((g) => g.nom),
+              ]),
+            ),
             const SizedBox(width: 12),
-            Expanded(child: _champ(fonction, 'Fonction')),
+            Expanded(
+              child: _choixListe(
+                  fonction, 'Fonction', bureauFonctionsPreetablies),
+            ),
           ],
         ),
-        _champ(cellule, 'Cellule'),
+        _choixListe(
+          cellule,
+          'Cellule',
+          _donnees.groupes
+              .where((g) => g.type == BureauGroupeType.cellule && !g.archive)
+              .map((g) => g.nom),
+        ),
         if (m != null) _champ(motif, 'Motif de la correction'),
       ],
     );
@@ -759,6 +827,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
         motif: motif.text.trim(),
         avant: m == null ? '' : '${m.nom} · ${m.departement} · ${m.fonction}',
       );
+      await autosave.effacer();
       await _apresEcriture(r, m == null ? 'Membre créé' : 'Membre modifié');
     } catch (e) {
       await _erreur(e);
@@ -832,7 +901,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                     g.nom,
                     _nomMembre(g.responsableId),
                     '${g.membres}',
-                    g.detail,
+                    g.archive ? 'Archivé' : g.detail,
                   ],
                 )
                 .toList(),
@@ -948,6 +1017,35 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                     _formulaireGroupe(etat, g.type, g: g, revoquer: true);
                   },
                   child: const Text('Révoquer le responsable'),
+                ),
+              if (g.type == BureauGroupeType.departement)
+                TextButton(
+                  onPressed: () async {
+                    Navigator.pop(context);
+                    if (_source2 == null) return;
+                    try {
+                      final r = await _source2!.sauverGroupe(
+                        etat,
+                        type: g.type,
+                        id: g.id,
+                        nom: g.nom,
+                        detail: g.detail,
+                        responsableId: g.responsableId,
+                        archive: !g.archive,
+                        motif: g.archive ? 'Réactivation' : 'Archivage',
+                        avant: g.nom,
+                      );
+                      await _apresEcriture(
+                        r,
+                        g.archive
+                            ? 'Département réactivé'
+                            : 'Département archivé',
+                      );
+                    } catch (e) {
+                      await _erreur(e);
+                    }
+                  },
+                  child: Text(g.archive ? 'Réactiver' : 'Archiver'),
                 ),
               FilledButton(
                 onPressed: () {
@@ -1078,6 +1176,13 @@ extension _Lot2Ecrans on _BureauCoquilleState {
     final detail = TextEditingController(text: g?.detail ?? '');
     final motif = TextEditingController();
     var responsableId = revoquer ? '' : (g?.responsableId ?? '');
+    final autosave = BureauAutosave('groupe_${g?.id ?? type.name}', {
+      'nom': nom,
+      'detail': detail,
+      'motif': motif,
+    });
+    await autosave.demarrer();
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder:
@@ -1158,6 +1263,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
         motif: motif.text.trim(),
         avant: g == null ? '' : '${g.nom} · ${_nomMembre(g.responsableId)}',
       );
+      await autosave.effacer();
       await _apresEcriture(
         r,
         revoquer ? 'Responsable révoqué' : 'Groupe enregistré',
@@ -1291,6 +1397,19 @@ extension _Lot2Ecrans on _BureauCoquilleState {
     final orateur = TextEditingController(text: c?.orateur ?? '');
     final theme = TextEditingController(text: c?.theme ?? '');
     final motif = TextEditingController();
+    final autosave = BureauAutosave('culte_${c?.id ?? 'nouveau'}', {
+      'titre': titre,
+      'date': date,
+      'debut': debut,
+      'fin': fin,
+      'lieu': lieu,
+      'dirigeant': dirigeant,
+      'orateur': orateur,
+      'theme': theme,
+      'motif': motif,
+    });
+    await autosave.demarrer();
+    if (!mounted) return;
     final ok = await _dialogueFormulaire(
       c == null ? 'Nouveau culte' : 'Modifier · ${c.titre}',
       [
@@ -1398,6 +1517,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
         motif: motif.text.trim(),
         avant: c == null ? '' : '${c.debut} → ${c.fin} · ${c.lieu}',
       );
+      await autosave.effacer();
       await _apresEcriture(r, c == null ? 'Culte créé' : 'Culte modifié');
     } catch (e) {
       await _erreur(e);
@@ -1707,6 +1827,13 @@ extension _Lot2Ecrans on _BureauCoquilleState {
     final nom = TextEditingController(text: v?.nom ?? '');
     final tel = TextEditingController(text: v?.telephone ?? '');
     final habitation = TextEditingController(text: v?.habitation ?? '');
+    final autosave = BureauAutosave('visiteur_${v?.id ?? 'nouveau'}', {
+      'nom': nom,
+      'tel': tel,
+      'habitation': habitation,
+    });
+    await autosave.demarrer();
+    if (!mounted) return;
     var salue = v?.salue ?? false;
     var suivi = v?.suivi ?? 'aucun';
     var responsableId = v?.responsableId ?? '';
@@ -1847,6 +1974,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
         responsableId: responsableId,
         culteId: culteId,
       );
+      await autosave.effacer();
       await _apresEcriture(
         r,
         v == null ? 'Visiteur enregistré' : 'Suivi enregistré',

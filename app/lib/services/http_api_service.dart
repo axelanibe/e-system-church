@@ -2278,6 +2278,7 @@ class HttpApiService implements ApiService {
     required String nom,
     String? responsableMemberId,
     bool effacerResponsable = false,
+    bool? archive,
   }) async => Departement.fromJson(
     await _call(
       'PATCH',
@@ -2288,6 +2289,7 @@ class HttpApiService implements ApiService {
           'responsable_member_id': null
         else if (responsableMemberId != null)
           'responsable_member_id': responsableMemberId,
+        if (archive != null) 'archive': archive,
       },
     ),
   );
@@ -3123,7 +3125,7 @@ class HttpApiService implements ApiService {
     required String type,
     required int montantFcfa,
     required String motif,
-    String? reference,
+    String? canal,
   }) async => CaisseMouvement.fromJson(
     await _call(
       'POST',
@@ -3132,7 +3134,7 @@ class HttpApiService implements ApiService {
         'type': type,
         'montant_fcfa': montantFcfa,
         'motif': motif,
-        if (reference != null) 'reference': reference,
+        if (canal != null) 'canal': canal,
       },
     ),
   );

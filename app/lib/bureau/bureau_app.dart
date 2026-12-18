@@ -15,6 +15,7 @@ import '../utils/format.dart';
 import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
 import '../utils/sycebnl_excel.dart';
+import 'bureau_brouillons.dart';
 import 'bureau_lot4_ecrans.dart';
 import 'bureau_mise_a_jour.dart';
 import 'bureau_pdf.dart';
@@ -834,19 +835,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             'Événement',
             Icons.calendar_month_rounded,
             BureauModule.evenements,
-            'Lot suivant',
+            'Gestion',
           ),
-          (
-            'Document',
-            Icons.folder_rounded,
-            BureauModule.documents,
-            'Lot suivant',
-          ),
+          ('Document', Icons.folder_rounded, BureauModule.documents, 'Gestion'),
           (
             'Message',
             Icons.campaign_rounded,
             BureauModule.communication,
-            'Lot suivant',
+            'Gestion',
           ),
         ].where((a) => modules.contains(a.$3)).toList();
     return PopupMenuButton<BureauModule>(
@@ -862,6 +858,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               BureauModule.departements,
             }.contains(module)) {
           _nouveauLot2(module);
+        } else if (const {
+          BureauModule.evenements,
+          BureauModule.communication,
+          BureauModule.documents,
+          BureauModule.patrimoine,
+        }.contains(module)) {
+          _ouvrir(module);
+          _formulaireModuleAction(module);
         } else {
           _ouvrir(module);
         }
@@ -2204,7 +2208,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     BureauModule.visiteurs ||
     BureauModule.departements => 'Gestion',
     BureauModule.comptabilite || BureauModule.rapports => 'Gestion',
-    _ => 'Lot suivant',
+    _ => 'Gestion',
   };
 
   /// Page module bureau : barre d'outils, tableau plein cadre,
@@ -2245,8 +2249,19 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           _entetePage(
             etat,
             module.libelle,
-            periode: 'Lecture · ${_lotModule(module)}',
+            periode: _lotModule(module),
             actions: [
+              if (const {
+                BureauModule.evenements,
+                BureauModule.communication,
+                BureauModule.documents,
+                BureauModule.patrimoine,
+              }.contains(module))
+                FilledButton.icon(
+                  onPressed: () => _formulaireModuleAction(module),
+                  icon: const Icon(Icons.add_rounded, size: 17),
+                  label: const Text('Nouveau'),
+                ),
               if (compteur != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 10),
@@ -2334,6 +2349,207 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         ],
       ),
     );
+  }
+
+  /// Création réelle modules événements, communication,
+  /// documents, patrimoine. Autosave, API existante, recharge.
+  Future<void> _formulaireModuleAction(BureauModule module) async {
+    final etat = context.read<AppState>();
+    final config = switch (module) {
+      BureauModule.evenements => (
+        'Nouvel événement',
+        ['Titre', 'Lieu', 'Date et heure ISO'],
+      ),
+      BureauModule.communication => (
+        'Nouvelle annonce',
+        ['Titre', 'Message', 'Diffusion'],
+      ),
+      BureauModule.documents => (
+        'Nouveau document',
+        ['Titre', 'Catégorie', 'Référence automatique'],
+      ),
+      BureauModule.patrimoine => (
+        'Nouveau bien',
+        ['Nom', 'Catégorie', 'Code inventaire automatique'],
+      ),
+      _ => ('Nouveau', ['Titre', 'Détail', 'Valeur']),
+    };
+    final champs = [for (var i = 0; i < 3; i++) TextEditingController()];
+    final autosave = BureauAutosave('module_${module.name}', {
+      for (var i = 0; i < 3; i++) 'champ$i': champs[i],
+    });
+    await autosave.demarrer();
+    if (!mounted) return;
+    final categories = module == BureauModule.documents
+        ? bureauCategoriesDocument
+        : module == BureauModule.patrimoine
+            ? bureauCategoriesPatrimoine
+            : const <String, String>{};
+    if (categories.isNotEmpty &&
+        !categories.containsKey(champs[1].text.trim())) {
+      final brut = champs[1].text.trim().toLowerCase();
+      champs[1].text = categories.entries
+              .where((e) => e.value.toLowerCase() == brut)
+              .map((e) => e.key)
+              .firstOrNull ??
+          'autre';
+    }
+    if (module == BureauModule.communication &&
+        !const {'oui', 'non'}.contains(champs[2].text.trim().toLowerCase())) {
+      champs[2].text = 'oui';
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Text(config.$1),
+            content: SizedBox(
+              width: 480,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: i == 1 && categories.isNotEmpty
+                          ? StatefulBuilder(
+                              builder: (context, maj) =>
+                                  DropdownButtonFormField<String>(
+                                initialValue: champs[1].text,
+                                decoration: InputDecoration(
+                                  labelText: config.$2[i],
+                                  border: const OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                                items: [
+                                  for (final e in categories.entries)
+                                    DropdownMenuItem(
+                                        value: e.key, child: Text(e.value)),
+                                ],
+                                onChanged: (v) =>
+                                    maj(() => champs[1].text = v ?? 'autre'),
+                              ),
+                            )
+                          : i == 2 && module == BureauModule.communication
+                              ? StatefulBuilder(
+                                  builder: (context, maj) =>
+                                      DropdownButtonFormField<String>(
+                                    initialValue: champs[2].text,
+                                    decoration: InputDecoration(
+                                      labelText: config.$2[i],
+                                      border: const OutlineInputBorder(),
+                                      isDense: true,
+                                    ),
+                                    items: const [
+                                      DropdownMenuItem(
+                                          value: 'oui', child: Text('Oui')),
+                                      DropdownMenuItem(
+                                          value: 'non', child: Text('Non')),
+                                    ],
+                                    onChanged: (v) =>
+                                        maj(() => champs[2].text = v ?? 'oui'),
+                                  ),
+                                )
+                              : i == 2 &&
+                                      const {
+                                        BureauModule.documents,
+                                        BureauModule.patrimoine,
+                                      }.contains(module)
+                                  ? ListTile(
+                                      dense: true,
+                                      leading: const Icon(
+                                          Icons.lock_outline_rounded),
+                                      title: Text(config.$2[i]),
+                                      subtitle: const Text(
+                                          'Généré à l’enregistrement, non modifiable'),
+                                    )
+                                  : TextField(
+                                      controller: champs[i],
+                                      decoration: InputDecoration(
+                                        labelText: i == 0
+                                            ? '${config.$2[i]} *'
+                                            : config.$2[i],
+                                        border: const OutlineInputBorder(),
+                                        isDense: true,
+                                      ),
+                                    ),
+                    ),
+                  ValueListenableBuilder<String>(
+                    valueListenable: BureauAutosave.etat,
+                    builder:
+                        (context, valeur, _) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            valeur,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: BureauCouleurs.attenue,
+                            ),
+                          ),
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Enregistrer'),
+              ),
+            ],
+          ),
+    );
+    if (ok != true || champs[0].text.trim().isEmpty) return;
+    try {
+      final api = etat.api;
+      switch (module) {
+        case BureauModule.evenements:
+          await api.createActivite(
+            titre: champs[0].text.trim(),
+            lieu: champs[1].text.trim(),
+            dateHeure:
+                champs[2].text.trim().isEmpty
+                    ? DateTime.now().toIso8601String()
+                    : champs[2].text.trim(),
+            statut: 'publie',
+          );
+        case BureauModule.communication:
+          await api.createAnnonce(
+            title: champs[0].text.trim(),
+            body: champs[1].text.trim(),
+            broadcast: champs[2].text.trim().toLowerCase() != 'non',
+          );
+        case BureauModule.documents:
+          await api.createDocument(
+            titre: champs[0].text.trim(),
+            categorie: champs[1].text.trim(),
+          );
+        case BureauModule.patrimoine:
+          await api.createBienPatrimoine(
+            nom: champs[0].text.trim(),
+            categorie: champs[1].text.trim(),
+          );
+        default:
+          return;
+      }
+      await autosave.effacer();
+      await _charger();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Enregistré')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Échec, brouillon gardé. $e')));
+      }
+    }
   }
 
   Future<void> _detailLigne(BureauLigne l) async {

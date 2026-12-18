@@ -7,6 +7,10 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
+#include <desktop_multi_window/desktop_multi_window_plugin.h>
+#include <screen_retriever_linux/screen_retriever_linux_plugin.h>
+#include <window_manager/window_manager_plugin.h>
+
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
@@ -75,6 +79,21 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  // Fenêtre fille projection, moteur séparé, plugins fenêtre et écrans.
+  desktop_multi_window_plugin_set_window_created_callback(
+      [](FlPluginRegistry* registry) {
+        g_autoptr(FlPluginRegistrar) window_manager_registrar =
+            fl_plugin_registry_get_registrar_for_plugin(
+                registry, "WindowManagerPlugin");
+        window_manager_plugin_register_with_registrar(
+            window_manager_registrar);
+        g_autoptr(FlPluginRegistrar) screen_retriever_registrar =
+            fl_plugin_registry_get_registrar_for_plugin(
+                registry, "ScreenRetrieverLinuxPlugin");
+        screen_retriever_linux_plugin_register_with_registrar(
+            screen_retriever_registrar);
+      });
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

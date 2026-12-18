@@ -127,8 +127,11 @@ const evenements = new Map();
 let prolongations = 0;
 let compteurFacture = 0;
 
+let compteurReference = 0;
 async function fausseRequete(sql, params = []) {
   const q = sql.replace(/\s+/g, " ");
+  if (q.includes("compteurs_references")) { compteurReference += 1; return { rows: [{ dernier: compteurReference }] }; }
+  if (q.includes("substr(numero")) return { rows: [{ n: 0 }] };
   if (q.includes("token_version")) return { rows: [{ token_version: 0 }] };
   if (q.includes("FROM church_users")) {
     return {

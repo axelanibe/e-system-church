@@ -180,8 +180,11 @@ function nouvelIdCarte() {
   return `00000000-0000-4000-8000-${String(compteurCarte).padStart(12, "0")}`;
 }
 
+let compteurReference = 0;
 async function fausseRequete(sql, params = []) {
   const q = sql.replace(/\s+/g, " ");
+  if (q.includes("compteurs_references")) { compteurReference += 1; return { rows: [{ dernier: compteurReference }] }; }
+  if (q.includes("substr(numero")) return { rows: [{ n: 0 }] };
   if (/^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/.test(q.trim())) {
     return { rows: [] };
   }

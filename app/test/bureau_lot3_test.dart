@@ -276,8 +276,8 @@ class _SourceLot3 implements BureauSource, BureauSourceLot3 {
     required String type,
     required int montant,
     required String motif,
-    String? reference,
-  }) => _ok('caisse:$type:$montant:$motif');
+    String? canal,
+  }) => _ok('caisse:$type:$montant:$motif:$canal');
   @override
   Future<Uint8List> recuPdf(AppState etat, String id) async =>
       Uint8List.fromList(latin1.encode('%PDF-1.4 recu Exemple'));

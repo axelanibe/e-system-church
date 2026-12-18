@@ -217,12 +217,12 @@ class BureauReferenceBible {
 /// Analyse « Jean 3:16 », « Genèse 1 1 », « 1 Jean 1:1-3 »,
 /// « Matthieu 1:1-3 », « Jn3:16 ». Null si recherche par mot.
 BureauReferenceBible? analyserReference(String saisie) {
-  final texte =
-      saisie.trim().replaceAll('–', '-').replaceAll(RegExp(r'\s+'), ' ');
+  final texte = saisie
+      .trim()
+      .replaceAll('–', '-')
+      .replaceAll(RegExp(r'\s+'), ' ');
   final motifs = [
-    RegExp(
-      r'^(.+?)\s*(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?$',
-    ),
+    RegExp(r'^(.+?)\s*(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?$'),
     RegExp(r'^(.+?)\s+(\d{1,3})(?:\s+(\d{1,3})(?:\s*-\s*(\d{1,3}))?)?$'),
   ];
   for (final motif in motifs) {
@@ -230,8 +230,7 @@ BureauReferenceBible? analyserReference(String saisie) {
     if (trouve == null) continue;
     final livre = trouve.group(1)!.trim();
     if (livre.isEmpty || RegExp(r'^\d+$').hasMatch(livre)) continue;
-    final verset =
-        trouve.group(3) == null ? null : int.parse(trouve.group(3)!);
+    final verset = trouve.group(3) == null ? null : int.parse(trouve.group(3)!);
     var fin = trouve.group(4) == null ? null : int.parse(trouve.group(4)!);
     if (verset != null && fin != null && fin < verset) fin = verset;
     return BureauReferenceBible(
@@ -347,9 +346,8 @@ const abreviationsLivresBible = <String, List<String>>{
   'REV': ['ap', 'apo', 'apocalypse'],
 };
 
-String _compactReference(String texte) => normaliserProjection(
-  texte,
-).replaceAll(RegExp(r"[\s\-'.]"), '');
+String _compactReference(String texte) =>
+    normaliserProjection(texte).replaceAll(RegExp(r"[\s\-'.]"), '');
 
 int _distanceReference(String a, String b) {
   var precedente = List<int>.generate(b.length + 1, (i) => i);
@@ -394,12 +392,14 @@ int _scoreLivre(String saisie, BureauLivreReference livre) {
     }
   }
   // Début de chaque mot, « 1 j » vise « 1 Jean », « mat » Matthieu.
-  final motsCherches = normaliserProjection(
-    saisie,
-  ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
-  final motsLivre = normaliserProjection(
-    livre.nomCourt,
-  ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  final motsCherches =
+      normaliserProjection(
+        saisie,
+      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  final motsLivre =
+      normaliserProjection(
+        livre.nomCourt,
+      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
   if (motsCherches.isNotEmpty && motsCherches.length <= motsLivre.length) {
     var tous = true;
     for (var i = 0; i < motsCherches.length; i++) {
@@ -471,10 +471,7 @@ BureauLivreReference? resoudreLivreReference(
 
 /// Pagination texte long. Aucun texte coupé à l'écran sortie.
 /// Pages par mots entiers, référence gardée, page numérotée.
-List<BureauDiapo> paginerDiapo(
-  BureauDiapo diapo, {
-  int caracteresMax = 260,
-}) {
+List<BureauDiapo> paginerDiapo(BureauDiapo diapo, {int caracteresMax = 260}) {
   if (diapo.type == BureauDiapoType.logo ||
       diapo.type == BureauDiapoType.noir ||
       diapo.type == BureauDiapoType.minuteur ||
@@ -540,6 +537,7 @@ class BureauEcranSortie {
     required this.largeur,
     required this.hauteur,
     this.principal = false,
+    this.echelle = 1,
   });
 
   final String id;
@@ -549,6 +547,7 @@ class BureauEcranSortie {
   final double largeur;
   final double hauteur;
   final bool principal;
+  final double echelle;
 
   String get libelle =>
       '$nom · ${largeur.round()} × ${hauteur.round()}'
@@ -562,6 +561,7 @@ class BureauEcranSortie {
     'largeur': largeur,
     'hauteur': hauteur,
     'principal': principal,
+    'echelle': echelle,
   };
 
   factory BureauEcranSortie.fromJson(Map<String, dynamic> json) =>
@@ -573,6 +573,7 @@ class BureauEcranSortie {
         largeur: (json['largeur'] as num?)?.toDouble() ?? 1920,
         hauteur: (json['hauteur'] as num?)?.toDouble() ?? 1080,
         principal: json['principal'] == true,
+        echelle: (json['echelle'] as num?)?.toDouble() ?? 1,
       );
 }
 

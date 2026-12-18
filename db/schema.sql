@@ -1875,3 +1875,19 @@ ALTER TABLE churches ADD COLUMN IF NOT EXISTS modele_financier TEXT
   CHECK (modele_financier IS NULL OR modele_financier IN
     ('sycebnl','canada_t3010','france_comptes','royaume_uni_annual_return','etats_unis_eglise','generique'));
 ALTER TABLE members ADD COLUMN IF NOT EXISTS annee_naissance_visible BOOLEAN NOT NULL DEFAULT true;
+
+-- Miroir migration 086, références automatiques séquentielles.
+CREATE TABLE IF NOT EXISTS compteurs_references (
+    church_id UUID REFERENCES churches (id) ON DELETE CASCADE,
+    portee TEXT NOT NULL,
+    type_reference TEXT NOT NULL,
+    annee INT NOT NULL,
+    dernier INT NOT NULL DEFAULT 0 CHECK (dernier >= 0),
+    PRIMARY KEY (portee, type_reference, annee)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_caisse_reference_auto_unique
+    ON caisse_mouvements (church_id, reference)
+    WHERE reference LIKE 'CAI-%';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_reference_auto_unique
+    ON documents (church_id, reference)
+    WHERE reference LIKE 'DOC-%';

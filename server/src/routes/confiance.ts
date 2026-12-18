@@ -12,6 +12,7 @@ import { statutsRichesAutorises } from "./us_restantes.js";
 import { matriculeDepuisQrCarte } from "../qr_carte.js";
 import { envoyerSauvegardeSurDrive } from "./drive.js";
 import { pointerPresence, pointerSchema } from "./presences.js";
+import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 
 /**
  * Tranche T11 — Socle de confiance.
@@ -1599,12 +1600,9 @@ async function executerChargeRejeu(
       for (let essai = 0; essai < 3; essai += 1) {
         await client.query("SAVEPOINT rejeu_depense");
         try {
-          const { rows: refRows } = await client.query(
-            `SELECT coalesce(max(CAST(substr(reference, 10) AS int)), 0)::int AS n
-               FROM depenses WHERE church_id = $1 AND reference LIKE $2`,
-            [churchId, `DEP-${annee}-%`],
+          const reference = await prochaineReferenceAutomatique(
+            client, churchId, "depense", "DEP", "depenses", "reference", annee,
           );
-          const reference = `DEP-${annee}-${String(refRows[0].n + 1).padStart(4, "0")}`;
           const { rows } = await client.query(
             `INSERT INTO depenses (church_id, poste_id, montant_fcfa, motif,
                 justificatif_ref, statut, demande_par, date_depense, reference,
@@ -1768,10 +1766,13 @@ async function executerChargeRejeu(
     }
 
     case "bureau.caisse.mouvement": {
+      const reference = await prochaineReferenceAutomatique(
+        client, churchId, "caisse", "CAI", "caisse_mouvements", "reference",
+      );
       const { rows } = await client.query(
         `INSERT INTO caisse_mouvements (church_id, type, montant_fcfa, motif, reference, canal)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [churchId, data.type, data.montant_fcfa, data.motif, data.reference, data.canal],
+        [churchId, data.type, data.montant_fcfa, data.motif, reference, data.canal],
       );
       await auditRejeu(client, ctx, "caisse.cree", { id: rows[0].id });
       return rows[0];

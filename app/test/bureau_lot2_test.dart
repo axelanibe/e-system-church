@@ -246,9 +246,10 @@ class _SourceLot2 implements BureauSource, BureauSourceLot2 {
     String detail = '',
     String responsableId = '',
     bool effacerResponsable = false,
+    bool? archive,
     String motif = '',
     String avant = '',
-  }) => _ok('groupe:$nom:$responsableId:$effacerResponsable');
+  }) => _ok('groupe:$nom:$responsableId:$effacerResponsable:$archive');
   @override
   Future<BureauEcriture> affecterGroupe(
     AppState etat, {
