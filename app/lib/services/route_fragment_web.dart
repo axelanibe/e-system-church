@@ -24,26 +24,26 @@ class _PontRouteFragmentWeb implements PontRouteFragment {
     return '$chemin$requete$fragment';
   }
 
+  // callMethodVarArgs obligatoire, callMethod tronque les arguments
+  // au premier null, pushState recevait zéro argument et levait
+  // une erreur JS avant l'ouverture des écrans Menu.
   @override
   void ecrire(RouteFragment route, {bool remplacer = false}) {
     if (lire() == route.fragment) return;
-    _historique.callMethod<JSAny?>(
+    _historique.callMethodVarArgs<JSAny?>(
       (remplacer ? 'replaceState' : 'pushState').toJS,
-      null,
-      ''.toJS,
-      _url(route.fragment).toJS,
+      [null, ''.toJS, _url(route.fragment).toJS],
     );
   }
 
   @override
   void effacer() {
     if (lire().isEmpty) return;
-    _historique.callMethod<JSAny?>(
-      'replaceState'.toJS,
+    _historique.callMethodVarArgs<JSAny?>('replaceState'.toJS, [
       null,
       ''.toJS,
       _url('').toJS,
-    );
+    ]);
   }
 
   @override

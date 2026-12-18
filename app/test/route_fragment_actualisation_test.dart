@@ -68,6 +68,22 @@ class _PontFaux implements PontRouteFragment {
   }
 }
 
+/// Pont navigateur en panne, écriture URL impossible.
+/// La navigation Menu doit rester fonctionnelle.
+class _PontEnPanne extends _PontFaux {
+  _PontEnPanne(super.initial);
+
+  @override
+  void ecrire(RouteFragment route, {bool remplacer = false}) {
+    throw StateError('pushState impossible');
+  }
+
+  @override
+  void effacer() {
+    throw StateError('replaceState impossible');
+  }
+}
+
 class _Etat extends AppState {
   _Etat(this._api, {required this.admin, this.superAdmin = false});
 
@@ -318,6 +334,55 @@ void main() {
     await _pomper(tester, HomeScreen(pontRoute: pont), _Etat(api, admin: true));
     expect(find.text('Statut'), findsNothing);
     expect(find.text('Temple Shalom'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('église porte Menu ouvre malgré pont en panne', (tester) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    final pont = _PontEnPanne('#/menu');
+    await _pomper(tester, HomeScreen(pontRoute: pont), _Etat(api, admin: true));
+    await tester.tap(find.text('Calendrier').last);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Assistant'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('fidèle porte Menu ouvre malgré pont en panne', (tester) async {
+    final api = await _api(tester, DemoAccounts.membreEmail);
+    final pont = _PontEnPanne('#/fidele/menu');
+    await _pomper(
+      tester,
+      FideleShell(pontRoute: pont),
+      _Etat(api, admin: false),
+    );
+    await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.tap(find.text('Paramètres').last);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Paramètres'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('Plateforme porte Menu ouvre malgré pont en panne', (
+    tester,
+  ) async {
+    final api = await _api(tester, DemoAccounts.adminEmail);
+    final pont = _PontEnPanne('#/plateforme/menu');
+    await _pomper(
+      tester,
+      PlateformeScreen(pontRoute: pont),
+      _Etat(api, admin: true, superAdmin: true),
+    );
+    await tester.tap(find.text('Paramètres').last);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Rôles et responsables'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
