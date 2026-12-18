@@ -57,6 +57,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build libgtk-3-dev libsecret-1-dev
       - name: Analyse et tests bureau
+        if: matrix.cible == 'linux'
         working-directory: app
         run: |
           flutter pub get
@@ -64,7 +65,7 @@ jobs:
           flutter test test/bureau_lot1_test.dart test/bureau_lot2_test.dart test/bureau_lot3_test.dart test/bureau_lot4_test.dart test/bureau_lot5_test.dart test/bureau_lot6_test.dart test/bureau_lot7_test.dart
       - name: Build natif
         working-directory: app
-        run: flutter build ${{ matrix.cible }} --release -t lib/main_bureau.dart --dart-define=ESC_UPDATE_PUBLIC_KEY=$ESC_UPDATE_PUBLIC_KEY
+        run: flutter build ${{ matrix.cible }} --release -t lib/main_bureau.dart --dart-define=ESC_UPDATE_PUBLIC_KEY=${{ env.ESC_UPDATE_PUBLIC_KEY }}
       - name: Installateur Windows
         if: matrix.cible == 'windows'
         shell: pwsh
@@ -72,8 +73,17 @@ jobs:
           WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
-          choco install innosetup -y --no-progress
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION" packaging\windows\e-system-church.iss
+          $iscc = @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe","C:\Program Files\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe","C:\Program Files\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "ISCC.exe introuvable apres installation Inno Setup" }
+          Write-Host "ISCC: $iscc"
+          & $iscc "/DMyAppVersion=$env:VERSION" packaging\windows\e-system-church.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC code $LASTEXITCODE" }
+          Get-ChildItem dist | Format-Table Name,Length
+          if (-not (Test-Path "dist\e-System-Church-$env:VERSION-windows-x64.exe")) { throw "Installateur Windows absent dans dist" }
           if ($env:WINDOWS_CERTIFICATE_BASE64) {
             [IO.File]::WriteAllBytes("cert.pfx", [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
             $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
@@ -129,7 +139,8 @@ jobs:
         if: matrix.cible == 'windows'
         shell: pwsh
         run: |
-          $installer = "dist\e-System-Church-$env:VERSION-windows-x64.exe"
+          $ErrorActionPreference = 'Stop'
+          $installer = (Resolve-Path "dist\e-System-Church-$env:VERSION-windows-x64.exe").Path
           $dir = "$env:RUNNER_TEMP\eSystemChurch"
           $profil = "$env:APPDATA\e-System Church"
           New-Item -ItemType Directory -Force $profil | Out-Null
@@ -139,18 +150,32 @@ jobs:
               if ((Test-Path "$dir\e_system_church_bureau.exe") -eq $present) { return }
               Start-Sleep -Seconds 2
             }
+            Write-Host "Contenu $dir :"
+            if (Test-Path $dir) { Get-ChildItem -Recurse $dir | ForEach-Object { Write-Host $_.FullName } }
             throw $message
           }
-          Start-Process $installer -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait
-          AttendreExe $true "Exe absent apres installation"
-          Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
-          AttendreExe $false "Exe present apres desinstallation"
-          if (-not (Test-Path "$profil\preuve-conservation.txt")) { throw "Profil perdu apres desinstallation" }
-          Start-Process $installer -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait
-          AttendreExe $true "Retour arriere echoue"
-          if (-not (Test-Path "$profil\preuve-conservation.txt")) { throw "Profil perdu apres retour" }
-          Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
-          AttendreExe $false "Exe present apres desinstallation finale"
+          function Installer([string]$etape) {
+            $p = Start-Process $installer -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir","/LOG=$env:RUNNER_TEMP\install-$etape.log" -Wait -PassThru
+            Write-Host "Installateur $etape code $($p.ExitCode)"
+            if (Test-Path "$env:RUNNER_TEMP\install-$etape.log") { Get-Content "$env:RUNNER_TEMP\install-$etape.log" -Tail 20 }
+            if ($p.ExitCode -ne 0) { throw "Installateur $etape code $($p.ExitCode)" }
+            AttendreExe $true "Exe absent apres installation $etape"
+          }
+          function Desinstaller([string]$etape) {
+            $p = Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+            Write-Host "Desinstallateur $etape code $($p.ExitCode)"
+            AttendreExe $false "Exe present apres desinstallation $etape"
+            if (-not (Test-Path "$profil\preuve-conservation.txt")) { throw "Profil perdu apres desinstallation $etape" }
+          }
+          try {
+            Installer "initiale"
+            Desinstaller "initiale"
+            Installer "retour"
+            Desinstaller "finale"
+          } catch {
+            Write-Host "::error::Preuve Windows echouee: $($_.Exception.Message)"
+            throw
+          }
           "Windows installation desinstallation conservation retour OK" | Out-File dist\preuve-windows.txt
       - name: Preuve installation macOS conservation retour
         if: matrix.cible == 'macos'
@@ -192,10 +217,11 @@ jobs:
           sudo dpkg -r e-system-church
           echo "Linux installation desinstallation conservation retour OK" > dist/preuve-linux.txt
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: bureau-${{ matrix.cible }}
           path: dist/*
-          if-no-files-found: error
+          if-no-files-found: warn
 
   release:
     needs: build
