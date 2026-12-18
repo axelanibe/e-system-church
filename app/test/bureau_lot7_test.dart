@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('versions comparées sans retour silencieux', () {
-    expect(comparerVersions('0.3.1', versionBureau), greaterThan(0));
+    expect(comparerVersions('0.4.1', '0.4.0'), greaterThan(0));
     expect(comparerVersions('0.1.0', versionBureau), lessThan(0));
     expect(
       const EtatMiseAJour(
