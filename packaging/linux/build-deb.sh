@@ -8,7 +8,7 @@ mkdir -p "$ROOT/DEBIAN" "$ROOT/opt/e-system-church" \
   "$ROOT/usr/share/applications" "$ROOT/usr/share/icons/hicolor/512x512/apps" dist
 cp -R "$BUNDLE"/. "$ROOT/opt/e-system-church/"
 cp packaging/linux/e-system-church.desktop "$ROOT/usr/share/applications/"
-cp app/assets/logo-e-system-pro-transparent.png \
+cp app/assets/logo-e-system-pro.png \
   "$ROOT/usr/share/icons/hicolor/512x512/apps/e-system-church.png"
 cat > "$ROOT/DEBIAN/control" <<EOF
 Package: e-system-church
