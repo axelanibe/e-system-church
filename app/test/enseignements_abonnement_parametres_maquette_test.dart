@@ -178,13 +178,30 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('choisir-pack-5')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('choisir-pack-5')));
+    await tester.pump(const Duration(milliseconds: 300));
+    // Sélection sans paiement séparé, durée pack alignée 1 an.
+    expect(find.text('Paiement'), findsNothing);
+    expect(find.text('Choisi'), findsOneWidget);
+    expect(find.text('Durée du pack'), findsOneWidget);
+    expect(api.appelsCommandePaypal, 0);
+    await tester.scrollUntilVisible(
+      find.text('Renouveler'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Abonnement, 1 an'), findsOneWidget);
+    expect(find.text('Pack 5 Go, 1 an'), findsOneWidget);
+    expect(find.text('205 000 FCFA'), findsWidgets);
+    await tester.ensureVisible(find.text('Renouveler'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Renouveler'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Paiement'), findsOneWidget);
-    expect(find.text('5 000 FCFA'), findsOneWidget);
+    expect(find.text('205 000 FCFA'), findsWidgets);
     expect(find.text('Total PayPal'), findsOneWidget);
-    expect(find.text('11,42 CAD'), findsWidgets);
-    expect(find.text('Payer 11,42 CAD'), findsOneWidget);
+    expect(find.text('468,02 CAD'), findsWidgets);
+    expect(find.text('Payer 468,02 CAD'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('payer-total-paypal')),
       200,
@@ -194,9 +211,17 @@ void main() {
     await tester.tap(find.byKey(const Key('payer-total-paypal')));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(api.dernierPackPaypalGo, 5);
+    expect(api.dernierPackTailleGo, 5);
+    expect(api.dernierePackDureeAnnees, 1);
     expect(api.appelsCommandePaypal, 1);
     expect(api.appelsCapturePaypal, 1);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.scrollUntilVisible(
+      find.text('Pack 5 Go actif'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Pack 5 Go actif'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -333,6 +333,8 @@ abstract class ApiService {
     required int dureeAnnees,
     String planCode = 'base',
     String? codePromo,
+    int? packTailleGo,
+    int? packDureeAnnees,
   });
 
   /// Commande PayPal abonnement sur la facture de l'aperçu.
@@ -342,6 +344,8 @@ abstract class ApiService {
     required int dureeAnnees,
     String planCode = 'base',
     String? codePromo,
+    int? packTailleGo,
+    int? packDureeAnnees,
     String? factureId,
     String? apercuToken,
     bool enregistrerCarte = false,
@@ -361,6 +365,8 @@ abstract class ApiService {
   Future<Map<String, dynamic>> apercuPaypalOffrir({
     required int dureeAnnees,
     String planCode = 'base',
+    int? packTailleGo,
+    int? packDureeAnnees,
   });
 
   /// Commande PayPal Offrir sur la facture de l'aperçu.
@@ -369,6 +375,8 @@ abstract class ApiService {
   Future<Map<String, dynamic>> creerCommandePaypalOffrir({
     required int dureeAnnees,
     String planCode = 'base',
+    int? packTailleGo,
+    int? packDureeAnnees,
     String? factureId,
     String? apercuToken,
     bool enregistrerCarte = false,
@@ -1579,26 +1587,6 @@ abstract class ApiService {
   });
   Future<void> demanderEspaceAudio(int demandeOctets);
   Future<QuotaAudio> repondreDemandeEspaceAudio(String id, bool accepter);
-
-  /// Commande un pack d'espace, admin de la mère, au moment du
-  /// paiement. Retourne la commande en attente de paiement.
-  Future<PackEnAttente> commanderPackAudio(int tailleGo);
-
-  /// Aperçu pack PayPal. Prix grille serveur, FCFA et CAD
-  /// figés avant la feuille, avant Payer.
-  Future<Map<String, dynamic>> apercuPaypalPack(int tailleGo);
-
-  /// Commande pack PayPal sur le pack de l'aperçu.
-  Future<Map<String, dynamic>> creerCommandePaypalPack({
-    required int tailleGo,
-    String? packId,
-    bool enregistrerCarte = false,
-    String? carteId,
-  });
-
-  /// Capture pack serveur. Pack actif seulement après
-  /// vérification du CAD figé.
-  Future<Map<String, dynamic>> capturerCommandePaypalPack(String orderId);
 
   /// Adresse d'écoute relayée par le serveur, jeton joint.
   String urlAudioEnseignement(EnseignementAudio enseignement);

@@ -9,8 +9,10 @@ import '../utils/format.dart';
 import '../utils/plateforme.dart';
 import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/pack_espace_selection.dart';
 import '../widgets/paiement_paypal_sheet.dart';
 import '../models/abonnement.dart';
+import '../models/enseignement_audio.dart';
 import '../widgets/plan_abonnement_smart.dart';
 
 /// Offrir l'abonnement, même feuille carte maquette.
@@ -32,13 +34,24 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
   bool _planInitialise = false;
   bool _envoi = false;
   Map<String, dynamic>? _recu;
+  PackCatalogue? _packChoisi;
+  int _dureePack = 1;
+  bool _dureePackManuelle = false;
+  int? _montantPackRepriseFcfa;
+  Map<String, dynamic>? _demandeReprise;
+
+  void _oublierReprise() {
+    _demandeReprise = null;
+    _montantPackRepriseFcfa = null;
+  }
 
   @override
   void initState() {
     super.initState();
-    _future = surIosNatif
-        ? Future.value(<String, dynamic>{})
-        : context.read<AppState>().api.getOffrirAbonnementMere();
+    _future =
+        surIosNatif
+            ? Future.value(<String, dynamic>{})
+            : context.read<AppState>().api.getOffrirAbonnementMere();
   }
 
   void _recharger() {
@@ -73,6 +86,15 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
         .toList();
   }
 
+  List<PackCatalogue> _packs(Map<String, dynamic> data) {
+    final packs = data['packs'];
+    if (packs is! List) return const [];
+    return packs
+        .whereType<Map>()
+        .map((pack) => PackCatalogue.fromJson(Map<String, dynamic>.from(pack)))
+        .toList();
+  }
+
   String _cad(Map<String, dynamic> offre) {
     final montant = (offre['montant_cad'] as num?)?.toDouble();
     if (montant == null) return 'CAD indisponible';
@@ -81,42 +103,52 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
 
   /// Aperçu signé sans facture, puis feuille carte.
   /// La demande en attente naît seulement à la commande,
-  /// quand la carte est soumise. Reprise d'une demande en
-  /// attente, même facture, aucune nouvelle demande.
+  /// quand la carte est soumise. Pack inclus même facture.
+  /// Reprise pending, état restauré, même facture.
   Future<void> _payer({Map<String, dynamic>? demandeEnAttente}) async {
     if (_envoi) return;
-    final dureeFigee =
-        (demandeEnAttente?['duree_annees'] as num?)?.toInt() ?? _duree;
-    final planFige = demandeEnAttente?['plan_code'] as String? ?? _planCode;
-    final factureReprise = demandeEnAttente?['id'] as String?;
+    final reprise = demandeEnAttente ?? _demandeReprise;
+    final dureeFigee = (reprise?['duree_annees'] as num?)?.toInt() ?? _duree;
+    final planFige = reprise?['plan_code'] as String? ?? _planCode;
+    final factureReprise = reprise?['id'] as String?;
+    final packTailleFigee =
+        (reprise?['pack_taille_go'] as num?)?.toInt() ?? _packChoisi?.tailleGo;
+    final packDureeFigee =
+        packTailleFigee == null
+            ? null
+            : (reprise?['pack_duree_annees'] as num?)?.toInt() ?? _dureePack;
     setState(() => _envoi = true);
     try {
       final api = context.read<AppState>().api;
-      final int montantFcfa;
-      final double montantCad;
+      final Map<String, dynamic> lignes;
       final String? apercuToken;
-      if (demandeEnAttente != null) {
-        montantFcfa = (demandeEnAttente['montant_fcfa'] as num).toInt();
-        montantCad =
-            ((demandeEnAttente['montant_cad'] ??
-                        demandeEnAttente['montant_devise'])
-                    as num)
-                .toDouble();
+      if (reprise != null) {
+        lignes = reprise;
         apercuToken = null;
       } else {
-        final apercu = await api.apercuPaypalOffrir(
+        lignes = await api.apercuPaypalOffrir(
           dureeAnnees: dureeFigee,
           planCode: planFige,
+          packTailleGo: packTailleFigee,
+          packDureeAnnees: packDureeFigee,
         );
-        final fcfa = (apercu['montant_fcfa'] as num?)?.toInt();
-        final cad = (apercu['montant_cad'] as num?)?.toDouble();
-        apercuToken = apercu['apercu_token'] as String?;
-        if (fcfa == null || cad == null || apercuToken == null) {
-          throw StateError('Paiement indisponible pour le moment. Réessayez.');
-        }
-        montantFcfa = fcfa;
-        montantCad = cad;
+        apercuToken = lignes['apercu_token'] as String?;
       }
+      final montantFcfa = (lignes['montant_fcfa'] as num?)?.toInt();
+      final montantCad =
+          ((lignes['montant_cad'] ?? lignes['montant_devise']) as num?)
+              ?.toDouble();
+      if (montantFcfa == null ||
+          montantCad == null ||
+          (reprise == null && apercuToken == null)) {
+        throw StateError('Paiement indisponible pour le moment. Réessayez.');
+      }
+      final lignesRecap = _lignesRecapServeur(
+        lignes,
+        dureeAnnees: dureeFigee,
+        packTailleGo: packTailleFigee,
+        packDureeAnnees: packDureeFigee,
+      );
       if (!mounted) return;
       final capture = await montrerPaiementPaypalSheet(
         context,
@@ -125,29 +157,33 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
             '${formatMontantDevise(montantCad, 'CAD')}',
         monnaie: 'CAD',
         mentionBas: 'Reçu immédiat',
-        creerCommande: ({required enregistrerCarte, carteId}) =>
-            api.creerCommandePaypalOffrir(
-              dureeAnnees: dureeFigee,
-              planCode: planFige,
-              factureId: factureReprise,
-              apercuToken: apercuToken,
-              enregistrerCarte: enregistrerCarte,
-              carteId: carteId,
-            ),
+        lignesRecap: lignesRecap,
+        creerCommande:
+            ({required enregistrerCarte, carteId}) =>
+                api.creerCommandePaypalOffrir(
+                  dureeAnnees: dureeFigee,
+                  planCode: planFige,
+                  packTailleGo: packTailleFigee,
+                  packDureeAnnees: packDureeFigee,
+                  factureId: factureReprise,
+                  apercuToken: apercuToken,
+                  enregistrerCarte: enregistrerCarte,
+                  carteId: carteId,
+                ),
         capturerCommande: api.capturerCommandePaypalOffrir,
       );
       if (!mounted) return;
       if (capture == null) {
-        // Feuille fermée, historique relu. Toute demande en
-        // attente reste annulable ou reprenable ci-dessous.
         setState(() => _future = api.getOffrirAbonnementMere());
         return;
       }
       final recu = capture['recu_donateur'];
       setState(() {
-        _recu = recu is Map
-            ? Map<String, dynamic>.from(recu)
-            : Map<String, dynamic>.from(capture);
+        _oublierReprise();
+        _recu =
+            recu is Map
+                ? Map<String, dynamic>.from(recu)
+                : Map<String, dynamic>.from(capture);
         _future = api.getOffrirAbonnementMere();
       });
     } catch (e) {
@@ -157,28 +193,87 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
     }
   }
 
+  List<({String libelle, String valeur})> _lignesRecapServeur(
+    Map<String, dynamic> lignes, {
+    required int dureeAnnees,
+    int? packTailleGo,
+    int? packDureeAnnees,
+  }) {
+    if (packTailleGo == null) return const [];
+    final montantPack = (lignes['montant_pack_fcfa'] as num?)?.toInt();
+    final total = (lignes['montant_fcfa'] as num?)?.toInt() ?? 0;
+    final montantAbonnement =
+        (lignes['montant_abonnement_fcfa'] as num?)?.toInt() ??
+        total - (montantPack ?? 0);
+    return lignesRecapAbonnementPack(
+      libelleAbonnement:
+          'Abonnement, $dureeAnnees ${dureeAnnees == 1 ? 'an' : 'ans'}',
+      montantAbonnementFcfa: montantAbonnement,
+      pack: PackCatalogue(
+        tailleGo: packTailleGo,
+        prixMontant: lignes['pack_prix_annuel'] as num?,
+        prixDevise: lignes['pack_devise'] as String?,
+        pays: lignes['pack_pays'] as String?,
+        etat: lignes['pack_prix_annuel'] == null ? 'a_configurer' : 'configure',
+      ),
+      dureePackAnnees: packDureeAnnees ?? dureeAnnees,
+      montantPackFcfaExact: montantPack,
+    );
+  }
+
+  /// Reprise pending. Restaure plan, durée, pack taille et
+  /// durée, lignes et total, puis ouvre la carte.
+  Future<void> _reprendreDemande(Map<String, dynamic> demande) async {
+    final duree = (demande['duree_annees'] as num?)?.toInt() ?? 1;
+    final packTaille = (demande['pack_taille_go'] as num?)?.toInt();
+    setState(() {
+      _planInitialise = true;
+      _planCode = demande['plan_code'] as String? ?? _planCode;
+      _duree = duree;
+      _packChoisi =
+          packTaille == null
+              ? null
+              : PackCatalogue(
+                tailleGo: packTaille,
+                prixMontant: demande['pack_prix_annuel'] as num?,
+                prixDevise: demande['pack_devise'] as String?,
+                pays: demande['pack_pays'] as String?,
+                etat:
+                    demande['pack_prix_annuel'] == null
+                        ? 'a_configurer'
+                        : 'configure',
+              );
+      _dureePack = (demande['pack_duree_annees'] as num?)?.toInt() ?? duree;
+      _dureePackManuelle = packTaille != null;
+      _montantPackRepriseFcfa = (demande['montant_pack_fcfa'] as num?)?.toInt();
+      _demandeReprise = demande;
+    });
+    await _payer(demandeEnAttente: demande);
+  }
+
   Future<void> _annulerDemande(Map<String, dynamic> demande) async {
     final factureId = demande['id'] as String?;
     if (factureId == null || _envoi) return;
     final confirme = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Annuler la demande ?'),
-        content: const Text(
-          'Aucun paiement ne sera prélevé pour cette demande.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Garder'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Annuler la demande ?'),
+            content: const Text(
+              'Aucun paiement ne sera prélevé pour cette demande.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Garder'),
+              ),
+              FilledButton(
+                key: const Key('confirmer-annuler-demande'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Annuler la demande'),
+              ),
+            ],
           ),
-          FilledButton(
-            key: const Key('confirmer-annuler-demande'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Annuler la demande'),
-          ),
-        ],
-      ),
     );
     if (confirme != true || !mounted) return;
     setState(() => _envoi = true);
@@ -187,8 +282,9 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
       await api.annulerDemandePaypalOffrir(factureId);
       if (!mounted) return;
       setState(() => _future = api.getOffrirAbonnementMere());
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Demande annulée.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Demande annulée.')));
     } catch (e) {
       if (mounted) showApiError(context, e);
     } finally {
@@ -232,23 +328,43 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
             );
           }
           final data = snapshot.data!;
-          final plans = (data['plans'] as List<dynamic>? ?? const [])
-              .whereType<Map>()
-              .map((e) => PlanAbonnement.fromJson(Map<String, dynamic>.from(e)))
-              .toList();
+          final plans =
+              (data['plans'] as List<dynamic>? ?? const [])
+                  .whereType<Map>()
+                  .map(
+                    (e) =>
+                        PlanAbonnement.fromJson(Map<String, dynamic>.from(e)),
+                  )
+                  .toList();
           if (!_planInitialise && plans.isNotEmpty) {
             _planInitialise = true;
             _planCode = data['plan_recommande'] as String? ?? 'base';
           }
-          final offres = _offres(data)
-              .where((o) => (o['plan_code'] ?? 'base') == _planCode)
-              .toList();
+          final offres =
+              _offres(
+                data,
+              ).where((o) => (o['plan_code'] ?? 'base') == _planCode).toList();
           final historique = _historique(data);
+          final packs = _packs(data);
           final cible =
               data['eglise_cible_nom'] ?? data['eglise_mere_nom'] ?? 'Église';
-          final offreChoisie = offres
-              .where((o) => o['duree_annees'] == _duree)
-              .firstOrNull;
+          var offreChoisie =
+              offres.where((o) => o['duree_annees'] == _duree).firstOrNull;
+          final reprise = _demandeReprise;
+          if (offreChoisie == null &&
+              reprise != null &&
+              (reprise['plan_code'] ?? _planCode) == _planCode &&
+              (reprise['duree_annees'] as num?)?.toInt() == _duree) {
+            offreChoisie = {
+              'plan_code': _planCode,
+              'duree_annees': _duree,
+              'montant_fcfa':
+                  reprise['montant_abonnement_fcfa'] ??
+                  ((reprise['montant_fcfa'] as num?)?.toInt() ?? 0) -
+                      ((reprise['montant_pack_fcfa'] as num?)?.toInt() ?? 0),
+              'montant_cad': reprise['montant_cad'],
+            };
+          }
           final cadDisponible = offreChoisie?['montant_cad'] is num;
           return ListView(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
@@ -277,22 +393,65 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
               PlanAbonnementSmart(
                 titrePlan: 'Forfait choisi',
                 actuel: plans.where((p) => p.code == _planCode).firstOrNull,
-                recommande: plans
-                    .where((p) => p.code == data['plan_recommande'])
-                    .firstOrNull,
-                usage: data['usage'] is Map
-                    ? UsageAbonnement.fromJson(
-                        Map<String, dynamic>.from(data['usage'] as Map),
-                      )
-                    : null,
+                recommande:
+                    plans
+                        .where((p) => p.code == data['plan_recommande'])
+                        .firstOrNull,
+                usage:
+                    data['usage'] is Map
+                        ? UsageAbonnement.fromJson(
+                          Map<String, dynamic>.from(data['usage'] as Map),
+                        )
+                        : null,
                 plans: plans,
                 planChoisi: _planCode,
-                onChoisir: (plan) => setState(() => _planCode = plan),
+                onChoisir:
+                    (plan) => setState(() {
+                      _planCode = plan;
+                      _oublierReprise();
+                    }),
               ),
               DureeSegmentee(
                 duree: _duree,
-                onChoisir: (duree) => setState(() => _duree = duree),
+                onChoisir:
+                    (duree) => setState(() {
+                      _duree = duree;
+                      if (!_dureePackManuelle) _dureePack = duree;
+                      _oublierReprise();
+                    }),
               ),
+              if (packs.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  'Packs d’espace',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                PackEspaceSelection(
+                  catalogue: packs,
+                  tailleChoisieGo: _packChoisi?.tailleGo,
+                  dureePackAnnees: _dureePack,
+                  onChoisir:
+                      (pack) => setState(() {
+                        _packChoisi = pack;
+                        if (pack != null && !_dureePackManuelle) {
+                          _dureePack = _duree;
+                        }
+                        _oublierReprise();
+                      }),
+                  onDureePack:
+                      (duree) => setState(() {
+                        _dureePack = duree;
+                        _dureePackManuelle = true;
+                        _oublierReprise();
+                      }),
+                ),
+              ],
               const SizedBox(height: 10),
               if (offreChoisie == null)
                 const Text('Prix serveur indisponible, aucun prix inventé.')
@@ -338,9 +497,8 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                         Expanded(
                           child: OutlinedButton(
                             key: Key('annuler-demande-${recu['id']}'),
-                            onPressed: _envoi
-                                ? null
-                                : () => _annulerDemande(recu),
+                            onPressed:
+                                _envoi ? null : () => _annulerDemande(recu),
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(44, 48),
                               foregroundColor: PaletteEsc.rouge,
@@ -356,9 +514,8 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
                         Expanded(
                           child: FilledButton(
                             key: Key('reprendre-demande-${recu['id']}'),
-                            onPressed: _envoi
-                                ? null
-                                : () => _payer(demandeEnAttente: recu),
+                            onPressed:
+                                _envoi ? null : () => _reprendreDemande(recu),
                             style: FilledButton.styleFrom(
                               minimumSize: const Size(44, 48),
                               backgroundColor: PaletteEsc.bleu,
@@ -386,6 +543,28 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
   Widget _resumeOffre(Map<String, dynamic> offre) {
     final duree = (offre['duree_annees'] as num).toInt();
     final montantFcfa = (offre['montant_fcfa'] as num).toInt();
+    final pack = _packChoisi;
+    if (pack != null) {
+      return Container(
+        key: const Key('resume-offre-offrir'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: PaletteEsc.bleuPale,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: PaletteEsc.bleu),
+        ),
+        child: LignesRecapPack(
+          lignes: lignesRecapAbonnementPack(
+            libelleAbonnement:
+                'Abonnement, $duree ${duree == 1 ? 'an' : 'ans'}',
+            montantAbonnementFcfa: montantFcfa,
+            pack: pack,
+            dureePackAnnees: _dureePack,
+            montantPackFcfaExact: _montantPackRepriseFcfa,
+          ),
+        ),
+      );
+    }
     return Container(
       key: const Key('resume-offre-offrir'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -474,29 +653,58 @@ class _RecuOffrir extends StatelessWidget {
       'annulee' => 'annulée, aucun paiement',
       _ => statutBrut,
     };
-    final lignes = <(String, String?)>[
-      ('Numéro', _texte('numero')),
-      ('Pour', _texte('eglise_cible_nom') ?? _texte('eglise_mere_nom')),
-      ('Depuis', _texte('eglise_donatrice_nom')),
-      ('Donateur', _texte('donateur_nom')),
-      (
-        'Durée',
-        recu['duree_annees'] == null ? null : '${recu['duree_annees']} an(s)',
-      ),
-      ('Montant FCFA', montantFcfa == null ? null : formatFcfa(montantFcfa)),
-      (
-        'Montant CAD',
-        montantCad == null ? null : formatMontantDevise(montantCad, 'CAD'),
-      ),
-      ('Taux', _texte('taux_change')),
-      ('Date du taux', _date('taux_date')),
-      ('Source du taux', _texte('taux_source')),
-      ('Moyen', _texte('moyen_paiement')),
-      ('Statut', statut),
-      ('Créé le', _date('created_at')),
-      ('Payé le', _date('payee_at')),
-      ('Expiration', _date('date_expiration_apres')),
-    ].where((ligne) => ligne.$2 != null).toList();
+    final lignes =
+        <(String, String?)>[
+          ('Numéro', _texte('numero')),
+          ('Pour', _texte('eglise_cible_nom') ?? _texte('eglise_mere_nom')),
+          ('Depuis', _texte('eglise_donatrice_nom')),
+          ('Donateur', _texte('donateur_nom')),
+          (
+            'Durée',
+            recu['duree_annees'] == null
+                ? null
+                : '${recu['duree_annees']} an(s)',
+          ),
+          (
+            'Abonnement',
+            recu['montant_abonnement_fcfa'] == null
+                ? null
+                : formatFcfa((recu['montant_abonnement_fcfa'] as num).toInt()),
+          ),
+          (
+            'Pack',
+            recu['pack_taille_go'] == null
+                ? null
+                : '${recu['pack_taille_go']} Go, '
+                    '${recu['pack_duree_annees'] ?? 1} an(s)',
+          ),
+          (
+            'Montant pack',
+            recu['pack_taille_go'] == null || recu['montant_pack_fcfa'] == null
+                ? null
+                : formatFcfa((recu['montant_pack_fcfa'] as num).toInt()),
+          ),
+          (
+            'Prix pack annuel',
+            recu['pack_prix_annuel'] == null
+                ? null
+                : '${recu['pack_prix_annuel']} ${recu['pack_devise'] ?? ''}'
+                    .trim(),
+          ),
+          ('Total FCFA', montantFcfa == null ? null : formatFcfa(montantFcfa)),
+          (
+            'Montant CAD',
+            montantCad == null ? null : formatMontantDevise(montantCad, 'CAD'),
+          ),
+          ('Taux', _texte('taux_change')),
+          ('Date du taux', _date('taux_date')),
+          ('Source du taux', _texte('taux_source')),
+          ('Moyen', _texte('moyen_paiement')),
+          ('Statut', statut),
+          ('Créé le', _date('created_at')),
+          ('Payé le', _date('payee_at')),
+          ('Expiration', _date('date_expiration_apres')),
+        ].where((ligne) => ligne.$2 != null).toList();
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
