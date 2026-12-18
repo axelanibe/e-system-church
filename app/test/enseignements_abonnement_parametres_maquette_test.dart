@@ -154,7 +154,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Pack 5 Go'), findsOneWidget);
-    expect(find.text('5000 FCFA / an'), findsOneWidget);
+    expect(find.text('5000 FCFA'), findsOneWidget);
     expect(find.text('Choisir'), findsNWidgets(3));
     expect(find.text('Espace partagé'), findsNWidgets(3));
     final choisir5 = tester.widget<FilledButton>(
