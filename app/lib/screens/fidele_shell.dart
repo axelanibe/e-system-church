@@ -95,7 +95,11 @@ class _FideleShellState extends State<FideleShell> {
   );
 
   void _ecrireRoute() {
-    if (!_applicationFragment) _pont.ecrire(_routeActuelle);
+    if (_applicationFragment) return;
+    // Écriture URL jamais bloquante pour la navigation.
+    try {
+      _pont.ecrire(_routeActuelle);
+    } catch (_) {}
   }
 
   void _surFragment(String fragment) {

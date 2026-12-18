@@ -424,7 +424,10 @@ class AppState extends ChangeNotifier {
   Future<void> logout() async {
     if (_deconnexionEnCours) return;
     _deconnexionEnCours = true;
-    pontRouteFragment.effacer();
+    // Effacement URL jamais bloquant.
+    try {
+      pontRouteFragment.effacer();
+    } catch (_) {}
     // Révocation lancée avec l'ancienne session, sans bloquer l'écran.
     final revocation = () async {
       try {
@@ -475,7 +478,10 @@ class AppState extends ChangeNotifier {
       // Le retrait du jeton push ne bloque jamais le changement d'URL.
     }
     _apiBaseUrl = cleaned;
-    pontRouteFragment.effacer();
+    // Effacement URL jamais bloquant.
+    try {
+      pontRouteFragment.effacer();
+    } catch (_) {}
     await _store.saveApiUrl(cleaned);
     _token = null;
     _refreshToken = null;
