@@ -17,7 +17,7 @@ import '../widgets/membres_esc.dart';
 import 'cartes_membres_screen.dart';
 import 'departements_screen.dart';
 import 'familles_screen.dart';
-import 'import_membres_screen.dart';
+import 'import_general_screen.dart';
 import 'member_detail_screen.dart';
 import 'member_form_screen.dart';
 import 'visiteurs_screen.dart';
@@ -272,7 +272,7 @@ class _MembresScreenState extends State<MembresScreen> {
       await _inviter();
     } else if (choix == 'importer') {
       final change = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(builder: (_) => const ImportMembresScreen()),
+        MaterialPageRoute(builder: (_) => const ImportGeneralScreen()),
       );
       if (change == true && mounted) {
         showSuccess(context, 'Import terminé.');

@@ -4269,6 +4269,60 @@ class FauxApiService implements ApiService {
   Future<List<Map<String, dynamic>>> historiqueImports() async =>
       throw UnimplementedError('Import non géré en démo.');
 
+  @override
+  Future<Map<String, dynamic>> typesImportGeneral() async =>
+      throw UnimplementedError('Import général non géré en démo.');
+
+  @override
+  Future<Uint8List> telechargerModeleImportGeneral(String type) async =>
+      throw UnimplementedError('Import général non géré en démo.');
+
+  @override
+  Future<List<Map<String, dynamic>>> historiqueImportsGeneraux() async =>
+      throw UnimplementedError('Import général non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> annulerImportGeneral(String importId) async =>
+      throw UnimplementedError('Import général non géré en démo.');
+
+  @override
+  Future<List<Map<String, dynamic>>> annexesImportEnAttente() async =>
+      throw UnimplementedError('Import général non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> apercuImportGeneral({
+    required String type,
+    String? contenuCsv,
+    List<Map<String, String>>? lignes,
+    Map<String, String>? mapping,
+    String? nomFichier,
+  }) async => throw UnimplementedError('Import général non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> confirmerImportGeneral({
+    required String type,
+    String? contenuCsv,
+    List<Map<String, String>>? lignes,
+    Map<String, String>? mapping,
+    String? nomFichier,
+  }) async => throw UnimplementedError('Import général non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> validerAnnexeImport(
+    String annexeId,
+    String decision,
+  ) async => throw UnimplementedError('Import général non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> apercuRecuImport(
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Import général non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> confirmerRecuImport(
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Import général non géré en démo.');
+
   // -- Membres (complément) --------------------------------------------------
 
   @override

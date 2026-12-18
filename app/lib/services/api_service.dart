@@ -725,6 +725,42 @@ abstract class ApiService {
 
   Future<List<Map<String, dynamic>>> historiqueImports();
 
+  // -- Import général : groupes, finances, reçus, cultes, annexes ----------
+  Future<Map<String, dynamic>> typesImportGeneral();
+
+  Future<Uint8List> telechargerModeleImportGeneral(String type);
+
+  Future<Map<String, dynamic>> apercuImportGeneral({
+    required String type,
+    String? contenuCsv,
+    List<Map<String, String>>? lignes,
+    Map<String, String>? mapping,
+    String? nomFichier,
+  });
+
+  Future<Map<String, dynamic>> confirmerImportGeneral({
+    required String type,
+    String? contenuCsv,
+    List<Map<String, String>>? lignes,
+    Map<String, String>? mapping,
+    String? nomFichier,
+  });
+
+  Future<List<Map<String, dynamic>>> historiqueImportsGeneraux();
+
+  Future<Map<String, dynamic>> annulerImportGeneral(String importId);
+
+  Future<List<Map<String, dynamic>>> annexesImportEnAttente();
+
+  Future<Map<String, dynamic>> validerAnnexeImport(
+    String annexeId,
+    String decision,
+  );
+
+  Future<Map<String, dynamic>> apercuRecuImport(Map<String, dynamic> champs);
+
+  Future<Map<String, dynamic>> confirmerRecuImport(Map<String, dynamic> champs);
+
   // -- Membres (complément, module 1) ----------------------------------------
   Future<List<Famille>> getFamilles();
 
