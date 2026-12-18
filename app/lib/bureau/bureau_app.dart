@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../maquette/rapport_verrouille_maquette.dart';
+import '../screens/import_general_screen.dart';
 import '../models/sycebnl.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
@@ -512,6 +513,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   BureauModule _module = BureauModule.tableauBord;
   bool _projection = false;
   bool _parametres = false;
+  bool _importGeneral = false;
   bool _navRepliee = false;
   int _ongletTableau = 0;
   String _filtreModule = '';
@@ -581,6 +583,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       _module = module;
       _projection = false;
       _parametres = false;
+      _importGeneral = false;
       _filtreModule = '';
     });
   }
@@ -588,11 +591,19 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   void _ouvrirProjection() => setState(() {
     _projection = true;
     _parametres = false;
+    _importGeneral = false;
+  });
+
+  void _ouvrirImportGeneral() => setState(() {
+    _importGeneral = true;
+    _projection = false;
+    _parametres = false;
   });
 
   void _ouvrirParametres() => setState(() {
     _parametres = true;
     _projection = false;
+    _importGeneral = false;
   });
 
   Future<void> _changerEglise(String id) async {
@@ -1170,7 +1181,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                         e.$1 == BureauModule.departements && largeur < 220
                             ? 'Départements et cellules'
                             : e.$1.libelle,
-                    actif: !_projection && !_parametres && _module == e.$1,
+                    actif: !_projection && !_parametres && !_importGeneral && _module == e.$1,
                     sousEntree: e.$2,
                     repliee: repliee,
                     onTap: () => _ouvrir(e.$1),
@@ -1178,6 +1189,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                   child: Divider(height: 1, color: Color(0xFF2A4A7A)),
+                ),
+                _entreeNav(
+                  icone: Icons.upload_file_outlined,
+                  libelle: 'Import général',
+                  actif: _importGeneral,
+                  sousEntree: false,
+                  repliee: repliee,
+                  onTap: _ouvrirImportGeneral,
                 ),
                 _entreeNav(
                   icone: Icons.monitor_rounded,
@@ -1376,6 +1395,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     }
     if (_projection) return _pageProjection(marge);
     if (_parametres) return _pageParametres(etat, marge);
+    if (_importGeneral) return const ImportGeneralScreen(embarque: true);
     if (_module == BureauModule.tableauBord) {
       return _tableauBord(etat, modules, marge, rail);
     }
