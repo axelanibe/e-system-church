@@ -8,6 +8,7 @@ import {
   memberInChurch,
   registerCrud,
 } from "../crud.js";
+import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 
 /**
  * Tranche T10 — Gouvernance, secrétariat, documents, action sociale.
@@ -65,15 +66,6 @@ export function registerGouvernanceRoutes(app: FastifyInstance, db: Pool) {
     filters: { statut: "statut", reunion_id: "reunion_id" },
     orderBy: "date_decision DESC",
     searchColumn: "titre",
-    validate: async (db2, churchId, data) => {
-      if (
-        data.reunion_id &&
-        !(await existsInChurch(db2, "reunions_conseil", churchId, data.reunion_id as string))
-      ) {
-        return "Réunion introuvable dans votre église.";
-      }
-      return null;
-    },
   });
 
   registerCrud(app, db, {
@@ -120,7 +112,6 @@ export function registerGouvernanceRoutes(app: FastifyInstance, db: Pool) {
     columns: ["reunion_id", "numero", "contenu", "date_pv", "signataire", "statut"],
     createSchema: z.object({
       reunion_id: uuid.optional(),
-      numero: z.string().max(60).optional(),
       contenu: z.string().min(2).max(20000),
       date_pv: dateSeule.optional(),
       signataire: z.string().max(200).optional(),
@@ -132,7 +123,18 @@ export function registerGouvernanceRoutes(app: FastifyInstance, db: Pool) {
     filters: { statut: "statut", reunion_id: "reunion_id" },
     orderBy: "date_pv DESC",
     searchColumn: "numero",
+    updateSchema: z.object({
+      reunion_id: uuid.optional(),
+      numero: z.string().max(60).optional(),
+      contenu: z.string().min(2).max(20000).optional(),
+      date_pv: dateSeule.optional(),
+      signataire: z.string().max(200).optional(),
+      statut: z.enum(["brouillon", "signe", "archive"]).optional(),
+    }),
     validate: async (db2, churchId, data) => {
+      data.numero = await prochaineReferenceAutomatique(
+        db2, churchId, "proces_verbal", "PV", "proces_verbaux", "numero",
+      );
       if (
         data.reunion_id &&
         !(await existsInChurch(db2, "reunions_conseil", churchId, data.reunion_id as string))
@@ -150,6 +152,9 @@ export function registerGouvernanceRoutes(app: FastifyInstance, db: Pool) {
     // générique (statut 'signe' avec un nom tapé, sans preuve), et un PV
     // signé est figé : seul le passage en 'archive' reste permis.
     validateUpdate: async (db2, churchId, id, data) => {
+      if (data.numero !== undefined) {
+        return "409:Le numéro du procès-verbal est automatique et non modifiable.";
+      }
       const { rows } = await db2.query(
         `SELECT statut FROM proces_verbaux WHERE id = $1 AND church_id = $2`,
         [id, churchId],
@@ -198,7 +203,6 @@ export function registerGouvernanceRoutes(app: FastifyInstance, db: Pool) {
         .enum(["statuts", "reglement", "decision", "courrier", "modele", "autre"])
         .default("autre"),
       sens: z.enum(["entrant", "sortant", "interne"]).optional(),
-      reference: z.string().max(120).optional(),
       fichier_url: z.string().url().max(500).optional(),
       description: z.string().max(2000).optional(),
       date_document: dateSeule.optional(),
@@ -209,6 +213,20 @@ export function registerGouvernanceRoutes(app: FastifyInstance, db: Pool) {
     filters: { categorie: "categorie", sens: "sens" },
     orderBy: "date_document DESC NULLS LAST, created_at DESC",
     searchColumn: "titre",
+    updateSchema: z.object({
+      titre: z.string().min(2).max(200).optional(),
+      categorie: z.enum(["statuts", "reglement", "decision", "courrier", "modele", "autre"]).optional(),
+      sens: z.enum(["entrant", "sortant", "interne"]).optional(),
+      fichier_url: z.string().url().max(500).optional(),
+      description: z.string().max(2000).optional(),
+      date_document: dateSeule.optional(),
+    }),
+    validate: async (db2, churchId, data) => {
+      data.reference = await prochaineReferenceAutomatique(
+        db2, churchId, "document", "DOC", "documents", "reference",
+      );
+      return null;
+    },
   });
 
   registerCrud(app, db, {

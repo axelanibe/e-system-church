@@ -486,6 +486,7 @@ class BureauSourceApi
               detail: d.description ?? '',
               responsableId: d.responsableMemberId ?? '',
               membres: compte(BureauGroupeType.departement, d.id),
+              archive: d.archive,
             ),
           ),
         );
@@ -788,6 +789,7 @@ class BureauSourceApi
     String detail = '',
     String responsableId = '',
     bool effacerResponsable = false,
+    bool? archive,
     String motif = '',
     String avant = '',
   }) => _ecrire(
@@ -799,6 +801,7 @@ class BureauSourceApi
       'detail': detail,
       'responsable_id': responsableId,
       'effacer': effacerResponsable,
+      'archive': archive,
     },
     direct: () async {
       final resp = responsableId.isEmpty ? null : responsableId;
@@ -816,6 +819,7 @@ class BureauSourceApi
               nom: nom,
               responsableMemberId: resp,
               effacerResponsable: effacerResponsable,
+              archive: archive,
             );
           }
         case BureauGroupeType.famille:
@@ -1395,7 +1399,7 @@ class BureauSourceApi
     required String type,
     required int montant,
     required String motif,
-    String? reference,
+    String? canal,
   }) => _ecrire(
     etat,
     type: 'bureau.caisse.mouvement',
@@ -1403,14 +1407,14 @@ class BureauSourceApi
       'type': type,
       'montant_fcfa': montant,
       'motif': motif,
-      'reference': reference,
+      'canal': canal,
     },
     direct:
         () async => etat.api.createCaisseMouvement(
           type: type,
           montantFcfa: montant,
           motif: motif,
-          reference: reference,
+          canal: canal,
         ),
     action: 'Mouvement de caisse',
     cible: motif,
@@ -1655,6 +1659,7 @@ abstract class BureauSourceLot2 {
     String detail = '',
     String responsableId = '',
     bool effacerResponsable = false,
+    bool? archive,
     String motif = '',
     String avant = '',
   });
@@ -1752,7 +1757,7 @@ abstract class BureauSourceLot3 {
     required String type,
     required int montant,
     required String motif,
-    String? reference,
+    String? canal,
   });
   Future<Uint8List> recuPdf(AppState etat, String contributionId);
   Future<Uint8List> sycebnlPdf(

@@ -30,6 +30,7 @@ import {
   racineMereAbonnement,
   validerCodePromoAbonnement,
 } from "./abonnements.js";
+import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 import {
   annulerPackLieFacture,
   champsPackFacture,
@@ -838,10 +839,10 @@ export function registerPaiementsPaypalRoutes(
         );
     if (!taux) return null;
     const montantCad = params.figes?.montantCad ?? totalCadFige(params.montantFcfa, taux.taux);
-    const numero = `${params.numeroPrefixe}-${new Date().getFullYear()}-${Math.random()
-      .toString(36)
-      .slice(2, 8)
-      .toUpperCase()}`;
+    const numero = await prochaineReferenceAutomatique(
+      db, params.churchId, `facture_${params.numeroPrefixe.toLowerCase()}`,
+      params.numeroPrefixe, "factures_abonnement", "numero", new Date().getFullYear(), true,
+    );
     const client = await db.connect();
     let rows: FacturePaypalRow[];
     try {

@@ -183,16 +183,10 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
 
   void _refresh() => setState(() => _future = _charger());
 
-  String? _opt(TextEditingController c) {
-    final v = c.text.trim();
-    return v.isEmpty ? null : v;
-  }
-
   Future<void> _createMouvement() async {
     if (!context.read<AppState>().canManageFinances) return;
     final montantController = TextEditingController();
     final motifController = TextEditingController();
-    final referenceController = TextEditingController();
     String type = 'entree';
     await showCreateDialog(
       context: context,
@@ -211,7 +205,11 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
           keyboardType: TextInputType.number,
         ),
         dialogTextField(controller: motifController, label: 'Motif'),
-        dialogTextField(controller: referenceController, label: 'Référence'),
+        const ListTile(
+          dense: true,
+          leading: Icon(Icons.lock_outline_rounded),
+          title: Text('Référence automatique'),
+        ),
       ],
       isValid: () => montantController.text.trim().isNotEmpty,
       onSave: () async {
@@ -220,7 +218,6 @@ class _SectionCaisseFinancesState extends State<SectionCaisseFinances> {
             type: type,
             montantFcfa: int.tryParse(montantController.text.trim()) ?? 0,
             motif: motifController.text.trim(),
-            reference: _opt(referenceController),
           );
           if (mounted) showSuccess(context, 'Mouvement enregistré.');
           _refresh();

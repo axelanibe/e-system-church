@@ -251,7 +251,7 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
   registerCrud(app, db, {
     base: "/departements",
     table: "departements",
-    columns: ["nom", "description", "responsable_member_id"],
+    columns: ["nom", "description", "responsable_member_id", "archive"],
     createSchema: z.object({
       nom: z.string().min(2).max(120),
       description: z.string().max(500).optional(),
@@ -261,11 +261,13 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
       nom: z.string().min(2).max(120).optional(),
       description: z.string().max(500).nullable().optional(),
       responsable_member_id: uuid.nullable().optional(),
+      archive: z.boolean().optional(),
     }),
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
     audit: "departement", auditAvantApres: true,
     searchColumn: "nom",
+    filters: { archive: "archive" },
     validate: async (db2, churchId, data) => {
       if (data.responsable_member_id && !(await memberInChurch(db2, churchId, data.responsable_member_id as string))) {
         return "Le responsable n'appartient pas à votre église.";

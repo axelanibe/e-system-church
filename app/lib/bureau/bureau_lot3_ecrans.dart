@@ -341,15 +341,30 @@ extension _Lot3Ecrans on _BureauCoquilleState {
               if (etat.canManageFinances) ...[
                 const SizedBox(width: 8),
                 FilledButton.icon(
-                  onPressed:
-                      () => _formulaireEcriture(
+                  onPressed: () {
+                    if (_ongletLot3 == 5) {
+                      _formulaireObjectif(etat);
+                    } else {
+                      _formulaireEcriture(
                         etat,
-                        typeInitial: _ongletLot3 == 3 ? 'entree' : 'offrande',
-                      ),
+                        typeInitial: switch (_ongletLot3) {
+                          2 => 'depense',
+                          3 => 'entree',
+                          4 => 'cotisation',
+                          _ => 'offrande',
+                        },
+                      );
+                    }
+                  },
                   icon: const Icon(Icons.add_rounded, size: 16),
-                  label: Text(
-                    _ongletLot3 == 3 ? 'Mouvement' : 'Nouvelle écriture',
-                  ),
+                  label: Text(switch (_ongletLot3) {
+                    1 => 'Nouvelle recette',
+                    2 => 'Nouvelle dépense',
+                    3 => 'Mouvement caisse',
+                    4 => 'Enregistrer cotisation',
+                    5 => 'Nouvel objectif',
+                    _ => 'Nouvelle écriture',
+                  }),
                   style: FilledButton.styleFrom(
                     backgroundColor: BureauCouleurs.bleu,
                     visualDensity: VisualDensity.compact,
@@ -1312,6 +1327,98 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     await _formulaireEcriture(context.read<AppState>());
   }
 
+  /// Nouvel objectif, campagne réelle API, autosave.
+  Future<void> _formulaireObjectif(AppState etat) async {
+    final nom = TextEditingController();
+    final objectif = TextEditingController();
+    final fin = TextEditingController(text: '${_maintenant.year}-12-31');
+    final autosave = BureauAutosave('objectif_nouveau', {
+      'nom': nom,
+      'objectif': objectif,
+      'fin': fin,
+    });
+    await autosave.demarrer();
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Nouvel objectif'),
+            content: SizedBox(
+              width: 440,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (champ, libelle) in [
+                    (nom, 'Nom *'),
+                    (objectif, 'Objectif FCFA *'),
+                    (fin, 'Date fin AAAA-MM-JJ'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: TextField(
+                        controller: champ,
+                        decoration: InputDecoration(
+                          labelText: libelle,
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ValueListenableBuilder<String>(
+                    valueListenable: BureauAutosave.etat,
+                    builder:
+                        (context, valeur, _) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            valeur,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Créer'),
+              ),
+            ],
+          ),
+    );
+    final montant =
+        int.tryParse(objectif.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    if (ok != true || nom.text.trim().isEmpty || montant <= 0) return;
+    try {
+      await etat.api.createCampagne(
+        nom: nom.text.trim(),
+        objectifFcfa: montant,
+        dateDebut: _maintenant.toIso8601String().substring(0, 10),
+        dateFin: fin.text.trim(),
+        statut: 'active',
+        visibleMembres: true,
+      );
+      await autosave.effacer();
+      await _charger();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Objectif créé')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Échec, brouillon gardé. $e')));
+      }
+    }
+  }
+
   /// Nouvelle écriture, total présenté puis confirmation.
   /// Membre par matricule tapé ou scanné au clavier, ou recherche.
   Future<void> _formulaireEcriture(
@@ -1337,24 +1444,33 @@ extension _Lot3Ecrans on _BureauCoquilleState {
       text:
           '${_maintenant.year}-${deux(_maintenant.month)}-${deux(_maintenant.day)}',
     );
+    final typeChoisi = TextEditingController(text: type);
+    final canalChoisi = TextEditingController(text: canal);
+    final autosave = BureauAutosave('ecriture_$typeInitial', {
+      'montant': montant,
+      'libelle': libelle,
+      'reference': reference,
+      'date': date,
+      'type': typeChoisi,
+      'canal': canalChoisi,
+    });
+    await autosave.demarrer();
+    type = typeChoisi.text.isEmpty ? type : typeChoisi.text;
+    canal = canalChoisi.text.isEmpty ? canal : canalChoisi.text;
+    if (!mounted) return;
     const types = <String, String>{
       'dime': 'Dîme',
       'offrande': 'Offrande',
       'don': 'Don',
       'cotisation': 'Cotisation',
       'appel_fonds': 'Appel de fonds',
+      'engagement': 'Engagement',
+      'don_nature': 'Don en nature',
       'depense': 'Dépense',
       'entree': 'Entrée caisse',
       'sortie': 'Sortie caisse',
     };
-    const canaux = <String, String>{
-      'especes': 'Espèces',
-      'wave': 'Wave',
-      'orange_money': 'Orange Money',
-      'mtn_momo': 'MTN MoMo',
-      'virement': 'Virement',
-      'cheque': 'Chèque',
-    };
+    const canaux = bureauTypesPaiement;
     int montantLu() =>
         int.tryParse(montant.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
     bool valide() {
@@ -1401,9 +1517,10 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                           child: Text(e.value),
                                         ),
                                     ],
-                                    onChanged:
-                                        (v) =>
-                                            majDialogue(() => type = v ?? type),
+                                    onChanged: (v) => majDialogue(() {
+                                          type = v ?? type;
+                                          typeChoisi.text = type;
+                                        }),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -1422,10 +1539,10 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                           child: Text(e.value),
                                         ),
                                     ],
-                                    onChanged:
-                                        (v) => majDialogue(
-                                          () => canal = v ?? canal,
-                                        ),
+                                    onChanged: (v) => majDialogue(() {
+                                          canal = v ?? canal;
+                                          canalChoisi.text = canal;
+                                        }),
                                   ),
                                 ),
                               ],
@@ -1466,7 +1583,20 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                 'sortie',
                               }.contains(type),
                             ),
-                            _champ(reference, 'Référence'),
+                            if (!const {'entree', 'sortie'}.contains(type))
+                              _champ(
+                                reference,
+                                type == 'depense'
+                                    ? 'Référence facture externe'
+                                    : 'Référence transaction externe',
+                              ),
+                            const ListTile(
+                              dense: true,
+                              leading: Icon(Icons.lock_outline_rounded),
+                              title: Text('Référence automatique'),
+                              subtitle: Text(
+                                  'Numéro séquentiel généré, non modifiable'),
+                            ),
                             if (!const {
                               'depense',
                               'entree',
@@ -1546,6 +1676,10 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                             const SizedBox(height: 6),
                             if (libelle.text.trim().isNotEmpty)
                               Text(libelle.text.trim()),
+                            if (reference.text.trim().isNotEmpty)
+                              Text('Référence externe ${reference.text.trim()}'),
+                            const Text(
+                                'Référence automatique à l’enregistrement'),
                             if (membreNom.isNotEmpty) Text(membreNom),
                             Text('Date ${date.text.trim()}'),
                             const SizedBox(height: 12),
@@ -1618,7 +1752,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
           type: type,
           montant: valeur,
           motif: libelle.text.trim(),
-          reference: ref,
+          canal: canal,
         );
       } else {
         r = await _source3!.creerRecette(
@@ -1632,6 +1766,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
           date: jour,
         );
       }
+      await autosave.effacer();
       await _apresEcriture(r, 'Écriture enregistrée');
     } catch (e) {
       await _erreur(e);
