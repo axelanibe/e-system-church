@@ -121,7 +121,9 @@ export function buildApp(db: Pool) {
       return cb(null, false);
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    // x-esystem-platform : envoyé par le client à chaque appel (PR 248),
+    // sans lui ici le navigateur bloque la requête avant son envoi.
+    allowedHeaders: ["Content-Type", "Authorization", "x-esystem-platform"],
     credentials: false,
   });
 

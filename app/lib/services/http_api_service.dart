@@ -164,8 +164,11 @@ class HttpApiService implements ApiService {
           throw const ApiException('Méthode HTTP inconnue.');
       }
     } on TimeoutException {
+      // Délai dépassé, serveur lent ou réveil hébergeur. Internet peut
+      // être présent, ne pas l'accuser. Code hors_ligne gardé, file
+      // hors ligne et reprises inchangées.
       throw const ApiException(
-        'Pas de connexion internet. Vérifiez votre connexion et réessayez.',
+        'Serveur lent. Réessayez dans un instant.',
         null,
         'hors_ligne',
       );
