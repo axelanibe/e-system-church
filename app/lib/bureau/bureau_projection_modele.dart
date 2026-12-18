@@ -12,6 +12,7 @@ class BureauDiapo {
     this.titre = '',
     this.texte = '',
     this.section = '',
+    this.version = '',
     this.dureeSecondes = 0,
     this.debutEpochMs = 0,
   });
@@ -24,6 +25,9 @@ class BureauDiapo {
 
   /// Couplet, refrain, pont, pour les chants.
   final String section;
+
+  /// Version Bible affichée avec la référence du verset.
+  final String version;
   final int dureeSecondes;
   final int debutEpochMs;
 
@@ -36,6 +40,7 @@ class BureauDiapo {
         titre: nouveauTitre,
         texte: nouveauTexte,
         section: section,
+        version: version,
         dureeSecondes: dureeSecondes,
         debutEpochMs: debutEpochMs,
       );
@@ -45,6 +50,7 @@ class BureauDiapo {
     titre: titre,
     texte: texte,
     section: section,
+    version: version,
     dureeSecondes: dureeSecondes,
     debutEpochMs: maintenant.millisecondsSinceEpoch,
   );
@@ -70,6 +76,7 @@ class BureauDiapo {
     'titre': titre,
     'texte': texte,
     'section': section,
+    'version': version,
     'duree': dureeSecondes,
     'debut': debutEpochMs,
   };
@@ -82,6 +89,7 @@ class BureauDiapo {
     titre: json['titre']?.toString() ?? '',
     texte: json['texte']?.toString() ?? '',
     section: json['section']?.toString() ?? '',
+    version: json['version']?.toString() ?? '',
     dureeSecondes: (json['duree'] as num?)?.toInt() ?? 0,
     debutEpochMs: (json['debut'] as num?)?.toInt() ?? 0,
   );

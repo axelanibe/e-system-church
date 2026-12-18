@@ -217,7 +217,14 @@ class BureauRenduDiapo extends StatelessWidget {
                         ),
                         SizedBox(height: contraintes.maxHeight * 0.045),
                         Text(
-                          diapo.titre,
+                          diapo.type == BureauDiapoType.verset &&
+                                  !diapo.titre.contains(
+                                    diapo.version.isEmpty
+                                        ? 'Louis Segond 1910'
+                                        : diapo.version,
+                                  )
+                              ? '${diapo.titre} · ${diapo.version.isEmpty ? 'Louis Segond 1910' : diapo.version}'
+                              : diapo.titre,
                           textAlign: alignement,
                           style: TextStyle(
                             color: _or,
@@ -1399,8 +1406,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             for (final v in versets)
               BureauDiapo(
                 type: BureauDiapoType.verset,
-                titre:
-                    '${livre.nomCourt} ${reference.chapitre}:${v.numero} · $_nomVersionChoisie',
+                titre: '${livre.nomCourt} ${reference.chapitre}:${v.numero}',
+                version: _nomVersionChoisie,
                 texte: () {
                   final principal =
                       _texteVersion(
@@ -1560,6 +1567,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       final charge = await _bible.getChapitreBible(
         code: _livreActuelCode,
         chapitre: chapitre,
+        version: _versionChoisie == 'kjv' ? 'kjv' : 'lsg1910',
       );
       if (!mounted || charge.versets.isEmpty) return;
       setState(() {
@@ -1569,7 +1577,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             BureauDiapo(
               type: BureauDiapoType.verset,
               titre: '$_livreActuelNom $chapitre:${v.numero}',
-              texte: v.texte,
+              version: _nomVersionChoisie,
+              texte:
+                  _texteVersion(
+                    _versionChoisie,
+                    _livreActuelCode,
+                    chapitre,
+                    v.numero,
+                  ) ??
+                  v.texte,
             ),
         ];
       });
