@@ -57,6 +57,14 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# local_auth_windows 1.0.11 utilise encore les coroutines
+# expérimentales CppWinRT. MSVC récent les signale dépréciées
+# et /WX bloque le build. Silence ciblé sur ce plugin seulement,
+# à retirer après mise à jour majeure testée de local_auth.
+if(TARGET local_auth_windows_plugin)
+  target_compile_definitions(local_auth_windows_plugin PRIVATE
+    _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+endif()
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can
