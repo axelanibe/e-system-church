@@ -726,6 +726,14 @@ abstract class ApiService {
   Future<List<Map<String, dynamic>>> historiqueImports();
 
   // -- Import général : groupes, finances, reçus, cultes, annexes ----------
+  // -- Personnel et paie : admin, super_admin, tresorier seulement ---------
+  /// Appel unique du module, chemin sous /personnel-paie.
+  Future<Map<String, dynamic>> personnelPaie(
+    String methode,
+    String chemin, {
+    Map<String, dynamic>? corps,
+  });
+
   Future<Map<String, dynamic>> typesImportGeneral();
 
   Future<Uint8List> telechargerModeleImportGeneral(String type);

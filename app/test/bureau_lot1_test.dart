@@ -130,12 +130,24 @@ Widget _app(String role, {bool mere = true}) {
 
 void main() {
   test('rôles bureau, périmètre par rôle', () {
-    expect(modulesPourRole('admin_eglise'), hasLength(12));
+    expect(modulesPourRole('admin_eglise'), hasLength(13));
     expect(modulesPourRole('tresorier'), contains(BureauModule.comptabilite));
+    expect(
+      modulesPourRole('tresorier'),
+      contains(BureauModule.personnelPaie),
+    );
+    expect(
+      modulesPourRole('responsable_culte'),
+      isNot(contains(BureauModule.personnelPaie)),
+    );
+    expect(
+      modulesPourRole('membre'),
+      isNot(contains(BureauModule.personnelPaie)),
+    );
     expect(modulesPourRole('tresorier'), isNot(contains(BureauModule.membres)));
     expect(roleBureauAutorise('membre'), isFalse);
     expect(roleBureauAutorise('super_admin'), isTrue);
-    expect(modulesPourRole('super_admin'), hasLength(12));
+    expect(modulesPourRole('super_admin'), hasLength(13));
   });
 
   test('conflit hors ligne jamais écrasé', () {

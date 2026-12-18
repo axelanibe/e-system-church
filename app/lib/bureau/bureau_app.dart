@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../screens/import_general_screen.dart';
+import '../screens/personnel_paie_screen.dart';
 import '../models/sycebnl.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
@@ -1135,7 +1136,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   /// Navigation gauche pleine hauteur sous la barre.
   /// Huit modules administratifs, sous-entrées groupées,
   /// Projection secondaire séparée, Paramètres et Replier
-  /// en bas. Douze modules du plan, aucun doublon.
+  /// en bas. Treize modules du plan, aucun doublon.
   Widget _navigation(
     AppState etat,
     List<BureauModule> modules,
@@ -1152,6 +1153,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           (BureauModule.visiteurs, true),
           (BureauModule.departements, true),
           (BureauModule.comptabilite, false),
+          (BureauModule.personnelPaie, false),
           (BureauModule.annexes, false),
           (BureauModule.patrimoine, true),
           (BureauModule.documents, false),
@@ -1396,6 +1398,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (_projection) return _pageProjection(marge);
     if (_parametres) return _pageParametres(etat, marge);
     if (_importGeneral) return const ImportGeneralScreen(embarque: true);
+    if (_module == BureauModule.personnelPaie) {
+      return const PersonnelPaieScreen(embarque: true);
+    }
     if (_module == BureauModule.tableauBord) {
       return _tableauBord(etat, modules, marge, rail);
     }
@@ -2400,6 +2405,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       BureauModule.documents => const ['Document', 'Catégorie', 'Référence'],
       BureauModule.patrimoine => const ['Bien', 'Catégorie', 'Inventaire'],
       BureauModule.rapports => const ['Indicateur', '', 'Valeur'],
+      BureauModule.personnelPaie => const ['Personne', 'Fonction', 'Net'],
       BureauModule.annexes => const ['Annexe', 'Ville', 'Membres'],
       BureauModule.tableauBord => const ['Titre', 'Détail', 'Valeur'],
     };

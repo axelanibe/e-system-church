@@ -4270,6 +4270,52 @@ class FauxApiService implements ApiService {
       throw UnimplementedError('Import non géré en démo.');
 
   @override
+  @override
+  Future<Map<String, dynamic>> personnelPaie(
+    String methode,
+    String chemin, {
+    Map<String, dynamic>? corps,
+  }) async {
+    if (methode == 'GET' && chemin == '/resume') {
+      return {
+        'personnes': 0,
+        'net_mensuel_fcfa': 0,
+        'contrats_alerte': 0,
+        'declarations_a_faire': 0,
+        'derniere_paie': null,
+      };
+    }
+    if (methode == 'GET' && chemin.startsWith('/personnel')) {
+      return {'personnel': <dynamic>[]};
+    }
+    if (methode == 'GET' && chemin == '/paies') return {'paies': <dynamic>[]};
+    if (methode == 'GET' && chemin == '/declarations') {
+      return {'declarations': <dynamic>[]};
+    }
+    if (methode == 'GET' && chemin == '/regles') {
+      return {
+        'regles': {
+          'pays': '',
+          'devise': 'FCFA',
+          'organisme_social': '',
+          'impot_libelle': '',
+          'comptable_email': null,
+          'notes': '',
+        },
+      };
+    }
+    if (methode == 'GET' && chemin == '/acces') {
+      return {
+        'roles_autorises': <dynamic>[],
+        'roles_sans_acces': <dynamic>[],
+        'personnes': <dynamic>[],
+        'historique': <dynamic>[],
+      };
+    }
+    throw UnimplementedError('Personnel et paie non géré en démo.');
+  }
+
+  @override
   Future<Map<String, dynamic>> typesImportGeneral() async =>
       throw UnimplementedError('Import général non géré en démo.');
 

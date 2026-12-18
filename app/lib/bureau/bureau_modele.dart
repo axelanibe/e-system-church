@@ -23,6 +23,11 @@ enum BureauModule {
   documents('Documents et actes', 'Administration', Icons.folder_rounded),
   patrimoine('Patrimoine', 'Administration', Icons.inventory_2_rounded),
   rapports('Rapports', 'Administration', Icons.assessment_rounded),
+  personnelPaie(
+    'Personnel et paie',
+    'Administration',
+    Icons.badge_rounded,
+  ),
   annexes('Annexes', 'Administration', Icons.account_tree_rounded);
 
   const BureauModule(this.libelle, this.groupe, this.icone);
@@ -38,6 +43,7 @@ List<BureauModule> modulesPourRole(String? role) => switch (role) {
   'tresorier' => const [
     BureauModule.tableauBord,
     BureauModule.comptabilite,
+    BureauModule.personnelPaie,
     BureauModule.communication,
     BureauModule.rapports,
     BureauModule.annexes,

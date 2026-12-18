@@ -256,6 +256,14 @@ class HttpApiService implements ApiService {
                 body: body == null ? null : jsonEncode(body),
               )
               .timeout(delai);
+        case 'PUT':
+          res = await _client
+              .put(
+                uri,
+                headers: headers,
+                body: body == null ? null : jsonEncode(body),
+              )
+              .timeout(delai);
         case 'PATCH':
           res = await _client
               .patch(
@@ -2232,6 +2240,14 @@ class HttpApiService implements ApiService {
   }
 
   // -- Import général : groupes, finances, reçus, cultes, annexes ----------
+  @override
+  @override
+  Future<Map<String, dynamic>> personnelPaie(
+    String methode,
+    String chemin, {
+    Map<String, dynamic>? corps,
+  }) => _call(methode, '/personnel-paie$chemin', body: corps);
+
   @override
   Future<Map<String, dynamic>> typesImportGeneral() =>
       _call('GET', '/import-general/types');
