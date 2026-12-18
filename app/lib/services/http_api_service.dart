@@ -62,6 +62,7 @@ import '../models/us_restantes.dart';
 import 'api_service.dart';
 import 'bible_hors_ligne_service.dart';
 import '../utils/plateforme.dart';
+import '../utils/reseau.dart' as reseau;
 
 /// Client HTTP de l'API e-System Church (`server/` : Fastify + JWT bearer).
 /// Seule implémentation de [ApiService] : aucune donnée de démonstration,
@@ -84,14 +85,46 @@ class HttpApiService implements ApiService {
   /// pour que l'appelant persiste les deux. Jamais appelée sur un échec.
   void Function(String token, String? refreshToken)? onTokensRefreshed;
 
+  /// Message d'attente visible pendant le réveil du serveur, par
+  /// exemple « Serveur en réveil. Reprise automatique… ». Null quand
+  /// l'attente se termine. Branché par l'écran de connexion.
+  void Function(String? message)? onMessageAttente;
+
+  /// Appareil déclaré hors ligne par la plateforme. Injectable pour
+  /// les tests. Internet n'est nommé que si ce retour vaut vrai.
+  final bool Function() _appareilHorsLigne;
+
+  /// Attente entre deux reprises. Injectable pour les tests.
+  final Future<void> Function(Duration) _attendreReprise;
+
+  /// Délai avant d'afficher le message de réveil sur le premier essai.
+  final Duration _delaiMessageReveil;
+
+  /// Délais des trois essais de connexion. Le premier laisse le
+  /// temps au serveur de se réveiller, les suivants confirment.
+  final List<Duration> _delaisConnexion;
+
   HttpApiService({
     required this.baseUrl,
     String? token,
     String? refreshToken,
     http.Client? client,
+    bool Function()? appareilHorsLigne,
+    Future<void> Function(Duration)? attendreReprise,
+    Duration delaiMessageReveil = const Duration(seconds: 5),
+    List<Duration> delaisConnexion = const [
+      Duration(seconds: 60),
+      Duration(seconds: 20),
+      Duration(seconds: 20),
+    ],
   }) : _token = token,
        _refreshToken = refreshToken,
-       _client = client ?? http.Client();
+       _client = client ?? http.Client(),
+       _appareilHorsLigne =
+           appareilHorsLigne ?? (() => reseau.appareilHorsLigne),
+       _attendreReprise = attendreReprise ?? Future.delayed,
+       _delaiMessageReveil = delaiMessageReveil,
+       _delaisConnexion = delaisConnexion;
 
   /// Client HTTP : injectable pour les tests (client simulé), un vrai
   /// client sinon.
@@ -115,6 +148,86 @@ class HttpApiService implements ApiService {
     'x-esystem-platform': plateformeClient,
     if (_token != null) 'Authorization': 'Bearer $_token',
   };
+
+  /// Erreur de transport précise. Internet n'est nommé que si
+  /// l'appareil est déclaré hors ligne. Sinon, le serveur peut être
+  /// endormi chez l'hébergeur, le message le dit. Code hors_ligne
+  /// gardé, file hors ligne et replis inchangés.
+  ApiException _erreurTransport() {
+    if (_appareilHorsLigne()) {
+      return const ApiException(
+        'Pas de connexion internet. Vérifiez votre connexion et réessayez.',
+        null,
+        'hors_ligne',
+      );
+    }
+    return const ApiException(
+      'Serveur injoignable. Réessayez dans un instant.',
+      null,
+      'hors_ligne',
+    );
+  }
+
+  /// Vrai si l'échec peut venir d'un serveur en réveil et mérite une
+  /// reprise. Une réponse métier, 401, 403, 423 ou un code serveur
+  /// précis, ne se rejoue jamais.
+  bool _reprisePossible(ApiException e) {
+    if (_appareilHorsLigne()) return false;
+    if (e.code == 'hors_ligne' || e.code == 'serveur_injoignable') {
+      return true;
+    }
+    final statut = e.statusCode;
+    return (statut == 502 || statut == 503 || statut == 504) &&
+        (e.code == null || e.code == 'reponse_illisible');
+  }
+
+  /// Appel sûr avec reprise, connexion et santé seulement. Trois
+  /// essais espacés, message d'attente visible pendant le réveil.
+  /// Jamais utilisé pour un paiement ou une écriture sensible, ces
+  /// appels gardent [_call] direct, un seul essai.
+  Future<Map<String, dynamic>> _callReprise(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    List<Duration>? delais,
+  }) async {
+    final essais = delais ?? _delaisConnexion;
+    const attentes = [Duration(seconds: 3), Duration(seconds: 6)];
+    ApiException? derniere;
+    for (var i = 0; i < essais.length; i++) {
+      Timer? minuteur;
+      if (i == 0) {
+        minuteur = Timer(_delaiMessageReveil, () {
+          onMessageAttente?.call('Serveur en réveil. Reprise automatique…');
+        });
+      }
+      try {
+        final data = await _call(
+          method,
+          path,
+          body: body,
+          rafraichir: false,
+          delai: essais[i],
+        );
+        minuteur?.cancel();
+        onMessageAttente?.call(null);
+        return data;
+      } on ApiException catch (e) {
+        minuteur?.cancel();
+        derniere = e;
+        if (!_reprisePossible(e) || i == essais.length - 1) {
+          onMessageAttente?.call(null);
+          rethrow;
+        }
+        onMessageAttente?.call('Serveur en réveil. Reprise automatique…');
+        await _attendreReprise(
+          attentes[i < attentes.length ? i : attentes.length - 1],
+        );
+      }
+    }
+    onMessageAttente?.call(null);
+    throw derniere ?? _erreurTransport();
+  }
 
   /// Appel HTTP générique : renvoie le JSON décodé, ou lève [ApiException].
   /// Sur 401 d'un appel authentifié, le jeton est rafraîchi une fois et
@@ -165,26 +278,16 @@ class HttpApiService implements ApiService {
     } on TimeoutException {
       // Délai dépassé, serveur lent ou réveil hébergeur. Internet peut
       // être présent, ne pas l'accuser. Code hors_ligne gardé, file
-      // hors ligne et reprises inchangées.
-      throw const ApiException(
-        'Serveur lent. Réessayez dans un instant.',
-        null,
-        'hors_ligne',
-      );
+      // hors ligne et replis inchangés.
+      throw _erreurTransport();
     } on SocketException {
-      throw const ApiException(
-        'Pas de connexion internet. Vérifiez votre connexion et réessayez.',
-        null,
-        'hors_ligne',
-      );
+      throw _erreurTransport();
     } on http.ClientException {
       // Échec de transport seulement, aucune réponse serveur reçue.
-      // Une réponse 401 ou 423 ne passe jamais ici.
-      throw const ApiException(
-        'Pas de connexion internet. Vérifiez votre connexion et réessayez.',
-        null,
-        'hors_ligne',
-      );
+      // Une réponse 401 ou 423 ne passe jamais ici. Un serveur
+      // endormi chez l'hébergeur échoue aussi ici, sans en-têtes
+      // CORS, le navigateur bloque alors l'appel.
+      throw _erreurTransport();
     }
     // Les routes à tableau nu (GET /moi/rapports-annexe/recus,
     // GET /budgets-mensuels) renvoient un JSON qui n'est pas un
@@ -347,7 +450,10 @@ class HttpApiService implements ApiService {
     bool bureau = false,
     String? code2fa,
   }) async {
-    final data = await _call(
+    // Connexion reprise trois fois si le serveur se réveille.
+    // Premier délai long, message d'attente visible, aucune reprise
+    // sur réponse métier, identifiant refusé ou compte verrouillé.
+    final data = await _callReprise(
       'POST',
       '/auth/login',
       body: {
@@ -5735,8 +5841,15 @@ class HttpApiService implements ApiService {
 
   // -- Administration : paramètres, rôles, audit (module 12) -----------------
   @override
-  Future<Map<String, dynamic>> getSante() async =>
-      _call('GET', '/sante', rafraichir: false);
+  Future<Map<String, dynamic>> getSante() async => _callReprise(
+    'GET',
+    '/sante',
+    delais: const [
+      Duration(seconds: 20),
+      Duration(seconds: 20),
+      Duration(seconds: 20),
+    ],
+  );
 
   @override
   Future<EgliseParametres> getParametres() async =>

@@ -256,20 +256,43 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Réveil du serveur avant connexion, appelé à l'ouverture de
+  /// l'écran de connexion. Pendant la saisie, le serveur endormi
+  /// chez l'hébergeur se réveille. Échec silencieux, la connexion
+  /// reprise prend ensuite le relais.
+  void reveillerServeur() {
+    unawaited(() async {
+      try {
+        await api.getSante();
+      } catch (_) {
+        // Silencieux, aucun message avant la tentative de connexion.
+      }
+    }());
+  }
+
   Future<void> login({
     required String identifiant,
     required String password,
     bool plateforme = false,
     bool bureau = false,
     String? code2fa,
+    void Function(String? message)? onMessageAttente,
   }) async {
-    final result = await api.login(
-      identifiant: identifiant,
-      password: password,
-      plateforme: plateforme,
-      bureau: bureau,
-      code2fa: code2fa,
-    );
+    final http = api is HttpApiService ? api as HttpApiService : null;
+    http?.onMessageAttente = onMessageAttente;
+    final AuthResult result;
+    try {
+      result = await api.login(
+        identifiant: identifiant,
+        password: password,
+        plateforme: plateforme,
+        bureau: bureau,
+        code2fa: code2fa,
+      );
+    } finally {
+      http?.onMessageAttente = null;
+      onMessageAttente?.call(null);
+    }
     _applyAuth(result);
     await _chargerAbonnement();
     await _store.saveToken(result.token);
