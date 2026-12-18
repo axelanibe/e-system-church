@@ -11,6 +11,8 @@
 //   2. Statique, sans base : les numéros en double sont exactement
 //      001, 005 et 011, et les numéros manquants parmi 017 et 038
 //      (documentés : 017 réservé à Phoenix, 038 à la phase 3 identité,
+//      090 personnel et paie PR 269 et 091 QR intelligent de présence
+//      PR 268 sont présents,
 //      078 stockage PR 238 et 079 lot 5 sont présents)
 //      (voir db/migrations/README.md). Tout nouveau doublon ou trou
 //      fait échouer le test : il faut alors le documenter dans le

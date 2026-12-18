@@ -13,6 +13,7 @@ import '../screens/enseignements_audio_screen.dart';
 import '../screens/mon_eglise_identite_screen.dart';
 import '../screens/offrir_abonnement_screen.dart';
 import '../screens/patrimoine_screen.dart';
+import '../screens/personnel_paie_screen.dart';
 import '../screens/prieres_screen.dart';
 import '../screens/rattachements_screen.dart';
 import '../screens/recherche_globale_screen.dart';
@@ -83,6 +84,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
       'passer-sous-tutelle' => const RattachementsScreen(),
       'mon-eglise-mere' => const MaquetteEgliseMere(),
       'patrimoine' => const PatrimoineScreen(),
+      'personnel-paie' => const PersonnelPaieScreen(),
       'priere' => const PrieresScreen(),
       'temoignages' => const TemoignagesScreen(),
       'calendrier' => const CalendrierAnnuelScreen(),
@@ -437,6 +439,15 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               const PatrimoineScreen(),
               route: 'patrimoine',
             ),
+            if (state.role == 'admin_eglise' || state.role == 'tresorier')
+              _ligne(
+                context,
+                'wallet',
+                'Personnel et paie',
+                const PersonnelPaieScreen(),
+                route: 'personnel-paie',
+                etiquette: 'Confidentiel',
+              ),
           ],
         ),
         GroupeMenuExactEsc(

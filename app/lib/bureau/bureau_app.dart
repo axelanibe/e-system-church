@@ -9,7 +9,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../screens/import_general_screen.dart';
+import '../screens/personnel_paie_screen.dart';
 import '../models/sycebnl.dart';
+import '../models/cultes.dart';
+import '../models/qr_presence.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
@@ -27,6 +30,7 @@ import 'bureau_synchro.dart';
 part 'bureau_lot2_ecrans.dart';
 part 'bureau_lot3_ecrans.dart';
 part 'bureau_lot5_ecrans.dart';
+part 'bureau_qr_presence.dart';
 
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.
@@ -514,6 +518,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   bool _projection = false;
   bool _parametres = false;
   bool _importGeneral = false;
+  bool _personnelPaie = false;
   bool _navRepliee = false;
   int _ongletTableau = 0;
   String _filtreModule = '';
@@ -584,6 +589,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       _projection = false;
       _parametres = false;
       _importGeneral = false;
+      _personnelPaie = false;
       _filtreModule = '';
     });
   }
@@ -592,18 +598,28 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     _projection = true;
     _parametres = false;
     _importGeneral = false;
+    _personnelPaie = false;
   });
 
   void _ouvrirImportGeneral() => setState(() {
     _importGeneral = true;
     _projection = false;
     _parametres = false;
+    _personnelPaie = false;
+  });
+
+  void _ouvrirPersonnelPaie() => setState(() {
+    _personnelPaie = true;
+    _projection = false;
+    _parametres = false;
+    _importGeneral = false;
   });
 
   void _ouvrirParametres() => setState(() {
     _parametres = true;
     _projection = false;
     _importGeneral = false;
+    _personnelPaie = false;
   });
 
   Future<void> _changerEglise(String id) async {
@@ -1181,7 +1197,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                         e.$1 == BureauModule.departements && largeur < 220
                             ? 'Départements et cellules'
                             : e.$1.libelle,
-                    actif: !_projection && !_parametres && !_importGeneral && _module == e.$1,
+                    actif:
+                        !_projection &&
+                        !_parametres &&
+                        !_importGeneral &&
+                        !_personnelPaie &&
+                        _module == e.$1,
                     sousEntree: e.$2,
                     repliee: repliee,
                     onTap: () => _ouvrir(e.$1),
@@ -1197,6 +1218,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   sousEntree: false,
                   repliee: repliee,
                   onTap: _ouvrirImportGeneral,
+                ),
+                _entreeNav(
+                  icone: Icons.badge_outlined,
+                  libelle: 'Personnel et paie',
+                  actif: _personnelPaie,
+                  sousEntree: false,
+                  repliee: repliee,
+                  onTap: _ouvrirPersonnelPaie,
                 ),
                 _entreeNav(
                   icone: Icons.monitor_rounded,
@@ -1396,6 +1425,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (_projection) return _pageProjection(marge);
     if (_parametres) return _pageParametres(etat, marge);
     if (_importGeneral) return const ImportGeneralScreen(embarque: true);
+    if (_personnelPaie) return const PersonnelPaieScreen(embarque: true);
     if (_module == BureauModule.tableauBord) {
       return _tableauBord(etat, modules, marge, rail);
     }

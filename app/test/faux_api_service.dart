@@ -48,6 +48,7 @@ import 'package:esystem_church/models/plateforme.dart';
 import 'package:esystem_church/models/acces_plateforme.dart';
 import 'package:esystem_church/models/reglages_plateforme.dart';
 import 'package:esystem_church/models/presences.dart';
+import 'package:esystem_church/models/qr_presence.dart';
 import 'package:esystem_church/models/prieres.dart';
 import 'package:esystem_church/models/chaine_priere.dart';
 import 'package:esystem_church/models/profil.dart';
@@ -4323,6 +4324,98 @@ class FauxApiService implements ApiService {
     Map<String, dynamic> champs,
   ) async => throw UnimplementedError('Import général non géré en démo.');
 
+  // -- Personnel et paie -----------------------------------------------------
+  @override
+  Future<Map<String, dynamic>> resumePersonnel({String? periode}) async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<List<Map<String, dynamic>>> listePersonnel({
+    String? q,
+    String? statut,
+  }) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> creerPersonnel(
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> detailPersonnel(String id) async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> corrigerPersonnel(
+    String id,
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> creerContratPersonnel(
+    String personnelId,
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> corrigerContratPersonnel(
+    String contratId,
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<List<Map<String, dynamic>>> listePaiesPersonnel({
+    String? periode,
+  }) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> genererPaiesPersonnel(String periode) async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> corrigerPaiePersonnel(
+    String paieId,
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> validerPaiePersonnel(String paieId) async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> annulerPaiePersonnel(String paieId) async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> payerPaiePersonnel(
+    String paieId, {
+    required String modePaiement,
+    String? datePaiement,
+  }) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<List<Map<String, dynamic>>> mesBulletinsPersonnel() async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Uint8List> telechargerBulletinPaie(String paieId) async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<List<Map<String, dynamic>>> listeDeclarationsPersonnel({
+    String? annee,
+  }) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> creerDeclarationPersonnel(
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> corrigerDeclarationPersonnel(
+    String declarationId,
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
   // -- Membres (complément) --------------------------------------------------
 
   @override
@@ -5727,6 +5820,50 @@ class FauxApiService implements ApiService {
   Future<void> ajouterVisiteurCulte(String culteId, {String? nom}) async {}
   @override
   Future<void> retirerPresence(String id) async {}
+  @override
+  Future<VueQrPresence> ouvrirSessionQrPresence(String culteId) async =>
+      const VueQrPresence();
+  @override
+  Future<VueQrPresence> sessionQrPresenceActive(String culteId) async =>
+      const VueQrPresence();
+  @override
+  Future<VueQrPresence> sessionQrPresence(String sessionId) async =>
+      const VueQrPresence();
+  @override
+  Future<VueQrPresence> reglerSessionQrPresence(
+    String sessionId, {
+    String? statut,
+    bool? invitationZone,
+    int? rayonMetres,
+    bool? visiteursQr,
+    bool? baliseEntree,
+  }) async =>
+      const VueQrPresence();
+  @override
+  Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId) async =>
+      const VueQrPresence();
+  @override
+  Future<Map<String, dynamic>> pointerBorneQrPresence(
+    String sessionId,
+    String code,
+  ) async =>
+      const {};
+  @override
+  Future<List<MembreRechercheQr>> rechercherMembresQrPresence(
+    String sessionId,
+    String requete,
+  ) async =>
+      const [];
+  @override
+  Future<Map<String, dynamic>> pointerRechercheQrPresence(
+    String sessionId,
+    String memberId,
+  ) async =>
+      const {};
+  @override
+  Future<Map<String, dynamic>> scannerQrPresence(String jeton) async =>
+      const {};
+
   @override
   Future<PresenceStats> getPresenceStats({String? from, String? to}) async {
     await _latence();

@@ -38,6 +38,7 @@ import '../models/paiements.dart';
 import '../models/parametres.dart';
 import '../models/pastoral.dart';
 import '../models/presences.dart';
+import '../models/qr_presence.dart';
 import '../models/prieres.dart';
 import '../models/chaine_priere.dart';
 import '../models/profil.dart';
@@ -761,6 +762,70 @@ abstract class ApiService {
 
   Future<Map<String, dynamic>> confirmerRecuImport(Map<String, dynamic> champs);
 
+  // -- Personnel et paie : pasteurs déclarés et payés ------------------------
+  // Accès confidentiel admin et trésorier, membre limité à ses bulletins.
+  Future<Map<String, dynamic>> resumePersonnel({String? periode});
+
+  Future<List<Map<String, dynamic>>> listePersonnel({
+    String? q,
+    String? statut,
+  });
+
+  Future<Map<String, dynamic>> creerPersonnel(Map<String, dynamic> champs);
+
+  Future<Map<String, dynamic>> detailPersonnel(String id);
+
+  Future<Map<String, dynamic>> corrigerPersonnel(
+    String id,
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> creerContratPersonnel(
+    String personnelId,
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> corrigerContratPersonnel(
+    String contratId,
+    Map<String, dynamic> champs,
+  );
+
+  Future<List<Map<String, dynamic>>> listePaiesPersonnel({String? periode});
+
+  Future<Map<String, dynamic>> genererPaiesPersonnel(String periode);
+
+  Future<Map<String, dynamic>> corrigerPaiePersonnel(
+    String paieId,
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> validerPaiePersonnel(String paieId);
+
+  Future<Map<String, dynamic>> annulerPaiePersonnel(String paieId);
+
+  Future<Map<String, dynamic>> payerPaiePersonnel(
+    String paieId, {
+    required String modePaiement,
+    String? datePaiement,
+  });
+
+  Future<List<Map<String, dynamic>>> mesBulletinsPersonnel();
+
+  Future<Uint8List> telechargerBulletinPaie(String paieId);
+
+  Future<List<Map<String, dynamic>>> listeDeclarationsPersonnel({
+    String? annee,
+  });
+
+  Future<Map<String, dynamic>> creerDeclarationPersonnel(
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> corrigerDeclarationPersonnel(
+    String declarationId,
+    Map<String, dynamic> champs,
+  );
+
   // -- Membres (complément, module 1) ----------------------------------------
   Future<List<Famille>> getFamilles();
 
@@ -1137,6 +1202,33 @@ abstract class ApiService {
   Future<Map<String, dynamic>> getRapportPresencesCulte(String culteId);
   Future<void> ajouterVisiteurCulte(String culteId, {String? nom});
   Future<void> retirerPresence(String id);
+
+  // -- QR intelligent de présence (migration 091) ---------------------------
+  Future<VueQrPresence> ouvrirSessionQrPresence(String culteId);
+  Future<VueQrPresence> sessionQrPresenceActive(String culteId);
+  Future<VueQrPresence> sessionQrPresence(String sessionId);
+  Future<VueQrPresence> reglerSessionQrPresence(
+    String sessionId, {
+    String? statut,
+    bool? invitationZone,
+    int? rayonMetres,
+    bool? visiteursQr,
+    bool? baliseEntree,
+  });
+  Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId);
+  Future<Map<String, dynamic>> pointerBorneQrPresence(
+    String sessionId,
+    String code,
+  );
+  Future<List<MembreRechercheQr>> rechercherMembresQrPresence(
+    String sessionId,
+    String requete,
+  );
+  Future<Map<String, dynamic>> pointerRechercheQrPresence(
+    String sessionId,
+    String memberId,
+  );
+  Future<Map<String, dynamic>> scannerQrPresence(String jeton);
 
   // -- Finances (module 4) ---------------------------------------------------
   Future<List<PosteBudgetaire>> getPostesBudgetaires({String? categorie});

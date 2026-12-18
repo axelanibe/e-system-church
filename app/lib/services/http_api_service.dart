@@ -42,6 +42,7 @@ import '../models/paiements.dart';
 import '../models/parametres.dart';
 import '../models/pastoral.dart';
 import '../models/presences.dart';
+import '../models/qr_presence.dart';
 import '../models/prieres.dart';
 import '../models/chaine_priere.dart';
 import '../models/profil.dart';
@@ -2332,6 +2333,140 @@ class HttpApiService implements ApiService {
     Map<String, dynamic> champs,
   ) => _call('POST', '/import-general/recus/confirmer', body: champs);
 
+  // -- Personnel et paie -----------------------------------------------------
+  @override
+  Future<Map<String, dynamic>> resumePersonnel({String? periode}) => _call(
+    'GET',
+    '/personnel/resume${periode == null ? '' : '?periode=$periode'}',
+  );
+
+  @override
+  Future<List<Map<String, dynamic>>> listePersonnel({
+    String? q,
+    String? statut,
+  }) async {
+    final params = <String>[
+      if (q != null && q.trim().isNotEmpty)
+        'q=${Uri.encodeQueryComponent(q.trim())}',
+      if (statut != null) 'statut=$statut',
+    ];
+    final data = await _call(
+      'GET',
+      '/personnel${params.isEmpty ? '' : '?${params.join('&')}'}',
+    );
+    return (data['personnel'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> creerPersonnel(Map<String, dynamic> champs) =>
+      _call('POST', '/personnel', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> detailPersonnel(String id) =>
+      _call('GET', '/personnel/$id');
+
+  @override
+  Future<Map<String, dynamic>> corrigerPersonnel(
+    String id,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/personnel/$id', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> creerContratPersonnel(
+    String personnelId,
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/personnel/$personnelId/contrats', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> corrigerContratPersonnel(
+    String contratId,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/personnel/contrats/$contratId', body: champs);
+
+  @override
+  Future<List<Map<String, dynamic>>> listePaiesPersonnel({
+    String? periode,
+  }) async {
+    final data = await _call(
+      'GET',
+      '/personnel/paies${periode == null ? '' : '?periode=$periode'}',
+    );
+    return (data['paies'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> genererPaiesPersonnel(String periode) =>
+      _call('POST', '/personnel/paies/generer', body: {'periode': periode});
+
+  @override
+  Future<Map<String, dynamic>> corrigerPaiePersonnel(
+    String paieId,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/personnel/paies/$paieId', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> validerPaiePersonnel(String paieId) =>
+      _call('POST', '/personnel/paies/$paieId/valider', body: {});
+
+  @override
+  Future<Map<String, dynamic>> annulerPaiePersonnel(String paieId) =>
+      _call('POST', '/personnel/paies/$paieId/annuler', body: {});
+
+  @override
+  Future<Map<String, dynamic>> payerPaiePersonnel(
+    String paieId, {
+    required String modePaiement,
+    String? datePaiement,
+  }) => _call(
+    'POST',
+    '/personnel/paies/$paieId/payer',
+    body: {
+      'mode_paiement': modePaiement,
+      if (datePaiement != null) 'date_paiement': datePaiement,
+    },
+  );
+
+  @override
+  Future<List<Map<String, dynamic>>> mesBulletinsPersonnel() async {
+    final data = await _call('GET', '/personnel/mes-bulletins');
+    return (data['bulletins'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Uint8List> telechargerBulletinPaie(String paieId) =>
+      _getBytes('/personnel/paies/$paieId/bulletin.pdf');
+
+  @override
+  Future<List<Map<String, dynamic>>> listeDeclarationsPersonnel({
+    String? annee,
+  }) async {
+    final data = await _call(
+      'GET',
+      '/personnel/declarations${annee == null ? '' : '?annee=$annee'}',
+    );
+    return (data['declarations'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> creerDeclarationPersonnel(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/personnel/declarations', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> corrigerDeclarationPersonnel(
+    String declarationId,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/personnel/declarations/$declarationId', body: champs);
+
+
   /// GET binaire générique (modèle CSV, comme le PDF d'attestation) :
   /// octets bruts ou [ApiException] avec le message du serveur.
   Future<Uint8List> _getBytes(String path) async {
@@ -3246,6 +3381,82 @@ class HttpApiService implements ApiService {
   Future<void> retirerPresence(String id) async {
     await _call('DELETE', '/presences/$id');
   }
+
+  // -- QR intelligent de présence (migration 091) ---------------------------
+  @override
+  Future<VueQrPresence> ouvrirSessionQrPresence(String culteId) async =>
+      VueQrPresence.fromJson(
+        await _call('POST', '/qr-presence/sessions', body: {'culte_id': culteId}),
+      );
+
+  @override
+  Future<VueQrPresence> sessionQrPresenceActive(String culteId) async =>
+      VueQrPresence.fromJson(
+        await _call('GET', '/qr-presence/sessions/active',
+            query: _q({'culte_id': culteId})),
+      );
+
+  @override
+  Future<VueQrPresence> sessionQrPresence(String sessionId) async =>
+      VueQrPresence.fromJson(
+        await _call('GET', '/qr-presence/sessions/$sessionId'),
+      );
+
+  @override
+  Future<VueQrPresence> reglerSessionQrPresence(
+    String sessionId, {
+    String? statut,
+    bool? invitationZone,
+    int? rayonMetres,
+    bool? visiteursQr,
+    bool? baliseEntree,
+  }) async =>
+      VueQrPresence.fromJson(
+        await _call('PATCH', '/qr-presence/sessions/$sessionId', body: {
+          if (statut != null) 'statut': statut,
+          if (invitationZone != null) 'invitation_zone': invitationZone,
+          if (rayonMetres != null) 'rayon_metres': rayonMetres,
+          if (visiteursQr != null) 'visiteurs_qr': visiteursQr,
+          if (baliseEntree != null) 'balise_entree': baliseEntree,
+        }),
+      );
+
+  @override
+  Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId) async =>
+      VueQrPresence.fromJson(
+        await _call('POST', '/qr-presence/sessions/$sessionId/renouveler'),
+      );
+
+  @override
+  Future<Map<String, dynamic>> pointerBorneQrPresence(
+    String sessionId,
+    String code,
+  ) =>
+      _call('POST', '/qr-presence/sessions/$sessionId/borne',
+          body: {'code': code});
+
+  @override
+  Future<List<MembreRechercheQr>> rechercherMembresQrPresence(
+    String sessionId,
+    String requete,
+  ) async =>
+      _items(
+        await _call('GET', '/qr-presence/sessions/$sessionId/recherche',
+            query: _q({'q': requete})),
+        MembreRechercheQr.fromJson,
+      );
+
+  @override
+  Future<Map<String, dynamic>> pointerRechercheQrPresence(
+    String sessionId,
+    String memberId,
+  ) =>
+      _call('POST', '/qr-presence/sessions/$sessionId/recherche/pointer',
+          body: {'member_id': memberId});
+
+  @override
+  Future<Map<String, dynamic>> scannerQrPresence(String jeton) =>
+      _call('POST', '/qr-presence/scan', body: {'jeton': jeton});
 
   @override
   Future<PresenceStats> getPresenceStats({String? from, String? to}) async =>
