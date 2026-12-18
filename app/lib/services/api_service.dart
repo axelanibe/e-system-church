@@ -435,13 +435,33 @@ abstract class ApiService {
   Future<void> supprimerCartePaiement(String id);
   Future<List<Map<String, dynamic>>> getCodesPromoPlateforme();
   Future<List<Map<String, dynamic>>> getFacturesPlateforme();
+
+  /// Programmer un code promo, période, plans et églises ciblés,
+  /// plafonds, répétition annuelle et notification. Les champs de
+  /// programmation sont optionnels, anciens appels inchangés.
   Future<Map<String, dynamic>> creerCodePromoPlateforme({
     required String code,
     required String typeReduction,
     required int valeur,
     required String dateFin,
     int? utilisationsMax,
+    DateTime? debutAt,
+    DateTime? finAt,
+    List<String>? plansCibles,
+    String? cibleEglises,
+    List<String>? eglisesCibles,
+    int? utilisationsMaxParEglise,
+    bool? repetitionAnnuelle,
+    bool? notificationActive,
+    int? notificationAvantJours,
   });
+
+  /// Action sur un code programmé, pause, reprendre, dupliquer
+  /// ou archiver. Retourne la réponse serveur complète.
+  Future<Map<String, dynamic>> actionCodePromoPlateforme(
+    String id,
+    String action,
+  );
   Future<void> setCodePromoActif(String id, bool actif);
 
   /// Valider un code promo pour la durée choisie (tranche P3) : la

@@ -99,6 +99,10 @@ async function fausseRequete(sql, params = []) {
     const trouve = codesPromo.some((c) => normaliserCodePromo(c.code) === params[0]);
     return { rows: trouve ? [{ "?column?": 1 }] : [] };
   }
+  if (q.startsWith("INSERT INTO codes_promo_historique")) return { rows: [], rowCount: 1 };
+  if (q.includes("FROM codes_promo_historique")) return { rows: [] };
+  if (q.includes("FROM codes_promo_utilisations")) return { rows: [{ total: 0 }] };
+  if (q.includes("WITH RECURSIVE ancetres")) return { rows: [{ id: params[0], name: "Église", code: "ESC-1" }] };
   if (q.startsWith("INSERT INTO codes_promo")) {
     if (codesPromo.some((c) => c.code === params[0])) {
       const erreur = new Error("doublon");
@@ -107,9 +111,14 @@ async function fausseRequete(sql, params = []) {
     }
     const ligne = {
       id: `promo-${codesPromo.length + 1}`, code: params[0],
-      type_reduction: params[1], valeur: params[2], date_debut: null,
-      date_fin: params[3], actif: true, utilisations: 0,
-      utilisations_max: params[4], created_at: new Date().toISOString(),
+      type_reduction: params[1], valeur: params[2], date_debut: params[3],
+      date_fin: params[4], debut_at: params[5], fin_at: params[6],
+      actif: true, archive_at: null, utilisations: 0,
+      utilisations_max: params[7], plans_cibles: params[8],
+      cible_eglises: params[9], eglises_cibles: params[10],
+      utilisations_max_par_eglise: params[11],
+      repetition_annuelle: params[12], notification_active: params[13],
+      notification_avant_jours: params[14], created_at: new Date().toISOString(),
     };
     codesPromo.push(ligne);
     return { rows: [ligne] };
@@ -119,11 +128,7 @@ async function fausseRequete(sql, params = []) {
     const trouve = codesPromo.find(
       (c) => normaliserCodePromo(c.code) === params[0] && c.actif,
     );
-    return {
-      rows: trouve
-        ? [{ code: trouve.code, type_reduction: trouve.type_reduction, valeur: trouve.valeur }]
-        : [],
-    };
+    return { rows: trouve ? [trouve] : [] };
   }
   throw new Error(`Requête mock non prévue : ${q.slice(0, 120)}`);
 }
@@ -231,7 +236,7 @@ verifier(
 // Ancienne ligne accentuée en base, retrouvée sans accent.
 codesPromo.push({
   id: "promo-ancien", code: "PÂQUES", type_reduction: "montant", valeur: 5000,
-  date_fin: dateFuture, actif: true, utilisations: 0, utilisations_max: null,
+  date_debut: null, date_fin: dateFuture, debut_at: null, fin_at: null, actif: true, archive_at: null, plans_cibles: [], cible_eglises: 'toutes', eglises_cibles: [], utilisations: 0, utilisations_max: null, utilisations_max_par_eglise: null, repetition_annuelle: false, notification_active: false, notification_avant_jours: 0,
 });
 const ancienne = await validerCodePromoAbonnement(db, "paques", 1, "base");
 verifier("ancienne ligne PÂQUES retrouvée", ancienne?.code === "PAQUES", JSON.stringify(ancienne));

@@ -113,6 +113,15 @@ class _Api extends FauxApiService {
     required int valeur,
     required String dateFin,
     int? utilisationsMax,
+    DateTime? debutAt,
+    DateTime? finAt,
+    List<String>? plansCibles,
+    String? cibleEglises,
+    List<String>? eglisesCibles,
+    int? utilisationsMaxParEglise,
+    bool? repetitionAnnuelle,
+    bool? notificationActive,
+    int? notificationAvantJours,
   }) async {
     codeCree = code;
     return super.creerCodePromoPlateforme(
@@ -121,6 +130,15 @@ class _Api extends FauxApiService {
       valeur: valeur,
       dateFin: dateFin,
       utilisationsMax: utilisationsMax,
+      debutAt: debutAt,
+      finAt: finAt,
+      plansCibles: plansCibles,
+      cibleEglises: cibleEglises,
+      eglisesCibles: eglisesCibles,
+      utilisationsMaxParEglise: utilisationsMaxParEglise,
+      repetitionAnnuelle: repetitionAnnuelle,
+      notificationActive: notificationActive,
+      notificationAvantJours: notificationAvantJours,
     );
   }
 }
@@ -230,18 +248,17 @@ void main() {
     await _pomper(tester, api);
 
     // Bouton accueil, nouveau code direct.
-    await tester.tap(
-      find.byKey(const ValueKey('accueil-nouveau-code-promo')),
-    );
+    await tester.tap(find.byKey(const ValueKey('accueil-nouveau-code-promo')));
     await tester.pumpAndSettle();
-    expect(find.text('Nouveau code'), findsOneWidget);
+    expect(find.text('Programmer un code'), findsOneWidget);
 
     // Erreurs précises sous champs après tentative.
-    await tester.tap(find.text('Créer le code'));
+    await tester.ensureVisible(find.byKey(const ValueKey('promo-programmer')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('promo-programmer')));
     await tester.pump();
     expect(find.text('Code obligatoire.'), findsOneWidget);
     expect(find.text('Réduction obligatoire.'), findsOneWidget);
-    expect(find.text('Date de fin obligatoire.'), findsOneWidget);
     expect(api.codeCree, isNull);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'NOËL');
@@ -253,13 +270,16 @@ void main() {
     expect(find.text('Pourcentage, 1 à 100.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).at(1), '10');
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('promo-form-section-plafonds')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('promo-form-section-plafonds')));
+    await tester.pump();
     await tester.enterText(find.byType(TextFormField).at(2), '50');
     await tester.pump();
     expect(find.byKey(const ValueKey('apercu-code-promo')), findsOneWidget);
-    expect(
-      find.textContaining('NOEL, 10 % de réduction'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('NOEL, 10 %'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

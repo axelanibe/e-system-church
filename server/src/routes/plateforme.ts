@@ -9,6 +9,11 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { inviteLink } from "../mailer.js";
 import { champsPackFacture } from "../pack_go.js";
 import { CODE_PROMO_SQL_NORMALISE, normaliserCodePromo } from "./abonnements.js";
+import {
+  CIBLES_EGLISES_PROMO, PLANS_CIBLES_PROMO, ajouterHistoriquePromo,
+  historiqueCodePromo, lireCodesPromo, programmerNotificationsPromo,
+  serialiserCodePromo, type CibleEglisesPromo, type LigneCodePromo,
+} from "../codes_promo.js";
 
 /**
  * Plateforme — super_admin seulement pour la gestion, chiffres ouverts
@@ -180,8 +185,18 @@ export interface CreationCodePromo {
   code: string;
   type_reduction: "pourcentage" | "montant";
   valeur: number;
+  date_debut: string | null;
   date_fin: string;
+  debut_at: string | null;
+  fin_at: string | null;
   utilisations_max: number | null;
+  plans_cibles: string[];
+  cible_eglises: CibleEglisesPromo;
+  eglises_cibles: string[];
+  utilisations_max_par_eglise: number | null;
+  repetition_annuelle: boolean;
+  notification_active: boolean;
+  notification_avant_jours: number;
 }
 
 /** Validation création promo, une erreur précise par champ fautif. */
@@ -270,14 +285,108 @@ export function validerCreationCodePromo(
     }
   }
 
+  const instant = (champ: string, libelle: string): Date | null => {
+    const brut = d[champ];
+    if (brut === undefined || brut === null || brut === "") return null;
+    if (typeof brut !== "string" || Number.isNaN(Date.parse(brut))) {
+      erreurs.push({ champ, message: `${libelle} invalide : date et heure ISO attendues.` });
+      return null;
+    }
+    return new Date(brut);
+  };
+  let debutAt = instant("debut_at", "Date de début");
+  let finAt = instant("fin_at", "Date de fin");
+  let dateDebut: string | null = null;
+  if (typeof d.date_debut === "string" && d.date_debut.trim()) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.date_debut.trim());
+    if (!m || !dateReelle(Number(m[1]), Number(m[2]), Number(m[3]))) {
+      erreurs.push({ champ: "date_debut", message: "Date de début invalide : jour réel au format AAAA-MM-JJ." });
+    } else dateDebut = d.date_debut.trim();
+  } else if (d.date_debut !== undefined && d.date_debut !== null && d.date_debut !== "") {
+    erreurs.push({ champ: "date_debut", message: "Date de début invalide : jour réel au format AAAA-MM-JJ." });
+  }
+  if (!debutAt && dateDebut) debutAt = new Date(`${dateDebut}T00:00:00.000Z`);
+  if (!finAt && dateFin) finAt = new Date(`${dateFin}T23:59:59.999Z`);
+  if (debutAt) dateDebut = debutAt.toISOString().slice(0, 10);
+  if (finAt && !dateFin) dateFin = finAt.toISOString().slice(0, 10);
+  if (debutAt && finAt && finAt <= debutAt) {
+    erreurs.push({ champ: "fin_at", message: "Fin invalide : elle doit être après le début." });
+  }
+  const repetition = d.repetition_annuelle === true;
+  if (d.repetition_annuelle !== undefined && typeof d.repetition_annuelle !== "boolean") {
+    erreurs.push({ champ: "repetition_annuelle", message: "Répétition invalide : oui ou non." });
+  }
+  if (repetition && debutAt && finAt && finAt.getTime() - debutAt.getTime() > 366 * 86400000) {
+    erreurs.push({ champ: "fin_at", message: "Période annuelle trop longue : 366 jours maximum." });
+  }
+  // Une fin passée reste valable en répétition, prochain cycle calculé.
+  if (repetition && erreurs.some((e) => e.champ === "date_fin" && e.message.includes("passée"))) {
+    for (let i = erreurs.length - 1; i >= 0; i--) {
+      if (erreurs[i].champ === "date_fin" && erreurs[i].message.includes("passée")) erreurs.splice(i, 1);
+    }
+    if (typeof d.date_fin === "string") dateFin = d.date_fin.trim();
+    if (!finAt && dateFin) finAt = new Date(`${dateFin}T23:59:59.999Z`);
+  }
+  let plansCibles: string[] = [];
+  if (d.plans_cibles !== undefined && d.plans_cibles !== null) {
+    if (!Array.isArray(d.plans_cibles) || d.plans_cibles.some((x) => typeof x !== "string" || !(PLANS_CIBLES_PROMO as readonly string[]).includes(x))) {
+      erreurs.push({ champ: "plans_cibles", message: "Plans ciblés invalides : choisissez Mission, Base, Croissance, Grande, Réseau ou Sur mesure." });
+    } else plansCibles = [...new Set(d.plans_cibles as string[])];
+  }
+  let cible: CibleEglisesPromo = "toutes";
+  if (d.cible_eglises !== undefined && d.cible_eglises !== null) {
+    if (typeof d.cible_eglises !== "string" || !CIBLES_EGLISES_PROMO.includes(d.cible_eglises as CibleEglisesPromo)) {
+      erreurs.push({ champ: "cible_eglises", message: "Cible invalide : toutes, nouvelles, essai, abonnées ou choisir." });
+    } else cible = d.cible_eglises as CibleEglisesPromo;
+  }
+  let eglisesCibles: string[] = [];
+  if (d.eglises_cibles !== undefined && d.eglises_cibles !== null) {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!Array.isArray(d.eglises_cibles) || d.eglises_cibles.some((x) => typeof x !== "string" || !uuid.test(x))) {
+      erreurs.push({ champ: "eglises_cibles", message: "Églises ciblées invalides : choisissez des églises racines." });
+    } else eglisesCibles = [...new Set(d.eglises_cibles as string[])];
+  }
+  if (cible === "choisir" && eglisesCibles.length === 0) {
+    erreurs.push({ champ: "eglises_cibles", message: "Choisissez au moins une église." });
+  }
+  if (cible !== "choisir") eglisesCibles = [];
+  let plafondEglise: number | null = null;
+  if (d.utilisations_max_par_eglise !== undefined && d.utilisations_max_par_eglise !== null) {
+    if (typeof d.utilisations_max_par_eglise !== "number" || !Number.isInteger(d.utilisations_max_par_eglise) || d.utilisations_max_par_eglise <= 0) {
+      erreurs.push({ champ: "utilisations_max_par_eglise", message: "Plafond par église invalide : nombre entier positif, ou vide." });
+    } else plafondEglise = d.utilisations_max_par_eglise;
+  }
+  if (plafondEglise !== null && utilisationsMax !== null && plafondEglise > utilisationsMax) {
+    erreurs.push({ champ: "utilisations_max_par_eglise", message: "Plafond par église supérieur au plafond total." });
+  }
+  const notificationActive = d.notification_active === true;
+  if (d.notification_active !== undefined && typeof d.notification_active !== "boolean") {
+    erreurs.push({ champ: "notification_active", message: "Notification invalide : oui ou non." });
+  }
+  let notificationAvant = 0;
+  if (d.notification_avant_jours !== undefined && d.notification_avant_jours !== null) {
+    if (![0,3,7].includes(d.notification_avant_jours as number)) {
+      erreurs.push({ champ: "notification_avant_jours", message: "Notification invalide : au début, 3 jours ou 7 jours avant." });
+    } else notificationAvant = d.notification_avant_jours as number;
+  }
   if (erreurs.length > 0) return { erreurs };
   return {
     donnees: {
       code,
       type_reduction: typeReduction as CreationCodePromo["type_reduction"],
       valeur,
+      date_debut: dateDebut,
       date_fin: dateFin,
+      debut_at: debutAt?.toISOString() ?? null,
+      fin_at: finAt?.toISOString() ?? null,
       utilisations_max: utilisationsMax,
+      plans_cibles: plansCibles,
+      cible_eglises: cible,
+      eglises_cibles: eglisesCibles,
+      utilisations_max_par_eglise: plafondEglise,
+      repetition_annuelle: repetition,
+      notification_active: notificationActive,
+      notification_avant_jours: notificationAvant,
     },
   };
 }
@@ -940,16 +1049,10 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     { preHandler: [requireAuth(db), requireRole("super_admin")] },
     async (_req, reply) => {
       try {
-        const { rows } = await db.query(
-          `SELECT id, code, type_reduction, valeur, date_debut, date_fin,
-                  actif, utilisations, utilisations_max, created_at
-             FROM codes_promo ORDER BY created_at DESC`);
-        return reply.send({
-          items: rows.map((r: Record<string, unknown>) => ({
-            ...r,
-            code: normaliserCodePromo(String(r.code ?? "")),
-          })),
-        });
+        const items = await lireCodesPromo(db);
+        return reply.send({ items: items.map((r) => ({
+          ...r, code: normaliserCodePromo(String(r.code ?? "")),
+        })) });
       } catch (e) { return dbError(reply, e); }
     });
   app.post("/plateforme/codes-promo",
@@ -959,43 +1062,150 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
       if ("erreurs" in analyse) return reponseErreursChamps(reply, analyse.erreurs);
       const d = analyse.donnees;
       const doublon = () => reply.code(409).send({
-        error: "duplicate",
-        champ: "code",
+        error: "duplicate", champ: "code",
         message: `Ce code promo existe déjà (${d.code}).`,
         erreurs: { code: `Ce code promo existe déjà (${d.code}).` },
         details: [{ champ: "code", message: `Ce code promo existe déjà (${d.code}).` }],
       });
+      const client = await db.connect();
       try {
-        // Doublon aussi contre une ancienne ligne accentuée.
-        const existant = await db.query(
-          `SELECT 1 FROM codes_promo WHERE ${CODE_PROMO_SQL_NORMALISE} = $1 LIMIT 1`,
-          [d.code]);
-        if (existant.rows.length > 0) return doublon();
-        const { rows } = await db.query(
-          `INSERT INTO codes_promo (code, type_reduction, valeur, date_fin, utilisations_max)
-           VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-          [d.code, d.type_reduction, d.valeur, d.date_fin, d.utilisations_max]);
-        return reply.code(201).send({
-          ...rows[0],
-          code: normaliserCodePromo(String(rows[0].code ?? d.code)),
-        });
+        await client.query("BEGIN");
+        const existant = await client.query(
+          `SELECT 1 FROM codes_promo WHERE ${CODE_PROMO_SQL_NORMALISE} = $1 LIMIT 1`, [d.code]);
+        if (existant.rows.length > 0) { await client.query("ROLLBACK"); return doublon(); }
+        if (d.cible_eglises === "choisir") {
+          const racines = await client.query(
+            `SELECT id FROM churches WHERE id=ANY($1::uuid[]) AND parent_church_id IS NULL`,
+            [d.eglises_cibles]);
+          if (racines.rows.length !== d.eglises_cibles.length) {
+            await client.query("ROLLBACK");
+            return reponseErreursChamps(reply, [{
+              champ: "eglises_cibles",
+              message: "Églises ciblées invalides : choisissez des églises racines existantes.",
+            }]);
+          }
+        }
+        const { rows } = await client.query<LigneCodePromo>(
+          `INSERT INTO codes_promo
+             (code,type_reduction,valeur,date_debut,date_fin,debut_at,fin_at,
+              utilisations_max,plans_cibles,cible_eglises,eglises_cibles,
+              utilisations_max_par_eglise,repetition_annuelle,
+              notification_active,notification_avant_jours)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+           RETURNING *`,
+          [d.code,d.type_reduction,d.valeur,d.date_debut,d.date_fin,d.debut_at,d.fin_at,
+           d.utilisations_max,d.plans_cibles,d.cible_eglises,d.eglises_cibles,
+           d.utilisations_max_par_eglise,d.repetition_annuelle,
+           d.notification_active,d.notification_avant_jours]);
+        const ligne = rows[0];
+        await ajouterHistoriquePromo(client, ligne.id, "creation", "Code programmé.", req.session.userId);
+        await programmerNotificationsPromo(client, ligne);
+        await client.query("COMMIT");
+        return reply.code(201).send(serialiserCodePromo(
+          { ...ligne, code: normaliserCodePromo(String(ligne.code)) },
+          await historiqueCodePromo(db, ligne.id)));
       } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
         if ((e as { code?: string })?.code === "23505") return doublon();
         return dbError(reply, e);
+      } finally { client.release(); }
+    });
+  app.post("/plateforme/codes-promo/:id/action",
+    { preHandler: [requireAuth(db), requireRole("super_admin")] },
+    async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const action = (req.body as { action?: string })?.action;
+      if (!["pause","reprendre","dupliquer","archiver"].includes(action ?? "")) {
+        return reply.code(400).send({ error: "invalid_input", champ: "action",
+          message: "Action invalide : pause, reprendre, dupliquer ou archiver." });
       }
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query<LigneCodePromo>(
+          `SELECT * FROM codes_promo WHERE id=$1 FOR UPDATE`, [id]);
+        const source = rows[0];
+        if (!source) { await client.query("ROLLBACK");
+          return reply.code(404).send({ error: "not_found", message: "Code introuvable." }); }
+        let ligne: LigneCodePromo;
+        if (action === "dupliquer") {
+          const base = normaliserCodePromo(source.code);
+          let code = `${base.slice(0, 34)}-COPIE`;
+          for (let n = 2; ; n++) {
+            const existe = await client.query(
+              `SELECT 1 FROM codes_promo WHERE ${CODE_PROMO_SQL_NORMALISE}=$1`, [code]);
+            if (!existe.rows.length) break;
+            code = `${base.slice(0, 32)}-COPIE-${n}`;
+          }
+          const copie = await client.query<LigneCodePromo>(
+            `INSERT INTO codes_promo
+               (code,type_reduction,valeur,date_debut,date_fin,debut_at,fin_at,actif,
+                utilisations,utilisations_max,plans_cibles,cible_eglises,eglises_cibles,
+                utilisations_max_par_eglise,repetition_annuelle,notification_active,
+                notification_avant_jours)
+             VALUES($1,$2,$3,$4,$5,$6,$7,true,0,$8,$9,$10,$11,$12,$13,$14,$15)
+             RETURNING *`,
+            [code,source.type_reduction,source.valeur,source.date_debut,source.date_fin,
+             source.debut_at,source.fin_at,source.utilisations_max,source.plans_cibles ?? [],
+             source.cible_eglises ?? "toutes",source.eglises_cibles ?? [],
+             source.utilisations_max_par_eglise,source.repetition_annuelle,
+             source.notification_active,source.notification_avant_jours]);
+          ligne = copie.rows[0];
+          await ajouterHistoriquePromo(client, ligne.id, "dupliquer", `Copie de ${base}.`, req.session.userId);
+          await programmerNotificationsPromo(client, ligne);
+        } else {
+          if (action === "reprendre" && source.archive_at) {
+            await client.query("ROLLBACK");
+            return reply.code(409).send({ error: "archive", message: "Code archivé, reprise impossible." });
+          }
+          const maj = await client.query<LigneCodePromo>(
+            `UPDATE codes_promo SET
+               actif=CASE WHEN $2='reprendre' THEN true ELSE false END,
+               archive_at=CASE WHEN $2='archiver' THEN now() ELSE archive_at END
+             WHERE id=$1 RETURNING *`, [id, action]);
+          ligne = maj.rows[0];
+          const details = action === "pause" ? "Code mis en pause."
+            : action === "reprendre" ? "Code repris." : "Code archivé.";
+          await ajouterHistoriquePromo(client, ligne.id, action!, details, req.session.userId);
+          if (action === "reprendre") await programmerNotificationsPromo(client, ligne);
+        }
+        await client.query("COMMIT");
+        return reply.send(serialiserCodePromo(
+          { ...ligne, code: normaliserCodePromo(String(ligne.code)) },
+          await historiqueCodePromo(db, ligne.id)));
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally { client.release(); }
     });
   app.patch("/plateforme/codes-promo/:id",
     { preHandler: [requireAuth(db), requireRole("super_admin")] },
     async (req, reply) => {
       const { id } = req.params as { id: string };
       const actif = (req.body as { actif?: boolean })?.actif;
+      if (typeof actif !== "boolean") {
+        return reply.code(400).send({ error: "invalid_input", champ: "actif", message: "État actif requis." });
+      }
+      const client = await db.connect();
       try {
-        const { rows } = await db.query(
-          `UPDATE codes_promo SET actif = $2 WHERE id = $1 RETURNING *`,
-          [id, actif ?? false]);
-        if (!rows[0]) return reply.code(404).send({ error: "not_found", message: "Code introuvable." });
-        return reply.send(rows[0]);
-      } catch (e) { return dbError(reply, e); }
+        await client.query("BEGIN");
+        const avant = await client.query<LigneCodePromo>(
+          `SELECT * FROM codes_promo WHERE id=$1 FOR UPDATE`, [id]);
+        if (!avant.rows[0]) { await client.query("ROLLBACK");
+          return reply.code(404).send({ error: "not_found", message: "Code introuvable." }); }
+        if (actif && avant.rows[0].archive_at) { await client.query("ROLLBACK");
+          return reply.code(409).send({ error: "archive", message: "Code archivé, reprise impossible." }); }
+        const { rows } = await client.query<LigneCodePromo>(
+          `UPDATE codes_promo SET actif=$2 WHERE id=$1 RETURNING *`, [id, actif]);
+        await ajouterHistoriquePromo(client, id, actif ? "reprendre" : "pause",
+          actif ? "Code repris." : "Code mis en pause.", req.session.userId);
+        if (actif) await programmerNotificationsPromo(client, rows[0]);
+        await client.query("COMMIT");
+        return reply.send(serialiserCodePromo(rows[0], await historiqueCodePromo(db, id)));
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally { client.release(); }
     });
   app.get("/plateforme/factures",
     { preHandler: [requireAuth(db), requireRole("super_admin", "aide_plateforme"), exigerDroitPlateforme(db, "facturation")] },
