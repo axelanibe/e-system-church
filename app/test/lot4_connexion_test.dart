@@ -32,6 +32,7 @@ class _Etat extends AppState {
     bool plateforme = false,
     bool bureau = false,
     String? code2fa,
+    void Function(String? message)? onMessageAttente,
   }) async {
     appels++;
     dernierIdentifiant = identifiant;
