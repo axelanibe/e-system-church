@@ -127,9 +127,8 @@ class HttpApiService implements ApiService {
     bool rafraichir = true,
     Duration delai = const Duration(seconds: 20),
   }) async {
-    final uri = Uri.parse(
-      '$baseUrl$path',
-    ).replace(queryParameters: query?.isEmpty ?? true ? null : query);
+    final uri = Uri.parse('$baseUrl$path')
+        .replace(queryParameters: query?.isEmpty ?? true ? null : query);
     final headers = _headers(withBody: body != null);
     http.Response res;
     try {
@@ -1066,9 +1065,9 @@ class HttpApiService implements ApiService {
     if (chemin == null || chemin.isEmpty) return '';
     final jeton = _token;
     if (jeton == null || jeton.isEmpty) return '$baseUrl$chemin';
-    return Uri.parse(
-      '$baseUrl$chemin',
-    ).replace(queryParameters: {'token': jeton}).toString();
+    return Uri.parse('$baseUrl$chemin')
+        .replace(queryParameters: {'token': jeton})
+        .toString();
   }
 
   @override
@@ -1427,16 +1426,55 @@ class HttpApiService implements ApiService {
     required int valeur,
     required String dateFin,
     int? utilisationsMax,
-  }) async => _call(
+    DateTime? debutAt,
+    DateTime? finAt,
+    List<String>? plansCibles,
+    String? cibleEglises,
+    List<String>? eglisesCibles,
+    int? utilisationsMaxParEglise,
+    bool? repetitionAnnuelle,
+    bool? notificationActive,
+    int? notificationAvantJours,
+  }) {
+    String jour(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    return _call(
+      'POST',
+      '/plateforme/codes-promo',
+      body: {
+        'code': code,
+        'type_reduction': typeReduction,
+        'valeur': valeur,
+        // date_fin legacy gardée, fin_at porte l'heure exacte.
+        'date_fin': dateFin,
+        if (debutAt != null) 'date_debut': jour(debutAt),
+        if (debutAt != null) 'debut_at': debutAt.toUtc().toIso8601String(),
+        if (finAt != null) 'fin_at': finAt.toUtc().toIso8601String(),
+        if (plansCibles != null) 'plans_cibles': plansCibles,
+        if (cibleEglises != null) 'cible_eglises': cibleEglises,
+        if (eglisesCibles != null) 'eglises_cibles': eglisesCibles,
+        if (utilisationsMax != null) 'utilisations_max': utilisationsMax,
+        if (utilisationsMaxParEglise != null)
+          'utilisations_max_par_eglise': utilisationsMaxParEglise,
+        if (repetitionAnnuelle != null)
+          'repetition_annuelle': repetitionAnnuelle,
+        if (notificationActive != null)
+          'notification_active': notificationActive,
+        if (notificationAvantJours != null)
+          'notification_avant_jours': notificationAvantJours,
+      },
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> actionCodePromoPlateforme(
+    String id,
+    String action,
+  ) => _call(
     'POST',
-    '/plateforme/codes-promo',
-    body: {
-      'code': code,
-      'type_reduction': typeReduction,
-      'valeur': valeur,
-      'date_fin': dateFin,
-      if (utilisationsMax != null) 'utilisations_max': utilisationsMax,
-    },
+    '/plateforme/codes-promo/$id/action',
+    body: {'action': action},
   );
 
   @override
@@ -5385,9 +5423,8 @@ class HttpApiService implements ApiService {
   @override
   Future<String> exportCsv(String type) async {
     // Le CSV est du texte brut : on n'utilise pas _call (qui attend du JSON).
-    final uri = Uri.parse(
-      '$baseUrl/stats/export',
-    ).replace(queryParameters: {'type': type});
+    final uri = Uri.parse('$baseUrl/stats/export')
+        .replace(queryParameters: {'type': type});
     http.Response res;
     try {
       res = await http
@@ -5424,9 +5461,8 @@ class HttpApiService implements ApiService {
     String path,
     Map<String, String> query,
   ) async {
-    final uri = Uri.parse(
-      '$baseUrl$path',
-    ).replace(queryParameters: query.isEmpty ? null : query);
+    final uri = Uri.parse('$baseUrl$path')
+        .replace(queryParameters: query.isEmpty ? null : query);
     http.Response res;
     try {
       res = await http
@@ -6008,12 +6044,9 @@ class HttpApiService implements ApiService {
         'pays': pays,
         if (libelle != null) 'libelle': libelle,
         if (actif != null) 'actif': actif,
-        'secrets':
-            secrets
-                .map(
-                  (s) => {'nom_champ': s['nom_champ'], 'valeur': s['valeur']},
-                )
-                .toList(),
+        'secrets': secrets
+            .map((s) => {'nom_champ': s['nom_champ'], 'valeur': s['valeur']})
+            .toList(),
       },
     ),
   );

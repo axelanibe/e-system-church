@@ -2075,14 +2075,16 @@ class FauxApiService implements ApiService {
   /// Promo de test, appliquée au seul abonnement, jamais au pack.
   int _totalPromoTest(String? codePromo, int avant) {
     if (codePromo == null || codePromo.isEmpty) return avant;
-    final promo =
-        _codesPromo
-            .where(
-              (item) =>
-                  item['code'] == codePromo.trim().toUpperCase() &&
-                  item['actif'] == true,
-            )
-            .firstOrNull;
+    for (final item in _codesPromo) {
+      _majEtatPromoTest(item);
+    }
+    final promo = _codesPromo
+        .where(
+          (item) =>
+              item['code'] == codePromo.trim().toUpperCase() &&
+              item['etat'] == 'actif',
+        )
+        .firstOrNull;
     if (promo == null) throw const ApiException('Code promo invalide.');
     final valeur = promo['valeur'] as int;
     return promo['type_reduction'] == 'pourcentage'
@@ -2745,11 +2747,106 @@ class FauxApiService implements ApiService {
   Future<List<Map<String, dynamic>>> getFacturesPlateforme() async =>
       facturesPlateforme;
   final List<Map<String, dynamic>> _codesPromo = [];
+
+  /// Copie profonde simple, listes et historique isolés.
+  Map<String, dynamic> _copiePromoTest(Map<String, dynamic> promo) {
+    dynamic copie(dynamic valeur) {
+      if (valeur is Map) {
+        return valeur.map((cle, v) => MapEntry('$cle', copie(v)));
+      }
+      if (valeur is List) return valeur.map(copie).toList();
+      return valeur;
+    }
+
+    return promo.map((cle, valeur) => MapEntry(cle, copie(valeur)));
+  }
+
+  DateTime? _datePromoTest(Object? valeur, {bool finJour = false}) {
+    final brut = '${valeur ?? ''}'.trim();
+    if (brut.isEmpty) return null;
+    final date = DateTime.tryParse(brut);
+    if (date == null) return null;
+    if (finJour && brut.length == 10) {
+      return DateTime(date.year, date.month, date.day, 23, 59, 59);
+    }
+    return date;
+  }
+
+  String _jourPromoTest(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  DateTime _anneeSuivantePromoTest(DateTime date) {
+    final dernierJour = DateTime(date.year + 1, date.month + 1, 0).day;
+    return DateTime(
+      date.year + 1,
+      date.month,
+      date.day.clamp(1, dernierJour),
+      date.hour,
+      date.minute,
+      date.second,
+    );
+  }
+
+  void _historiquePromoTest(
+    Map<String, dynamic> promo,
+    String action,
+    String details,
+  ) {
+    final historique = promo['historique'];
+    final liste = historique is List
+        ? historique
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList()
+        : <Map<String, dynamic>>[];
+    liste.insert(0, {
+      'action': action,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+      'details': details,
+    });
+    promo['historique'] = liste;
+  }
+
+  /// État et cycle simulés, même contrat que le serveur.
+  void _majEtatPromoTest(Map<String, dynamic> promo) {
+    final maintenant = DateTime.now();
+    var debut =
+        _datePromoTest(promo['debut_at']) ??
+        _datePromoTest(promo['date_debut']);
+    var fin =
+        _datePromoTest(promo['fin_at']) ??
+        _datePromoTest(promo['date_fin'], finJour: true);
+    if (debut != null && fin != null && promo['repetition_annuelle'] == true) {
+      var decale = false;
+      while (fin!.isBefore(maintenant)) {
+        debut = _anneeSuivantePromoTest(debut!);
+        fin = _anneeSuivantePromoTest(fin);
+        decale = true;
+      }
+      if (decale) promo['utilisations_cycle'] = 0;
+    }
+    promo['cycle_debut'] = debut?.toUtc().toIso8601String();
+    promo['cycle_fin'] = fin?.toUtc().toIso8601String();
+    promo['etat'] = promo['archive_at'] != null
+        ? 'archive'
+        : promo['actif'] != true
+        ? 'pause'
+        : debut != null && maintenant.isBefore(debut)
+        ? 'programme'
+        : fin != null && maintenant.isAfter(fin)
+        ? 'termine'
+        : 'actif';
+  }
+
   @override
   Future<List<Map<String, dynamic>>> getCodesPromoPlateforme() async {
     await _latence();
     _requireAuth();
-    return List.of(_codesPromo);
+    for (final promo in _codesPromo) {
+      _majEtatPromoTest(promo);
+    }
+    return _codesPromo.map(_copiePromoTest).toList();
   }
 
   @override
@@ -2759,24 +2856,103 @@ class FauxApiService implements ApiService {
     required int valeur,
     required String dateFin,
     int? utilisationsMax,
+    DateTime? debutAt,
+    DateTime? finAt,
+    List<String>? plansCibles,
+    String? cibleEglises,
+    List<String>? eglisesCibles,
+    int? utilisationsMaxParEglise,
+    bool? repetitionAnnuelle,
+    bool? notificationActive,
+    int? notificationAvantJours,
   }) async {
     await _latence();
     _requireAuth();
     if (typeReduction == 'pourcentage' && valeur > 100) {
       throw const ApiException('Pourcentage supérieur à 100.');
     }
-    final promo = {
+    if (debutAt != null && finAt != null && !finAt.isAfter(debutAt)) {
+      throw const ApiException('Fin après début obligatoire.');
+    }
+    final promo = <String, dynamic>{
       'id': _nextId('promo'),
       'code': code.trim().toUpperCase(),
       'type_reduction': typeReduction,
       'valeur': valeur,
+      'date_debut': debutAt == null ? null : _jourPromoTest(debutAt),
       'date_fin': dateFin,
-      'utilisations': 0,
-      'utilisations_max': utilisationsMax,
+      'debut_at': debutAt?.toUtc().toIso8601String(),
+      'fin_at': finAt?.toUtc().toIso8601String(),
       'actif': true,
+      'archive_at': null,
+      'plans_cibles': List<String>.of(plansCibles ?? const []),
+      'cible_eglises': cibleEglises ?? 'toutes',
+      'eglises_cibles': List<String>.of(eglisesCibles ?? const []),
+      'utilisations': 0,
+      'utilisations_cycle': 0,
+      'utilisations_max': utilisationsMax,
+      'utilisations_max_par_eglise': utilisationsMaxParEglise,
+      'repetition_annuelle': repetitionAnnuelle ?? false,
+      'notification_active': notificationActive ?? false,
+      'notification_avant_jours': notificationAvantJours ?? 0,
+      'historique': <Map<String, dynamic>>[],
     };
+    _historiquePromoTest(promo, 'creation', 'Code programmé.');
+    _majEtatPromoTest(promo);
     _codesPromo.insert(0, promo);
-    return promo;
+    return _copiePromoTest(promo);
+  }
+
+  @override
+  Future<Map<String, dynamic>> actionCodePromoPlateforme(
+    String id,
+    String action,
+  ) async {
+    await _latence();
+    _requireAuth();
+    final promo = _codesPromo.where((p) => p['id'] == id).firstOrNull;
+    if (promo == null) throw const ApiException('Code promo introuvable.');
+    switch (action) {
+      case 'pause':
+        promo['actif'] = false;
+        _historiquePromoTest(promo, 'pause', 'Code mis en pause.');
+      case 'reprendre':
+        if (promo['archive_at'] != null) {
+          throw const ApiException('Code archivé, reprise impossible.');
+        }
+        promo['actif'] = true;
+        _historiquePromoTest(promo, 'reprendre', 'Code repris.');
+      case 'archiver':
+        promo['actif'] = false;
+        promo['archive_at'] = DateTime.now().toUtc().toIso8601String();
+        _historiquePromoTest(promo, 'archiver', 'Code archivé.');
+      case 'dupliquer':
+        final copie = _copiePromoTest(promo);
+        final base = '${promo['code']}';
+        var code = base.length > 34
+            ? '${base.substring(0, 34)}-COPIE'
+            : '$base-COPIE';
+        var suffixe = 2;
+        while (_codesPromo.any((p) => p['code'] == code)) {
+          code = '$base-COPIE-$suffixe';
+          suffixe++;
+        }
+        copie['id'] = _nextId('promo');
+        copie['code'] = code;
+        copie['actif'] = true;
+        copie['archive_at'] = null;
+        copie['utilisations'] = 0;
+        copie['utilisations_cycle'] = 0;
+        copie['historique'] = <Map<String, dynamic>>[];
+        _historiquePromoTest(copie, 'dupliquer', 'Copie de $base.');
+        _majEtatPromoTest(copie);
+        _codesPromo.insert(0, copie);
+        return _copiePromoTest(copie);
+      default:
+        throw const ApiException('Action code promo inconnue.');
+    }
+    _majEtatPromoTest(promo);
+    return _copiePromoTest(promo);
   }
 
   @override
@@ -2784,7 +2960,15 @@ class FauxApiService implements ApiService {
     await _latence();
     _requireAuth();
     for (final promo in _codesPromo) {
-      if (promo['id'] == id) promo['actif'] = actif;
+      if (promo['id'] == id) {
+        promo['actif'] = actif;
+        _historiquePromoTest(
+          promo,
+          actif ? 'reprendre' : 'pause',
+          actif ? 'Code repris.' : 'Code mis en pause.',
+        );
+        _majEtatPromoTest(promo);
+      }
     }
   }
 
@@ -2796,28 +2980,26 @@ class FauxApiService implements ApiService {
   }) async {
     await _latence();
     _requireAuth();
-    final promo =
-        _codesPromo
-            .where(
-              (p) =>
-                  p['code'] == code.trim().toUpperCase() &&
-                  p['actif'] == true &&
-                  (p['date_fin'] as String).compareTo(
-                        DateTime.now().toIso8601String().substring(0, 10),
-                      ) >=
-                      0 &&
-                  (p['utilisations_max'] == null ||
-                      (p['utilisations'] as int) <
-                          (p['utilisations_max'] as int)),
-            )
-            .firstOrNull;
+    for (final item in _codesPromo) {
+      _majEtatPromoTest(item);
+    }
+    final promo = _codesPromo.where((p) {
+      if (p['code'] != code.trim().toUpperCase()) return false;
+      if (p['etat'] != 'actif') return false;
+      final plans = p['plans_cibles'];
+      if (plans is List && plans.isNotEmpty && !plans.contains(planCode)) {
+        return false;
+      }
+      final max = p['utilisations_max'];
+      final cycle = (p['utilisations_cycle'] as num?)?.toInt() ?? 0;
+      return max == null || cycle < (max as num).toInt();
+    }).firstOrNull;
     if (promo == null) throw const ApiException('Code promo invalide.');
     final avant = _prixAbonnementTest(planCode, dureeAnnees);
     final valeur = promo['valeur'] as int;
-    final apres =
-        promo['type_reduction'] == 'pourcentage'
-            ? (avant * (1 - valeur / 100)).round()
-            : (avant - valeur).clamp(0, avant);
+    final apres = promo['type_reduction'] == 'pourcentage'
+        ? (avant * (1 - valeur / 100)).round()
+        : (avant - valeur).clamp(0, avant);
     return ValidationCodePromo(
       valide: true,
       code: promo['code'] as String,
@@ -4032,29 +4214,28 @@ class FauxApiService implements ApiService {
     final evenements = {for (final e in _data.evenements) e.id: e};
     final items =
         _data.presences.where((p) => p.memberId == memberId).map((p) {
-            final culte = p.culteId == null ? null : cultes[p.culteId];
-            final evenement = p.eventId == null ? null : evenements[p.eventId];
-            final dateEvenement =
-                culte?.date ??
-                (evenement == null
-                    ? null
-                    : DateTime.tryParse(evenement.dateDebut)) ??
-                p.pointeAt;
-            return FrequentationItem(
-              id: p.id,
-              statut: p.statut,
-              mode: p.mode,
-              pointeAt: p.pointeAt,
-              titre: culte?.titre ?? evenement?.titre,
-              dateEvenement: dateEvenement,
-              type: p.culteId != null ? 'culte' : 'evenement',
-            );
-          }).toList()
-          ..sort(
-            (a, b) => (b.dateEvenement ?? DateTime(1900)).compareTo(
-              a.dateEvenement ?? DateTime(1900),
-            ),
+          final culte = p.culteId == null ? null : cultes[p.culteId];
+          final evenement = p.eventId == null ? null : evenements[p.eventId];
+          final dateEvenement =
+              culte?.date ??
+              (evenement == null
+                  ? null
+                  : DateTime.tryParse(evenement.dateDebut)) ??
+              p.pointeAt;
+          return FrequentationItem(
+            id: p.id,
+            statut: p.statut,
+            mode: p.mode,
+            pointeAt: p.pointeAt,
+            titre: culte?.titre ?? evenement?.titre,
+            dateEvenement: dateEvenement,
+            type: p.culteId != null ? 'culte' : 'evenement',
           );
+        }).toList()..sort(
+          (a, b) => (b.dateEvenement ?? DateTime(1900)).compareTo(
+            a.dateEvenement ?? DateTime(1900),
+          ),
+        );
     return Frequentation(
       total: items.length,
       presents: items.where((i) => i.statut == 'present').length,
@@ -5780,10 +5961,9 @@ class FauxApiService implements ApiService {
       final finA = finMois > 12 ? anneeDemandee + 1 : anneeDemandee;
       final finM = finMois > 12 ? 1 : finMois;
       final fin = '$finA-${finM.toString().padLeft(2, '0')}-01';
-      final contributionsMois =
-          _confirmedOf(
-            _churchId,
-          ).where((c) => _dansPeriode(c.createdAt, debut, fin)).toList();
+      final contributionsMois = _confirmedOf(_churchId)
+          .where((c) => _dansPeriode(c.createdAt, debut, fin))
+          .toList();
       final parType = <String, int>{};
       for (final c in contributionsMois) {
         parType[c.type] = (parType[c.type] ?? 0) + c.amountFcfa;
@@ -9499,10 +9679,9 @@ class FauxApiService implements ApiService {
     final totaux = <String, ContributionTotals>{};
     for (var niveau = 0; niveau < eglises.length; niveau++) {
       final eglise = eglises[niveau];
-      final contributions =
-          _confirmedOf(
-            eglise.id,
-          ).where((c) => _dansPeriode(c.createdAt, debut, fin)).toList();
+      final contributions = _confirmedOf(eglise.id)
+          .where((c) => _dansPeriode(c.createdAt, debut, fin))
+          .toList();
       final depensesBudget = _depensesBudget(eglise.id, debut: debut, fin: fin);
       final nombreDepensesBudget = _nombreDepensesBudget(
         eglise.id,
@@ -9629,16 +9808,15 @@ class FauxApiService implements ApiService {
       nombreContributions: contributions,
       totalContributionsFcfa: total,
       depensesFcfa: _data.depenses.fold<int>(0, (s, d) => s + d.montantFcfa),
-      eglisesClientes:
-          eglisesPlateformeTest.isEmpty ? meres : eglisesPlateformeTest.length,
-      essaisEnCours:
-          eglisesPlateformeTest
-              .where((e) => e['abonnement_statut'] == 'essai')
-              .length,
-      abonnementsActifs:
-          eglisesPlateformeTest
-              .where((e) => e['abonnement_statut'] == 'actif')
-              .length,
+      eglisesClientes: eglisesPlateformeTest.isEmpty
+          ? meres
+          : eglisesPlateformeTest.length,
+      essaisEnCours: eglisesPlateformeTest
+          .where((e) => e['abonnement_statut'] == 'essai')
+          .length,
+      abonnementsActifs: eglisesPlateformeTest
+          .where((e) => e['abonnement_statut'] == 'actif')
+          .length,
       revenus12MoisFcfa: facturesPlateforme
           .where((f) => f['statut'] == 'payee')
           .fold<int>(
@@ -9663,13 +9841,13 @@ class FauxApiService implements ApiService {
             0,
             (somme, f) => somme + ((f['montant_fcfa'] as num?)?.toInt() ?? 0),
           ),
-      assistanceOuvertes:
-          supportPlateformeTest.where((d) => d['statut'] == 'ouverte').length,
-      expirationsProches:
-          eglisesPlateformeTest.where((e) {
-            final jours = (e['jours_restants'] as num?)?.toInt();
-            return jours != null && jours <= 30;
-          }).length,
+      assistanceOuvertes: supportPlateformeTest
+          .where((d) => d['statut'] == 'ouverte')
+          .length,
+      expirationsProches: eglisesPlateformeTest.where((e) {
+        final jours = (e['jours_restants'] as num?)?.toInt();
+        return jours != null && jours <= 30;
+      }).length,
     );
   }
 

@@ -8,6 +8,7 @@ import { lirePlanAbonnement, lirePlansAbonnement, lireUsageAbonnement,
   planJson, planRecommande, prixPlanDuree, statutAbonnementAffiche, type CodePlanAbonnement } from "../grille_abonnement.js";
 import type { FetchLike } from "../paiements_paypal.js";
 import { tauxCadDuJour, totalCadFige } from "../taux_change_serveur.js";
+import { ajouterHistoriquePromo, cycleCodePromo, promoEligible, type LigneCodePromo } from "../codes_promo.js";
 import {
   activerPackLieFacture,
   cataloguePacksMere,
@@ -98,21 +99,14 @@ export async function validerCodePromoAbonnement(
   code: string,
   dureeAnnees: number,
   planCode: CodePlanAbonnement = "base",
+  churchId?: string,
 ): Promise<PromoValidee | null> {
-  const { rows } = await db.query(
-    `SELECT code, type_reduction, valeur FROM codes_promo
-      WHERE ${CODE_PROMO_SQL_NORMALISE} = $1 AND actif = true
-        AND (date_debut IS NULL OR date_debut <= CURRENT_DATE)
-        AND date_fin IS NOT NULL AND date_fin >= CURRENT_DATE
-        AND (utilisations_max IS NULL OR utilisations < utilisations_max)`,
+  const { rows } = await db.query<LigneCodePromo>(
+    `SELECT * FROM codes_promo WHERE ${CODE_PROMO_SQL_NORMALISE} = $1`,
     [normaliserCodePromo(code)],
   );
-  if (rows.length === 0) return null;
-  const promo = rows[0] as {
-    code: string;
-    type_reduction: string;
-    valeur: number;
-  };
+  const promo = rows[0];
+  if (!promo || !(await promoEligible(db, promo, planCode, churchId))) return null;
   const plan = await lirePlanAbonnement(db, planCode);
   const totalAvant = prixPlanDuree(plan, dureeAnnees);
   const totalApres =
@@ -147,6 +141,7 @@ export interface FactureAbonnementVerrouillee {
   pack_prix_annuel?: number | string | null;
   pack_devise?: string | null;
   pack_pays?: string | null;
+  code_promo?: string | null;
   donateur_user_id?: string | null;
   donateur_nom?: string | null;
   eglise_donatrice_id?: string | null;
@@ -294,6 +289,27 @@ export async function appliquerPaiementFacture(
     moyenPaiement,
     paypalCaptureId ?? null,
   );
+  if (facture.code_promo) {
+    const promoRows = await client.query<LigneCodePromo>(
+      `SELECT * FROM codes_promo WHERE ${CODE_PROMO_SQL_NORMALISE}=$1 FOR UPDATE`,
+      [normaliserCodePromo(facture.code_promo)]);
+    const promo = promoRows.rows[0];
+    if (promo) {
+      const { debut } = cycleCodePromo(promo);
+      const usage = await client.query(
+        `INSERT INTO codes_promo_utilisations
+           (code_promo_id,church_id,facture_abonnement_id,cycle_debut)
+         VALUES($1,$2,$3,$4) ON CONFLICT(facture_abonnement_id) DO NOTHING
+         RETURNING id`,
+        [promo.id, facture.church_id, facture.id, debut?.toISOString() ?? null]);
+      if (usage.rowCount) {
+        await client.query(
+          `UPDATE codes_promo SET utilisations=utilisations+1 WHERE id=$1`, [promo.id]);
+        await ajouterHistoriquePromo(client, promo.id, "utilisation",
+          `Utilisé par l'église ${facture.church_id}.`);
+      }
+    }
+  }
   if (facture.donateur_user_id) {
     // Reçu complet en notification, donateur et admins de
     // l'église cible racine. Savepoint, un échec de
@@ -490,7 +506,8 @@ export function registerAbonnementsRoutes(
       }
       const { code, duree_annees, plan_code } = parsed.data;
       try {
-        const promo = await validerCodePromoAbonnement(db, code, duree_annees, plan_code);
+        const racine = await racineMereAbonnement(db, req.session.churchId);
+        const promo = await validerCodePromoAbonnement(db, code, duree_annees, plan_code, racine?.id ?? req.session.churchId);
         if (!promo) {
           return reply.code(404).send({
             error: "code_invalide",
