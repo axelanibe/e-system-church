@@ -9,10 +9,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../screens/import_general_screen.dart';
-import '../models/cultes.dart';
-import '../models/qr_presence.dart';
 import '../screens/personnel_paie_screen.dart';
 import '../models/sycebnl.dart';
+import '../models/cultes.dart';
+import '../models/qr_presence.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
