@@ -615,6 +615,43 @@ class BureauEcranSortie {
       '$nom · ${largeur.round()} × ${hauteur.round()}'
       '${principal ? ' · principal' : ''}';
 
+  /// Échelle DPI sûre, jamais zéro ni négative.
+  double get echelleSure => echelle <= 0 ? 1 : echelle;
+
+  /// Cadre physique Windows, pixels réels du bureau virtuel.
+  /// screen_retriever divise position et taille par l'échelle
+  /// de cet écran. Multiplier par la même échelle redonne le
+  /// cadre physique exact, quelle que soit l'échelle des
+  /// autres écrans. MoveWindow et SetWindowPos attendent ce
+  /// cadre physique, jamais les valeurs logiques mélangées.
+  ({double x, double y, double largeur, double hauteur})
+  get cadrePhysique => (
+    x: x * echelleSure,
+    y: y * echelleSure,
+    largeur: largeur * echelleSure,
+    hauteur: hauteur * echelleSure,
+  );
+
+  /// Valeurs à passer à window_manager setBounds sur Windows.
+  /// Le natif multiplie par le devicePixelRatio de l'écran où
+  /// la fenêtre se trouve au moment de l'appel, souvent
+  /// l'écran principal au démarrage de la fille. Diviser le
+  /// cadre physique par ce ratio actuel donne donc le cadre
+  /// physique exact après multiplication native. Passer x et
+  /// largeur tels quels décalait la fenêtre vers la droite
+  /// dès que les échelles des deux écrans différaient.
+  ({double x, double y, double largeur, double hauteur})
+  cadreWindowManager(double dprActuel) {
+    final dpr = dprActuel <= 0 ? echelleSure : dprActuel;
+    final cadre = cadrePhysique;
+    return (
+      x: cadre.x / dpr,
+      y: cadre.y / dpr,
+      largeur: cadre.largeur / dpr,
+      hauteur: cadre.hauteur / dpr,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'nom': nom,
