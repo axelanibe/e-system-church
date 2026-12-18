@@ -19,7 +19,11 @@ import '../services/session_store.dart';
 /// jeton JWT persisté en stockage sécurisé. Aucune donnée de démonstration :
 /// tout vient de l'API, les listes vides restent vides.
 class AppState extends ChangeNotifier {
-  AppState();
+  AppState({this.bureau = false});
+
+  /// Surface logiciel ordinateur. Le super administrateur y est
+  /// reconnu directement, sans session Plateforme.
+  final bool bureau;
 
   /// Session déjà ouverte pour les tests bureau. Aucun réseau,
   /// aucun jeton réel. Jamais utilisé par les points d'entrée.
@@ -30,6 +34,7 @@ class AppState extends ChangeNotifier {
     required Church church,
     required String role,
     List<Membership> eglises = const [],
+    this.bureau = false,
   }) {
     _api = api;
     _initialized = true;
@@ -234,7 +239,7 @@ class AppState extends ChangeNotifier {
   /// faire échouer la connexion : hors ligne, rôle sans abonnement ou
   /// route indisponible laissent simplement la lecture seule à faux.
   Future<void> _chargerAbonnement() async {
-    if (_role != 'admin_eglise' && _role != 'super_admin') {
+    if (_role != 'admin_eglise' && !(_role == 'super_admin' && bureau)) {
       _abonnement = null;
       return;
     }

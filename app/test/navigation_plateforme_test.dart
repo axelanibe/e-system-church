@@ -16,7 +16,7 @@ import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
 class _EtatFaux extends AppState {
-  _EtatFaux(this._api);
+  _EtatFaux(this._api, {super.bureau});
 
   final ApiService _api;
 
@@ -266,6 +266,22 @@ void main() {
     expect(etat.isSuperAdmin, isTrue);
     expect(api.appelsAbonnement, 0);
     expect(etat.abonnement, isNull);
+  });
+
+  test('AppState bureau charge l’abonnement pour super admin', () async {
+    _mockStockageSecurise();
+    final api = _ApiCompteur();
+    final etat = _EtatFaux(api, bureau: true);
+
+    await etat.login(
+      identifiant: DemoAccounts.plateformeEmail,
+      password: DemoAccounts.password,
+      bureau: true,
+    );
+
+    expect(etat.isSuperAdmin, isTrue);
+    expect(api.appelsAbonnement, 1);
+    expect(etat.abonnement, isNotNull);
   });
 
   test('AppState charge encore l’abonnement pour admin église', () async {

@@ -153,7 +153,7 @@ class BureauApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => AppState()..init(),
+      create: (_) => AppState(bureau: true)..init(),
       child: MaterialApp(
         title: 'e-System Church',
         debugShowCheckedModeBanner: false,

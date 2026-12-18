@@ -591,7 +591,7 @@ class FauxApiService implements ApiService {
     }
     if ((mail == DemoAccounts.plateformeEmail || tel == '+2257470002') &&
         password == _adminPassword) {
-      if (!plateforme) {
+      if (!plateforme && !bureau) {
         throw const ApiException(
           'Ce compte Plateforme se connecte par « Connexion Plateforme ».',
         );
