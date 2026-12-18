@@ -14,12 +14,51 @@ class AppLoading extends StatelessWidget {
   }
 }
 
+/// Attente visible pendant le réveil du serveur, connexion seulement.
+/// Petit indicateur et texte court, rien quand le message est null.
+class MessageAttenteConnexion extends StatelessWidget {
+  const MessageAttenteConnexion({super.key, required this.message});
+
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final texte = message;
+    if (texte == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              texte,
+              style: const TextStyle(
+                color: PaletteEsc.texteSecondaire,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Message exact d'échec de connexion, décidé par le statut et le
-/// code serveur, jamais par une recherche dans le texte. Le réseau
-/// n'est nommé que sur un vrai échec de transport, code hors_ligne.
+/// code serveur, jamais par une recherche dans le texte. Internet
+/// n'est nommé que si l'appareil est déclaré hors ligne, le message
+/// transport le porte alors. Serveur endormi, message serveur gardé.
 String messageErreurConnexion(Object error) {
   if (error is ApiException) {
-    if (error.code == 'hors_ligne') {
+    if (error.code == 'hors_ligne' || error.code == 'serveur_injoignable') {
+      if (error.message.startsWith('Serveur')) return error.message;
       return 'Pas de connexion internet. Vérifiez votre connexion et réessayez.';
     }
     if (error.statusCode == 423 || error.code == 'locked') {
