@@ -263,8 +263,9 @@ class _BureauConnexionState extends State<BureauConnexion> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _erreur = e.message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _erreur = 'Création impossible. Vérifiez les champs.');
+      }
     } finally {
       if (mounted) setState(() => _enCours = false);
     }
