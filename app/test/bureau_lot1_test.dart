@@ -118,7 +118,7 @@ Widget _app(String role, {bool mere = true}) {
   return ChangeNotifierProvider<AppState>.value(
     value: _etat(role, mere: mere),
     child: MaterialApp(
-      theme: ThemeData(useMaterial3: true, fontFamily: 'Inter'),
+      theme: BureauApp.theme,
       home: BureauCoquille(
         source: _SourceTest(),
         heureFixe: DateTime(2026, 12, 16, 18, 9),
@@ -204,7 +204,7 @@ void main() {
     expect(find.text('Nouveau'), findsWidgets);
     expect(find.text('En ligne'), findsWidgets);
     expect(find.text('Logiciel bureau'), findsOneWidget);
-    expect(find.text('Inventaire 18'), findsWidgets);
+    expect(find.text('Inventaire'), findsWidgets);
     expect(find.text('Dimanche prêt'), findsNothing);
     expect(find.text('Couverture 18'), findsNothing);
     expect(find.text('Comptabilité · mois en cours'), findsOneWidget);

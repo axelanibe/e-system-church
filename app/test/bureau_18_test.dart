@@ -329,7 +329,7 @@ void main() {
     ]);
     expect(navigationBureau.map((m) => m.libelle).toList(), [
       'Tableau de bord',
-      'Inventaire 18',
+      'Inventaire',
       'Membres',
       'Visiteurs',
       'Suivi pastoral',
@@ -386,13 +386,13 @@ void main() {
     await _taille(tester, const Size(1440, 900));
     await _pomper(tester, BureauModule.inventaire);
     expect(find.text('Ouvrir écran'), findsWidgets);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Nouveau'));
-    await tester.pumpAndSettle();
+    expect(find.text('Existant'), findsNothing);
+    expect(find.text('Partiel'), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, 'Nouveau'), findsNothing);
     expect(find.text('Suivi pastoral'), findsWidgets);
     expect(find.text('Budgets départements'), findsWidgets);
     expect(find.text('Formation'), findsWidgets);
     expect(find.text('Enfants'), findsWidgets);
-    expect(find.text('Prédication'), findsOneWidget); // navigation seule
 
     await tester.tap(find.text('Mode Culte').first);
     await tester.pumpAndSettle();

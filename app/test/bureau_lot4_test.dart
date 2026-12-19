@@ -60,7 +60,7 @@ Widget _app({bool mere = true}) {
   return ChangeNotifierProvider<AppState>.value(
     value: etat,
     child: MaterialApp(
-      theme: ThemeData(useMaterial3: true, fontFamily: 'Inter'),
+      theme: BureauApp.theme,
       home: BureauCoquille(
         source: _SourceLot4(),
         heureFixe: DateTime(2026, 12, 16, 18, 9),
@@ -323,8 +323,9 @@ void main() {
   testWidgets('sortie télévision plein écran verset', (tester) async {
     await _taille(tester, const Size(1280, 720));
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
+      MaterialApp(
+        theme: BureauApp.theme,
+        home: const Scaffold(
           body: BureauRenduDiapo(
             diapo: BureauDiapo(
               type: BureauDiapoType.verset,
@@ -380,6 +381,7 @@ void main() {
       await _taille(tester, taille);
       await tester.pumpWidget(
         MaterialApp(
+          theme: BureauApp.theme,
           home: Scaffold(
             body: BureauRenduDiapo(
               diapo: BureauDiapo(
@@ -408,8 +410,9 @@ void main() {
   testWidgets('sortie télévision pause logo blanc animé', (tester) async {
     await _taille(tester, const Size(1280, 720));
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
+      MaterialApp(
+        theme: BureauApp.theme,
+        home: const Scaffold(
           body: BureauRenduDiapo(
             diapo: BureauDiapo.logo,
             reglages: BureauReglagesProjection(),

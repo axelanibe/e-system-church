@@ -92,7 +92,7 @@ Widget _app(_ApiAnnexe api, _SourceTest source, String role) {
   return ChangeNotifierProvider<AppState>.value(
     value: etat,
     child: MaterialApp(
-      theme: ThemeData(useMaterial3: true, fontFamily: 'Inter'),
+      theme: BureauApp.theme,
       home: BureauCoquille(
         source: source,
         heureFixe: DateTime(2026, 12, 19, 10),

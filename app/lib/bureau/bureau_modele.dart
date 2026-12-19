@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 /// écran vit dans Événements et équipes, aucune porte doublée.
 enum BureauModule {
   tableauBord('Tableau de bord', 'Pilotage', Icons.grid_view_rounded),
-  inventaire('Inventaire 18', 'Pilotage', Icons.fact_check_rounded),
+  inventaire('Inventaire', 'Pilotage', Icons.fact_check_rounded),
   modeCulte('Mode Culte', 'Pilotage', Icons.wb_sunny_rounded),
   membres('Membres', 'Pilotage', Icons.people_alt_rounded),
   visiteurs('Visiteurs', 'Pilotage', Icons.person_add_alt_1_rounded),

@@ -53,7 +53,7 @@ Widget _app() {
   return ChangeNotifierProvider<AppState>.value(
     value: etat,
     child: MaterialApp(
-      theme: ThemeData(useMaterial3: true, fontFamily: 'Inter'),
+      theme: BureauApp.theme,
       home: BureauCoquille(
         source: _Source(),
         heureFixe: DateTime(2026, 12, 19, 12),
@@ -92,15 +92,32 @@ void main() {
     expect(relu.moment, 'Témoignage');
   });
 
-  test('qualité native et résolution écran détectée', () {
+  test('qualité Auto Max 8K, écrans bas gamme adaptés', () {
     const reglages = BureauReglagesProjection(
-      qualite: BureauQualiteProjection.uhd4k,
+      qualite: BureauQualiteProjection.uhd8k,
     );
     expect(
       BureauReglagesProjection.fromJson(reglages.toJson()).qualite,
-      BureauQualiteProjection.uhd4k,
+      BureauQualiteProjection.uhd8k,
     );
-    expect(BureauQualiteProjection.native.largeurMax, 0);
+    expect(
+      BureauReglagesProjection.fromJson({'qualite': 'native'}).qualite,
+      BureauQualiteProjection.auto,
+    );
+    expect(BureauQualiteProjection.auto.largeurMax, 0);
+    expect(BureauQualiteProjection.maximale.largeurMax, 0);
+    expect(BureauQualiteProjection.uhd8k.largeurMax, 7680);
+    const ecran8k = BureauEcranSortie(
+      id: 'tv8k',
+      nom: 'TV 8K',
+      x: 0,
+      y: 0,
+      largeur: 3840,
+      hauteur: 2160,
+      echelle: 2,
+    );
+    expect(ecran8k.resolutionPhysique, (largeur: 7680, hauteur: 4320));
+    expect(ecran8k.classeResolution, '8K');
     const ecran4k = BureauEcranSortie(
       id: 'tv',
       nom: 'TV',
@@ -112,15 +129,43 @@ void main() {
     );
     expect(ecran4k.resolutionPhysique.largeur, 3840);
     expect(ecran4k.classeResolution, '4K');
-    const ecran1440 = BureauEcranSortie(
-      id: 'tv2',
-      nom: 'TV',
+    const ecran720 = BureauEcranSortie(
+      id: 'tv720',
+      nom: 'TV simple',
       x: 0,
       y: 0,
-      largeur: 2560,
-      hauteur: 1440,
+      largeur: 1280,
+      hauteur: 720,
     );
-    expect(ecran1440.classeResolution, '1440p');
+    expect(ecran720.classeResolution, '720p');
+    expect(
+      BureauQualiteProjection.auto.largeurDecodePhoto(
+        largeurEcranPhysique: 7680,
+        largeurSource: 1920,
+      ),
+      1920,
+    );
+    expect(
+      BureauQualiteProjection.auto.largeurDecodePhoto(
+        largeurEcranPhysique: 1280,
+        largeurSource: 7680,
+      ),
+      1280,
+    );
+    expect(
+      BureauQualiteProjection.maximale.largeurDecodePhoto(
+        largeurEcranPhysique: 1280,
+        largeurSource: 7680,
+      ),
+      7680,
+    );
+    expect(
+      BureauQualiteProjection.uhd4k.largeurDecodePhoto(
+        largeurEcranPhysique: 7680,
+        largeurSource: 7680,
+      ),
+      3840,
+    );
   });
 
   test('diapo média locale aller retour', () {
@@ -143,6 +188,7 @@ void main() {
     for (final moment in momentsCulte) {
       await tester.pumpWidget(
         MaterialApp(
+          theme: BureauApp.theme,
           home: Scaffold(
             body: BureauRenduDiapo(
               diapo: BureauDiapo(type: BureauDiapoType.annonce, titre: moment),
@@ -167,8 +213,9 @@ void main() {
     );
     await _taille(tester, const Size(3840, 2160));
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
+      MaterialApp(
+        theme: BureauApp.theme,
+        home: const Scaffold(
           body: BureauRenduDiapo(
             diapo: BureauDiapo(type: BureauDiapoType.annonce, titre: 'Louange'),
             reglages: BureauReglagesProjection(
@@ -185,6 +232,28 @@ void main() {
       find.byKey(const ValueKey('sortie-moment-titre')),
     );
     expect(titre.style!.fontSize, greaterThan(150));
+    await _taille(tester, const Size(7680, 4320));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: BureauApp.theme,
+        home: const Scaffold(
+          body: BureauRenduDiapo(
+            diapo: BureauDiapo(type: BureauDiapoType.annonce, titre: 'Louange'),
+            reglages: BureauReglagesProjection(
+              moment: 'Louange',
+              fondAnime: false,
+              qualite: BureauQualiteProjection.uhd8k,
+            ),
+            eglise: 'Temple Exemple',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final titre8k = tester.widget<Text>(
+      find.byKey(const ValueKey('sortie-moment-titre')),
+    );
+    expect(titre8k.style!.fontSize, greaterThan(300));
   });
 
   testWidgets('navigation noms seuls, bas accessible', (tester) async {
@@ -193,6 +262,8 @@ void main() {
       await tester.pumpWidget(_app());
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Complété'), findsNothing);
+      expect(find.text('Inventaire'), findsWidgets);
+      expect(find.text('Inventaire 18'), findsNothing);
       expect(find.text('Dimanche en un écran'), findsNothing);
       expect(find.text('Mode Culte'), findsOneWidget);
       expect(find.byKey(const ValueKey('mode-culte-bas')), findsOneWidget);
@@ -265,14 +336,19 @@ void main() {
 
     await tester.tap(find.text('Bibliothèque').first);
     await tester.pump(const Duration(milliseconds: 300));
-    for (var i = 0; i < 4; i++) {
-      await tester.drag(find.byType(Scrollable).at(1), const Offset(0, -500));
-      await tester.pump(const Duration(milliseconds: 200));
-      if (find.text('Témoignage').evaluate().isNotEmpty) break;
+    expect(
+      find.byKey(const ValueKey('sources-bibliotheque-defilement')),
+      findsOneWidget,
+    );
+    expect(find.text('Animations'), findsOneWidget);
+    for (final groupe in ['Début', 'Parole', 'Réponse', 'Clôture']) {
+      expect(find.text(groupe), findsWidgets, reason: groupe);
     }
-    await tester.tap(find.text('Témoignage').first);
+    expect(find.text('Bienvenue'), findsWidgets);
+    expect(find.text('Témoignage'), findsNothing);
+    await tester.tap(find.text('Réponse').first);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.drag(find.byType(Scrollable).at(1), const Offset(0, -260));
+    await tester.tap(find.text('Témoignage').first);
     await tester.pump(const Duration(milliseconds: 300));
     for (final controle in [
       'Lecture',
@@ -286,13 +362,14 @@ void main() {
       expect(find.text(controle), findsWidgets, reason: controle);
     }
     expect(find.text('Or'), findsNothing);
+    for (final qualite in ['Auto', 'Max', '8K', '4K', '1440p', '1080p']) {
+      expect(find.text(qualite), findsWidgets, reason: qualite);
+    }
+    expect(find.textContaining('aucun faux natif'), findsWidgets);
     await expectLater(
       find.byType(BureauCoquille),
       matchesGoldenFile('goldens/bureau_regie_animations_1440.png'),
     );
-    final exception = tester.takeException();
-    if (exception != null) {
-      expect('$exception', contains('ListTile background color'));
-    }
+    expect(tester.takeException(), isNull);
   });
 }

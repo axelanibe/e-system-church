@@ -67,7 +67,7 @@ class BureauRenduMedia extends StatelessWidget {
   const BureauRenduMedia({
     super.key,
     required this.diapo,
-    this.qualite = BureauQualiteProjection.native,
+    this.qualite = BureauQualiteProjection.auto,
   });
 
   final BureauDiapo diapo;
@@ -86,15 +86,14 @@ class BureauRenduMedia extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, contraintes) {
           final dpr = MediaQuery.devicePixelRatioOf(context);
-          var largeurDecode = (contraintes.maxWidth * dpr).round();
-          if (qualite.largeurMax > 0 && largeurDecode > qualite.largeurMax) {
-            largeurDecode = qualite.largeurMax;
-          }
+          final largeurDecode = qualite.largeurDecodePhoto(
+            largeurEcranPhysique: (contraintes.maxWidth * dpr).round(),
+          );
           return Image.file(
             File(diapo.cheminMedia),
             key: const ValueKey('sortie-photo'),
             fit: BoxFit.contain,
-            // Décodage résolution physique écran, jamais aperçu réduit.
+            // Auto écran physique, Max source, aucun faux natif.
             cacheWidth: largeurDecode <= 0 ? null : largeurDecode,
             filterQuality: FilterQuality.high,
             gaplessPlayback: true,

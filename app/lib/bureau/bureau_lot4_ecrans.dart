@@ -128,7 +128,7 @@ class BureauRenduDiapo extends StatelessWidget {
                     eglise: eglise,
                     hauteur: contraintes.maxHeight,
                     largeur: contraintes.maxWidth,
-                    tailleTexte: base.clamp(13.0, 240.0),
+                    tailleTexte: base.clamp(13.0, 520.0),
                     compact: compact,
                   );
                 },
@@ -167,8 +167,8 @@ class BureauRenduDiapo extends StatelessWidget {
                 final base =
                     (contraintes.maxHeight / (compact ? 9.5 : 11)) *
                     reglages.taille;
-                // Texte vectoriel, échelle native 1080p 1440p 4K sans plafond 96.
-                final tailleTexte = base.clamp(13.0, 240.0);
+                // Texte vectoriel natif, 720p à 8K selon écran réel.
+                final tailleTexte = base.clamp(13.0, 520.0);
                 // Zone sûre symétrique, calculée sur la taille
                 // réelle reçue par LayoutBuilder. Même marge à
                 // gauche et à droite, centre exact de la zone
@@ -246,6 +246,9 @@ class BureauRenduDiapo extends StatelessWidget {
                             color: const Color(0xFFD7E5FF),
                             fontSize: math.max(12.0, tailleTexte * 0.42),
                             fontWeight: FontWeight.w600,
+                            shadows: const [
+                              Shadow(color: Color(0xFF07162E), blurRadius: 8),
+                            ],
                           ),
                         ),
                       ] else if (diapo.type == BureauDiapoType.minuteur) ...[
@@ -855,9 +858,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   List<Map<String, dynamic>> _lotsEnAttente = const [];
   final Map<String, double> _progressions = {};
   final _rechercheBibliotheque = TextEditingController();
+  final _defilementBibliotheque = ScrollController();
   int _finMinuteurEpochMs = 0;
   List<BureauMediaLocal> _medias = const [];
   bool _glisserMedia = false;
+  String _groupeAnimation = 'Début';
   Timer? _diaporama;
 
   @override
@@ -878,6 +883,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _annonceTitre.dispose();
     _annonceTexte.dispose();
     _rechercheBibliotheque.dispose();
+    _defilementBibliotheque.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -922,6 +928,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               for (final e in (json['medias'] as List? ?? const []))
                 BureauMediaLocal.fromJson(Map<String, dynamic>.from(e as Map)),
             ].where((m) => m.chemin.isNotEmpty).toList();
+        _groupeAnimation = _groupePourMoment(_reglages.moment);
         _versionChoisie = json['version_choisie']?.toString() ?? 'lsg1910';
         _versionParallele = json['version_parallele']?.toString() ?? '';
         _apercu = _programme.first;
@@ -1941,11 +1948,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   Widget _panneau(String titre, Widget enfant, {Widget? action}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: BureauCouleurs.bordure),
+        side: const BorderSide(color: BureauCouleurs.bordure),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -2728,74 +2735,145 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
-  Widget _sourceBibliotheque() {
-    final entrees = chercherBibliotheque(_rechercheBibliotheque.text);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+  static const _groupesAnimation = <String, List<String>>{
+    'Début': ['Bienvenue', 'Louange', 'Adoration', 'Prière'],
+    'Parole': ['Lecture', 'Prédication'],
+    'Réponse': ['Témoignage', 'Annonces', 'Offrande', 'Sainte Cène', 'Baptême'],
+    'Clôture': ['Bénédiction', 'Au revoir'],
+  };
+
+  String _groupePourMoment(String moment) {
+    for (final groupe in _groupesAnimation.entries) {
+      if (groupe.value.contains(moment)) return groupe.key;
+    }
+    return 'Début';
+  }
+
+  Widget _selecteurAnimations() {
+    final moments = _groupesAnimation[_groupeAnimation]!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _rechercheBibliotheque,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            isDense: true,
-            hintText: 'Rechercher version, recueil',
-            prefixIcon: Icon(Icons.search_rounded, size: 18),
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 10),
-        for (final e in entrees) ...[
-          Text(
-            e.titre,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-          ),
-          Text(
-            '${e.langue} · ${e.licence} · ${e.taille}',
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: BureauCouleurs.attenue,
-            ),
-          ),
-          Text(e.apercu, style: const TextStyle(fontSize: 12)),
-          const SizedBox(height: 6),
-          if (_progressions.containsKey(e.id))
-            LinearProgressIndicator(value: _progressions[e.id])
-          else
-            FilledButton.icon(
-              onPressed: () => _telechargerBibliotheque(e),
-              icon: const Icon(Icons.download_rounded, size: 17),
-              label: const Text('Télécharger'),
-            ),
-          const Divider(height: 20),
-        ],
-        const Text(
-          'Animations temps du culte',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        Row(
           children: [
-            for (final moment in momentsCulte)
-              ChoiceChip(
-                label: Text(moment),
-                selected: _reglages.moment == moment,
-                onSelected: (_) {
-                  setState(
-                    () =>
-                        _reglages = _reglages.copie(
-                          moment: _reglages.moment == moment ? '' : moment,
-                        ),
-                  );
-                  _envoyerFenetre();
-                  unawaited(_sauverCache());
-                },
+            const Expanded(
+              child: Text(
+                'Animations',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
               ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: BureauCouleurs.bleuDoux,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                _reglages.moment.isEmpty ? 'Aucune' : _reglages.moment,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: BureauCouleurs.bleuFonce,
+                ),
+              ),
+            ),
           ],
         ),
-
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final groupe in _groupesAnimation.keys) ...[
+              Expanded(
+                child: _segment(
+                  groupe,
+                  _groupeAnimation == groupe,
+                  () => setState(() => _groupeAnimation = groupe),
+                ),
+              ),
+              if (groupe != _groupesAnimation.keys.last)
+                const SizedBox(width: 5),
+            ],
+          ],
+        ),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: BureauCouleurs.bordure),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < moments.length; i++) ...[
+                Material(
+                  color:
+                      _reglages.moment == moments[i]
+                          ? BureauCouleurs.bleuDoux
+                          : Colors.white,
+                  borderRadius: BorderRadius.vertical(
+                    top: i == 0 ? const Radius.circular(9) : Radius.zero,
+                    bottom:
+                        i == moments.length - 1
+                            ? const Radius.circular(9)
+                            : Radius.zero,
+                  ),
+                  child: InkWell(
+                    onTap: () {
+                      final moment = moments[i];
+                      setState(
+                        () =>
+                            _reglages = _reglages.copie(
+                              moment: _reglages.moment == moment ? '' : moment,
+                            ),
+                      );
+                      _envoyerFenetre();
+                      unawaited(_sauverCache());
+                    },
+                    child: SizedBox(
+                      height: 34,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _reglages.moment == moments[i]
+                                  ? Icons.check_circle_rounded
+                                  : Icons.circle_outlined,
+                              size: 17,
+                              color:
+                                  _reglages.moment == moments[i]
+                                      ? BureauCouleurs.bleu
+                                      : BureauCouleurs.bordure,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                moments[i],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight:
+                                      _reglages.moment == moments[i]
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                  color: BureauCouleurs.texte,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (i < moments.length - 1)
+                  const Divider(height: 1, color: BureauCouleurs.bordure),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
@@ -2807,7 +2885,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Expanded(
               child: _segment(
                 'Pause',
@@ -2815,7 +2893,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 () => _majAnimation(_reglages.copie(animationLecture: false)),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Expanded(
               child: _segment(
                 'Rejouer',
@@ -2831,7 +2909,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Row(
           children: [
             Expanded(
@@ -2841,7 +2919,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 () => _majAnimation(_reglages.copie(animationDouce: true)),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Expanded(
               child: _segment(
                 'Normale',
@@ -2849,7 +2927,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 () => _majAnimation(_reglages.copie(animationDouce: false)),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Expanded(
               child: _segment(
                 'Animé',
@@ -2857,7 +2935,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 () => _majAnimation(_reglages.copie(fondAnime: true)),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Expanded(
               child: _segment(
                 'Fixe',
@@ -2867,45 +2945,103 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        AspectRatio(
-          aspectRatio: 16 / 9,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: BureauRenduDiapo(
-              diapo: BureauDiapo(
-                type: BureauDiapoType.annonce,
-                titre: _reglages.moment,
-                texte:
-                    _reglages.moment.isEmpty
-                        ? 'Texte lisible sur le fond choisi.'
-                        : '',
+      ],
+    );
+  }
+
+  Widget _sourceBibliotheque() {
+    final entrees = chercherBibliotheque(_rechercheBibliotheque.text);
+    return Scrollbar(
+      key: const ValueKey('sources-bibliotheque-defilement'),
+      controller: _defilementBibliotheque,
+      thumbVisibility: true,
+      trackVisibility: true,
+      child: ListView(
+        controller: _defilementBibliotheque,
+        padding: const EdgeInsets.fromLTRB(12, 10, 18, 12),
+        children: [
+          _selecteurAnimations(),
+          const SizedBox(height: 10),
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: BureauRenduDiapo(
+                diapo: BureauDiapo(
+                  type: BureauDiapoType.annonce,
+                  titre: _reglages.moment,
+                  texte:
+                      _reglages.moment.isEmpty
+                          ? 'Texte lisible sur le fond choisi.'
+                          : '',
+                ),
+                reglages: _reglages.copie(horloge: false),
+                eglise: widget.eglise,
+                compact: true,
+                heureFixe: widget.heureFixe,
               ),
-              reglages: _reglages,
-              eglise: widget.eglise,
-              compact: true,
-              heureFixe: widget.heureFixe,
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          title: const Text('Horloge télévision'),
-          value: _reglages.horloge,
-          onChanged: (v) {
-            setState(() => _reglages = _reglages.copie(horloge: v));
-            _envoyerFenetre();
-            unawaited(_sauverCache());
-          },
-        ),
-        if (_lotsEnAttente.isNotEmpty)
-          Text(
-            '${_lotsEnAttente.length} lot(s) en attente de synchro.',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          const SizedBox(height: 10),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('Horloge télévision'),
+            value: _reglages.horloge,
+            onChanged: (v) {
+              setState(() => _reglages = _reglages.copie(horloge: v));
+              _envoyerFenetre();
+              unawaited(_sauverCache());
+            },
           ),
-      ],
+          if (_lotsEnAttente.isNotEmpty)
+            Text(
+              '${_lotsEnAttente.length} lot(s) en attente de synchro.',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          const Divider(height: 24),
+          const Text(
+            'Bibliothèque téléchargeable',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _rechercheBibliotheque,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'Rechercher version, recueil',
+              prefixIcon: Icon(Icons.search_rounded, size: 18),
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final e in entrees) ...[
+            Text(
+              e.titre,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+            Text(
+              '${e.langue} · ${e.licence} · ${e.taille}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: BureauCouleurs.attenue,
+              ),
+            ),
+            Text(e.apercu, style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 6),
+            if (_progressions.containsKey(e.id))
+              LinearProgressIndicator(value: _progressions[e.id])
+            else
+              FilledButton.icon(
+                onPressed: () => _telechargerBibliotheque(e),
+                icon: const Icon(Icons.download_rounded, size: 17),
+                label: const Text('Télécharger'),
+              ),
+            const Divider(height: 20),
+          ],
+        ],
+      ),
     );
   }
 
@@ -3455,40 +3591,53 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ],
           ),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Qualité',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Qualité',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
               ),
               const SizedBox(width: 8),
-              for (final qualite in BureauQualiteProjection.values) ...[
-                Expanded(
-                  child: _segment(
-                    qualite.libelle,
-                    _reglages.qualite == qualite,
-                    () {
-                      setState(
-                        () => _reglages = _reglages.copie(qualite: qualite),
-                      );
-                      _envoyerFenetre();
-                      unawaited(_sauverCache());
-                    },
-                  ),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final qualite in BureauQualiteProjection.values)
+                      SizedBox(
+                        width: 58,
+                        child: _segment(
+                          qualite.libelle,
+                          _reglages.qualite == qualite,
+                          () {
+                            setState(
+                              () =>
+                                  _reglages = _reglages.copie(qualite: qualite),
+                            );
+                            _envoyerFenetre();
+                            unawaited(_sauverCache());
+                          },
+                        ),
+                      ),
+                  ],
                 ),
-                if (qualite != BureauQualiteProjection.values.last)
-                  const SizedBox(width: 6),
-              ],
+              ),
             ],
           ),
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 6),
             child: Text(
               _ecranChoisi == null
-                  ? 'Résolution native détectée à l’ouverture écran.'
-                  : 'Écran détecté, ${_ecranChoisi!.resolutionPhysique.largeur} × '
+                  ? 'Auto, résolution réelle détectée à l’ouverture écran. '
+                      'Source média gardée, aucun faux natif.'
+                  : 'Écran ${_ecranChoisi!.resolutionPhysique.largeur} × '
                       '${_ecranChoisi!.resolutionPhysique.hauteur} · '
-                      '${_ecranChoisi!.classeResolution}. Texte vectoriel net.',
-              maxLines: 1,
+                      '${_ecranChoisi!.classeResolution}. '
+                      'Texte vectoriel, source média gardée.',
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 11,

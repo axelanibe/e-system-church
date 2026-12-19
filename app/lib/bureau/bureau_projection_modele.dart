@@ -161,10 +161,15 @@ enum BureauFondProjection { nuit, blanc, bleu }
 
 enum BureauContrasteProjection { blancSurNuit, nuitSurBlanc, bleuSurNuit }
 
-/// Qualité sortie. Native, résolution physique écran,
-/// aucune réduction. Plafonds seulement si choisis régie.
+/// Qualité sortie projection.
+/// Auto, résolution physique réelle écran, 720p à 8K.
+/// Maximale, source média gardée sans plafond décodage.
+/// Plafonds 8K à 1080p seulement si choisis régie.
+/// Aucun agrandissement présenté comme natif.
 enum BureauQualiteProjection {
-  native('Native', 0),
+  auto('Auto', 0),
+  maximale('Max', 0),
+  uhd8k('8K', 7680),
   uhd4k('4K', 3840),
   qhd1440('1440p', 2560),
   hd1080('1080p', 1920);
@@ -172,8 +177,27 @@ enum BureauQualiteProjection {
   const BureauQualiteProjection(this.libelle, this.largeurMax);
   final String libelle;
 
-  /// Largeur décodage maximale, zéro native illimitée.
+  /// Largeur décodage maximale, zéro Auto ou Maximale.
   final int largeurMax;
+
+  /// Largeur décodage photo, jamais au delà source connue.
+  /// Auto suit écran physique, bas gamme comme 8K.
+  /// Maximale garde source, écran borne affichage réel.
+  int largeurDecodePhoto({
+    required int largeurEcranPhysique,
+    int? largeurSource,
+  }) {
+    final ecran = largeurEcranPhysique <= 0 ? 1920 : largeurEcranPhysique;
+    final source =
+        largeurSource != null && largeurSource > 0 ? largeurSource : null;
+    final cible = switch (this) {
+      BureauQualiteProjection.auto => ecran,
+      BureauQualiteProjection.maximale => source ?? ecran,
+      _ => largeurMax < ecran ? largeurMax : ecran,
+    };
+    if (source != null && cible > source) return source;
+    return cible;
+  }
 }
 
 class BureauReglagesProjection {
@@ -188,7 +212,7 @@ class BureauReglagesProjection {
     this.animationDouce = false,
     this.fondAnime = true,
     this.animationRejouer = 0,
-    this.qualite = BureauQualiteProjection.native,
+    this.qualite = BureauQualiteProjection.auto,
   });
 
   /// Facteur taille texte, 0,7 à 1,6.
@@ -267,10 +291,14 @@ class BureauReglagesProjection {
         animationDouce: json['animation_douce'] == true,
         fondAnime: json['fond_anime'] != false,
         animationRejouer: (json['animation_rejouer'] as num?)?.toInt() ?? 0,
-        qualite: BureauQualiteProjection.values.firstWhere(
-          (q) => q.name == json['qualite'],
-          orElse: () => BureauQualiteProjection.native,
-        ),
+        qualite: switch (json['qualite']) {
+          // Ancien réglage Native, devenu Auto écran réel.
+          'native' => BureauQualiteProjection.auto,
+          _ => BureauQualiteProjection.values.firstWhere(
+            (q) => q.name == json['qualite'],
+            orElse: () => BureauQualiteProjection.auto,
+          ),
+        },
       );
 }
 
@@ -734,10 +762,12 @@ class BureauEcranSortie {
 
   String get classeResolution {
     final r = resolutionPhysique;
+    if (r.largeur >= 7680 || r.hauteur >= 4320) return '8K';
     if (r.largeur >= 3840 || r.hauteur >= 2160) return '4K';
     if (r.largeur >= 2560 || r.hauteur >= 1440) return '1440p';
     if (r.largeur >= 1920 || r.hauteur >= 1080) return '1080p';
-    return 'Native';
+    if (r.largeur >= 1280 || r.hauteur >= 720) return '720p';
+    return '${r.largeur} × ${r.hauteur}';
   }
 
   String get libelle {

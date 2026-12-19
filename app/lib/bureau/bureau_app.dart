@@ -119,6 +119,20 @@ ThemeData get _themeBureau => ThemeData(
   progressIndicatorTheme: const ProgressIndicatorThemeData(
     color: BureauCouleurs.bleu,
   ),
+  scrollbarTheme: ScrollbarThemeData(
+    thumbVisibility: const WidgetStatePropertyAll(true),
+    trackVisibility: const WidgetStatePropertyAll(true),
+    thickness: const WidgetStatePropertyAll(8),
+    radius: const Radius.circular(99),
+    thumbColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.hovered) || s.contains(WidgetState.dragged)
+              ? BureauCouleurs.bleu
+              : BureauCouleurs.bleuClair,
+    ),
+    trackColor: const WidgetStatePropertyAll(BureauCouleurs.bleuDoux),
+    trackBorderColor: const WidgetStatePropertyAll(Colors.transparent),
+  ),
   switchTheme: SwitchThemeData(
     thumbColor: WidgetStateProperty.resolveWith(
       (s) =>

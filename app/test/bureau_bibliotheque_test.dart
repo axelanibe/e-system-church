@@ -1,3 +1,4 @@
+import 'package:esystem_church/bureau/bureau_app.dart';
 import 'package:esystem_church/bureau/bureau_bibliotheque.dart';
 import 'package:esystem_church/bureau/bureau_lot4_ecrans.dart';
 import 'package:esystem_church/bureau/bureau_projection_modele.dart';
@@ -38,6 +39,7 @@ void main() {
   testWidgets('horloge télévision et fond moment lisible', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: BureauApp.theme,
         home: Scaffold(
           body: BureauRenduDiapo(
             diapo: const BureauDiapo(
