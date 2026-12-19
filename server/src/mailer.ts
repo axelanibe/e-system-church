@@ -60,6 +60,19 @@ export function inviteLink(token: string): string {
   return `${base}/initialiser?token=${token}`;
 }
 
+/** Expéditeur public des courriels e-System Church. */
+export const EXPEDITEUR_E_SYSTEM =
+  "e-System Church <support@connexionprophetique.com>";
+/** Alias de réponse, livré dans la même boîte support. */
+export const REPONSE_E_SYSTEM = "e-system@connexionprophetique.com";
+
+/** Options facultatives d'un courriel. */
+export interface OptionsCourriel {
+  html?: string;
+  replyTo?: string;
+  from?: string;
+}
+
 /** Pièce jointe d'un courriel (PDF, CSV, etc.). */
 export interface PieceJointe {
   filename: string;
@@ -114,23 +127,27 @@ export function envoiCourrielDisponible(): boolean {
 /**
  * Envoie un e-mail, avec pièces jointes facultatives. Renvoie faux si
  * le SMTP n'est pas configuré ou si l'envoi échoue (l'appelant répond
- * alors `email_envoye: false` sans jamais révéler si le compte existe).
+ * alors faux sans jamais révéler si le compte existe. Le destinataire
+ * n'est jamais journalisé en cas d'échec.
  */
 export async function sendMail(
   to: string,
   subject: string,
   text: string,
   piecesJointes: PieceJointe[] = [],
+  options: OptionsCourriel = {},
 ): Promise<boolean> {
   const transporter = getTransporter();
   if (!transporter) return false;
   try {
     const cfg = getMailConfig();
     await transporter.sendMail({
-      from: cfg?.from ?? "e-System Church <noreply@e-system-church.local>",
+      from: options.from ?? cfg?.from ?? EXPEDITEUR_E_SYSTEM,
+      replyTo: options.replyTo,
       to,
       subject,
       text,
+      html: options.html,
       attachments: piecesJointes.map((p) => ({
         filename: p.filename,
         content: p.content,
@@ -139,7 +156,10 @@ export async function sendMail(
     });
     return true;
   } catch (e) {
-    console.error("[mailer] échec d'envoi vers", to, e);
+    console.error(
+      "[mailer] échec d'envoi",
+      e instanceof Error ? e.message : "erreur inconnue",
+    );
     return false;
   }
 }

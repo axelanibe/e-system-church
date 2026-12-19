@@ -89,7 +89,10 @@ import { registerProjectionImportRoutes } from "./routes/projection_import.js";
 import { registerQrPresenceRoutes } from "./routes/qr_presence.js";
 
 export function buildApp(db: Pool) {
-  const app = Fastify({ logger: true });
+  // Render termine les requêtes publiques avant l'API. Faire confiance
+  // à son proxy donne la vraie adresse IP du client pour les limites
+  // persistantes de réinitialisation.
+  const app = Fastify({ logger: true, trustProxy: true });
 
   // WebSocket (T-Msg-1) : le greffon doit être chargé avant la route
   // /messagerie/ws, sinon son gestionnaire reçoit (requête, réponse)

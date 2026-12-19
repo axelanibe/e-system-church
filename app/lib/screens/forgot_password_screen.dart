@@ -115,7 +115,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(2, 0, 2, 10),
                   child: Text(
-                    'Lien valable 24 heures.',
+                    'Lien valable 1 heure.',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 12.5,
@@ -175,7 +175,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               const Padding(
                 padding: EdgeInsets.only(bottom: 12),
                 child: Text(
-                  'Vérifie ton courriel. Lien valable 24 heures.',
+                  'Vérifie ton courriel. Lien valable 1 heure.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Inter',

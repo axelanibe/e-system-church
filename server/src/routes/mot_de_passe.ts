@@ -1,46 +1,160 @@
+import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import {
   auditLog,
   checkAuthToken,
-  consumeAuthToken,
   createAuthToken,
+  invalidateAuthTokens,
   recordFailedAttempt,
   setPassword,
   verifyPassword,
 } from "../auth.js";
-import { inviteLink, mailEnabled, resetLink, sendMail } from "../mailer.js";
+import {
+  EXPEDITEUR_E_SYSTEM,
+  REPONSE_E_SYSTEM,
+  inviteLink,
+  resetLink,
+  sendMail,
+} from "../mailer.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 
 /**
- * Modules 15-16 — mot de passe : oubli, réinitialisation, invitation,
+ * Modules 15-16, mot de passe : oubli, réinitialisation, invitation,
  * initialisation, changement, et lien de réinitialisation généré par l'admin
  * (quand le SMTP n'est pas configuré).
  *
  * Sécurité : jetons 32 octets aléatoires, stockés hashés SHA-256, usage
- * unique, expiration (réinitialisation 24 h, invitation 7 jours) ; mots de
- * passe argon2id (8 caractères minimum) ; pas d'énumération d'e-mails sur
- * /mot-de-passe-oublie ; les tentatives sur les jetons comptent comme des
- * échecs (5 échecs → 15 min, comme le login) ; la réinitialisation et le
- * changement invalident toutes les sessions (token_version).
+ * unique, expiration (réinitialisation 1 heure, invitation 7 jours) ;
+ * chaque nouvelle demande invalide les anciens jetons du même type ;
+ * mots de passe argon2id (8 caractères minimum) ; réponse publique
+ * strictement identique et envoi en arrière-plan sur mot de passe oublié ;
+ * limites persistantes par courriel et par adresse IP ; les tentatives sur
+ * les jetons comptent comme des échecs (5 échecs, 15 min, comme le login) ;
+ * la réinitialisation et le changement invalident toutes les sessions
+ * (token_version).
  */
 
-const MAX_DEMANDES_HEURE = 5;
-/** Limite 5 demandes / heure / e-mail (en mémoire ; instance unique MVP). */
-const demandesParEmail = new Map<string, number[]>();
+const MAX_DEMANDES_COURRIEL_HEURE = 5;
+const MAX_DEMANDES_IP_HEURE = 20;
 
-function limiteAtteinte(email: string): boolean {
-  const now = Date.now();
-  const key = email.toLowerCase();
-  const passees = (demandesParEmail.get(key) ?? []).filter((t) => now - t < 3_600_000);
-  if (passees.length >= MAX_DEMANDES_HEURE) {
-    demandesParEmail.set(key, passees);
-    return true;
+function empreinteDemande(valeur: string): string {
+  return createHash("sha256").update(valeur).digest("hex");
+}
+
+/**
+ * Enregistre la demande et applique les limites en base, donc après
+ * redémarrage aussi. Seules des empreintes SHA-256 du courriel et de
+ * l'adresse IP sont conservées, purgées après 24 heures. Les verrous
+ * transactionnels empêchent deux demandes simultanées de dépasser la
+ * limite. Le comptage est identique, compte existant ou non.
+ */
+async function limiteDemandeAtteinte(
+  db: Pool,
+  email: string,
+  ip: string,
+): Promise<boolean> {
+  const courrielHash = empreinteDemande(email.toLowerCase());
+  const ipHash = empreinteDemande(ip);
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtextextended($1, 0)),
+              pg_advisory_xact_lock(hashtextextended($2, 0))`,
+      [`reset-email:${courrielHash}`, `reset-ip:${ipHash}`],
+    );
+    await client.query(
+      `DELETE FROM password_reset_requests
+        WHERE requested_at < now() - interval '24 hours'`,
+    );
+    const { rows } = await client.query<{
+      demandes_courriel: number;
+      demandes_ip: number;
+    }>(
+      `SELECT
+         count(*) FILTER (WHERE email_hash = $1)::int AS demandes_courriel,
+         count(*) FILTER (WHERE ip_hash = $2)::int AS demandes_ip
+       FROM password_reset_requests
+       WHERE requested_at >= now() - interval '1 hour'
+         AND (email_hash = $1 OR ip_hash = $2)`,
+      [courrielHash, ipHash],
+    );
+    const limite =
+      rows[0].demandes_courriel >= MAX_DEMANDES_COURRIEL_HEURE ||
+      rows[0].demandes_ip >= MAX_DEMANDES_IP_HEURE;
+    if (!limite) {
+      await client.query(
+        `INSERT INTO password_reset_requests (email_hash, ip_hash)
+         VALUES ($1, $2)`,
+        [courrielHash, ipHash],
+      );
+    }
+    await client.query("COMMIT");
+    return limite;
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw e;
+  } finally {
+    client.release();
   }
-  passees.push(now);
-  demandesParEmail.set(key, passees);
-  return false;
+}
+
+function echapperHtml(valeur: string): string {
+  return valeur
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+/**
+ * Traitement en arrière-plan : la réponse HTTP ne dépend ni de
+ * l'existence du compte, ni du temps d'envoi SMTP. Aucun courriel,
+ * aucun jeton et aucune adresse ne sont journalisés ici.
+ */
+async function envoyerLienReinitialisation(
+  db: Pool,
+  email: string,
+): Promise<void> {
+  try {
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT id FROM users WHERE lower(email) = $1 LIMIT 1`,
+      [email],
+    );
+    const user = rows[0];
+    if (!user) return;
+
+    const { token } = await createAuthToken(db, user.id, "reinitialisation");
+    const lien = resetLink(token);
+    const lienHtml = echapperHtml(lien);
+    const envoye = await sendMail(
+      email,
+      "e-System Church, réinitialisation de votre mot de passe",
+      `Bonjour,\n\nVous avez demandé la réinitialisation de votre mot de passe e-System Church.\n` +
+        `Ouvrez ce lien, valable 1 heure : ${lien}\n\n` +
+        `Si vous n'avez rien demandé, ignorez ce courriel.`,
+      [],
+      {
+        from: EXPEDITEUR_E_SYSTEM,
+        replyTo: REPONSE_E_SYSTEM,
+        html:
+          `<p>Bonjour,</p>` +
+          `<p>Vous avez demandé la réinitialisation de votre mot de passe e-System Church.</p>` +
+          `<p><a href="${lienHtml}">Réinitialiser mon mot de passe</a></p>` +
+          `<p>Ce lien est valable 1 heure. Si vous n'avez rien demandé, ignorez ce courriel.</p>`,
+      },
+    );
+    await auditLog(db, {
+      churchId: null,
+      userId: user.id,
+      action: "auth.mot_de_passe_oublie",
+      details: { email_envoye: envoye },
+    });
+  } catch {
+    console.error("[mot-de-passe] échec du traitement en arrière-plan");
+  }
 }
 
 const emailSchema = z.object({ email: z.string().email().max(254) });
@@ -83,7 +197,7 @@ async function echecJeton(
 }
 
 export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
-  // -- Mot de passe oublié : toujours la même réponse, que l'e-mail existe ou non.
+  // -- Mot de passe oublié : réponse identique, compte existant ou non.
   app.post("/auth/mot-de-passe-oublie", async (req, reply) => {
     const parsed = emailSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -93,46 +207,24 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
       });
     }
     const email = parsed.data.email.toLowerCase();
-    if (limiteAtteinte(email)) {
-      return reply.code(429).send({
-        error: "too_many_requests",
-        message: "Trop de demandes. Réessayez dans une heure.",
-      });
-    }
-    const message =
-      "Si cet e-mail correspond à un compte, un lien de réinitialisation a été envoyé.";
     try {
-      const { rows } = await db.query<{ id: string }>(
-        `SELECT id FROM users WHERE lower(email) = $1 LIMIT 1`,
-        [email],
-      );
-      const user = rows[0];
-      if (!user) return reply.send({ message, email_envoye: false });
-
-      const { token } = await createAuthToken(db, user.id, "reinitialisation");
-      let envoye = false;
-      if (mailEnabled()) {
-        envoye = await sendMail(
-          email,
-          "e-System Church — réinitialisation de votre mot de passe",
-          `Bonjour,\n\nVous avez demandé la réinitialisation de votre mot de passe e-System Church.\n` +
-            `Ouvrez ce lien (valable 24 h) : ${resetLink(token)}\n\n` +
-            `Si vous n'avez rien demandé, ignorez cet e-mail.`,
-        );
+      if (await limiteDemandeAtteinte(db, email, req.ip)) {
+        return reply.code(429).send({
+          error: "too_many_requests",
+          message: "Trop de demandes. Réessayez dans une heure.",
+        });
       }
-      await auditLog(db, {
-        churchId: null,
-        userId: user.id,
-        action: "auth.mot_de_passe_oublie",
-        details: { email_envoye: envoye },
-      });
-      return reply.send({ message, email_envoye: envoye });
     } catch (e) {
       return dbError(reply, e);
     }
+    void envoyerLienReinitialisation(db, email);
+    return reply.send({
+      message:
+        "Si cet e-mail correspond à un compte, un lien de réinitialisation a été envoyé.",
+    });
   });
 
-  // -- Réinitialisation par jeton (24 h, usage unique).
+  // -- Réinitialisation par jeton (1 heure, usage unique).
   app.post("/auth/reinitialiser-mot-de-passe", async (req, reply) => {
     const parsed = tokenPasswordSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -152,7 +244,7 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
         });
       }
       await setPassword(db, check.userId, mot_de_passe);
-      await consumeAuthToken(db, check.tokenId);
+      await invalidateAuthTokens(db, check.userId, "reinitialisation");
       await auditLog(db, {
         churchId: null,
         userId: check.userId,
@@ -292,7 +384,7 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
         });
       }
       await setPassword(db, check.userId, mot_de_passe);
-      await consumeAuthToken(db, check.tokenId);
+      await invalidateAuthTokens(db, check.userId, "invitation");
       await auditLog(db, {
         churchId: null,
         userId: check.userId,
@@ -339,6 +431,7 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
           });
         }
         await setPassword(db, req.session.userId, nouveau);
+        await invalidateAuthTokens(db, req.session.userId, "reinitialisation");
         await auditLog(db, {
           churchId: req.session.churchId,
           userId: req.session.userId,

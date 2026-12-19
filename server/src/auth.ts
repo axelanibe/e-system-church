@@ -1484,7 +1484,7 @@ export type AuthTokenType = "invitation" | "reinitialisation";
 
 export const TOKEN_TTL_HOURS: Record<AuthTokenType, number> = {
   invitation: 24 * 7,
-  reinitialisation: 24,
+  reinitialisation: 1,
 };
 
 /** SHA-256 hex d'un jeton brut (ce qui est stocké en base). */
@@ -1492,7 +1492,25 @@ export function hashAuthToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
 }
 
-/** Crée un jeton et le stocke hashé. Renvoie le jeton brut (à transmettre une seule fois). */
+/** Invalide tous les jetons encore utilisables d'un compte et d'un type. */
+export async function invalidateAuthTokens(
+  db: Pool | PoolClient,
+  userId: string,
+  type: AuthTokenType,
+): Promise<void> {
+  await db.query(
+    `UPDATE auth_tokens SET used_at = now()
+      WHERE user_id = $1 AND type = $2 AND used_at IS NULL`,
+    [userId, type],
+  );
+}
+
+/**
+ * Crée un jeton et le stocke hashé. Toute nouvelle demande invalide
+ * d'abord les anciens jetons du même type, sous verrou transactionnel
+ * pour empêcher deux demandes simultanées de rester valables ensemble.
+ * Renvoie le jeton brut, à transmettre une seule fois.
+ */
 export async function createAuthToken(
   db: Pool | PoolClient,
   userId: string,
@@ -1500,13 +1518,36 @@ export async function createAuthToken(
   ttlHours: number = TOKEN_TTL_HOURS[type],
 ): Promise<{ token: string; expiresAt: Date }> {
   const raw = randomBytes(32).toString("hex");
-  const { rows } = await db.query<{ expires_at: Date }>(
-    `INSERT INTO auth_tokens (user_id, token_hash, type, expires_at)
-     VALUES ($1, $2, $3, now() + make_interval(hours => $4))
-     RETURNING expires_at`,
-    [userId, hashAuthToken(raw), type, ttlHours],
-  );
-  return { token: raw, expiresAt: rows[0].expires_at };
+  const creer = async (client: PoolClient) => {
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+      [`auth-token:${userId}:${type}`],
+    );
+    await invalidateAuthTokens(client, userId, type);
+    const { rows } = await client.query<{ expires_at: Date }>(
+      `INSERT INTO auth_tokens (user_id, token_hash, type, expires_at)
+       VALUES ($1, $2, $3, now() + make_interval(hours => $4))
+       RETURNING expires_at`,
+      [userId, hashAuthToken(raw), type, ttlHours],
+    );
+    return { token: raw, expiresAt: rows[0].expires_at };
+  };
+
+  if (!("release" in db)) {
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const resultat = await creer(client);
+      await client.query("COMMIT");
+      return resultat;
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+  return creer(db);
 }
 
 export type TokenCheck =

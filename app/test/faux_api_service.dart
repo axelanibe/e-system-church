@@ -730,10 +730,9 @@ class FauxApiService implements ApiService {
   // -- Mot de passe et accès fidèle ------------------------------------------
 
   @override
-  Future<bool> forgotPassword({required String email}) async {
+  Future<void> forgotPassword({required String email}) async {
     await _latence();
-    // En démo, aucun e-mail n'est envoyé : on simule l'envoi.
-    return true;
+    // En démo, aucun courriel réel ne part.
   }
 
   @override

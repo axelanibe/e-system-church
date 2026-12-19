@@ -533,13 +533,12 @@ class HttpApiService implements ApiService {
 
   // -- Mot de passe et accès fidèle (modules 15-16) -------------------------
   @override
-  Future<bool> forgotPassword({required String email}) async {
-    final data = await _call(
+  Future<void> forgotPassword({required String email}) async {
+    await _call(
       'POST',
       '/auth/mot-de-passe-oublie',
       body: {'email': email},
     );
-    return data['email_envoye'] as bool? ?? false;
   }
 
   @override
