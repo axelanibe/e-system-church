@@ -1,4 +1,3 @@
-
 import 'package:esystem_church/bureau/bureau_app.dart';
 import 'package:esystem_church/bureau/bureau_modele.dart';
 import 'package:esystem_church/bureau/bureau_source.dart';
@@ -239,7 +238,7 @@ void main() {
     await tester.pumpWidget(_app(source));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(find.text('1 conflit(s)'), findsOneWidget);
+    expect(find.textContaining('Conflits 1'), findsOneWidget);
     await tester.tap(find.text('Paramètres').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
@@ -266,6 +265,11 @@ void main() {
     await tester.pumpWidget(_app(source, mere: false));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
+    await tester.scrollUntilVisible(
+      find.text('Paramètres'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Paramètres').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));

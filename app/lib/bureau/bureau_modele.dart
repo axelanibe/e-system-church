@@ -1,29 +1,38 @@
 import 'package:flutter/material.dart';
 
-/// Modules du logiciel ordinateur, copie de la maquette validée.
-/// Lot 1 : navigation, lecture réelle, recherche, hors ligne.
-/// Gestion complète dans les lots suivants, jamais simulée ici.
+/// Modules du logiciel ordinateur, copie exacte de la maquette
+/// validée maquette-logiciel-18-fonctionnalites.
+/// Navigation cinq groupes, vingt-deux entrées, ordre maquette.
+/// `evenements` reste un identifiant interne historique, son
+/// écran vit dans Événements et équipes, aucune porte doublée.
 enum BureauModule {
   tableauBord('Tableau de bord', 'Pilotage', Icons.grid_view_rounded),
-  membres('Membres', "Vie de l'église", Icons.people_alt_rounded),
-  cultes('Cultes et présences', "Vie de l'église", Icons.event_rounded),
-  visiteurs('Visiteurs', "Vie de l'église", Icons.person_add_alt_1_rounded),
-  departements(
-    'Départements et cellules',
-    "Vie de l'église",
-    Icons.groups_rounded,
-  ),
-  evenements('Événements', "Vie de l'église", Icons.calendar_month_rounded),
+  inventaire('Inventaire 18', 'Pilotage', Icons.fact_check_rounded),
+  modeCulte('Mode Culte', 'Pilotage', Icons.wb_sunny_rounded),
+  membres('Membres', 'Pilotage', Icons.people_alt_rounded),
+  visiteurs('Visiteurs', 'Pilotage', Icons.person_add_alt_1_rounded),
+  pastoral('Suivi pastoral', 'Pilotage', Icons.favorite_rounded),
+  cultes('Cultes et présences', 'Pilotage', Icons.how_to_reg_rounded),
+  annexes('Annexes', 'Pilotage', Icons.account_tree_rounded),
   comptabilite(
     'Comptabilité',
-    'Administration',
+    'Finances',
     Icons.account_balance_wallet_rounded,
   ),
-  communication('Communication', 'Administration', Icons.campaign_rounded),
-  documents('Documents et actes', 'Administration', Icons.folder_rounded),
-  patrimoine('Patrimoine', 'Administration', Icons.inventory_2_rounded),
-  rapports('Rapports', 'Administration', Icons.assessment_rounded),
-  annexes('Annexes', 'Administration', Icons.account_tree_rounded);
+  budgets('Budgets départements', 'Finances', Icons.pie_chart_rounded),
+  patrimoine('Patrimoine', 'Gestion', Icons.inventory_2_rounded),
+  documents('Documents et actes', 'Gestion', Icons.folder_rounded),
+  communication('Communication', 'Gestion', Icons.campaign_rounded),
+  departements('Événements et équipes', 'Gestion', Icons.groups_rounded),
+  enfants('Enfants', 'Gestion', Icons.child_care_rounded),
+  formation('Formation', 'Gestion', Icons.school_rounded),
+  personnel('Personnel', 'Gestion', Icons.badge_rounded),
+  projection('Projection', 'Régie', Icons.monitor_rounded),
+  predication('Prédication', 'Régie', Icons.menu_book_rounded),
+  louange('Louange', 'Régie', Icons.music_note_rounded),
+  rapports('Rapports dirigeants', 'Système', Icons.assessment_rounded),
+  parametres('Paramètres', 'Système', Icons.settings_rounded),
+  evenements('Événements', 'Gestion', Icons.calendar_month_rounded);
 
   const BureauModule(this.libelle, this.groupe, this.icone);
   final String libelle;
@@ -31,29 +40,88 @@ enum BureauModule {
   final IconData icone;
 }
 
-/// Périmètre bureau selon le rôle serveur. Le serveur reste juge.
-/// Un rôle inconnu ne voit que le tableau de bord.
-List<BureauModule> modulesPourRole(String? role) => switch (role) {
-  'admin_eglise' || 'super_admin' => BureauModule.values,
-  'tresorier' => const [
-    BureauModule.tableauBord,
-    BureauModule.comptabilite,
-    BureauModule.communication,
-    BureauModule.rapports,
-    BureauModule.annexes,
-  ],
-  'responsable_culte' => const [
-    BureauModule.tableauBord,
-    BureauModule.membres,
-    BureauModule.cultes,
-    BureauModule.visiteurs,
-    BureauModule.departements,
-    BureauModule.evenements,
-    BureauModule.communication,
-    BureauModule.documents,
-  ],
-  _ => const [BureauModule.tableauBord],
+/// Vingt-deux entrées de navigation, ordre exact maquette.
+const navigationBureau = <BureauModule>[
+  BureauModule.tableauBord,
+  BureauModule.inventaire,
+  BureauModule.modeCulte,
+  BureauModule.membres,
+  BureauModule.visiteurs,
+  BureauModule.pastoral,
+  BureauModule.cultes,
+  BureauModule.annexes,
+  BureauModule.comptabilite,
+  BureauModule.budgets,
+  BureauModule.patrimoine,
+  BureauModule.documents,
+  BureauModule.communication,
+  BureauModule.departements,
+  BureauModule.enfants,
+  BureauModule.formation,
+  BureauModule.personnel,
+  BureauModule.projection,
+  BureauModule.predication,
+  BureauModule.louange,
+  BureauModule.rapports,
+  BureauModule.parametres,
+];
+
+const groupesNavigationBureau = <String>[
+  'Pilotage',
+  'Finances',
+  'Gestion',
+  'Régie',
+  'Système',
+];
+
+/// Pastille maquette à droite de l'entrée, vide si aucune.
+String pastilleModule(BureauModule module) => switch (module) {
+  BureauModule.inventaire => '18',
+  BureauModule.modeCulte ||
+  BureauModule.pastoral ||
+  BureauModule.budgets ||
+  BureauModule.departements ||
+  BureauModule.enfants ||
+  BureauModule.predication ||
+  BureauModule.louange ||
+  BureauModule.rapports => 'Complété',
+  BureauModule.formation || BureauModule.personnel => 'Nouveau',
+  _ => '',
 };
+
+bool _pasteur(String? role) => role == 'admin_eglise' || role == 'super_admin';
+
+/// Verrous maquette. Pasteur vaut admin église et super admin.
+/// Budgets Trésorier Pasteur, Personnel Pasteur,
+/// Rapports Pasteur Trésorier, Paramètres Pasteur.
+/// Comptabilité garde son accès existant selon droits serveur.
+/// Le serveur reste juge, ce verrou ne fait que l'affichage.
+bool accesModuleBureau(String? role, BureauModule module) {
+  if (!roleBureauAutorise(role)) return false;
+  return switch (module) {
+    BureauModule.budgets ||
+    BureauModule.rapports => _pasteur(role) || role == 'tresorier',
+    BureauModule.personnel || BureauModule.parametres => _pasteur(role),
+    BureauModule.pastoral => _pasteur(role) || role == 'responsable_culte',
+    _ => true,
+  };
+}
+
+String verrouModule(BureauModule module) => switch (module) {
+  BureauModule.budgets => 'Trésorier · Pasteur',
+  BureauModule.personnel => 'Pasteur',
+  BureauModule.rapports => 'Pasteur · Trésorier',
+  BureauModule.parametres => 'Pasteur',
+  BureauModule.pastoral => 'Pasteur · Responsable de culte',
+  _ => '',
+};
+
+/// Navigation visible par rôle autorisé, vingt-deux entrées.
+/// Les écrans verrouillés restent visibles, accès refusé net.
+List<BureauModule> modulesPourRole(String? role) =>
+    roleBureauAutorise(role)
+        ? navigationBureau
+        : const [BureauModule.tableauBord];
 
 bool roleBureauAutorise(String? role) =>
     role == 'admin_eglise' ||
@@ -61,22 +129,158 @@ bool roleBureauAutorise(String? role) =>
     role == 'tresorier' ||
     role == 'responsable_culte';
 
+/// Une des dix-huit fonctionnalités cibles de la maquette.
+class Fonctionnalite18 {
+  const Fonctionnalite18(this.titre, this.etat, this.module, this.detail);
+  final String titre;
+
+  /// Existant, Partiel ou Nouveau, audit avant construction.
+  final String etat;
+  final BureauModule module;
+  final String detail;
+}
+
+/// Inventaire dix-huit, états audit, aucun nom fictif.
+/// Existant bureau visiteurs personnel sauvegarde.
+/// Absents bureau, serveur présent, pastoral budgets
+/// formation enfants. Onze partiels complétés ici.
+const inventaire18 = <Fonctionnalite18>[
+  Fonctionnalite18(
+    'Mode Culte',
+    'Partiel',
+    BureauModule.modeCulte,
+    'Timeline dimanche, QR, offrandes, rapport',
+  ),
+  Fonctionnalite18(
+    'Suivi pastoral',
+    'Nouveau',
+    BureauModule.pastoral,
+    'Absents, malades, nouveaux, relances',
+  ),
+  Fonctionnalite18(
+    'Événements et équipes',
+    'Partiel',
+    BureauModule.departements,
+    'Rotations, remplacements, répétitions',
+  ),
+  Fonctionnalite18(
+    'Prédication',
+    'Partiel',
+    BureauModule.predication,
+    'Versets Louis Segond, notes, projection',
+  ),
+  Fonctionnalite18(
+    'Louange',
+    'Partiel',
+    BureauModule.louange,
+    'Tonalités, programme, répétition, projection',
+  ),
+  Fonctionnalite18(
+    'Comptabilité',
+    'Partiel',
+    BureauModule.comptabilite,
+    'Journal, caisse, cotisations, SYCEBNL',
+  ),
+  Fonctionnalite18(
+    'Budgets départements',
+    'Nouveau',
+    BureauModule.budgets,
+    'Enveloppes, validations, écarts',
+  ),
+  Fonctionnalite18(
+    'Personnel',
+    'Existant',
+    BureauModule.personnel,
+    'Contrats, paie, congés, bulletins',
+  ),
+  Fonctionnalite18(
+    'Patrimoine',
+    'Partiel',
+    BureauModule.patrimoine,
+    'Inventaire QR, entretien, prêts',
+  ),
+  Fonctionnalite18(
+    'Documents et actes',
+    'Partiel',
+    BureauModule.documents,
+    'Signer, archive, références',
+  ),
+  Fonctionnalite18(
+    'Communication',
+    'Partiel',
+    BureauModule.communication,
+    'Cible, consentement, canal, statistiques',
+  ),
+  Fonctionnalite18(
+    'Formation',
+    'Nouveau',
+    BureauModule.formation,
+    'Parcours, présence, certificats',
+  ),
+  Fonctionnalite18(
+    'Enfants',
+    'Nouveau',
+    BureauModule.enfants,
+    'Enregistrement, remise parent, classes',
+  ),
+  Fonctionnalite18(
+    'Visiteurs',
+    'Existant',
+    BureauModule.visiteurs,
+    'Accueillir, relance, intégrer, consentement',
+  ),
+  Fonctionnalite18(
+    'Annexes',
+    'Partiel',
+    BureauModule.annexes,
+    'Consolider, alerter, comparer, code ministère',
+  ),
+  Fonctionnalite18(
+    'Paramètres',
+    'Existant',
+    BureauModule.parametres,
+    'Sauvegarde, audit, hors ligne, droits',
+  ),
+  Fonctionnalite18(
+    'Rapports dirigeants',
+    'Partiel',
+    BureauModule.rapports,
+    'Mensuel, comparer, exporter PDF, conseil',
+  ),
+  Fonctionnalite18(
+    'Projection',
+    'Partiel',
+    BureauModule.projection,
+    'Programme, aperçu direct, minuteur, sorties',
+  ),
+];
+
 class BureauLigne {
-  const BureauLigne(this.titre, [this.detail = '', this.valeur = '']);
+  const BureauLigne(
+    this.titre, [
+    this.detail = '',
+    this.valeur = '',
+    this.id = '',
+  ]);
   final String titre;
   final String detail;
   final String valeur;
+
+  /// Identifiant API réel, actions du rail détail bureau 18.
+  final String id;
 
   Map<String, dynamic> toJson() => {
     'titre': titre,
     'detail': detail,
     'valeur': valeur,
+    'id': id,
   };
 
   factory BureauLigne.fromJson(Map<String, dynamic> json) => BureauLigne(
     json['titre']?.toString() ?? '',
     json['detail']?.toString() ?? '',
     json['valeur']?.toString() ?? '',
+    json['id']?.toString() ?? '',
   );
 }
 

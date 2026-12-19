@@ -11,7 +11,7 @@ import 'package:provider/provider.dart';
 import 'faux_api_service.dart';
 
 /// Goldens modules bureau, lot C.
-/// Douze modules, largeurs 1440 et 1280, comparaison
+/// Vingt-deux modules navigation, largeurs 1440 et 1280, comparaison
 /// inconditionnelle, échec si golden absent ou écart.
 /// Régénération volontaire par --update-goldens seulement.
 /// Données fictives figées, heure figée, aucun réseau réel.
@@ -141,20 +141,7 @@ class _SourceGoldens
 }
 
 String _nomFichier(BureauModule module, int largeur) {
-  final nom = switch (module) {
-    BureauModule.tableauBord => 'tableau_bord',
-    BureauModule.membres => 'membres',
-    BureauModule.cultes => 'cultes',
-    BureauModule.visiteurs => 'visiteurs',
-    BureauModule.departements => 'departements',
-    BureauModule.evenements => 'evenements',
-    BureauModule.comptabilite => 'comptabilite',
-    BureauModule.communication => 'communication',
-    BureauModule.documents => 'documents',
-    BureauModule.patrimoine => 'patrimoine',
-    BureauModule.rapports => 'rapports',
-    BureauModule.annexes => 'annexes',
-  };
+  final nom = module == BureauModule.tableauBord ? 'tableau_bord' : module.name;
   return 'goldens/bureau_module_${nom}_$largeur.png';
 }
 
@@ -192,7 +179,7 @@ Widget _app(BureauModule module) {
 
 void main() {
   for (final largeur in const [1440, 1280]) {
-    for (final module in BureauModule.values) {
+    for (final module in navigationBureau) {
       testWidgets('golden module ${module.name} $largeur', (tester) async {
         tester.view.physicalSize = Size(
           largeur.toDouble(),

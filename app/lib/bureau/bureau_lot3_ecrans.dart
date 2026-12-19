@@ -100,6 +100,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
       'Caisse',
       'Cotisations',
       'Objectifs',
+      'Banque',
+      'Rapports SYCEBNL',
     ];
     return Padding(
       padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
@@ -160,16 +162,6 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _celluleChiffre((
-                    Icons.account_balance_rounded,
-                    _montant(etat, totaux.solde),
-                    'Solde',
-                    _variation(totaux.solde, precedent.solde, precedent.nombre),
-                    () => _maj(() => _ongletLot3 = 0),
-                  )),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _celluleChiffre((
                     Icons.payments_rounded,
                     _fin.caisse == null
                         ? '-'
@@ -179,6 +171,16 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                         ? ''
                         : '${_nombre(_fin.caisse!.mouvements)} mouvements',
                     () => _maj(() => _ongletLot3 = 3),
+                  )),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _celluleChiffre((
+                    Icons.rule_rounded,
+                    _nombre(_fin.aValider),
+                    'Écarts',
+                    'à valider · solde ${_montant(etat, totaux.solde)}',
+                    () => _maj(() => _ongletLot3 = 0),
                   )),
                 ),
               ],
@@ -225,35 +227,38 @@ extension _Lot3Ecrans on _BureauCoquilleState {
   Widget _ongletsLot3(List<String> onglets) {
     return SizedBox(
       height: 38,
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          for (var i = 0; i < onglets.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: TextButton(
-                onPressed: () => _maj(() => _ongletLot3 = i),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor:
-                      _ongletLot3 == i
-                          ? BureauCouleurs.bleuDoux
-                          : Colors.transparent,
-                  foregroundColor:
-                      _ongletLot3 == i
-                          ? BureauCouleurs.bleuFonce
-                          : BureauCouleurs.attenue,
-                ),
-                child: Text(
-                  onglets[i],
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            const SizedBox(width: 8),
+            for (var i = 0; i < onglets.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: TextButton(
+                  onPressed: () => _maj(() => _ongletLot3 = i),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor:
+                        _ongletLot3 == i
+                            ? BureauCouleurs.bleuDoux
+                            : Colors.transparent,
+                    foregroundColor:
+                        _ongletLot3 == i
+                            ? BureauCouleurs.bleuFonce
+                            : BureauCouleurs.attenue,
+                  ),
+                  child: Text(
+                    onglets[i],
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -515,6 +520,46 @@ extension _Lot3Ecrans on _BureauCoquilleState {
   }
 
   Widget _tableauOnglet(AppState etat) {
+    if (_ongletLot3 == 6) {
+      final banque =
+          _fin.ecritures
+              .where(
+                (e) =>
+                    normaliserRecherche(
+                      '${e.canal} ${e.detail}',
+                    ).contains('banque') ||
+                    normaliserRecherche(e.canal).contains('virement'),
+              )
+              .toList();
+      return _tableauDense(
+        colonnes: const [
+          ('Écriture banque', 5),
+          ('Canal', 3),
+          ('Statut', 3),
+          ('Montant', 3),
+        ],
+        colonnesDroite: const {3},
+        lignes: [
+          for (final e in banque)
+            [e.libelle, e.canal, e.statutLabel, _montant(etat, e.montantSigne)],
+        ],
+      );
+    }
+    if (_ongletLot3 == 7) {
+      final resume = _fin.sycebnl;
+      return _tableauDense(
+        colonnes: const [('État SYCEBNL', 5), ('Poste', 5), ('Montant', 3)],
+        colonnesDroite: const {2},
+        lignes:
+            resume == null
+                ? const []
+                : [
+                  for (final l in _lignesSycebnl(resume))
+                    [l.$1, l.$2, _montant(etat, l.$3)],
+                ],
+        onLigne: (_) => _ouvrir(BureauModule.rapports),
+      );
+    }
     if (_ongletLot3 == 4) {
       final f = normaliserRecherche(_filtreModule);
       final lignes =
@@ -953,9 +998,33 @@ extension _Lot3Ecrans on _BureauCoquilleState {
         children: [
           _entetePage(
             etat,
-            'Rapports',
-            periode:
-                '${_donnees.horsLigne ? 'Hors ligne · cache' : 'En ligne'} · $_anneeRapportSel',
+            'Rapports dirigeants',
+            periode: 'Mensuel · comparer · $_anneeRapportSel',
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: OutlinedButton.icon(
+                  onPressed: () => _comparerRapport18(etat),
+                  icon: const Icon(Icons.compare_arrows_rounded, size: 16),
+                  label: const Text('Comparer'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: FilledButton.icon(
+                  onPressed: () => _envoyerConseil18(etat, totaux),
+                  icon: const Icon(Icons.send_rounded, size: 16),
+                  label: const Text('Envoyer conseil'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BureauCouleurs.bleu,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           Expanded(
@@ -1317,6 +1386,80 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     );
   }
 
+  Future<void> _comparerRapport18(AppState etat) async {
+    final annee = TextEditingController(text: '${_anneeRapportSel - 1}');
+    final ok = await _dialogueFormulaire('Comparer rapports', [
+      _champ(annee, 'Année à comparer', requis: true),
+    ], valider: 'Comparer');
+    if (!ok || !mounted) return;
+    final autre = int.tryParse(annee.text) ?? _anneeRapportSel - 1;
+    final a = totauxPeriode(
+      filtrerEcritures(_fin.ecritures, annee: _anneeRapportSel),
+    );
+    final b = totauxPeriode(filtrerEcritures(_fin.ecritures, annee: autre));
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder:
+          (dialog) => AlertDialog(
+            title: Text('Comparer $_anneeRapportSel et $autre'),
+            content: SizedBox(
+              width: 480,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    dense: true,
+                    title: const Text('Recettes'),
+                    subtitle: Text(
+                      '$_anneeRapportSel ${_montant(etat, a.recettes)} · '
+                      '$autre ${_montant(etat, b.recettes)}',
+                    ),
+                  ),
+                  ListTile(
+                    dense: true,
+                    title: const Text('Dépenses'),
+                    subtitle: Text(
+                      '$_anneeRapportSel ${_montant(etat, a.depenses)} · '
+                      '$autre ${_montant(etat, b.depenses)}',
+                    ),
+                  ),
+                  ListTile(
+                    dense: true,
+                    title: const Text('Solde'),
+                    subtitle: Text(
+                      '$_anneeRapportSel ${_montant(etat, a.solde)} · '
+                      '$autre ${_montant(etat, b.solde)}',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Retour'),
+              ),
+            ],
+          ),
+    );
+  }
+
+  Future<void> _envoyerConseil18(AppState etat, BureauTotaux totaux) async {
+    await _action18(
+      () => etat.api.createMessageInterne(
+        sujet: 'Rapport dirigeants $_anneeRapportSel',
+        corps:
+            'Recettes ${_montant(etat, totaux.recettes)}, '
+            'dépenses ${_montant(etat, totaux.depenses)}, '
+            'solde ${_montant(etat, totaux.solde)}. '
+            'Membres actifs ${_nombre(_donnees.membresActifs)}, '
+            'présences du mois ${_nombre(_donnees.presencesMois)}.',
+      ),
+      'Rapport envoyé au conseil',
+    );
+  }
+
   Future<void> _nouveauLot3() async {
     _ouvrir(BureauModule.comptabilite);
     await Future<void>.delayed(const Duration(milliseconds: 60));
@@ -1514,7 +1657,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                           child: Text(e.value),
                                         ),
                                     ],
-                                    onChanged: (v) => majDialogue(() {
+                                    onChanged:
+                                        (v) => majDialogue(() {
                                           type = v ?? type;
                                           typeChoisi.text = type;
                                         }),
@@ -1536,7 +1680,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                           child: Text(e.value),
                                         ),
                                     ],
-                                    onChanged: (v) => majDialogue(() {
+                                    onChanged:
+                                        (v) => majDialogue(() {
                                           canal = v ?? canal;
                                           canalChoisi.text = canal;
                                         }),
@@ -1592,7 +1737,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                               leading: Icon(Icons.lock_outline_rounded),
                               title: Text('Référence automatique'),
                               subtitle: Text(
-                                  'Numéro séquentiel généré, non modifiable'),
+                                'Numéro séquentiel généré, non modifiable',
+                              ),
                             ),
                             if (!const {
                               'depense',
@@ -1674,9 +1820,12 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                             if (libelle.text.trim().isNotEmpty)
                               Text(libelle.text.trim()),
                             if (reference.text.trim().isNotEmpty)
-                              Text('Référence externe ${reference.text.trim()}'),
+                              Text(
+                                'Référence externe ${reference.text.trim()}',
+                              ),
                             const Text(
-                                'Référence automatique à l’enregistrement'),
+                              'Référence automatique à l’enregistrement',
+                            ),
                             if (membreNom.isNotEmpty) Text(membreNom),
                             Text('Date ${date.text.trim()}'),
                             const SizedBox(height: 12),

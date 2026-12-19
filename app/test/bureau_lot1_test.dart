@@ -129,12 +129,18 @@ Widget _app(String role, {bool mere = true}) {
 
 void main() {
   test('rôles bureau, périmètre par rôle', () {
-    expect(modulesPourRole('admin_eglise'), hasLength(12));
+    expect(modulesPourRole('admin_eglise'), hasLength(22));
     expect(modulesPourRole('tresorier'), contains(BureauModule.comptabilite));
-    expect(modulesPourRole('tresorier'), isNot(contains(BureauModule.membres)));
+    expect(modulesPourRole('tresorier'), hasLength(22));
+    expect(accesModuleBureau('tresorier', BureauModule.budgets), isTrue);
+    expect(accesModuleBureau('tresorier', BureauModule.personnel), isFalse);
+    expect(
+      accesModuleBureau('responsable_culte', BureauModule.rapports),
+      isFalse,
+    );
     expect(roleBureauAutorise('membre'), isFalse);
     expect(roleBureauAutorise('super_admin'), isTrue);
-    expect(modulesPourRole('super_admin'), hasLength(12));
+    expect(modulesPourRole('super_admin'), hasLength(22));
   });
 
   test('conflit hors ligne jamais écrasé', () {
@@ -194,21 +200,25 @@ void main() {
     expect(find.text('NAVIGATION'), findsNothing);
     expect(find.text('Administration'), findsNothing);
     expect(find.text('Projection'), findsWidgets);
-    expect(find.text('Nouveau'), findsOneWidget);
-    expect(find.text('Synchronisé'), findsOneWidget);
-    expect(find.text('Prochain culte et agenda'), findsOneWidget);
+    expect(find.text('Nouveau'), findsWidgets);
+    expect(find.text('En ligne'), findsWidgets);
+    expect(find.text('Logiciel bureau'), findsOneWidget);
+    expect(find.text('Inventaire 18'), findsWidgets);
+    expect(find.text('Dimanche prêt'), findsOneWidget);
+    expect(find.text('Couverture 18'), findsOneWidget);
     expect(find.text('Comptabilité · mois en cours'), findsOneWidget);
-    expect(find.text('PILOTAGE'), findsNothing);
+    expect(find.text('PILOTAGE'), findsOneWidget);
     expect(find.text('Cultes et présences'), findsOneWidget);
-    expect(find.text('Départements et cellules'), findsOneWidget);
+    expect(find.text('Événements et équipes'), findsOneWidget);
     expect(find.text('Paramètres'), findsOneWidget);
     expect(find.text('Replier'), findsOneWidget);
     expect(find.text('Tableau de bord'), findsWidgets);
     expect(find.text('248'), findsWidgets);
     expect(find.text('Ctrl K'), findsOneWidget);
-    expect(find.textContaining('Base locale'), findsOneWidget);
+    expect(find.textContaining('Synchro'), findsWidgets);
+    expect(find.textContaining('Conflits'), findsWidgets);
     expect(find.textContaining('Vue : Église mère'), findsOneWidget);
-    expect(find.text('450 000 FCFA'), findsOneWidget);
+    expect(find.text('450 000 FCFA'), findsWidgets);
     expect(find.text('180 000 FCFA'), findsOneWidget);
     expect(find.text('270 000 FCFA'), findsWidgets);
     expect(find.text('dim. 21 déc. 09:00'), findsOneWidget);
@@ -232,7 +242,7 @@ void main() {
     );
     expect(find.text('Acte de baptême'), findsOneWidget);
     expect(find.text('Veillée de prière'), findsOneWidget);
-    expect(find.textContaining('dernière synchro 18:05'), findsOneWidget);
+    expect(find.textContaining('Synchro 18:05'), findsOneWidget);
     expect(find.textContaining('Réservé au bureau'), findsNothing);
     expect(find.text('PRÊT'), findsNothing);
     expect(find.text('Lecture du registre'), findsNothing);
@@ -315,16 +325,18 @@ void main() {
     expect(find.text('Marie Exemple'), findsOneWidget);
   });
 
-  testWidgets('trésorier ne voit pas les membres', (tester) async {
+  testWidgets('trésorier navigation 22 verrous maquette', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app('tresorier'));
     await tester.pumpAndSettle();
     expect(find.text('Comptabilité'), findsWidgets);
-    expect(find.text('Membres'), findsNothing);
-    // Centre filtré par rôle, documents hors périmètre trésorier.
-    expect(find.text('Acte de baptême'), findsNothing);
+    expect(find.text('Membres'), findsWidgets);
+    expect(find.text('Budgets départements'), findsWidgets);
+    await tester.tap(find.text('Personnel').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Réservé Pasteur'), findsWidgets);
   });
 
   testWidgets('tutelle, mêmes interfaces et paramètres que la mère', (

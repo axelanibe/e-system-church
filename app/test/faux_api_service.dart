@@ -730,9 +730,10 @@ class FauxApiService implements ApiService {
   // -- Mot de passe et accès fidèle ------------------------------------------
 
   @override
-  Future<void> forgotPassword({required String email}) async {
+  Future<bool> forgotPassword({required String email}) async {
     await _latence();
-    // En démo, aucun courriel réel ne part.
+    // En démo, aucun e-mail n'est envoyé : on simule l'envoi.
+    return true;
   }
 
   @override
@@ -4326,164 +4327,402 @@ class FauxApiService implements ApiService {
   ) async => throw UnimplementedError('Import général non géré en démo.');
 
   // -- Personnel et paie -----------------------------------------------------
+  // Données fictives tests seulement. Pasteur inclus,
+  // prestataire et bénévole distincts, fonction avant contrat.
+  final List<Map<String, dynamic>> _personnelTest = [
+    {
+      'id': 'pers-pasteur',
+      'nom': 'Pasteur Exemple',
+      'fonction': 'Pasteur',
+      'statut_contrat': 'employe',
+      'pays': 'Côte d’Ivoire',
+      'actif': true,
+      'contrat_actif_id': 'contrat-pasteur',
+      'contrat_salaire_brut_fcfa': 250000,
+      'contrat_devise': 'FCFA',
+    },
+    {
+      'id': 'pers-prestataire',
+      'nom': 'Prestataire Exemple',
+      'fonction': 'Comptable externe',
+      'statut_contrat': 'prestataire',
+      'pays': 'Côte d’Ivoire',
+      'actif': true,
+      'contrat_actif_id': 'contrat-prestataire',
+      'contrat_salaire_brut_fcfa': 80000,
+      'contrat_devise': 'FCFA',
+    },
+    {
+      'id': 'pers-benevole',
+      'nom': 'Bénévole Exemple',
+      'fonction': 'Accueil',
+      'statut_contrat': 'benevole',
+      'actif': true,
+      'contrat_actif_id': null,
+    },
+  ];
+  final List<Map<String, dynamic>> _paiesTest = [];
+  final List<Map<String, dynamic>> _declarationsTest = [];
+  final List<Map<String, dynamic>> _congesTest = [];
+  final List<Map<String, dynamic>> _documentsPersonnelTest = [];
+  final List<Map<String, dynamic>> _reglesPaysTest = [];
+  final List<Map<String, dynamic>> _accesPersonnelTest = [];
+
+  Map<String, dynamic> _copieMap(Map<String, dynamic> m) =>
+      Map<String, dynamic>.from(m);
+
   @override
-  Future<Map<String, dynamic>> resumePersonnel({String? periode}) async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<Map<String, dynamic>> resumePersonnel({String? periode}) async => {
+    'periode': periode,
+    'effectif': _personnelTest.where((p) => p['actif'] == true).length,
+    'masse_nette_fcfa': _paiesTest.fold<int>(
+      0,
+      (total, p) => total + ((p['net_a_payer_fcfa'] as num?)?.toInt() ?? 0),
+    ),
+    'a_payer_fcfa': _paiesTest
+        .where((p) => p['statut'] != 'payee' && p['statut'] != 'annulee')
+        .fold<int>(
+          0,
+          (total, p) =>
+              total + ((p['net_a_payer_fcfa'] as num?)?.toInt() ?? 0),
+        ),
+    'paies_payees': _paiesTest.where((p) => p['statut'] == 'payee').length,
+    'declarations_a_preparer':
+        _declarationsTest.where((d) => d['statut'] == 'a_preparer').length,
+  };
 
   @override
   Future<List<Map<String, dynamic>>> listePersonnel({
     String? q,
     String? statut,
-  }) async => throw UnimplementedError('Personnel non géré en démo.');
+  }) async {
+    final recherche = (q ?? '').trim().toLowerCase();
+    return [
+      for (final p in _personnelTest)
+        if ((statut == null || p['statut_contrat'] == statut) &&
+            (recherche.isEmpty ||
+                '${p['nom']} ${p['fonction']}'.toLowerCase().contains(
+                  recherche,
+                )))
+          _copieMap(p),
+    ];
+  }
 
   @override
   Future<Map<String, dynamic>> creerPersonnel(
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final personnel = <String, dynamic>{
+      'id': _nextId('personnel'),
+      'actif': true,
+      'contrat_actif_id': null,
+      ...champs,
+    };
+    _personnelTest.add(personnel);
+    return _copieMap(personnel);
+  }
 
   @override
-  Future<Map<String, dynamic>> detailPersonnel(String id) async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<Map<String, dynamic>> detailPersonnel(String id) async {
+    final personnel = _personnelTest.firstWhere(
+      (p) => p['id'] == id,
+      orElse: () => throw const ApiException('Personnel introuvable (démo).'),
+    );
+    return {
+      ..._copieMap(personnel),
+      'contrats': [
+        if (personnel['contrat_actif_id'] != null)
+          {
+            'id': personnel['contrat_actif_id'],
+            'type_contrat': 'cdi',
+            'statut': 'actif',
+            'salaire_brut_fcfa': personnel['contrat_salaire_brut_fcfa'] ?? 0,
+            'devise': personnel['contrat_devise'] ?? 'FCFA',
+            'date_debut': '2026-01-01',
+            'date_fin': null,
+            'periodicite': 'mensuelle',
+            'avantages': <Map<String, dynamic>>[],
+            'retenues': <Map<String, dynamic>>[],
+          },
+      ],
+      'paies': [
+        for (final paie in _paiesTest)
+          if (paie['personnel_id'] == id) _copieMap(paie),
+      ],
+    };
+  }
 
   @override
   Future<Map<String, dynamic>> corrigerPersonnel(
     String id,
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final personnel = _personnelTest.firstWhere((p) => p['id'] == id);
+    personnel.addAll(champs);
+    return _copieMap(personnel);
+  }
 
   @override
   Future<Map<String, dynamic>> creerContratPersonnel(
     String personnelId,
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final contrat = <String, dynamic>{
+      'id': _nextId('contrat'),
+      'personnel_id': personnelId,
+      'statut': 'actif',
+      ...champs,
+    };
+    final personnel = _personnelTest.firstWhere((p) => p['id'] == personnelId);
+    personnel['contrat_actif_id'] = contrat['id'];
+    personnel['contrat_salaire_brut_fcfa'] = champs['salaire_brut_fcfa'] ?? 0;
+    personnel['contrat_devise'] = champs['devise'] ?? 'FCFA';
+    return contrat;
+  }
 
   @override
   Future<Map<String, dynamic>> corrigerContratPersonnel(
     String contratId,
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async => {'id': contratId, ...champs};
 
   @override
   Future<List<Map<String, dynamic>>> listePaiesPersonnel({
     String? periode,
-  }) async => throw UnimplementedError('Personnel non géré en démo.');
+  }) async => [
+    for (final p in _paiesTest)
+      if (periode == null || p['periode'] == periode) _copieMap(p),
+  ];
 
   @override
-  Future<Map<String, dynamic>> genererPaiesPersonnel(String periode) async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<Map<String, dynamic>> genererPaiesPersonnel(String periode) async {
+    var creees = 0;
+    for (final personnel in _personnelTest) {
+      if (personnel['contrat_actif_id'] == null) continue;
+      final existe = _paiesTest.any(
+        (p) => p['personnel_id'] == personnel['id'] && p['periode'] == periode,
+      );
+      if (existe) continue;
+      final brut =
+          (personnel['contrat_salaire_brut_fcfa'] as num?)?.toInt() ?? 0;
+      _paiesTest.add({
+        'id': _nextId('paie'),
+        'personnel_id': personnel['id'],
+        'personnel_nom': personnel['nom'],
+        'periode': periode,
+        'salaire_brut_fcfa': brut,
+        'total_avantages_fcfa': 0,
+        'total_retenues_fcfa': 0,
+        'net_a_payer_fcfa': brut,
+        'devise': personnel['contrat_devise'] ?? 'FCFA',
+        'statut': 'brouillon',
+        'bulletin_numero': null,
+      });
+      creees++;
+    }
+    return {'creees': creees, 'periode': periode};
+  }
 
   @override
   Future<Map<String, dynamic>> corrigerPaiePersonnel(
     String paieId,
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final paie = _paiesTest.firstWhere((p) => p['id'] == paieId);
+    paie.addAll(champs);
+    return _copieMap(paie);
+  }
 
   @override
-  Future<Map<String, dynamic>> validerPaiePersonnel(String paieId) async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<Map<String, dynamic>> validerPaiePersonnel(String paieId) =>
+      corrigerPaiePersonnel(paieId, {'statut': 'validee'});
 
   @override
-  Future<Map<String, dynamic>> annulerPaiePersonnel(String paieId) async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<Map<String, dynamic>> annulerPaiePersonnel(String paieId) =>
+      corrigerPaiePersonnel(paieId, {'statut': 'annulee'});
 
   @override
   Future<Map<String, dynamic>> payerPaiePersonnel(
     String paieId, {
     required String modePaiement,
     String? datePaiement,
-  }) async => throw UnimplementedError('Personnel non géré en démo.');
+  }) => corrigerPaiePersonnel(paieId, {
+    'statut': 'payee',
+    'mode_paiement': modePaiement,
+    'date_paiement': datePaiement,
+    'bulletin_numero': 'BUL-$paieId',
+  });
 
   @override
-  Future<List<Map<String, dynamic>>> mesBulletinsPersonnel() async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<List<Map<String, dynamic>>> mesBulletinsPersonnel() async => [
+    for (final p in _paiesTest)
+      if (p['statut'] == 'payee') _copieMap(p),
+  ];
 
   @override
   Future<Uint8List> telechargerBulletinPaie(String paieId) async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+      Uint8List.fromList('%PDF-1.4\n% bulletin fictif test\n'.codeUnits);
 
   @override
   Future<List<Map<String, dynamic>>> listeDeclarationsPersonnel({
     String? annee,
-  }) async => throw UnimplementedError('Personnel non géré en démo.');
+  }) async => [
+    for (final d in _declarationsTest)
+      if (annee == null || '${d['periode']}'.startsWith(annee)) _copieMap(d),
+  ];
 
   @override
   Future<Map<String, dynamic>> creerDeclarationPersonnel(
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final declaration = <String, dynamic>{
+      'id': _nextId('declaration'),
+      'statut': 'a_preparer',
+      ...champs,
+    };
+    _declarationsTest.add(declaration);
+    return _copieMap(declaration);
+  }
 
   @override
   Future<Map<String, dynamic>> corrigerDeclarationPersonnel(
     String declarationId,
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final declaration = _declarationsTest.firstWhere(
+      (d) => d['id'] == declarationId,
+    );
+    declaration.addAll(champs);
+    return _copieMap(declaration);
+  }
 
   @override
-  Future<Map<String, dynamic>> accesPersonnel() async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<Map<String, dynamic>> accesPersonnel() async => {
+    'mon_niveau': 'gestion',
+    'peut_gerer_acces': true,
+    'acces': [for (final a in _accesPersonnelTest) _copieMap(a)],
+    'candidats': <Map<String, dynamic>>[],
+  };
 
   @override
   Future<Map<String, dynamic>> attribuerAccesPersonnel(
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final acces = <String, dynamic>{'id': _nextId('acces'), ...champs};
+    _accesPersonnelTest.add(acces);
+    return _copieMap(acces);
+  }
 
   @override
-  Future<Map<String, dynamic>> revoquerAccesPersonnel(String accesId) async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<Map<String, dynamic>> revoquerAccesPersonnel(String accesId) async {
+    _accesPersonnelTest.removeWhere((a) => a['id'] == accesId);
+    return {'id': accesId, 'revoque': true};
+  }
 
   @override
   Future<List<Map<String, dynamic>>> listeCongesPersonnel({
     String? annee,
-  }) async => throw UnimplementedError('Personnel non géré en démo.');
+  }) async => [
+    for (final c in _congesTest)
+      if (annee == null || '${c['date_debut']}'.startsWith(annee)) _copieMap(c),
+  ];
 
   @override
   Future<Map<String, dynamic>> creerCongePersonnel(
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final conge = <String, dynamic>{
+      'id': _nextId('conge'),
+      'statut': 'demande',
+      ...champs,
+    };
+    _congesTest.add(conge);
+    return _copieMap(conge);
+  }
 
   @override
   Future<Map<String, dynamic>> statutCongePersonnel(
     String congeId,
     String statut,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final conge = _congesTest.firstWhere((c) => c['id'] == congeId);
+    conge['statut'] = statut;
+    return _copieMap(conge);
+  }
 
   @override
   Future<List<Map<String, dynamic>>> listeDocumentsPersonnel({
     bool? archives,
-  }) async => throw UnimplementedError('Personnel non géré en démo.');
+  }) async => [
+    for (final d in _documentsPersonnelTest)
+      if (archives == null || d['archive'] == archives) _copieMap(d),
+  ];
 
   @override
   Future<Map<String, dynamic>> creerDocumentPersonnel(
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final document = <String, dynamic>{
+      'id': _nextId('document-personnel'),
+      'archive': false,
+      ...champs,
+    };
+    _documentsPersonnelTest.add(document);
+    return _copieMap(document);
+  }
 
   @override
   Future<Map<String, dynamic>> archivageDocumentPersonnel(
     String documentId,
     bool archive,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final document = _documentsPersonnelTest.firstWhere(
+      (d) => d['id'] == documentId,
+    );
+    document['archive'] = archive;
+    return _copieMap(document);
+  }
 
   @override
-  Future<List<Map<String, dynamic>>> listeReglesPaysPersonnel() async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<List<Map<String, dynamic>>> listeReglesPaysPersonnel() async => [
+    for (final r in _reglesPaysTest) _copieMap(r),
+  ];
 
   @override
   Future<Map<String, dynamic>> creerReglePaysPersonnel(
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final regle = <String, dynamic>{'id': _nextId('regle-pays'), ...champs};
+    _reglesPaysTest.add(regle);
+    return _copieMap(regle);
+  }
 
   @override
   Future<Map<String, dynamic>> corrigerReglePaysPersonnel(
     String regleId,
     Map<String, dynamic> champs,
-  ) async => throw UnimplementedError('Personnel non géré en démo.');
+  ) async {
+    final regle = _reglesPaysTest.firstWhere((r) => r['id'] == regleId);
+    regle.addAll(champs);
+    return _copieMap(regle);
+  }
 
   @override
-  Future<Map<String, dynamic>> rapportAnnuelPersonnel({String? annee}) async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+  Future<Map<String, dynamic>> rapportAnnuelPersonnel({String? annee}) async => {
+    'annee': annee,
+    'effectif': _personnelTest.length,
+    'masse_nette_fcfa': _paiesTest.fold<int>(
+      0,
+      (total, p) => total + ((p['net_a_payer_fcfa'] as num?)?.toInt() ?? 0),
+    ),
+    'paies': _paiesTest.length,
+    'declarations': _declarationsTest.length,
+    'conges': _congesTest.length,
+  };
 
   @override
   Future<Uint8List> telechargerRapportAnnuelPersonnel(String annee) async =>
-      throw UnimplementedError('Personnel non géré en démo.');
+      Uint8List.fromList('%PDF-1.4\n% rapport fictif test $annee\n'.codeUnits);
 
   // -- Membres (complément) --------------------------------------------------
 
@@ -10830,4 +11069,94 @@ class FauxApiService implements ApiService {
 
   @override
   Future<Map<String, dynamic>> getBiblesProjection() async => {'items': []};
+
+  // Régie, formation, communication ciblée, listes mémoire tests.
+  final List<Map<String, dynamic>> preparationsPredicationTest = [];
+  @override
+  Future<List<Map<String, dynamic>>> getPreparationsPredication({String? statut}) async =>
+      preparationsPredicationTest.where((e) => statut == null || e['statut'] == statut).toList();
+  @override
+  Future<Map<String, dynamic>> creerPreparationPredication(Map<String, dynamic> champs) async {
+    final ligne = {'id': 'preparations-predication-${preparationsPredicationTest.length + 1}', ...champs};
+    preparationsPredicationTest.add(ligne);
+    return ligne;
+  }
+  @override
+  Future<Map<String, dynamic>> modifierPreparationPredication(
+    String id,
+    Map<String, dynamic> champs,
+  ) async {
+    final i = preparationsPredicationTest.indexWhere((e) => e['id'] == id);
+    if (i >= 0) preparationsPredicationTest[i] = {...preparationsPredicationTest[i], ...champs};
+    return i >= 0 ? preparationsPredicationTest[i] : {'id': id, ...champs};
+  }
+  @override
+  Future<void> supprimerPreparationPredication(String id) async =>
+      preparationsPredicationTest.removeWhere((e) => e['id'] == id);
+  final List<Map<String, dynamic>> programmesLouangeTest = [];
+  @override
+  Future<List<Map<String, dynamic>>> getProgrammesLouange({String? statut}) async =>
+      programmesLouangeTest.where((e) => statut == null || e['statut'] == statut).toList();
+  @override
+  Future<Map<String, dynamic>> creerProgrammeLouange(Map<String, dynamic> champs) async {
+    final ligne = {'id': 'programmes-louange-${programmesLouangeTest.length + 1}', ...champs};
+    programmesLouangeTest.add(ligne);
+    return ligne;
+  }
+  @override
+  Future<Map<String, dynamic>> modifierProgrammeLouange(
+    String id,
+    Map<String, dynamic> champs,
+  ) async {
+    final i = programmesLouangeTest.indexWhere((e) => e['id'] == id);
+    if (i >= 0) programmesLouangeTest[i] = {...programmesLouangeTest[i], ...champs};
+    return i >= 0 ? programmesLouangeTest[i] : {'id': id, ...champs};
+  }
+  @override
+  Future<void> supprimerProgrammeLouange(String id) async =>
+      programmesLouangeTest.removeWhere((e) => e['id'] == id);
+  final List<Map<String, dynamic>> campagnesCommunicationTest = [];
+  @override
+  Future<List<Map<String, dynamic>>> getCampagnesCommunication({String? statut}) async =>
+      campagnesCommunicationTest.where((e) => statut == null || e['statut'] == statut).toList();
+  @override
+  Future<Map<String, dynamic>> creerCampagneCommunication(Map<String, dynamic> champs) async {
+    final ligne = {'id': 'campagnes-communication-${campagnesCommunicationTest.length + 1}', ...champs};
+    campagnesCommunicationTest.add(ligne);
+    return ligne;
+  }
+  @override
+  Future<Map<String, dynamic>> modifierCampagneCommunication(
+    String id,
+    Map<String, dynamic> champs,
+  ) async {
+    final i = campagnesCommunicationTest.indexWhere((e) => e['id'] == id);
+    if (i >= 0) campagnesCommunicationTest[i] = {...campagnesCommunicationTest[i], ...champs};
+    return i >= 0 ? campagnesCommunicationTest[i] : {'id': id, ...champs};
+  }
+  @override
+  Future<void> supprimerCampagneCommunication(String id) async =>
+      campagnesCommunicationTest.removeWhere((e) => e['id'] == id);
+  final List<Map<String, dynamic>> certificatsFormationTest = [];
+  @override
+  Future<List<Map<String, dynamic>>> getCertificatsFormation({String? statut}) async =>
+      certificatsFormationTest.where((e) => statut == null || e['statut'] == statut).toList();
+  @override
+  Future<Map<String, dynamic>> creerCertificatFormation(Map<String, dynamic> champs) async {
+    final ligne = {'id': 'certificats-formation-${certificatsFormationTest.length + 1}', ...champs};
+    certificatsFormationTest.add(ligne);
+    return ligne;
+  }
+  @override
+  Future<Map<String, dynamic>> modifierCertificatFormation(
+    String id,
+    Map<String, dynamic> champs,
+  ) async {
+    final i = certificatsFormationTest.indexWhere((e) => e['id'] == id);
+    if (i >= 0) certificatsFormationTest[i] = {...certificatsFormationTest[i], ...champs};
+    return i >= 0 ? certificatsFormationTest[i] : {'id': id, ...champs};
+  }
+  @override
+  Future<void> supprimerCertificatFormation(String id) async =>
+      certificatsFormationTest.removeWhere((e) => e['id'] == id);
 }

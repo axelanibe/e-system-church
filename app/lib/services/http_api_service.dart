@@ -533,12 +533,13 @@ class HttpApiService implements ApiService {
 
   // -- Mot de passe et accès fidèle (modules 15-16) -------------------------
   @override
-  Future<void> forgotPassword({required String email}) async {
-    await _call(
+  Future<bool> forgotPassword({required String email}) async {
+    final data = await _call(
       'POST',
       '/auth/mot-de-passe-oublie',
       body: {'email': email},
     );
+    return data['email_envoye'] as bool? ?? false;
   }
 
   @override
@@ -7457,4 +7458,66 @@ class HttpApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> getBiblesProjection() =>
       _call('GET', '/projection/bibles');
+
+  // Régie, formation, communication ciblée, migration 096.
+  @override
+  Future<List<Map<String, dynamic>>> getPreparationsPredication({String? statut}) =>
+      _itemsToutesPages('/preparations-predication', (j) => j, query: {'statut': statut});
+  @override
+  Future<Map<String, dynamic>> creerPreparationPredication(Map<String, dynamic> champs) =>
+      _call('POST', '/preparations-predication', body: champs);
+  @override
+  Future<Map<String, dynamic>> modifierPreparationPredication(
+    String id,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/preparations-predication/$id', body: champs);
+  @override
+  Future<void> supprimerPreparationPredication(String id) async {
+    await _call('DELETE', '/preparations-predication/$id');
+  }
+  @override
+  Future<List<Map<String, dynamic>>> getProgrammesLouange({String? statut}) =>
+      _itemsToutesPages('/programmes-louange', (j) => j, query: {'statut': statut});
+  @override
+  Future<Map<String, dynamic>> creerProgrammeLouange(Map<String, dynamic> champs) =>
+      _call('POST', '/programmes-louange', body: champs);
+  @override
+  Future<Map<String, dynamic>> modifierProgrammeLouange(
+    String id,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/programmes-louange/$id', body: champs);
+  @override
+  Future<void> supprimerProgrammeLouange(String id) async {
+    await _call('DELETE', '/programmes-louange/$id');
+  }
+  @override
+  Future<List<Map<String, dynamic>>> getCampagnesCommunication({String? statut}) =>
+      _itemsToutesPages('/campagnes-communication', (j) => j, query: {'statut': statut});
+  @override
+  Future<Map<String, dynamic>> creerCampagneCommunication(Map<String, dynamic> champs) =>
+      _call('POST', '/campagnes-communication', body: champs);
+  @override
+  Future<Map<String, dynamic>> modifierCampagneCommunication(
+    String id,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/campagnes-communication/$id', body: champs);
+  @override
+  Future<void> supprimerCampagneCommunication(String id) async {
+    await _call('DELETE', '/campagnes-communication/$id');
+  }
+  @override
+  Future<List<Map<String, dynamic>>> getCertificatsFormation({String? statut}) =>
+      _itemsToutesPages('/certificats-formation', (j) => j, query: {'statut': statut});
+  @override
+  Future<Map<String, dynamic>> creerCertificatFormation(Map<String, dynamic> champs) =>
+      _call('POST', '/certificats-formation', body: champs);
+  @override
+  Future<Map<String, dynamic>> modifierCertificatFormation(
+    String id,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/certificats-formation/$id', body: champs);
+  @override
+  Future<void> supprimerCertificatFormation(String id) async {
+    await _call('DELETE', '/certificats-formation/$id');
+  }
 }

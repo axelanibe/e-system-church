@@ -105,8 +105,12 @@ class BureauSourceApi
   Future<BureauDonnees> charger(AppState etat) async {
     final chrono = Stopwatch()..start();
     final api = etat.api;
-    final modules = modulesPourRole(etat.role).toSet();
-    bool voit(BureauModule m) => modules.contains(m);
+    // Navigation visible pour tous les rôles autorisés, données
+    // chargées selon verrous maquette et droits serveur.
+    bool voit(BureauModule m) =>
+        m == BureauModule.evenements
+            ? accesModuleBureau(etat.role, BureauModule.departements)
+            : accesModuleBureau(etat.role, m);
 
     final stats = await _lire(api.getStatsGlobales);
     if (stats == null) {
@@ -159,8 +163,61 @@ class BureauSourceApi
           : Future.value(null),
       voit(BureauModule.annexes) ? _lire(api.getAnnexes) : Future.value(null),
       _lire(api.getNotifications),
-      _chargerLot2(etat, modules),
+      _chargerLot2(etat, {
+        for (final m in BureauModule.values)
+          if (voit(m)) m,
+      }),
       _chargerFinances(etat),
+      voit(BureauModule.pastoral)
+          ? _lire(() => api.getRadarAbsences())
+          : Future.value(null),
+      voit(BureauModule.pastoral)
+          ? _lire(() => api.getAccompagnements(statut: 'en_cours'))
+          : Future.value(null),
+      voit(BureauModule.pastoral)
+          ? _lire(() => api.getParcoursNouveaux())
+          : Future.value(null),
+      voit(BureauModule.budgets)
+          ? _lire(
+            () => api.getSuiviDepartements(
+              annee: DateTime.now().year,
+              mois: DateTime.now().month,
+            ),
+          )
+          : Future.value(null),
+      voit(BureauModule.enfants)
+          ? _lire(api.getEnfantsEcodim)
+          : Future.value(null),
+      voit(BureauModule.enfants)
+          ? _lire(api.getClassesEnfants)
+          : Future.value(null),
+      voit(BureauModule.enfants)
+          ? _lire(() => api.getCheckinsEnfantsJour())
+          : Future.value(null),
+      voit(BureauModule.formation)
+          ? _lire(api.getCoursEcole)
+          : Future.value(null),
+      voit(BureauModule.formation)
+          ? _lire(() => api.getInscriptionsEcole())
+          : Future.value(null),
+      voit(BureauModule.formation)
+          ? _lire(() => api.getCertificatsFormation())
+          : Future.value(null),
+      voit(BureauModule.predication)
+          ? _lire(() => api.getPreparationsPredication())
+          : Future.value(null),
+      voit(BureauModule.louange)
+          ? _lire(() => api.getProgrammesLouange())
+          : Future.value(null),
+      voit(BureauModule.communication)
+          ? _lire(() => api.getCampagnesCommunication())
+          : Future.value(null),
+      voit(BureauModule.departements)
+          ? _lire(api.getPlanningServiteurs)
+          : Future.value(null),
+      voit(BureauModule.departements)
+          ? _lire(() => api.getServiteurs())
+          : Future.value(null),
     ]);
     final membres = resultats[0] as dynamic;
     final cultes = resultats[1] as List<dynamic>?;
@@ -175,14 +232,49 @@ class BureauSourceApi
     final notifications = resultats[10] as List<dynamic>?;
     final lot2 = resultats[11] as dynamic;
     final finances = resultats[12] as BureauFinances;
+    final radar = resultats[13] as List<dynamic>?;
+    final accompagnements = resultats[14] as List<dynamic>?;
+    final parcours = resultats[15] as List<dynamic>?;
+    final suiviDep = resultats[16] as dynamic;
+    final enfants = resultats[17] as List<dynamic>?;
+    final classes = resultats[18] as List<dynamic>?;
+    final checkins = resultats[19] as List<dynamic>?;
+    final cours = resultats[20] as List<dynamic>?;
+    final inscriptions = resultats[21] as List<dynamic>?;
+    final certificats = resultats[22] as List<Map<String, dynamic>>?;
+    final preparations = resultats[23] as List<Map<String, dynamic>>?;
+    final programmes = resultats[24] as List<Map<String, dynamic>>?;
+    final campagnesComm = resultats[25] as List<Map<String, dynamic>>?;
+    final planning = resultats[26] as List<dynamic>?;
+    final serviteurs = resultats[27] as List<dynamic>?;
+    String nomMembre(String id) {
+      for (final m in lot2.$1 as List<BureauMembre>) {
+        if (m.id == id) return m.nom;
+      }
+      return '';
+    }
+
+    String nomCours(String id) {
+      if (cours != null) {
+        for (final c in cours) {
+          if (c.id == id) return c.titre as String;
+        }
+      }
+      return '';
+    }
 
     final lignesAnnexes = <BureauLigne>[
       if (annexes != null)
         for (final a in annexes)
           BureauLigne(
             a.egliseNom,
-            [a.egliseVille, a.egliseStatut].whereType<String>().join(' · '),
+            [
+              a.egliseVille,
+              a.egliseStatut,
+              'code ${a.egliseCode}',
+            ].whereType<String>().join(' · '),
             '${a.membresActifs} membres',
+            a.egliseId,
           ),
     ];
 
@@ -205,6 +297,19 @@ class BureauSourceApi
         if (etat.canReadFinances)
           BureauModule.comptabilite: finances.ecritures.length,
         if (etat.canReadFinances) BureauModule.rapports: finances.aValider,
+        BureauModule.inventaire: inventaire18.length,
+        if (radar != null || accompagnements != null)
+          BureauModule.pastoral:
+              (radar?.length ?? 0) + (accompagnements?.length ?? 0),
+        if (suiviDep != null)
+          BureauModule.budgets: suiviDep.parDepartements.length as int,
+        if (enfants != null) BureauModule.enfants: enfants.length,
+        if (cours != null) BureauModule.formation: cours.length,
+        if (preparations != null) BureauModule.predication: preparations.length,
+        if (programmes != null) BureauModule.louange: programmes.length,
+        if (planning != null)
+          BureauModule.departements:
+              ((departements?.length ?? 0) + (cellules?.length ?? 0)),
       },
       lignes: {
         BureauModule.membres: [
@@ -232,10 +337,29 @@ class BureauSourceApi
         ],
         BureauModule.departements: [
           if (departements != null)
-            for (final d in departements) BureauLigne(d.nom, 'Département'),
+            for (final d in departements)
+              BureauLigne(d.nom, 'Département', '', d.id),
           if (cellules != null)
             for (final c in cellules)
-              BureauLigne(c.nom, c.quartier ?? 'Cellule'),
+              BureauLigne(c.nom, c.quartier ?? 'Cellule', '', c.id),
+          if (planning != null)
+            for (final p in planning)
+              BureauLigne(
+                'Rotation · ${p.roleService ?? 'Service'}',
+                'Planning · ${p.dateService}',
+                p.statut,
+                p.id,
+              ),
+          if (serviteurs != null)
+            for (final sv in serviteurs)
+              BureauLigne(
+                nomMembre(sv.memberId).isEmpty
+                    ? 'Serviteur'
+                    : nomMembre(sv.memberId),
+                'Équipe · ${sv.role}',
+                sv.actif ? 'Actif' : 'Inactif',
+                sv.id,
+              ),
         ],
         BureauModule.evenements: [
           if (activites != null)
@@ -244,17 +368,26 @@ class BureauSourceApi
         ],
         BureauModule.communication: [
           if (annonces != null)
-            for (final a in annonces.take(50)) BureauLigne(a.title, a.body),
+            for (final a in annonces.take(50))
+              BureauLigne(a.title, a.body, 'Annonce', a.id),
+          if (campagnesComm != null)
+            for (final c in campagnesComm)
+              BureauLigne(
+                '${c['titre'] ?? ''}',
+                'Campagne · cible ${c['cible'] ?? ''} · canal ${c['canal'] ?? ''}',
+                '${c['statut'] ?? ''}',
+                '${c['id'] ?? ''}',
+              ),
         ],
         BureauModule.documents: [
           if (documents != null)
             for (final d in documents.take(50))
-              BureauLigne(d.titre, d.categorie, d.reference ?? ''),
+              BureauLigne(d.titre, d.categorie, d.reference ?? '', d.id),
         ],
         BureauModule.patrimoine: [
           if (biens != null)
             for (final b in biens.take(50))
-              BureauLigne(b.nom, b.categorie, b.codeInventaire ?? ''),
+              BureauLigne(b.nom, b.categorie, b.codeInventaire ?? '', b.id),
         ],
         BureauModule.annexes: lignesAnnexes,
         BureauModule.comptabilite:
@@ -282,6 +415,125 @@ class BureauSourceApi
           BureauLigne('Présences du mois', '', '${stats.presencesMois}'),
           BureauLigne('Cultes du mois', '', '${stats.cultesMois}'),
           ...lignesAnnexes,
+        ],
+        BureauModule.pastoral: [
+          if (radar != null)
+            for (final a in radar)
+              BureauLigne(
+                a.membreNom,
+                'Absent · ${a.absencesConsecutives} cultes · ${a.alerte}',
+                a.membreTelephone ?? '',
+                a.memberId,
+              ),
+          if (accompagnements != null)
+            for (final a in accompagnements)
+              BureauLigne(
+                nomMembre(a.memberId).isEmpty
+                    ? 'Accompagnement ${a.type}'
+                    : nomMembre(a.memberId),
+                '${a.type} · priorité ${a.priorite}',
+                a.statut,
+                a.memberId,
+              ),
+          if (parcours != null)
+            for (final p in parcours)
+              BureauLigne(
+                nomMembre(p.memberId).isEmpty
+                    ? 'Nouveau parcours'
+                    : nomMembre(p.memberId),
+                'Nouveau · étape ${p.etape}',
+                p.dateEtape ?? '',
+                p.memberId,
+              ),
+        ],
+        BureauModule.budgets: [
+          if (suiviDep != null)
+            for (final l in suiviDep.parDepartements)
+              BureauLigne(
+                l.departement,
+                'Prévu ${formatFcfa(l.prevuFcfa)} · réel ${formatFcfa(l.reelFcfa)}',
+                'Écart ${formatFcfa(l.ecartFcfa)}${l.depasse ? ' · dépassé' : ''}',
+                l.departementId,
+              ),
+        ],
+        BureauModule.enfants: [
+          if (enfants != null)
+            for (final e in enfants)
+              BureauLigne(
+                e.nom,
+                [e.classe, e.parentNom].whereType<String>().join(' · '),
+                e.present ? 'Présent' : 'Absent',
+                e.id,
+              ),
+          if (checkins != null)
+            for (final c in checkins)
+              BureauLigne(
+                c.enfantNom ?? c.codeEnfant,
+                'Enregistrement · ${c.salle ?? ''} · parent ${c.parentNom ?? ''}',
+                c.alerte ? 'Alerte sécurité' : c.statut,
+                c.id,
+              ),
+          if (classes != null)
+            for (final c in classes)
+              BureauLigne(
+                c.nom,
+                'Classe · ${c.salle ?? ''}',
+                '${c.ageMin ?? ''}-${c.ageMax ?? ''} ans',
+                c.id,
+              ),
+        ],
+        BureauModule.formation: [
+          if (cours != null)
+            for (final c in cours)
+              BureauLigne(
+                c.titre,
+                'Parcours · ${c.niveau ?? ''}',
+                c.actif ? 'Actif' : 'Inactif',
+                c.id,
+              ),
+          if (inscriptions != null)
+            for (final i in inscriptions)
+              BureauLigne(
+                nomMembre(i.memberId).isEmpty
+                    ? 'Inscription'
+                    : nomMembre(i.memberId),
+                'Présence formation · ${nomCours(i.coursId)}',
+                i.statut,
+                i.id,
+              ),
+          if (certificats != null)
+            for (final c in certificats)
+              BureauLigne(
+                '${c['titre'] ?? 'Certificat'}',
+                'Certificat · ${c['reference'] ?? ''}',
+                '${c['statut'] ?? ''}',
+                '${c['id'] ?? ''}',
+              ),
+        ],
+        BureauModule.predication: [
+          if (preparations != null)
+            for (final p in preparations)
+              BureauLigne(
+                '${p['titre'] ?? ''}',
+                '${p['reference_biblique'] ?? ''}',
+                '${p['statut'] ?? ''}',
+                '${p['id'] ?? ''}',
+              ),
+        ],
+        BureauModule.louange: [
+          if (programmes != null)
+            for (final p in programmes)
+              BureauLigne(
+                '${p['titre'] ?? ''}',
+                '${p['chants'] ?? ''}',
+                '${p['statut'] ?? ''}',
+                '${p['id'] ?? ''}',
+              ),
+        ],
+        BureauModule.modeCulte: [
+          if (cultes != null)
+            for (final c in cultes.take(10))
+              BureauLigne(c.titre, c.lieu ?? '', _date(c.dateHeure), c.id),
         ],
       },
       notifications: [
@@ -340,7 +592,7 @@ class BureauSourceApi
           BureauResultat(m.libelle, m.groupe, m),
     ];
     final api = etat.api;
-    if (modules.contains(BureauModule.membres)) {
+    if (accesModuleBureau(etat.role, BureauModule.membres)) {
       final page = await _lire(() => api.getMembers(q: q, limit: 20));
       if (page != null) {
         resultats.addAll(
@@ -354,7 +606,7 @@ class BureauSourceApi
         );
       }
     }
-    if (modules.contains(BureauModule.cultes)) {
+    if (accesModuleBureau(etat.role, BureauModule.cultes)) {
       final cultes = await _lire(api.getCultes);
       if (cultes != null) {
         resultats.addAll(
@@ -371,7 +623,7 @@ class BureauSourceApi
         );
       }
     }
-    if (modules.contains(BureauModule.evenements)) {
+    if (accesModuleBureau(etat.role, BureauModule.departements)) {
       final activites = await _lire(api.getActivites);
       if (activites != null) {
         resultats.addAll(
@@ -382,13 +634,13 @@ class BureauSourceApi
                 (a) => BureauResultat(
                   a.titre,
                   'Événement · ${_date(a.dateHeure)}',
-                  BureauModule.evenements,
+                  BureauModule.departements,
                 ),
               ),
         );
       }
     }
-    if (modules.contains(BureauModule.communication)) {
+    if (accesModuleBureau(etat.role, BureauModule.communication)) {
       final annonces = await _lire(api.getAnnonces);
       if (annonces != null) {
         resultats.addAll(
@@ -409,7 +661,7 @@ class BureauSourceApi
         );
       }
     }
-    if (modules.contains(BureauModule.annexes)) {
+    if (accesModuleBureau(etat.role, BureauModule.annexes)) {
       final annexes = await _lire(() => api.getAnnexes(q: q));
       if (annexes != null) {
         resultats.addAll(
@@ -434,7 +686,7 @@ class BureauSourceApi
   _chargerLot2(AppState etat, Set<BureauModule> modules) async {
     final api = etat.api;
     final membres = <BureauMembre>[];
-    if (modules.contains(BureauModule.membres)) {
+    if (accesModuleBureau(etat.role, BureauModule.membres)) {
       var offset = 0;
       while (offset < 2000) {
         final page = await _lire(
@@ -542,7 +794,7 @@ class BureauSourceApi
       }
     }
     final cultes = <BureauCulte>[];
-    if (modules.contains(BureauModule.cultes)) {
+    if (accesModuleBureau(etat.role, BureauModule.cultes)) {
       final liste = await _lire(api.getCultes);
       final stats = await _lire(() => api.getPresenceStats());
       final presents = <String, int>{};
