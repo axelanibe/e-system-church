@@ -675,19 +675,10 @@ export async function registerChurch(
     // Verrou de transaction : deux inscriptions simultanées du même
     // ministère ne peuvent pas passer toutes les deux avant commit.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('pare_feu_ministere'))");
-    const blocage = await evaluerPareFeuDepuisBase(client, {
-      noms: [eglise.nom_ministere, eglise.name],
-      telephones: [eglisePhone, adminPhone],
-      courriels: [eglise.email, emailNorm],
-      pasteur: admin.full_name,
-      adresse: eglise.adresse ?? eglise.address ?? null,
-      ville: eglise.city,
-    });
-    if (blocage && blocage.ministere.id !== parent?.id) {
-      await client.query("ROLLBACK");
-      return { ok: false, reason: "pare_feu_ministere", pare_feu: blocage };
-    }
 
+    // Contact admin déjà rattaché à un compte : réponse précise avant
+    // le pare-feu. Une demande pare-feu avec ce courriel ou ce téléphone
+    // serait refusée ensuite, donc l'envoyer là serait une impasse.
     const existing = await client.query(`SELECT id FROM users WHERE lower(email) = $1`, [emailNorm]);
     if (existing.rowCount && existing.rowCount > 0) {
       await client.query("ROLLBACK");
@@ -699,6 +690,19 @@ export async function registerChurch(
         await client.query("ROLLBACK");
         return { ok: false, reason: "phone_taken" };
       }
+    }
+
+    const blocage = await evaluerPareFeuDepuisBase(client, {
+      noms: [eglise.nom_ministere, eglise.name],
+      telephones: [eglisePhone, adminPhone],
+      courriels: [eglise.email, emailNorm],
+      pasteur: admin.full_name,
+      adresse: eglise.adresse ?? eglise.address ?? null,
+      ville: eglise.city,
+    });
+    if (blocage && blocage.ministere.id !== parent?.id) {
+      await client.query("ROLLBACK");
+      return { ok: false, reason: "pare_feu_ministere", pare_feu: blocage };
     }
 
     // Deux codes uniques (réessai en cas de collision) : le code de
