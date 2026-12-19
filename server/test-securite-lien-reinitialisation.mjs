@@ -223,7 +223,10 @@ async function main() {
     const r5 = await demanderLien(jetonAdminA, 'inconnu-lien@example.com');
     verifier('admin vers inconnu, même 404', r5.statut === 404, r5.texte);
 
-    const r6 = await demanderLien(jetonMembre, 'membre-a-lien@example.com');
+    const r6 = await demanderLien(
+      loginNouveau.json?.token,
+      'membre-a-lien@example.com',
+    );
     verifier('membre appelant route admin, 403', r6.statut === 403, r6.texte);
   } finally {
     if (pool) await pool.end().catch(() => undefined);
