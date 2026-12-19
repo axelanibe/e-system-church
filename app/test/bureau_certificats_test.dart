@@ -249,7 +249,7 @@ void main() {
         image,
         color: img.ColorRgba8(20, 80, 180, transparent ? 0 : 255),
       );
-      if (transparent)
+      if (transparent) {
         img.fillRect(
           image,
           x1: w ~/ 4,
@@ -258,6 +258,7 @@ void main() {
           y2: h * 3 ~/ 4,
           color: img.ColorRgba8(180, 30, 40, 255),
         );
+      }
       return img.encodePng(image);
     }
 
