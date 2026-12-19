@@ -649,6 +649,8 @@ class FauxApiService implements ApiService {
     String? logoBase64,
     String? logoFilename,
     int? packCapaciteGo,
+    String? paysIso,
+    String? country,
   }) async {
     await _latence();
     packCapaciteInscriptionTest = packCapaciteGo;

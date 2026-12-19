@@ -1314,7 +1314,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
         children: [
-          RapportVerrouilleMaquette(paysIso: state.church?.paysIso),
+          RapportVerrouilleMaquette(paysIso: state.church?.paysRapportIso),
           const SizedBox(height: 16),
           TextField(
             controller: _anneeController,

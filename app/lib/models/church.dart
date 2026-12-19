@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import '../utils/organes_eglise.dart';
+import '../utils/pays_nom_iso.dart';
 import 'json_lecture.dart';
 import 'profil.dart';
 import 'rattachement.dart';
@@ -68,6 +69,13 @@ class Church {
 
   /// Date d'effet du pays de facturation courant. Null si inconnue.
   final DateTime? paysFacturationDate;
+
+  /// Pays du modèle de rapport, repli facturation puis nom stocké.
+  String? get paysRapportIso => paysRapportIsoResolu(
+        paysIso: paysIso,
+        paysFacturationIso: paysFacturationIso,
+        country: country,
+      );
 
   /// Nom affiché, temple jusqu'à 24 caractères, sinon choix de
   /// l'église, abréviation par défaut.

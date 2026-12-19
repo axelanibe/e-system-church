@@ -7,6 +7,7 @@ import { decryptSecret } from "./paiements_crypto.js";
 import { seedPostesPrevisibles } from "./postes_previsibles.js";
 import { verifierCodeTOTP } from "./totp.js";
 import { creerEssai } from "./lecture_seule.js";
+import { deduirePaysFacturation } from "./pays_facturation.js";
 import {
   creerDemandeTutelle,
   normaliserCodeTutelle,
@@ -52,6 +53,8 @@ export const registerSchema = z.object({
      * jamais à l'inscription. Ignoré si l'église rejoint une mère,
      * le pool et les packs appartiennent alors à la mère.
      */
+    pays: z.string().regex(/^[A-Za-z]{2}$/).optional(),
+    country: z.string().min(2).max(80).optional(),
     pack_capacite_go: z
       .union([z.literal(5), z.literal(10), z.literal(25)])
       .optional(),
@@ -149,6 +152,8 @@ export interface ChurchSummary {
   country?: string | null;
   prefere_temple_reduit?: boolean;
   modele_financier?: string | null;
+  pays_facturation_iso?: string | null;
+  pays_facturation_date_effet?: string | null;
 }
 
 export interface Membership {
@@ -685,13 +690,19 @@ export async function registerChurch(
 
     // Inscription libre : l'église naît ACTIVE. Le parent n'est rattaché
     // qu'après acceptation de la demande (voir rattachements.ts).
+    const paysIso = eglise.pays?.trim().toUpperCase() ?? null;
+    const modele = paysIso
+      ? (deduirePaysFacturation(paysIso)?.modele_financier ?? "generique")
+      : null;
     const { rows: churchRows } = await client.query<ChurchSummary>(
-      `INSERT INTO churches (code, code_fidele, name, city, phone, email, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'active')
+      `INSERT INTO churches (code, code_fidele, name, city, phone, email, status,
+                             pays, country, modele_financier)
+       VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8, $9)
        RETURNING id, code, code_fidele, name, parent_church_id, status,
                  logo_url, couleur_principale, devise, fuseau_horaire,
-                 description, horaires_cultes`,
-      [code, codeFidele, eglise.name, eglise.city, eglisePhone, eglise.email ?? null],
+                 description, horaires_cultes, pays, country, modele_financier`,
+      [code, codeFidele, eglise.name, eglise.city, eglisePhone,
+       eglise.email ?? null, paysIso, eglise.country ?? null, modele],
     );
     const church = churchRows[0];
 
@@ -1174,7 +1185,8 @@ export async function chargerEglises(
             c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
             c.description, c.horaires_cultes, c.nom_temple, c.temple_reduit,
             c.abreviation, c.commune, c.pays, c.country, c.prefere_temple_reduit,
-            c.modele_financier
+            c.modele_financier, c.pays_facturation_iso,
+            c.pays_facturation_date_effet::text AS pays_facturation_date_effet
        FROM church_users cu
        JOIN churches c ON c.id = cu.church_id
       WHERE cu.user_id = $1
@@ -1205,6 +1217,9 @@ export async function chargerEglises(
       country: m.country as string | null,
       prefere_temple_reduit: m.prefere_temple_reduit as boolean,
       modele_financier: m.modele_financier as string | null,
+      pays_facturation_iso: m.pays_facturation_iso as string | null,
+      pays_facturation_date_effet:
+        m.pays_facturation_date_effet as string | null,
     },
   }));
 }
