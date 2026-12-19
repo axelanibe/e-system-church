@@ -275,7 +275,9 @@ void main() {
     await tester.pumpAndSettle();
     final statut = tester.getRect(find.text('Statut'));
     expect(statut.bottom, lessThanOrEqualTo(844 - 336));
-    final ajouter = tester.getRect(find.widgetWithText(FilledButton, 'Ajouter'));
+    final ajouter = tester.getRect(
+      find.widgetWithText(FilledButton, 'Ajouter').last,
+    );
     expect(ajouter.bottom, lessThanOrEqualTo(844 - 336 + 1));
     expect(tester.takeException(), isNull);
     await expectLater(

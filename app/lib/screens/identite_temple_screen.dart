@@ -62,8 +62,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
       text: eglise?.commune ?? eglise?.city ?? '',
     );
     _paysIso = eglise?.paysIso ?? 'CI';
-    _paysFacturationIso =
-        eglise?.paysFacturationIso ?? eglise?.paysIso ?? 'CI';
+    _paysFacturationIso = eglise?.paysFacturationIso ?? eglise?.paysIso ?? 'CI';
     _paysFacturationDate = eglise?.paysFacturationDate;
     _prefereReduit = eglise?.prefereTempleReduit ?? false;
     _modele = RapportVerrouilleMaquette.codeModelePourPays(_paysIso);
@@ -130,61 +129,67 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     dateEffet = DateTime(dateEffet.year, dateEffet.month, dateEffet.day);
     return showDialog<DateTime>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text(
-            'Pays de facturation',
-            style: TextStyle(fontSize: 17),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${drapeauPays(pays.iso)} ${pays.nom}',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+      builder:
+          (dialogContext) => StatefulBuilder(
+            builder:
+                (dialogContext, setDialogState) => AlertDialog(
+                  title: const Text(
+                    'Pays de facturation',
+                    style: TextStyle(fontSize: 17),
+                  ),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '${drapeauPays(pays.iso)} ${pays.nom}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Date d’effet',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: () async {
+                          final choisie = await showDatePicker(
+                            context: dialogContext,
+                            initialDate: dateEffet,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                          );
+                          if (choisie != null) {
+                            setDialogState(() => dateEffet = choisie);
+                          }
+                        },
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(44, 48),
+                          alignment: Alignment.centerLeft,
+                        ),
+                        child: Text(formatDateSeule(dateEffet)),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Annuler'),
+                    ),
+                    FilledButton(
+                      onPressed:
+                          () => Navigator.of(dialogContext).pop(dateEffet),
+                      child: const Text('Confirmer'),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Date d’effet',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: () async {
-                  final choisie = await showDatePicker(
-                    context: dialogContext,
-                    initialDate: dateEffet,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
-                  );
-                  if (choisie != null) {
-                    setDialogState(() => dateEffet = choisie);
-                  }
-                },
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(44, 48),
-                  alignment: Alignment.centerLeft,
-                ),
-                child: Text(formatDateSeule(dateEffet)),
-              ),
-            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(dateEffet),
-              child: const Text('Confirmer'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -248,8 +253,10 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
           BlocGrisEsc(
             enfant: Row(
               children: [
-                Text(drapeauPays(pays.iso),
-                    style: const TextStyle(fontSize: 20)),
+                Text(
+                  drapeauPays(pays.iso),
+                  style: const TextStyle(fontSize: 20),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(pays.nom, style: const TextStyle(fontSize: 16)),
@@ -448,10 +455,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
                   controller: controller,
                   focusNode: focus,
                   onChanged: (v) => _commune.text = v,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: PaletteEsc.texte,
-                  ),
+                  style: const TextStyle(fontSize: 16, color: PaletteEsc.texte),
                   decoration: const InputDecoration(
                     hintText: 'Rechercher',
                     floatingLabelBehavior: FloatingLabelBehavior.never,

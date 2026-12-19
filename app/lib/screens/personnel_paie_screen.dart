@@ -113,9 +113,7 @@ Widget _choixDialogue<T>(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color:
-                  selection == option.$1
-                      ? PaletteEsc.blanc
-                      : PaletteEsc.texte,
+                  selection == option.$1 ? PaletteEsc.blanc : PaletteEsc.texte,
             ),
             selectedColor: PaletteEsc.bleu,
             backgroundColor: PaletteEsc.surface,
@@ -127,7 +125,6 @@ Widget _choixDialogue<T>(
     ],
   );
 }
-
 
 class _PersonnelPaieScreenState extends State<PersonnelPaieScreen> {
   String _periode = _periodeActuelle();
@@ -687,32 +684,33 @@ class _PersonnelPaieScreenState extends State<PersonnelPaieScreen> {
       context,
       titre: 'Ajouter au personnel',
       valider: 'Ajouter',
-      champs: (setLocal) => [
-        _champDialogue(nom, 'Nom', indice: 'Nom complet', autofocus: true),
-        const SizedBox(height: 14),
-        _champDialogue(fonction, 'Fonction'),
-        const SizedBox(height: 16),
-        const Text(
-          'Statut',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        _choixDialogue<String>(
-          const [
-            ('employe', 'Employé'),
-            ('prestataire', 'Prestataire'),
-            ('benevole', 'Bénévole'),
+      champs:
+          (setLocal) => [
+            _champDialogue(nom, 'Nom', indice: 'Nom complet', autofocus: true),
+            const SizedBox(height: 14),
+            _champDialogue(fonction, 'Fonction'),
+            const SizedBox(height: 16),
+            const Text(
+              'Statut',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            _choixDialogue<String>(
+              const [
+                ('employe', 'Employé'),
+                ('prestataire', 'Prestataire'),
+                ('benevole', 'Bénévole'),
+              ],
+              statut,
+              (v) => setLocal(() => statut = v),
+            ),
+            const SizedBox(height: 16),
+            SelecteurPays(
+              libelle: 'Pays de déclaration',
+              iso: paysIso,
+              onChanged: (p) => setLocal(() => paysIso = p.iso),
+            ),
           ],
-          statut,
-          (v) => setLocal(() => statut = v),
-        ),
-        const SizedBox(height: 16),
-        SelecteurPays(
-          libelle: 'Pays de déclaration',
-          iso: paysIso,
-          onChanged: (p) => setLocal(() => paysIso = p.iso),
-        ),
-      ],
     );
     if (ok != true || !mounted) return;
     await _action(
@@ -735,16 +733,17 @@ class _PersonnelPaieScreenState extends State<PersonnelPaieScreen> {
       context,
       titre: 'Déclaration $_periode',
       valider: 'Créer',
-      champs: (setLocal) => [
-        _champDialogue(type, 'Type', autofocus: true),
-        const SizedBox(height: 14),
-        SelecteurPays(
-          iso: paysIso,
-          onChanged: (p) => setLocal(() => paysIso = p.iso),
-        ),
-        const SizedBox(height: 14),
-        _champDialogue(limite, 'Date limite', indice: 'AAAA-MM-JJ'),
-      ],
+      champs:
+          (setLocal) => [
+            _champDialogue(type, 'Type', autofocus: true),
+            const SizedBox(height: 14),
+            SelecteurPays(
+              iso: paysIso,
+              onChanged: (p) => setLocal(() => paysIso = p.iso),
+            ),
+            const SizedBox(height: 14),
+            _champDialogue(limite, 'Date limite', indice: 'AAAA-MM-JJ'),
+          ],
     );
     if (ok != true || !mounted) return;
     await _action(
@@ -995,37 +994,38 @@ class _DetailPersonnelScreenState extends State<_DetailPersonnelScreen> {
       context,
       titre: 'Nouveau contrat',
       valider: 'Créer',
-      champs: (setLocal) => [
-        const Text(
-          'Type de contrat',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        _choixDialogue<String>(
-          const [
-            ('cdi', 'CDI'),
-            ('cdd', 'CDD'),
-            ('prestation', 'Prestation'),
-            ('benevolat', 'Bénévolat'),
+      champs:
+          (setLocal) => [
+            const Text(
+              'Type de contrat',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            _choixDialogue<String>(
+              const [
+                ('cdi', 'CDI'),
+                ('cdd', 'CDD'),
+                ('prestation', 'Prestation'),
+                ('benevolat', 'Bénévolat'),
+              ],
+              type,
+              (v) => setLocal(() => type = v),
+            ),
+            const SizedBox(height: 16),
+            _champDialogue(
+              salaire,
+              'Salaire brut FCFA',
+              clavier: TextInputType.number,
+              autofocus: true,
+            ),
+            const SizedBox(height: 14),
+            _champDialogue(debut, 'Début', indice: 'AAAA-MM-JJ'),
+            const SizedBox(height: 14),
+            _champDialogue(fin, 'Fin, facultatif', indice: 'AAAA-MM-JJ'),
+            const SizedBox(height: 16),
+            lignes('Avantages déclarés', avantages, setLocal),
+            lignes('Retenues déclarées', retenues, setLocal),
           ],
-          type,
-          (v) => setLocal(() => type = v),
-        ),
-        const SizedBox(height: 16),
-        _champDialogue(
-          salaire,
-          'Salaire brut FCFA',
-          clavier: TextInputType.number,
-          autofocus: true,
-        ),
-        const SizedBox(height: 14),
-        _champDialogue(debut, 'Début', indice: 'AAAA-MM-JJ'),
-        const SizedBox(height: 14),
-        _champDialogue(fin, 'Fin, facultatif', indice: 'AAAA-MM-JJ'),
-        const SizedBox(height: 16),
-        lignes('Avantages déclarés', avantages, setLocal),
-        lignes('Retenues déclarées', retenues, setLocal),
-      ],
     );
     if (ok != true || !mounted) return;
     List<Map<String, dynamic>> convertir(

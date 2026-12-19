@@ -79,8 +79,7 @@ Future<bool?> montrerFeuilleFormulaire(
                           onPressed: () => Navigator.of(feuille).pop(false),
                           style: TextButton.styleFrom(
                             minimumSize: const Size(0, 48),
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 16),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                           ),
                           child: const Text('Annuler'),
                         ),
@@ -90,8 +89,7 @@ Future<bool?> montrerFeuilleFormulaire(
                           style: FilledButton.styleFrom(
                             backgroundColor: PaletteEsc.bleu,
                             minimumSize: const Size(0, 48),
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 22),
+                            padding: const EdgeInsets.symmetric(horizontal: 22),
                           ),
                           child: Text(valider),
                         ),
@@ -174,8 +172,10 @@ Widget champFormulaire(
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    const BorderSide(color: PaletteEsc.bleu, width: 1.5),
+                borderSide: const BorderSide(
+                  color: PaletteEsc.bleu,
+                  width: 1.5,
+                ),
               ),
             ),
           ),

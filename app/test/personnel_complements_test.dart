@@ -248,6 +248,8 @@ void main() {
     expect(api.archive, isTrue);
     expect(find.text('Aucun document actif.'), findsOneWidget);
 
+    await tester.ensureVisible(find.textContaining('Règles pays ·'));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Règles pays ·'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Règle interne déclarée'), findsOneWidget);

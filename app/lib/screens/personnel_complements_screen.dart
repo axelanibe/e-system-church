@@ -308,9 +308,7 @@ class _PersonnelComplementsScreenState
               : _niveau == null
               ? ListView(
                 padding: const EdgeInsets.all(16),
-                children: [
-                  _vide('Accès Personnel refusé pour ce compte.'),
-                ],
+                children: [_vide('Accès Personnel refusé pour ce compte.')],
               )
               : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
@@ -325,9 +323,10 @@ class _PersonnelComplementsScreenState
                             avatar: Icon(
                               _iconesOnglets[i],
                               size: 18,
-                              color: _onglet == i
-                                  ? PaletteEsc.blanc
-                                  : PaletteEsc.texteSecondaire,
+                              color:
+                                  _onglet == i
+                                      ? PaletteEsc.blanc
+                                      : PaletteEsc.texteSecondaire,
                             ),
                             label: Text(_libelleOnglet(i)),
                             selected: _onglet == i,
@@ -337,9 +336,10 @@ class _PersonnelComplementsScreenState
                             side: const BorderSide(color: PaletteEsc.ligne),
                             labelStyle: TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: _onglet == i
-                                  ? PaletteEsc.blanc
-                                  : PaletteEsc.texte,
+                              color:
+                                  _onglet == i
+                                      ? PaletteEsc.blanc
+                                      : PaletteEsc.texte,
                             ),
                             onSelected: (_) => setState(() => _onglet = i),
                           ),
@@ -938,7 +938,11 @@ class _PersonnelComplementsScreenState
             for (final o in options)
               DropdownMenuItem(
                 value: o.$1,
-                child: Text(o.$2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, color: PaletteEsc.texte)),
+                child: Text(
+                  o.$2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, color: PaletteEsc.texte),
+                ),
               ),
           ],
           onChanged: (v) {

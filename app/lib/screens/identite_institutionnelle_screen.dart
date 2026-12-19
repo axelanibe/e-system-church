@@ -396,25 +396,26 @@ class _IdentiteInstitutionnelleScreenState
                             context.read<AppState>().church?.paysRapportIso ??
                             'CI',
                         actif: peutModifier,
-                        onChanged: (p) => setState(
-                          () => _controleurs['pays']!.text = p.nom,
-                        ),
+                        onChanged:
+                            (p) => setState(
+                              () => _controleurs['pays']!.text = p.nom,
+                            ),
                       )
                     else
                       _champ(
-                      cle,
-                      label,
-                      peutModifier,
-                      maxLines: cle == 'description' ? 3 : 1,
-                      clavier:
-                          cle == 'email'
-                              ? TextInputType.emailAddress
-                              : cle == 'telephone'
-                              ? TextInputType.phone
-                              : cle == 'site_web'
-                              ? TextInputType.url
-                              : null,
-                    ),
+                        cle,
+                        label,
+                        peutModifier,
+                        maxLines: cle == 'description' ? 3 : 1,
+                        clavier:
+                            cle == 'email'
+                                ? TextInputType.emailAddress
+                                : cle == 'telephone'
+                                ? TextInputType.phone
+                                : cle == 'site_web'
+                                ? TextInputType.url
+                                : null,
+                      ),
                 ]),
                 const SizedBox(height: 16),
                 _section('Logo', [

@@ -29,14 +29,15 @@ void main() {
         theme: AppTheme.theme,
         home: Scaffold(
           body: StatefulBuilder(
-            builder: (context, setLocal) => Padding(
-              padding: const EdgeInsets.all(16),
-              child: SelecteurPays(
-                libelle: 'Pays de déclaration',
-                iso: iso,
-                onChanged: (p) => setLocal(() => iso = p.iso),
-              ),
-            ),
+            builder:
+                (context, setLocal) => Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SelecteurPays(
+                    libelle: 'Pays de déclaration',
+                    iso: iso,
+                    onChanged: (p) => setLocal(() => iso = p.iso),
+                  ),
+                ),
           ),
         ),
       ),
