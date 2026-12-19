@@ -93,6 +93,19 @@ class BureauRenduDiapo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Échelle texte système neutralisée sur la sortie.
+    // La taille vient des réglages régie seulement, la mesure
+    // automatique et le rendu restent donc identiques.
+    // Aperçu régie et télévision montrent la même image.
+    return MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.noScaling),
+      child: Builder(builder: _contenu),
+    );
+  }
+
+  Widget _contenu(BuildContext context) {
     if (diapo.type == BureauDiapoType.noir) {
       return const ColoredBox(color: Colors.black);
     }
@@ -165,19 +178,27 @@ class BureauRenduDiapo extends StatelessWidget {
                     (contraintes.maxHeight / (compact ? 9.5 : 11)) *
                     reglages.taille;
                 final tailleTexte = base.clamp(13.0, 96.0);
-                // Marges sûres télévision, texte jamais au bord.
-                final marge = math.max(24.0, contraintes.maxWidth * 0.08);
+                // Zone sûre symétrique, calculée sur la taille
+                // réelle reçue par LayoutBuilder. Même marge à
+                // gauche et à droite, centre exact de la zone
+                // égal au centre de la fenêtre, toute résolution.
+                final margeH = math.min(
+                  contraintes.maxWidth * 0.18,
+                  math.max(24.0, contraintes.maxWidth * 0.08),
+                );
+                final margeV = math.min(
+                  contraintes.maxHeight * 0.18,
+                  math.max(18.0, contraintes.maxHeight * 0.08),
+                );
                 return Padding(
+                  key: const ValueKey('sortie-zone-sure'),
                   padding: EdgeInsets.symmetric(
-                    horizontal: marge,
-                    vertical: math.max(18.0, contraintes.maxHeight * 0.08),
+                    horizontal: margeH,
+                    vertical: margeV,
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment:
-                        reglages.centre
-                            ? CrossAxisAlignment.center
-                            : CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (diapo.section.isNotEmpty)
                         Text(
@@ -195,6 +216,7 @@ class BureauRenduDiapo extends StatelessWidget {
                           diapo: diapo,
                           taille: tailleTexte * 2.2,
                           couleur: texte,
+                          alignement: alignement,
                         ),
                         if (diapo.titre.isNotEmpty)
                           Text(
@@ -328,8 +350,12 @@ class _TexteAjuste extends StatelessWidget {
   final Color couleur;
   final TextAlign alignement;
 
-  double _tailleQuiTient(double largeur, double hauteur) {
-    var bas = 12.0;
+  double _tailleQuiTient(
+    double largeur,
+    double hauteur,
+    TextScaler echelle,
+  ) {
+    var bas = 8.0;
     var haut = tailleMax;
     bool tient(double taille) {
       final peintre = TextPainter(
@@ -343,6 +369,8 @@ class _TexteAjuste extends StatelessWidget {
         ),
         textAlign: alignement,
         textDirection: TextDirection.ltr,
+        // Même échelle que le rendu, mesure jamais faussée.
+        textScaler: echelle,
       )..layout(maxWidth: largeur);
       return peintre.height <= hauteur && peintre.width <= largeur;
     }
@@ -366,16 +394,25 @@ class _TexteAjuste extends StatelessWidget {
         final taille = _tailleQuiTient(
           contraintes.maxWidth,
           contraintes.maxHeight,
+          MediaQuery.textScalerOf(context),
         );
-        return Center(
-          child: Text(
-            texte,
-            textAlign: alignement,
-            style: TextStyle(
-              color: couleur,
-              fontSize: taille,
-              height: 1.32,
-              fontWeight: FontWeight.w600,
+        // Largeur réelle entière de la zone sûre, texte centré
+        // sur cette largeur, jamais sur une largeur héritée.
+        return SizedBox(
+          width: contraintes.maxWidth,
+          height: contraintes.maxHeight,
+          child: Center(
+            child: Text(
+              texte,
+              key: const ValueKey('sortie-texte-principal'),
+              textAlign: alignement,
+              softWrap: true,
+              style: TextStyle(
+                color: couleur,
+                fontSize: taille,
+                height: 1.32,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         );
@@ -451,9 +488,14 @@ class _LogoPauseAnimeState extends State<_LogoPauseAnime>
                 horizontal: widget.largeur * 0.06,
                 vertical: widget.hauteur * 0.035,
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
+              // Largeur entière de la zone sûre symétrique.
+              // Logo et nom centrés sur cette largeur réelle.
+              child: SizedBox(
+                width: widget.largeur * 0.88,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
                   SizedBox(
                     width: largeurLogo * 1.18,
                     height: hauteurLogo * 1.08,
@@ -480,20 +522,25 @@ class _LogoPauseAnimeState extends State<_LogoPauseAnime>
                       ],
                     ),
                   ),
-                  SizedBox(height: widget.hauteur * 0.025),
-                  Text(
-                    widget.eglise,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: BureauCouleurs.texte,
-                      fontSize: widget.tailleTexte * 0.78,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
+                    SizedBox(height: widget.hauteur * 0.025),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Text(
+                        widget.eglise,
+                        key: const ValueKey('sortie-nom-eglise'),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: BureauCouleurs.texte,
+                          fontSize: widget.tailleTexte * 0.78,
+                          height: 1.15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -549,10 +596,12 @@ class _MinuteurTexte extends StatefulWidget {
     required this.diapo,
     required this.taille,
     required this.couleur,
+    required this.alignement,
   });
   final BureauDiapo diapo;
   final double taille;
   final Color couleur;
+  final TextAlign alignement;
 
   @override
   State<_MinuteurTexte> createState() => _MinuteurTexteState();
@@ -582,6 +631,7 @@ class _MinuteurTexteState extends State<_MinuteurTexte> {
     final secondes = (reste % 60).toString().padLeft(2, '0');
     return Text(
       '$minutes:$secondes',
+      textAlign: widget.alignement,
       style: TextStyle(
         color: widget.couleur,
         fontSize: widget.taille,
@@ -603,14 +653,23 @@ class BureauSortieApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         backgroundColor: Colors.black,
-        body: ValueListenableBuilder<BureauEtatSortie>(
-          valueListenable: etat,
+        // Taille réelle de la fenêtre fille, rien d'hérité.
+        // Le rendu occupe exactement ces bornes, centré dessus.
+        body: LayoutBuilder(
           builder:
-              (context, valeur, _) => BureauRenduDiapo(
-                diapo: valeur.diapo,
-                reglages: valeur.reglages,
-                eglise: valeur.eglise,
-                finMinuteurEpochMs: valeur.finMinuteurEpochMs,
+              (context, contraintes) => SizedBox(
+                width: contraintes.maxWidth,
+                height: contraintes.maxHeight,
+                child: ValueListenableBuilder<BureauEtatSortie>(
+                  valueListenable: etat,
+                  builder:
+                      (context, valeur, _) => BureauRenduDiapo(
+                        diapo: valeur.diapo,
+                        reglages: valeur.reglages,
+                        eglise: valeur.eglise,
+                        finMinuteurEpochMs: valeur.finMinuteurEpochMs,
+                      ),
+                ),
               ),
         ),
       ),

@@ -46,7 +46,9 @@ Future<List<BureauEcranSortie>> ecransSortie() async {
   ];
   _journal(
     'Écrans détectés ${ecrans.length} · '
-    '${ecrans.map((e) => '${e.libelle} à ${e.x.round()},${e.y.round()}').join(' · ')}',
+    '${ecrans.map((e) => '${e.libelle} échelle ${e.echelleSure} '
+        'physique ${e.cadrePhysique.x.round()},${e.cadrePhysique.y.round()} '
+        '${e.cadrePhysique.largeur.round()}x${e.cadrePhysique.hauteur.round()}').join(' · ')}',
   );
   return ecrans;
 }
@@ -132,6 +134,18 @@ class _FenetreSortie implements BureauFenetreSortie {
   }
 }
 
+/// Cadre à passer à desktop_multi_window setFrame.
+/// Windows, MoveWindow attend des pixels physiques.
+/// macOS et Linux, coordonnées logiques de l'écran.
+/// Mélanger les deux décalait la sortie vers la droite.
+Rect _cadreSetFrame(BureauEcranSortie ecran) {
+  if (Platform.isWindows) {
+    final cadre = ecran.cadrePhysique;
+    return Rect.fromLTWH(cadre.x, cadre.y, cadre.largeur, cadre.hauteur);
+  }
+  return Rect.fromLTWH(ecran.x, ecran.y, ecran.largeur, ecran.hauteur);
+}
+
 /// Ouvre la sortie télévision plein écran sur l'écran choisi.
 /// Attend le signal fille. Sans plein écran confirmé, repli
 /// visible forcé sur l'écran choisi, jamais fenêtre cachée.
@@ -152,6 +166,16 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
     }),
   );
   await controleur.setTitle('e-System Church · Sortie télévision');
+  // Cadre exact dès la création, avant tout rendu fille.
+  // La fille naît ainsi sur le bon écran, avec son échelle
+  // DPI, au lieu de naître sur l'écran principal puis de
+  // traverser avec le mauvais ratio.
+  try {
+    await controleur.setFrame(_cadreSetFrame(ecran));
+    _journal('Cadre initial posé sur ${ecran.nom}, bornes exactes.');
+  } catch (erreur) {
+    _journal('Cadre initial refusé, $erreur');
+  }
   final completer = Completer<Map<String, dynamic>>();
   _pretes[controleur.windowId] = completer;
   Map<String, dynamic>? signal;
@@ -163,19 +187,13 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
   }
   String diagnostic;
   if (signal != null && signal['pleinEcran'] == true) {
-    diagnostic = 'Plein écran confirmé sur ${ecran.nom}.';
+    diagnostic =
+        'Plein écran confirmé sur ${ecran.nom}'
+        '${signal['bornes'] != null ? ', bornes ${signal['bornes']}' : ''}.';
   } else {
-    // Repli visible, cadre physique, échelle DPI appliquée.
-    final e = ecran.echelle <= 0 ? 1.0 : ecran.echelle;
+    // Repli visible, cadre exact de l'écran choisi.
     try {
-      await controleur.setFrame(
-        Rect.fromLTWH(
-          ecran.x * e,
-          ecran.y * e,
-          ecran.largeur * e,
-          ecran.hauteur * e,
-        ),
-      );
+      await controleur.setFrame(_cadreSetFrame(ecran));
       await controleur.show();
       diagnostic =
           'Sortie visible sur ${ecran.nom}, plein écran non confirmé. '
@@ -252,18 +270,66 @@ Future<bool> demarrerFenetreSortie(
         windowButtonVisibility: false,
       ),
     );
-    await etape(
-      'position',
-      () => windowManager.setPosition(Offset(ecran.x, ecran.y)),
-    );
-    await etape(
-      'taille',
-      () => windowManager.setSize(Size(ecran.largeur, ecran.hauteur)),
-    );
+    // Position et taille en un seul setBounds, bornes exactes
+    // de l'écran choisi. Sur Windows, window_manager multiplie
+    // par le devicePixelRatio de l'écran actuel de la fenêtre.
+    // Le cadre est donc divisé par ce ratio actuel, jamais par
+    // l'échelle de la télévision seule. Deux appels séparés
+    // position puis taille laissaient aussi la fenêtre
+    // traverser les écrans avec une taille intermédiaire.
+    double dprActuel() {
+      final vues = WidgetsBinding.instance.platformDispatcher.views;
+      final dpr = vues.isEmpty ? 0.0 : vues.first.devicePixelRatio;
+      return dpr <= 0 ? ecran.echelleSure : dpr;
+    }
+
+    Future<void> poserCadreExact() async {
+      if (Platform.isWindows) {
+        final cadre = ecran.cadreWindowManager(dprActuel());
+        await windowManager.setBounds(
+          Rect.fromLTWH(cadre.x, cadre.y, cadre.largeur, cadre.hauteur),
+        );
+      } else {
+        await windowManager.setBounds(
+          Rect.fromLTWH(ecran.x, ecran.y, ecran.largeur, ecran.hauteur),
+        );
+      }
+    }
+
+    await etape('cadre exact', poserCadreExact);
+    // Laisser Windows signaler le changement DPI du nouvel
+    // écran, puis reposer le même cadre physique avec le
+    // nouveau ratio. Idempotent, corrige tout arrondi.
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    await etape('cadre exact après DPI', poserCadreExact);
     var pleinEcran = false;
     await etape('plein écran', () async {
       await windowManager.setFullScreen(true);
       pleinEcran = await windowManager.isFullScreen();
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    // Vérification bornes réelles. Taille logique attendue,
+    // celle de l'écran choisi. Écart, cadre exact reposé.
+    String? bornes;
+    await etape('vérification bornes', () async {
+      var rect = await windowManager.getBounds();
+      bool tailleJuste(Rect r) =>
+          (r.width - ecran.largeur).abs() <= 2 &&
+          (r.height - ecran.hauteur).abs() <= 2;
+      if (!tailleJuste(rect)) {
+        await poserCadreExact();
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        rect = await windowManager.getBounds();
+      }
+      bornes =
+          '${rect.left.round()},${rect.top.round()} '
+          '${rect.width.round()}x${rect.height.round()} '
+          'dpr ${dprActuel()}';
+      if (!tailleJuste(rect)) {
+        erreurs.add('bornes $bornes, attendu '
+            '${ecran.largeur.round()}x${ecran.hauteur.round()}');
+        pleinEcran = false;
+      }
     });
     await etape('affichage', windowManager.show);
     await etape('focus', windowManager.focus);
@@ -273,6 +339,7 @@ Future<bool> demarrerFenetreSortie(
         'prete',
         jsonEncode({
           'pleinEcran': pleinEcran && erreurs.isEmpty,
+          if (bornes != null) 'bornes': bornes,
           if (erreurs.isNotEmpty) 'erreur': erreurs.join(' · '),
         }),
       ).timeout(const Duration(seconds: 2));
