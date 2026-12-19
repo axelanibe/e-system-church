@@ -511,7 +511,20 @@ class _PlateformePareFeuScreenState extends State<PlateformePareFeuScreen> {
                 Text('Preuves, ${(d['preuves'] as List? ?? []).join(', ')}.'),
                 if (d['document_nom'] != null)
                   Text('Document, ${d['document_nom']}.'),
-                Text('Compteur, ${d['compteur'] ?? ''}.'),
+                Builder(
+                  builder: (_) {
+                    final compteur = Map<String, dynamic>.from(
+                      d['compteur'] as Map? ?? {},
+                    );
+                    return Text(
+                      'Annexes, ${compteur['annexes'] ?? 0} sur '
+                      '${compteur['annexes_max'] ?? 'illimité'}. '
+                      'Membres, ${compteur['membres_actuels'] ?? 0} sur '
+                      '${compteur['membres_max'] ?? compteur['plafond'] ?? 'illimité'}.'
+                      '${compteur['quota_annexes_plein'] == true ? ' Quota annexes atteint, mère avertie.' : ''}',
+                    );
+                  },
+                ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: motif,
@@ -522,7 +535,12 @@ class _PlateformePareFeuScreenState extends State<PlateformePareFeuScreen> {
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
-                  onPressed: () => Navigator.pop(sheet, 'accepter'),
+                  onPressed:
+                      d['type'] == 'annexe' &&
+                              (d['compteur'] as Map?)?['quota_annexes_plein'] ==
+                                  true
+                          ? null
+                          : () => Navigator.pop(sheet, 'accepter'),
                   child: const Text('Accepter'),
                 ),
                 OutlinedButton(

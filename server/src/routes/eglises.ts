@@ -4,6 +4,11 @@ import { z } from "zod";
 import { auditLog, generateChurchCode, seedCatalogues, tirerCodeFideleLibre } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { seedPostesPrevisibles } from "../postes_previsibles.js";
+import {
+  envoyerCourrielsQuota,
+  reponseQuotaActeur,
+  verifierQuotaAvantAjout,
+} from "../quota_abonnement.js";
 
 /**
  * Églises : création de sous-églises et arborescence.
@@ -76,6 +81,14 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
       const client = await db.connect();
       try {
         await client.query("BEGIN");
+
+        // Quota avant création annexe, avertissement mère.
+        const alerte = await verifierQuotaAvantAjout(client, req.session.churchId, "annexes");
+        if (alerte) {
+          await client.query("COMMIT");
+          await envoyerCourrielsQuota(alerte);
+          return reply.code(409).send(reponseQuotaActeur(alerte, req.session.churchId));
+        }
 
         // Deux codes uniques : tutelle (ESC-…) et fidèle (ESC-F-…).
         // 4 chiffres = 10 000 valeurs possibles : 50 tentatives.

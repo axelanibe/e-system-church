@@ -544,6 +544,20 @@ class HttpApiService implements ApiService {
   ) => _call('POST', '/auth/pare-feu/demandes', body: payload);
 
   @override
+  Future<Map<String, dynamic>> verifierQuotaAnnexe({
+    String? codeTutelle,
+    String? mereId,
+  }) => _call(
+    'POST',
+    '/auth/quota-annexe/verifier',
+    body: {
+      if (codeTutelle != null && codeTutelle.isNotEmpty)
+        'code_tutelle': codeTutelle,
+      if (mereId != null && mereId.isNotEmpty) 'mere_id': mereId,
+    },
+  );
+
+  @override
   Future<List<Map<String, dynamic>>> demandesPareFeuPlateforme() async {
     final data = await _call('GET', '/plateforme/pare-feu');
     final items = data['demandes'] ?? data['items'] ?? const [];

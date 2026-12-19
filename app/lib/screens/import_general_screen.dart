@@ -13,6 +13,7 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../services/ocr_recu.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/quota_avertissement.dart';
 import 'import_membres_screen.dart';
 
 /// Import général : Membres, Groupes, Finances, Reçus, Cultes, Annexes.
@@ -599,6 +600,10 @@ class _ImportListeScreenState extends State<_ImportListeScreen> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
+        QuotaAvertissement(
+          quota: apercu['quota_annexes'] as Map<String, dynamic>?,
+          type: 'annexes',
+        ),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -652,7 +657,10 @@ class _ImportListeScreenState extends State<_ImportListeScreen> {
         }),
         const SizedBox(height: 12),
         FilledButton.icon(
-          onPressed: valides > 0 ? _confirmer : null,
+          onPressed:
+              valides > 0 && (apercu['quota_annexes'] as Map?)?['plein'] != true
+                  ? _confirmer
+                  : null,
           icon: const Icon(Icons.check_outlined, size: 18),
           label: const Text('Confirmer l’import'),
         ),

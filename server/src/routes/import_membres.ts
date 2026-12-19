@@ -3,6 +3,15 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { auditLog, generateMatricule, normalizeSexe } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import {
+  envoyerCourrielsQuota,
+  lireQuotaAbonnement,
+  messageQuotaMere,
+  quotaJson,
+  quotaPlein,
+  reponseQuotaActeur,
+  verifierQuotaAvantAjout,
+} from "../quota_abonnement.js";
 
 /**
  * Tranche A — Import des listes de fidèles (11 nov. 2026).
@@ -359,7 +368,23 @@ export function registerImportMembresRoutes(app: FastifyInstance, db: Pool) {
           return reply.code(400).send({ error: "invalid_input", message: prep.erreur });
         }
         const { valides, invalides, doublons } = resume(prep.validees);
+        // Avertissement quota membres à l'aperçu, aucune écriture.
+        const quota = await lireQuotaAbonnement(db, req.session.churchId);
+        const plein = quota ? quotaPlein(quota, "membres", valides) : false;
+        const quotaMembres = quota
+          ? req.session.churchId === quota.racine_id
+            ? {
+                ...quotaJson(quota),
+                demandes: valides,
+                plein,
+                message: plein ? messageQuotaMere(quota, "membres") : null,
+                action: plein ? "abonnement" : null,
+                action_libelle: plein ? "Abonnement" : null,
+              }
+            : { demandes: valides, plein, message: null, action: null }
+          : null;
         return reply.send({
+          quota_membres: quotaMembres,
           colonnes: prep.colonnes,
           mapping: prep.mapping,
           total_lignes: prep.validees.length,
@@ -405,6 +430,16 @@ export function registerImportMembresRoutes(app: FastifyInstance, db: Pool) {
         const erreurs = prep.validees
           .filter((l) => l.erreurs.length > 0)
           .map((l) => ({ ligne: l.numero, nom_complet: l.fullName, erreurs: l.erreurs }));
+        // Quota membres avant import, lot entier refusé si plein.
+        if (aCreer.length > 0) {
+          const alerte = await verifierQuotaAvantAjout(
+            client, req.session.churchId, "membres", aCreer.length,
+          );
+          if (alerte) {
+            await envoyerCourrielsQuota(alerte);
+            return reply.code(409).send(reponseQuotaActeur(alerte, req.session.churchId));
+          }
+        }
         const crees: { id: string; matricule: string; full_name: string }[] = [];
         await client.query("BEGIN");
         try {
