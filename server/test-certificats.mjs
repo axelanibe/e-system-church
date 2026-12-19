@@ -45,7 +45,7 @@ async function compte(email, nom, churchId, role) {
 }
 await compte("admin1@cert.example.ci", "Admin Un", e1, "admin_eglise");
 await compte("admin2@cert.example.ci", "Admin Deux", e2, "admin_eglise");
-await compte("fidele@cert.example.ci", "Fidèle", e1, "fidele");
+await compte("fidele@cert.example.ci", "Fidèle", e1, "membre");
 const membre1 = (await q(
   `INSERT INTO members (church_id,matricule,full_name,status)
    VALUES ($1,'M-CERT-1','Membre Un','actif') RETURNING id`, [e1],
