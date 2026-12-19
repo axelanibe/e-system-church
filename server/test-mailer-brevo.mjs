@@ -1,4 +1,5 @@
 // Mailer Brevo HTTPS prioritaire, repli SMTP sur refus net.
+// En-tête logo pro vérifié sur Brevo et repli SMTP.
 // Aucun réseau réel : fetch Brevo et transport SMTP injectés.
 import assert from "node:assert/strict";
 
