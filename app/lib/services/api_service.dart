@@ -68,12 +68,14 @@ class ApiException implements Exception {
   /// Délai avant nouvel essai, en secondes, quand le serveur le donne.
   /// Connexion verrouillée, réponse 423.
   final int? retryAfterSeconds;
+  final Map<String, dynamic>? data;
 
   const ApiException(
     this.message, [
     this.statusCode,
     this.code,
     this.retryAfterSeconds,
+    this.data,
   ]);
 
   @override
@@ -117,6 +119,19 @@ abstract class ApiService {
     int? packCapaciteGo,
     String? paysIso,
     String? country,
+    String? affiliation,
+    String? nomMinistere,
+    String? nomTemple,
+    String? adresse,
+  });
+
+  Future<Map<String, dynamic>> demandePareFeu(Map<String, dynamic> payload);
+  Future<List<Map<String, dynamic>>> demandesPareFeuPlateforme();
+  Future<Map<String, dynamic>> demandePareFeuPlateforme(String id);
+  Future<Map<String, dynamic>> deciderPareFeuPlateforme(
+    String id, {
+    required String decision,
+    String? motif,
   });
 
   Future<MeResult> me();

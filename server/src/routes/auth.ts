@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog, login, refreshSession, registerChurch, revokeRefreshToken } from "../auth.js";
 import { dbError, requireAuth } from "../middleware.js";
+import { reponseBlocagePareFeu } from "../pare_feu_ministere.js";
 
 /**
  * Authentification + « moi ».
@@ -23,6 +24,9 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
     try {
       const result = await registerChurch(db, req.body);
       if (!result.ok) {
+        if (result.reason === "pare_feu_ministere") {
+          return reply.code(409).send(reponseBlocagePareFeu(result.pare_feu));
+        }
         const status =
           result.reason === "invalid_input"
             ? 400

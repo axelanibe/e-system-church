@@ -59,7 +59,7 @@ export const DROITS_SUPER_ADMIN: string[] = [
 
 /** preHandler : exige le droit Plateforme donné. Le super_admin a tous
  *  les droits ; un aide doit l'avoir dans sa ligne `acces_plateforme`. */
-function exigerDroitPlateforme(db: Pool, droit: DroitPlateforme) {
+export function exigerDroitPlateforme(db: Pool, droit: DroitPlateforme) {
   return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (req.session.role === "super_admin") return;
     const { rows } = await db.query<{ droits: string[] }>(
