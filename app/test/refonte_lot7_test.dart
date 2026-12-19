@@ -214,7 +214,7 @@ void main() {
       }
       // Aucun bouton flottant vivant, aucun hamburger.
       expect(sources.contains('FloatingActionButton.extended'), isFalse);
-      expect(sources.contains('Icons.menu'), isFalse);
+      expect(RegExp(r'Icons\.menu(?![\w])').hasMatch(sources), isFalse);
       // Aucune ancienne couleur littérale.
       for (final couleur in [
         'Colors.green',

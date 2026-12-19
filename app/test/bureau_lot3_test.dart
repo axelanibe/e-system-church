@@ -504,7 +504,12 @@ void main() {
     await _taille(tester, const Size(1280, 800));
     await tester.pumpWidget(_app(mere: false, source: source));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rapports').first);
+    await tester.scrollUntilVisible(
+      find.text('Rapports dirigeants'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Rapports dirigeants').first);
     await tester.pumpAndSettle();
     expect(find.text('Côte d’Ivoire, SYCEBNL'), findsOneWidget);
     expect(find.text('Verrouillé'), findsOneWidget);
@@ -542,7 +547,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(nomsImprimes, ['recu-REC-2026-0001']);
     expect(find.text('Impression envoyée à l’imprimante'), findsOneWidget);
-    await tester.tap(find.text('Rapports').first);
+    await tester.tap(find.text('Rapports dirigeants').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('PDF SYCEBNL'));
     await tester.pumpAndSettle();

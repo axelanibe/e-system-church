@@ -497,9 +497,11 @@ void main() {
     await _taille(tester, const Size(1440, 900));
     await tester.pumpWidget(_app(mere: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Départements et cellules').first);
+    await tester.tap(find.text('Événements et équipes').first);
     await tester.pumpAndSettle();
     expect(find.text('Accueil'), findsWidgets);
+    await tester.tap(find.text('Départements et cellules').first);
+    await tester.pumpAndSettle();
     expect(find.text('Familles'), findsWidgets);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Familles'));
     await tester.pumpAndSettle();

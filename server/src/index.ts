@@ -87,6 +87,7 @@ import { registerVisiteurPublicRoutes } from "./routes/visiteur_public.js";
 import { registerPaysRoutes } from "./routes/pays.js";
 import { registerProjectionImportRoutes } from "./routes/projection_import.js";
 import { registerQrPresenceRoutes } from "./routes/qr_presence.js";
+import { registerRegieFormationRoutes } from "./routes/regie_formation.js";
 
 export function buildApp(db: Pool) {
   // Render termine les requêtes publiques avant l'API. Faire confiance
@@ -261,6 +262,7 @@ export function buildApp(db: Pool) {
   registerPaysRoutes(app);
   registerProjectionImportRoutes(app, db);
   registerQrPresenceRoutes(app, db);
+  registerRegieFormationRoutes(app, db);
 
   app.setNotFoundHandler((_req, reply) => {
     reply.code(404).send({ error: "not_found", message: "Route inconnue." });

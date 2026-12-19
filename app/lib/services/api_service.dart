@@ -122,9 +122,10 @@ abstract class ApiService {
   Future<MeResult> me();
 
   // -- Mot de passe et accès fidèle (modules 15-16) -------------------------
-  /// Demande de réinitialisation. La réponse du serveur est toujours
-  /// identique et ne révèle jamais si le courriel existe.
-  Future<void> forgotPassword({required String email});
+  /// Demande de réinitialisation : renvoie vrai si un e-mail a été envoyé
+  /// (faux si le SMTP n'est pas configuré — l'admin transmet le lien).
+  /// La réponse ne révèle jamais si l'e-mail existe.
+  Future<bool> forgotPassword({required String email});
 
   /// Réinitialisation par jeton (lien reçu par e-mail ou de l'admin).
   Future<void> resetPassword({required String token, required String password});
@@ -2867,6 +2868,48 @@ abstract class ApiService {
   );
   Future<Map<String, dynamic>> getChantsProjection();
   Future<Map<String, dynamic>> getBiblesProjection();
+
+  // -- Régie, formation, communication ciblée, bureau 18, migration 096 --
+  Future<List<Map<String, dynamic>>> getPreparationsPredication({
+    String? statut,
+  });
+  Future<Map<String, dynamic>> creerPreparationPredication(
+    Map<String, dynamic> champs,
+  );
+  Future<Map<String, dynamic>> modifierPreparationPredication(
+    String id,
+    Map<String, dynamic> champs,
+  );
+  Future<void> supprimerPreparationPredication(String id);
+  Future<List<Map<String, dynamic>>> getProgrammesLouange({String? statut});
+  Future<Map<String, dynamic>> creerProgrammeLouange(
+    Map<String, dynamic> champs,
+  );
+  Future<Map<String, dynamic>> modifierProgrammeLouange(
+    String id,
+    Map<String, dynamic> champs,
+  );
+  Future<void> supprimerProgrammeLouange(String id);
+  Future<List<Map<String, dynamic>>> getCampagnesCommunication({
+    String? statut,
+  });
+  Future<Map<String, dynamic>> creerCampagneCommunication(
+    Map<String, dynamic> champs,
+  );
+  Future<Map<String, dynamic>> modifierCampagneCommunication(
+    String id,
+    Map<String, dynamic> champs,
+  );
+  Future<void> supprimerCampagneCommunication(String id);
+  Future<List<Map<String, dynamic>>> getCertificatsFormation({String? statut});
+  Future<Map<String, dynamic>> creerCertificatFormation(
+    Map<String, dynamic> champs,
+  );
+  Future<Map<String, dynamic>> modifierCertificatFormation(
+    String id,
+    Map<String, dynamic> champs,
+  );
+  Future<void> supprimerCertificatFormation(String id);
 
   String get baseUrl;
   String? get token;
