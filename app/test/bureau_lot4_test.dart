@@ -121,6 +121,35 @@ Future<void> _ouvrirRegie(WidgetTester tester) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const canalStockage = MethodChannel(
+    'plugins.it_nomads.com/flutter_secure_storage',
+  );
+  final stockageTest = <String, String>{};
+  setUp(() {
+    stockageTest.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalStockage, (appel) async {
+          final arguments = Map<String, dynamic>.from(
+            appel.arguments as Map? ?? const {},
+          );
+          final cle = arguments['key']?.toString() ?? '';
+          return switch (appel.method) {
+            'read' => stockageTest[cle],
+            'write' => stockageTest[cle] = arguments['value'].toString(),
+            'delete' => stockageTest.remove(cle),
+            'deleteAll' => stockageTest.clear(),
+            'containsKey' => stockageTest.containsKey(cle),
+            'readAll' => Map<String, String>.from(stockageTest),
+            _ => null,
+          };
+        });
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalStockage, null);
+  });
+
   test('référence Bible analysée, mot rejeté', () {
     final ref = analyserReference('Jean 3:16');
     expect(ref?.livre, 'Jean');
@@ -171,6 +200,30 @@ void main() {
     for (final page in pages) {
       expect(page.texte.length, lessThanOrEqualTo(260));
     }
+  });
+
+  test('deux versions pagination synchronisée, aucun mot perdu', () {
+    final principal = List.filled(90, 'parole').join(' ');
+    final secondaire = List.filled(70, 'word').join(' ');
+    final pages = paginerDiapo(
+      BureauDiapo(
+        type: BureauDiapoType.verset,
+        titre: 'Genèse 1:1',
+        version: 'Louis Segond 1910',
+        texte: principal,
+        titreSecondaire: 'Genesis 1:1',
+        versionSecondaire: 'King James Version',
+        texteSecondaire: secondaire,
+      ),
+    );
+    expect(pages.length, greaterThan(1));
+    expect(pages.map((p) => p.texte).join(' '), principal);
+    expect(pages.map((p) => p.texteSecondaire).join(' '), secondaire);
+    expect(pages.first.titre, contains('1/'));
+    expect(pages.first.titreSecondaire, contains('1/'));
+    final relu = BureauDiapo.fromJson(pages.first.toJson());
+    expect(relu.texteSecondaire, pages.first.texteSecondaire);
+    expect(relu.versionSecondaire, 'King James Version');
   });
 
   test('paroles découpées couplet refrain, texte gardé', () {
@@ -464,6 +517,96 @@ void main() {
     expect(find.textContaining('1 Jean 3:1'), findsWidgets);
     expect(find.textContaining('1 Jean 3:1-5'), findsWidgets);
     await _capture(tester, 'bureau_lot4_reference_bible_1440.png');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('deuxième version 1440, colonnes égales, retour aucune', (
+    tester,
+  ) async {
+    await _taille(tester, const Size(1440, 900));
+    await tester.runAsync(() async {
+      final bible = BibleHorsLigneService();
+      await bible.getLivresBible(version: 'kjv');
+      await bible.getChapitreBible(code: 'GEN', chapitre: 1, version: 'kjv');
+    });
+    await tester.pumpWidget(_app());
+    await _ouvrirRegie(tester);
+    expect(find.text('Deuxième version, aucune'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
+    await _stabiliser(tester);
+    expect(find.text('Deuxième version, King James Version'), findsOneWidget);
+    expect(
+      find.text('Deuxième version, Ostervald · télécharger'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Deuxième version, World English Bible · télécharger'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Deuxième version, American Standard Version 1901 · télécharger',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Deuxième version, King James Version'));
+    await _attendre(tester);
+    expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
+    expect(find.textContaining('Genèse 1:1 · Louis Segond 1910'), findsWidgets);
+    expect(
+      find.textContaining('Genesis 1:1 · King James Version'),
+      findsWidgets,
+    );
+    expect(
+      find.textContaining('Au commencement, Dieu créa les cieux'),
+      findsWidgets,
+    );
+    expect(
+      find.textContaining('In the beginning God created the heaven'),
+      findsWidgets,
+    );
+    final gauche = tester.getSize(
+      find.byKey(const ValueKey('version-principale-colonne')).first,
+    );
+    final droite = tester.getSize(
+      find.byKey(const ValueKey('version-secondaire-colonne')).first,
+    );
+    expect(gauche.width, closeTo(droite.width, 0.01));
+    expect(
+      stockageTest.values.join('\n'),
+      contains('"version_parallele":"kjv"'),
+    );
+    await _capture(tester, 'bureau_deux_versions_1440.png');
+
+    await tester.tap(find.text('Envoyer en direct'));
+    await _stabiliser(tester);
+    expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
+    await _stabiliser(tester);
+    await tester.tap(find.text('Deuxième version, aucune').last);
+    await _attendre(tester);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byKey(const ValueKey('sortie-deux-versions')), findsNothing);
+    expect(find.textContaining('In the beginning God created'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('deuxième version 1280 capture', (tester) async {
+    await _taille(tester, const Size(1280, 800));
+    await tester.runAsync(() async {
+      final bible = BibleHorsLigneService();
+      await bible.getLivresBible(version: 'kjv');
+      await bible.getChapitreBible(code: 'GEN', chapitre: 1, version: 'kjv');
+    });
+    await tester.pumpWidget(_app());
+    await _ouvrirRegie(tester);
+    await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
+    await _stabiliser(tester);
+    await tester.tap(find.text('Deuxième version, King James Version'));
+    await _attendre(tester);
+    expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
+    await _capture(tester, 'bureau_deux_versions_1280.png');
     expect(tester.takeException(), isNull);
   });
 }

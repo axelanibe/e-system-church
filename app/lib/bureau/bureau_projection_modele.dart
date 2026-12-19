@@ -22,6 +22,9 @@ class BureauDiapo {
     this.texte = '',
     this.section = '',
     this.version = '',
+    this.titreSecondaire = '',
+    this.texteSecondaire = '',
+    this.versionSecondaire = '',
     this.dureeSecondes = 0,
     this.debutEpochMs = 0,
     this.cheminMedia = '',
@@ -41,6 +44,9 @@ class BureauDiapo {
 
   /// Version Bible affichée avec la référence du verset.
   final String version;
+  final String titreSecondaire;
+  final String texteSecondaire;
+  final String versionSecondaire;
   final int dureeSecondes;
   final int debutEpochMs;
 
@@ -66,6 +72,9 @@ class BureauDiapo {
     texte: texte,
     section: section,
     version: version,
+    titreSecondaire: titreSecondaire,
+    texteSecondaire: texteSecondaire,
+    versionSecondaire: versionSecondaire,
     dureeSecondes: dureeSecondes ?? this.dureeSecondes,
     debutEpochMs: debutEpochMs,
     cheminMedia: cheminMedia,
@@ -77,20 +86,27 @@ class BureauDiapo {
   static const logo = BureauDiapo(type: BureauDiapoType.logo);
   static const noir = BureauDiapo(type: BureauDiapoType.noir);
 
-  BureauDiapo avecTexte(String nouveauTitre, String nouveauTexte) =>
-      BureauDiapo(
-        type: type,
-        titre: nouveauTitre,
-        texte: nouveauTexte,
-        section: section,
-        version: version,
-        dureeSecondes: dureeSecondes,
-        debutEpochMs: debutEpochMs,
-        cheminMedia: cheminMedia,
-        mediaLecture: mediaLecture,
-        mediaVolume: mediaVolume,
-        mediaBoucle: mediaBoucle,
-      );
+  BureauDiapo avecTexte(
+    String nouveauTitre,
+    String nouveauTexte, {
+    String? nouveauTitreSecondaire,
+    String? nouveauTexteSecondaire,
+  }) => BureauDiapo(
+    type: type,
+    titre: nouveauTitre,
+    texte: nouveauTexte,
+    section: section,
+    version: version,
+    titreSecondaire: nouveauTitreSecondaire ?? titreSecondaire,
+    texteSecondaire: nouveauTexteSecondaire ?? texteSecondaire,
+    versionSecondaire: versionSecondaire,
+    dureeSecondes: dureeSecondes,
+    debutEpochMs: debutEpochMs,
+    cheminMedia: cheminMedia,
+    mediaLecture: mediaLecture,
+    mediaVolume: mediaVolume,
+    mediaBoucle: mediaBoucle,
+  );
 
   BureauDiapo demarrerMinuteur(DateTime maintenant) => BureauDiapo(
     type: type,
@@ -98,6 +114,9 @@ class BureauDiapo {
     texte: texte,
     section: section,
     version: version,
+    titreSecondaire: titreSecondaire,
+    texteSecondaire: texteSecondaire,
+    versionSecondaire: versionSecondaire,
     dureeSecondes: dureeSecondes,
     debutEpochMs: maintenant.millisecondsSinceEpoch,
     cheminMedia: cheminMedia,
@@ -128,6 +147,9 @@ class BureauDiapo {
     'texte': texte,
     'section': section,
     'version': version,
+    'titre_secondaire': titreSecondaire,
+    'texte_secondaire': texteSecondaire,
+    'version_secondaire': versionSecondaire,
     'duree': dureeSecondes,
     'debut': debutEpochMs,
     'chemin_media': cheminMedia,
@@ -145,6 +167,9 @@ class BureauDiapo {
     texte: json['texte']?.toString() ?? '',
     section: json['section']?.toString() ?? '',
     version: json['version']?.toString() ?? '',
+    titreSecondaire: json['titre_secondaire']?.toString() ?? '',
+    texteSecondaire: json['texte_secondaire']?.toString() ?? '',
+    versionSecondaire: json['version_secondaire']?.toString() ?? '',
     dureeSecondes: (json['duree'] as num?)?.toInt() ?? 0,
     debutEpochMs: (json['debut'] as num?)?.toInt() ?? 0,
     cheminMedia: json['chemin_media']?.toString() ?? '',
@@ -811,28 +836,50 @@ List<BureauDiapo> paginerDiapo(BureauDiapo diapo, {int caracteresMax = 260}) {
   if (diapo.type == BureauDiapoType.logo ||
       diapo.type == BureauDiapoType.noir ||
       diapo.type == BureauDiapoType.minuteur ||
-      diapo.estMedia ||
-      diapo.texte.trim().length <= caracteresMax) {
+      diapo.estMedia) {
     return [diapo];
   }
-  final mots = diapo.texte.trim().split(RegExp(r'\s+'));
-  final pages = <String>[];
-  var courante = '';
-  for (final mot in mots) {
-    if (courante.isEmpty) {
-      courante = mot;
-    } else if (courante.length + 1 + mot.length <= caracteresMax) {
-      courante = '$courante $mot';
-    } else {
-      pages.add(courante);
-      courante = mot;
+  List<String> decouper(String texte, int pagesCible) {
+    final mots =
+        texte.trim().split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+    if (mots.isEmpty) return List.filled(pagesCible, '');
+    final pages = <String>[];
+    var debut = 0;
+    for (var page = 0; page < pagesCible; page++) {
+      final restePages = pagesCible - page;
+      final resteMots = mots.length - debut;
+      final prendre =
+          restePages == 1 ? resteMots : (resteMots / restePages).ceil();
+      pages.add(mots.skip(debut).take(prendre).join(' '));
+      debut += prendre;
     }
+    return pages;
   }
-  if (courante.isNotEmpty) pages.add(courante);
-  if (pages.length < 2) return [diapo];
+
+  final longueur =
+      diapo.texteSecondaire.trim().isEmpty
+          ? diapo.texte.trim().length
+          : (diapo.texte.trim().length > diapo.texteSecondaire.trim().length
+              ? diapo.texte.trim().length
+              : diapo.texteSecondaire.trim().length);
+  if (longueur <= caracteresMax) return [diapo];
+  final nombrePages = (longueur / caracteresMax).ceil();
+  final principales = decouper(diapo.texte, nombrePages);
+  final secondaires =
+      diapo.texteSecondaire.trim().isEmpty
+          ? List.filled(nombrePages, '')
+          : decouper(diapo.texteSecondaire, nombrePages);
   return [
-    for (var i = 0; i < pages.length; i++)
-      diapo.avecTexte('${diapo.titre} · ${i + 1}/${pages.length}', pages[i]),
+    for (var i = 0; i < nombrePages; i++)
+      diapo.avecTexte(
+        '${diapo.titre} · ${i + 1}/$nombrePages',
+        principales[i],
+        nouveauTitreSecondaire:
+            diapo.titreSecondaire.isEmpty
+                ? ''
+                : '${diapo.titreSecondaire} · ${i + 1}/$nombrePages',
+        nouveauTexteSecondaire: secondaires[i],
+      ),
   ];
 }
 

@@ -193,7 +193,8 @@ class BureauRenduDiapo extends StatelessWidget {
                       key: const ValueKey('sortie-zone-sure'),
                       padding: EdgeInsets.fromLTRB(
                         margeH,
-                        reglages.moment.isEmpty
+                        reglages.moment.isEmpty ||
+                                diapo.texteSecondaire.trim().isNotEmpty
                             ? margeV
                             : contraintes.maxHeight * 0.47,
                         margeH,
@@ -297,6 +298,19 @@ class BureauRenduDiapo extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
+                          ] else if (diapo.texteSecondaire
+                              .trim()
+                              .isNotEmpty) ...[
+                            Expanded(
+                              child: _DeuxVersionsAjustees(
+                                diapo: diapo,
+                                tailleMax: tailleTexte,
+                                couleur: texte,
+                                couleurReference:
+                                    paletteEglise(reglages).accentClair,
+                                compact: compact,
+                              ),
+                            ),
                           ] else ...[
                             Flexible(
                               child: _TexteAjuste(
@@ -306,23 +320,25 @@ class BureauRenduDiapo extends StatelessWidget {
                                 alignement: alignement,
                               ),
                             ),
-                            SizedBox(height: contraintes.maxHeight * 0.045),
-                            Text(
-                              diapo.type == BureauDiapoType.verset &&
-                                      diapo.version.isNotEmpty &&
-                                      !diapo.titre.contains(diapo.version)
-                                  ? '${diapo.titre} · ${diapo.version}'
-                                  : diapo.titre,
-                              textAlign: alignement,
-                              style: TextStyle(
-                                color: paletteEglise(reglages).accentClair,
-                                fontSize: math.max(
-                                  compact ? 11.0 : 18.0,
-                                  tailleTexte * 0.52,
+                            if (diapo.texteSecondaire.trim().isEmpty) ...[
+                              SizedBox(height: contraintes.maxHeight * 0.045),
+                              Text(
+                                diapo.type == BureauDiapoType.verset &&
+                                        diapo.version.isNotEmpty &&
+                                        !diapo.titre.contains(diapo.version)
+                                    ? '${diapo.titre} · ${diapo.version}'
+                                    : diapo.titre,
+                                textAlign: alignement,
+                                style: TextStyle(
+                                  color: paletteEglise(reglages).accentClair,
+                                  fontSize: math.max(
+                                    compact ? 11.0 : 18.0,
+                                    tailleTexte * 0.52,
+                                  ),
+                                  fontWeight: FontWeight.w800,
                                 ),
-                                fontWeight: FontWeight.w800,
                               ),
-                            ),
+                            ],
                           ],
                         ],
                       ),
@@ -632,6 +648,180 @@ class _HorlogeDiscretState extends State<_HorlogeDiscret> {
 /// Taille automatique. Le texte entier tient dans la zone,
 /// jamais coupé, jamais défilement caché sur la télévision.
 /// Pagination en régie pour les versets très longs.
+
+double _tailleTexteQuiTient(
+  String texte,
+  double tailleMax,
+  double largeur,
+  double hauteur,
+  TextScaler echelle,
+) {
+  var bas = 8.0;
+  var haut = tailleMax;
+  bool tient(double taille) {
+    final peintre = TextPainter(
+      text: TextSpan(
+        text: texte,
+        style: TextStyle(
+          fontSize: taille,
+          height: 1.32,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+      textScaler: echelle,
+    )..layout(maxWidth: largeur);
+    return peintre.height <= hauteur && peintre.width <= largeur;
+  }
+
+  if (tient(haut)) return haut;
+  for (var i = 0; i < 18; i++) {
+    final milieu = (bas + haut) / 2;
+    if (tient(milieu)) {
+      bas = milieu;
+    } else {
+      haut = milieu;
+    }
+  }
+  return bas;
+}
+
+/// Deux versions Bible, colonnes strictement égales.
+/// Gauche principale, droite deuxième, séparateur discret.
+/// Même taille automatique des deux côtés, aucun texte coupé.
+class _DeuxVersionsAjustees extends StatelessWidget {
+  const _DeuxVersionsAjustees({
+    required this.diapo,
+    required this.tailleMax,
+    required this.couleur,
+    required this.couleurReference,
+    required this.compact,
+  });
+
+  final BureauDiapo diapo;
+  final double tailleMax;
+  final Color couleur;
+  final Color couleurReference;
+  final bool compact;
+
+  Widget _colonne(
+    String titre,
+    String version,
+    String texte,
+    double taille,
+    double tailleReference,
+    Key cle,
+  ) {
+    return Column(
+      key: cle,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          version.isEmpty ? titre : '$titre · $version',
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          softWrap: true,
+          style: TextStyle(
+            color: couleurReference,
+            fontSize: tailleReference,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: Center(
+            child: Text(
+              texte,
+              textAlign: TextAlign.center,
+              softWrap: true,
+              style: TextStyle(
+                color: couleur,
+                fontSize: taille,
+                height: 1.32,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final separateur = math.max(18.0, contraintes.maxWidth * 0.035);
+        final largeurColonne = (contraintes.maxWidth - separateur) / 2;
+        final tailleReference = math.max(
+          compact ? 8.0 : 16.0,
+          tailleMax * 0.42,
+        );
+        final hauteurTexte = math.max(
+          40.0,
+          contraintes.maxHeight - tailleReference * 3.8 - 10,
+        );
+        final echelle = MediaQuery.textScalerOf(context);
+        final taille = math.min(
+          _tailleTexteQuiTient(
+            diapo.texte,
+            tailleMax,
+            largeurColonne,
+            hauteurTexte,
+            echelle,
+          ),
+          _tailleTexteQuiTient(
+            diapo.texteSecondaire,
+            tailleMax,
+            largeurColonne,
+            hauteurTexte,
+            echelle,
+          ),
+        );
+        return Row(
+          key: const ValueKey('sortie-deux-versions'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _colonne(
+                diapo.titre,
+                diapo.version,
+                diapo.texte,
+                taille,
+                tailleReference,
+                const ValueKey('version-principale-colonne'),
+              ),
+            ),
+            SizedBox(
+              width: separateur,
+              child: Center(
+                child: Container(
+                  width: 1.5,
+                  color: couleurReference.withValues(alpha: 0.45),
+                ),
+              ),
+            ),
+            Expanded(
+              child: _colonne(
+                diapo.titreSecondaire.isEmpty
+                    ? diapo.titre
+                    : diapo.titreSecondaire,
+                diapo.versionSecondaire,
+                diapo.texteSecondaire,
+                taille,
+                tailleReference,
+                const ValueKey('version-secondaire-colonne'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _TexteAjuste extends StatelessWidget {
   const _TexteAjuste({
     required this.texte,
@@ -1085,6 +1275,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   List<BureauVersionBibleImportee> _versionsImportees = const [];
   String _versionChoisie = 'lsg1910';
   String _versionParallele = '';
+  final Map<String, Map<int, String>> _cacheChapitresVersions = {};
+  bool _telechargementDeuxiemeVersion = false;
   List<Map<String, dynamic>> _lotsEnAttente = const [];
   final Map<String, double> _progressions = {};
   final _rechercheBibliotheque = TextEditingController();
@@ -1380,16 +1572,78 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   String get _versionBibleBase => _anglaisBible ? 'kjv' : 'lsg1910';
 
-  String get _nomVersionChoisie => switch (_versionChoisie) {
-    'lsg1910' => 'Louis Segond 1910',
-    'kjv' => 'King James Version',
+  String _nomVersion(String code) => switch (code) {
+    'lsg1910' || 'fraLSG' => 'Louis Segond 1910',
+    'kjv' || 'eng-kjv' => 'King James Version',
     _ =>
-      _versionsImportees
-              .where((v) => v.code == _versionChoisie)
-              .firstOrNull
-              ?.nom ??
-          _versionChoisie,
+      _versionsImportees.where((v) => v.code == code).firstOrNull?.nom ??
+          catalogueBibliotheque.where((e) => e.id == code).firstOrNull?.titre ??
+          code,
   };
+
+  String get _nomVersionChoisie => _nomVersion(_versionChoisie);
+
+  String get _nomDeuxiemeVersion =>
+      _versionParallele.isEmpty ? '' : _nomVersion(_versionParallele);
+
+  String _codeEquivalent(String code) => switch (code) {
+    'fraLSG' => 'lsg1910',
+    'eng-kjv' => 'kjv',
+    _ => code,
+  };
+
+  bool _versionAnglaise(String code) {
+    if (_codeEquivalent(code) == 'kjv') return true;
+    if (_codeEquivalent(code) == 'lsg1910') return false;
+    final langue =
+        (_versionsImportees.where((v) => v.code == code).firstOrNull?.langue ??
+                catalogueBibliotheque
+                    .where((e) => e.id == code)
+                    .firstOrNull
+                    ?.langue ??
+                '')
+            .toLowerCase();
+    return langue.contains('english') ||
+        langue.contains('anglais') ||
+        langue == 'en';
+  }
+
+  /// Versions réellement utilisables ou téléchargeables depuis
+  /// la bibliothèque intégrée. Aucune version inventée.
+  List<({String code, String nom, bool aTelecharger})>
+  get _optionsDeuxiemeVersion {
+    final options = <({String code, String nom, bool aTelecharger})>[];
+    final codes = <String>{};
+    void ajouter(String code, String nom, bool aTelecharger) {
+      final equivalent = _codeEquivalent(code);
+      if (equivalent == _codeEquivalent(_versionChoisie) ||
+          !codes.add(equivalent)) {
+        return;
+      }
+      options.add((code: code, nom: nom, aTelecharger: aTelecharger));
+    }
+
+    ajouter('lsg1910', 'Louis Segond 1910', false);
+    ajouter('kjv', 'King James Version', false);
+    for (final v in _versionsImportees) {
+      ajouter(v.code, v.nom, false);
+    }
+    for (final e in catalogueBibliotheque.where(
+      (e) => e.type == BureauTypeBibliotheque.bible,
+    )) {
+      ajouter(e.id, e.titre, true);
+    }
+    // Choix restauré avant chargement des versions importées.
+    if (_versionParallele.isNotEmpty &&
+        !options.any((o) => o.code == _versionParallele)) {
+      ajouter(
+        _versionParallele,
+        _nomVersion(_versionParallele),
+        catalogueBibliotheque.any((e) => e.id == _versionParallele),
+      );
+    }
+    return options;
+  }
 
   String? _texteVersion(
     String codeVersion,
@@ -1400,6 +1654,102 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     final version =
         _versionsImportees.where((v) => v.code == codeVersion).firstOrNull;
     return version?.versets['$livre.$chapitre.$verset'];
+  }
+
+  Future<String?> _texteVersionComplet(
+    String codeVersion,
+    String livre,
+    int chapitre,
+    int verset,
+  ) async {
+    final importe = _texteVersion(codeVersion, livre, chapitre, verset);
+    if (importe != null) return importe;
+    final code = _codeEquivalent(codeVersion);
+    if (code != 'lsg1910' && code != 'kjv') return null;
+    final cle = '$code.$livre.$chapitre';
+    var versets = _cacheChapitresVersions[cle];
+    if (versets == null) {
+      final charge = await _bible.getChapitreBible(
+        code: livre,
+        chapitre: chapitre,
+        version: code,
+      );
+      versets = {for (final v in charge.versets) v.numero: v.texte};
+      _cacheChapitresVersions[cle] = versets;
+    }
+    return versets[verset];
+  }
+
+  Future<String> _titreVersion(
+    String codeVersion,
+    String livre,
+    int chapitre,
+    int verset,
+    int? versetFin,
+  ) async {
+    final livres = await _bible.getLivresBible(
+      version: _versionAnglaise(codeVersion) ? 'kjv' : 'lsg1910',
+    );
+    final nom =
+        livres.where((l) => l.code == livre).firstOrNull?.nomCourt ?? livre;
+    final suffixe =
+        versetFin == null || versetFin == verset ? '' : '-$versetFin';
+    return '$nom $chapitre:$verset$suffixe';
+  }
+
+  Future<BureauDiapo> _diapoVersetsVersions({
+    required String livre,
+    required int chapitre,
+    required List<int> versets,
+    String textePrincipalRepli = '',
+  }) async {
+    final debut = versets.first;
+    final fin = versets.last;
+    final principaux = <String>[];
+    final secondaires = <String>[];
+    for (final verset in versets) {
+      principaux.add(
+        await _texteVersionComplet(_versionChoisie, livre, chapitre, verset) ??
+            (versets.length == 1 ? textePrincipalRepli : ''),
+      );
+      if (_versionParallele.isNotEmpty) {
+        secondaires.add(
+          await _texteVersionComplet(
+                _versionParallele,
+                livre,
+                chapitre,
+                verset,
+              ) ??
+              '',
+        );
+      }
+    }
+    final titre = await _titreVersion(
+      _versionChoisie,
+      livre,
+      chapitre,
+      debut,
+      fin,
+    );
+    final titreSecondaire =
+        _versionParallele.isEmpty
+            ? ''
+            : await _titreVersion(
+              _versionParallele,
+              livre,
+              chapitre,
+              debut,
+              fin,
+            );
+    return BureauDiapo(
+      type: BureauDiapoType.verset,
+      titre: titre,
+      version: _nomVersionChoisie,
+      texte: principaux.where((t) => t.isNotEmpty).join(' '),
+      titreSecondaire: titreSecondaire,
+      texteSecondaire: secondaires.where((t) => t.isNotEmpty).join(' '),
+      versionSecondaire: _nomDeuxiemeVersion,
+    );
   }
 
   Future<void> _appliquerChants(
@@ -1461,6 +1811,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   Future<void> _appliquerBible(
     BureauVersionBibleImportee version, {
     required bool partage,
+    bool choisirCommePrincipale = true,
   }) async {
     final lotId = 'lot-${DateTime.now().millisecondsSinceEpoch}';
     setState(() {
@@ -1469,7 +1820,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         for (final v in _versionsImportees)
           if (v.code != version.code) v,
       ];
-      _versionChoisie = version.code;
+      if (choisirCommePrincipale) _versionChoisie = version.code;
       _message = '${version.nom} · ${version.totalVersets} versets hors ligne.';
     });
     unawaited(_sauverVersions());
@@ -1673,7 +2024,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     }
   }
 
-  Future<void> _telechargerBibliotheque(BureauEntreeBibliotheque entree) async {
+  Future<bool> _telechargerBibliotheque(
+    BureauEntreeBibliotheque entree, {
+    bool choisirCommePrincipale = true,
+  }) async {
     setState(() => _progressions[entree.id] = 0);
     try {
       final client = http.Client();
@@ -1689,12 +2043,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         }
       }
       client.close();
-      if (!mounted) return;
+      if (!mounted) return false;
       if (entree.type == BureauTypeBibliotheque.bible) {
         final analyse = analyserBibleOctets(octets, entree.nomFichier);
         final version = analyse.version;
         if (version == null) throw const FormatException('Version illisible.');
         await _appliquerBible(
+          choisirCommePrincipale: choisirCommePrincipale,
           BureauVersionBibleImportee(
             code: entree.id,
             nom: entree.titre,
@@ -1714,12 +2069,14 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           choixDoublons: 'garder',
         );
       }
+      return true;
     } catch (e) {
       if (mounted) {
         setState(
           () => _message = 'Téléchargement impossible, réessayer en ligne.',
         );
       }
+      return false;
     } finally {
       if (mounted) setState(() => _progressions.remove(entree.id));
     }
@@ -1757,40 +2114,34 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   Future<void> _versetDemarrage() async {
     final versionChoisie = _versionChoisie;
-    final versionBase = _versionBibleBase;
+    final versionParallele = _versionParallele;
     final anglais = _anglaisBible;
-    final nomVersion = _nomVersionChoisie;
     try {
-      final chapitre = await _bible.getChapitreBible(
-        code: 'GEN',
+      final verset = await _diapoVersetsVersions(
+        livre: 'GEN',
         chapitre: 1,
-        version: versionBase,
+        versets: const [1],
       );
-      if (!mounted || versionChoisie != _versionChoisie) return;
-      final nomGenese = anglais ? 'Genesis' : 'Genèse';
-      final texteGenese =
-          _texteVersion(versionChoisie, 'GEN', 1, 1) ??
-          chapitre.versets.first.texte;
-      final verset = BureauDiapo(
-        type: BureauDiapoType.verset,
-        titre: '$nomGenese 1:1',
-        version: nomVersion,
-        texte: texteGenese,
-      );
+      final resultats = <BureauDiapo>[];
+      for (var numero = 1; numero <= 12; numero++) {
+        resultats.add(
+          await _diapoVersetsVersions(
+            livre: 'GEN',
+            chapitre: 1,
+            versets: [numero],
+          ),
+        );
+      }
+      if (!mounted ||
+          versionChoisie != _versionChoisie ||
+          versionParallele != _versionParallele) {
+        return;
+      }
       _livreActuelCode = 'GEN';
-      _livreActuelNom = nomGenese;
+      _livreActuelNom = anglais ? 'Genesis' : 'Genèse';
       _chapitreActuel = 1;
       setState(() {
-        _resultats = [
-          for (final v in chapitre.versets.take(12))
-            BureauDiapo(
-              type: BureauDiapoType.verset,
-              titre: '$nomGenese 1:${v.numero}',
-              version: nomVersion,
-              texte:
-                  _texteVersion(versionChoisie, 'GEN', 1, v.numero) ?? v.texte,
-            ),
-        ];
+        _resultats = resultats;
         if (_programme.length == 1 &&
             _programme.first.type == BureauDiapoType.logo) {
           _programme = [BureauDiapo.logo, verset];
@@ -1859,38 +2210,20 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             _anglaisBible ? 'Verse not found.' : 'Verset introuvable.',
           );
         }
+        final resultats = <BureauDiapo>[];
+        for (final v in versets) {
+          resultats.add(
+            await _diapoVersetsVersions(
+              livre: livre.code,
+              chapitre: reference.chapitre,
+              versets: [v.numero],
+              textePrincipalRepli: v.texte,
+            ),
+          );
+        }
         if (!mounted) return;
         setState(() {
-          _resultats = [
-            for (final v in versets)
-              BureauDiapo(
-                type: BureauDiapoType.verset,
-                titre: '${livre.nomCourt} ${reference.chapitre}:${v.numero}',
-                version: _nomVersionChoisie,
-                texte: () {
-                  final principal =
-                      _texteVersion(
-                        _versionChoisie,
-                        livre.code,
-                        reference.chapitre,
-                        v.numero,
-                      ) ??
-                      v.texte;
-                  final parallele =
-                      _versionParallele.isEmpty
-                          ? null
-                          : _texteVersion(
-                            _versionParallele,
-                            livre.code,
-                            reference.chapitre,
-                            v.numero,
-                          );
-                  return parallele == null
-                      ? principal
-                      : '$principal\n\n$parallele';
-                }(),
-              ),
-          ];
+          _resultats = resultats;
           _apercu = _resultats.first;
           _navigationVersets = true;
           _livreActuelCode = livre.code;
@@ -1904,24 +2237,20 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         saisie,
         version: _versionBibleBase,
       );
+      final resultats = <BureauDiapo>[];
+      for (final r in trouves.take(30)) {
+        resultats.add(
+          await _diapoVersetsVersions(
+            livre: r.code,
+            chapitre: r.chapitre,
+            versets: [r.verset],
+            textePrincipalRepli: r.texte,
+          ),
+        );
+      }
       if (!mounted) return;
       setState(() {
-        _resultats = [
-          for (final r in trouves.take(30))
-            BureauDiapo(
-              type: BureauDiapoType.verset,
-              titre: '${r.livre} ${r.chapitre}:${r.verset}',
-              version: _nomVersionChoisie,
-              texte:
-                  _texteVersion(
-                    _versionChoisie,
-                    r.code,
-                    r.chapitre,
-                    r.verset,
-                  ) ??
-                  r.texte,
-            ),
-        ];
+        _resultats = resultats;
         if (_resultats.isNotEmpty) _apercu = _resultats.first;
         _message =
             _resultats.isEmpty
@@ -2326,24 +2655,21 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         version: _versionBibleBase,
       );
       if (!mounted || charge.versets.isEmpty) return;
+      final resultats = <BureauDiapo>[];
+      for (final v in charge.versets) {
+        resultats.add(
+          await _diapoVersetsVersions(
+            livre: _livreActuelCode,
+            chapitre: chapitre,
+            versets: [v.numero],
+            textePrincipalRepli: v.texte,
+          ),
+        );
+      }
+      if (!mounted) return;
       setState(() {
         _chapitreActuel = chapitre;
-        _resultats = [
-          for (final v in charge.versets)
-            BureauDiapo(
-              type: BureauDiapoType.verset,
-              titre: '$_livreActuelNom $chapitre:${v.numero}',
-              version: _nomVersionChoisie,
-              texte:
-                  _texteVersion(
-                    _versionChoisie,
-                    _livreActuelCode,
-                    chapitre,
-                    v.numero,
-                  ) ??
-                  v.texte,
-            ),
-        ];
+        _resultats = resultats;
       });
       _mettreDirect(pas > 0 ? _resultats.first : _resultats.last);
     } catch (_) {
@@ -3208,7 +3534,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   Future<BureauDiapo?> _convertirDiapoVersion(BureauDiapo diapo) async {
     if (diapo.type != BureauDiapoType.verset) return diapo;
-    final reference = analyserReference(diapo.titre);
+    final titreSansPage = diapo.titre.split(' · ').first;
+    final reference = analyserReference(titreSansPage);
     if (reference == null || reference.verset == null) return null;
     try {
       final livresFr = await _bible.getLivresBible();
@@ -3219,36 +3546,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       ];
       final resolu = resoudreLivreReference(reference.livre, references);
       if (resolu == null) return null;
-      final livresBase = _anglaisBible ? livresEn : livresFr;
-      final livre = livresBase.where((l) => l.code == resolu.code).firstOrNull;
-      if (livre == null) return null;
-      final chapitre = await _bible.getChapitreBible(
-        code: livre.code,
-        chapitre: reference.chapitre,
-        version: _versionBibleBase,
-      );
       final fin = reference.versetFin ?? reference.verset!;
-      final versets = chapitre.versets.where(
-        (v) => v.numero >= reference.verset! && v.numero <= fin,
+      final convertie = await _diapoVersetsVersions(
+        livre: resolu.code,
+        chapitre: reference.chapitre,
+        versets: [
+          for (var verset = reference.verset!; verset <= fin; verset++) verset,
+        ],
       );
-      if (versets.isEmpty) return null;
-      final suffixe = fin == reference.verset ? '' : '-$fin';
-      return BureauDiapo(
-        type: BureauDiapoType.verset,
-        titre:
-            '${livre.nomCourt} ${reference.chapitre}:${reference.verset}$suffixe',
-        version: _nomVersionChoisie,
-        texte: [
-          for (final v in versets)
-            _texteVersion(
-                  _versionChoisie,
-                  livre.code,
-                  reference.chapitre,
-                  v.numero,
-                ) ??
-                v.texte,
-        ].join(' '),
-      );
+      return convertie.texte.isEmpty ? null : convertie;
     } catch (_) {
       return null;
     }
@@ -3289,7 +3595,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   Future<void> _changerVersionBible(String version) async {
     setState(() {
       _versionChoisie = version;
-      _versionParallele = '';
+      if (_codeEquivalent(_versionParallele) == _codeEquivalent(version)) {
+        _versionParallele = '';
+      }
       _resultats = const [];
       _recherche.clear();
       _message = '';
@@ -3325,6 +3633,80 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _envoyerFenetre();
     await _versetDemarrage();
     unawaited(_sauverCache());
+  }
+
+  Future<void> _rafraichirDeuxiemeVersion() async {
+    final resultats = await _convertirDiaposVersion(_resultats);
+    final programme = await _convertirDiaposVersion(_programme);
+    final recents = await _convertirDiaposVersion(_recents);
+    final apercu = await _convertirDiapoVersion(_apercu);
+    final direct = await _convertirDiapoVersion(_direct);
+    final calquesApercu = await _convertirCalquesVersion(_calquesApercu);
+    final calquesDirect = await _convertirCalquesVersion(_calquesDirect);
+    final scenes = <String, BureauSceneMelangeur>{};
+    for (final entree in _scenes.entries) {
+      final diapo = await _convertirDiapoVersion(entree.value.diapo);
+      scenes[entree.key] = BureauSceneMelangeur(
+        moment: entree.value.moment,
+        diapo: diapo ?? entree.value.diapo,
+        reglages: entree.value.reglages,
+        calques: await _convertirCalquesVersion(entree.value.calques),
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      if (resultats.isNotEmpty) _resultats = resultats;
+      if (programme.isNotEmpty) _programme = programme;
+      _recents = recents;
+      if (apercu != null) _apercu = apercu;
+      if (direct != null) {
+        _direct = direct;
+        _pagesDirect = paginerDiapo(direct);
+        _pageDirect = 0;
+        _sequenceDirect++;
+      }
+      _calquesApercu = calquesApercu;
+      _calquesDirect = calquesDirect;
+      _scenes = scenes;
+      _message = '';
+    });
+    _envoyerFenetre();
+    unawaited(_sauverCache());
+  }
+
+  Future<void> _changerDeuxiemeVersion(String? code) async {
+    final choix = code ?? '';
+    if (choix == _versionParallele || _telechargementDeuxiemeVersion) return;
+    if (choix.isNotEmpty &&
+        !_versionsImportees.any((v) => v.code == choix) &&
+        _codeEquivalent(choix) != 'lsg1910' &&
+        _codeEquivalent(choix) != 'kjv') {
+      final entree =
+          catalogueBibliotheque
+              .where(
+                (e) => e.id == choix && e.type == BureauTypeBibliotheque.bible,
+              )
+              .firstOrNull;
+      if (entree == null) return;
+      setState(() {
+        _telechargementDeuxiemeVersion = true;
+        _message =
+            _anglaisBible
+                ? 'Downloading ${entree.titre}…'
+                : 'Téléchargement ${entree.titre}…';
+      });
+      final ok = await _telechargerBibliotheque(
+        entree,
+        choisirCommePrincipale: false,
+      );
+      if (!mounted) return;
+      setState(() => _telechargementDeuxiemeVersion = false);
+      if (!ok) return;
+    }
+    if (!mounted) return;
+    setState(() => _versionParallele = choix);
+    await _sauverCache();
+    await _rafraichirDeuxiemeVersion();
   }
 
   Widget _sourceBible() {
@@ -3380,35 +3762,34 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: DropdownButton<String>(
+            key: const ValueKey('deuxieme-version-bible'),
             isExpanded: true,
             value: _versionParallele,
             items: [
               DropdownMenuItem(
                 value: '',
                 child: Text(
-                  _anglaisBible ? 'Parallel, none' : 'Parallèle, aucune',
+                  _anglaisBible
+                      ? 'Second version, none'
+                      : 'Deuxième version, aucune',
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              for (final v in _versionsImportees.where((v) {
-                final langue = v.langue.toLowerCase();
-                final anglais =
-                    langue.contains('english') ||
-                    langue.contains('anglais') ||
-                    langue == 'en';
-                return anglais == _anglaisBible;
-              }))
+              for (final option in _optionsDeuxiemeVersion)
                 DropdownMenuItem(
-                  value: v.code,
+                  value: option.code,
                   child: Text(
-                    '${_anglaisBible ? 'Parallel' : 'Parallèle'}, ${v.nom}',
+                    '${_anglaisBible ? 'Second version' : 'Deuxième version'}, '
+                    '${option.nom}'
+                    '${option.aTelecharger ? (_anglaisBible ? ' · download' : ' · télécharger') : ''}',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
             ],
-            onChanged: (v) {
-              setState(() => _versionParallele = v ?? '');
-              unawaited(_sauverCache());
-            },
+            onChanged:
+                _telechargementDeuxiemeVersion
+                    ? null
+                    : (v) => unawaited(_changerDeuxiemeVersion(v)),
           ),
         ),
         Padding(
@@ -4754,7 +5135,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                             ? null
                             : () => unawaited(_envoyerMelangeur()),
                     icon: const Icon(Icons.play_arrow_rounded, size: 19),
-                    label: const Text('Envoyer en direct'),
+                    label: Text(
+                      MediaQuery.sizeOf(context).width < 1350
+                          ? 'En direct'
+                          : 'Envoyer en direct',
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),

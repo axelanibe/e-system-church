@@ -314,7 +314,7 @@ void main() {
       findsWidgets,
     );
     expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Parallel, none'), findsOneWidget);
+    expect(find.text('Second version, none'), findsOneWidget);
     expect(find.textContaining('Genèse'), findsNothing);
     expect(find.textContaining('Louis Segond'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'John 3:16');
