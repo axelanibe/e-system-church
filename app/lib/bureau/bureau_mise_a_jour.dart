@@ -6,7 +6,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:http/http.dart' as http;
 
 /// Version du logiciel ordinateur, installateur final unique.
-const versionBureau = '0.6.0';
+const versionBureau = '0.7.0';
 
 /// Manifeste public de mise à jour. La signature couvre [chargeUtile].
 class ManifesteMiseAJour {

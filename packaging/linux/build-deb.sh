@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-VERSION="${1:-0.6.0}"
+VERSION="${1:-0.7.0}"
 BUNDLE="app/build/linux/x64/release/bundle"
 ROOT="dist/deb-root"
 rm -rf "$ROOT"
