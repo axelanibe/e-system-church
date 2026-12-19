@@ -5,10 +5,9 @@ part of 'bureau_app.dart';
 /// Argent sur le compte marchand de l’église, jamais détenu
 /// par la plateforme. Total présenté avant tout enregistrement.
 extension _Lot3Ecrans on _BureauCoquilleState {
-  BureauSourceLot3? get _source3 =>
-      widget.source is BureauSourceLot3
-          ? widget.source as BureauSourceLot3
-          : null;
+  BureauSourceLot3? get _source3 => widget.source is BureauSourceLot3
+      ? widget.source as BureauSourceLot3
+      : null;
 
   bool get _moduleLot3 => const {
     BureauModule.comptabilite,
@@ -46,8 +45,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
 
   Widget _pageLot3(AppState etat, double marge, double rail) =>
       _module == BureauModule.rapports
-          ? _pageRapports(etat, marge, rail)
-          : _pageComptabilite(etat, marge, rail);
+      ? _pageRapports(etat, marge, rail)
+      : _pageComptabilite(etat, marge, rail);
 
   List<BureauEcritureComptable> _ecrituresOnglet() {
     final periode = filtrerEcritures(
@@ -89,10 +88,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     );
     final totaux = comparaison.actuel;
     final precedent = comparaison.precedent;
-    final periodeLibelle =
-        _moisFinances == 0
-            ? '$_anneeSel'
-            : '${_moisCourts[_moisFinances - 1]} $_anneeSel';
+    final periodeLibelle = _moisFinances == 0
+        ? '$_anneeSel'
+        : '${_moisCourts[_moisFinances - 1]} $_anneeSel';
     const onglets = [
       'Journal',
       'Recettes',
@@ -239,14 +237,12 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                   onPressed: () => _maj(() => _ongletLot3 = i),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    backgroundColor:
-                        _ongletLot3 == i
-                            ? BureauCouleurs.bleuDoux
-                            : Colors.transparent,
-                    foregroundColor:
-                        _ongletLot3 == i
-                            ? BureauCouleurs.bleuFonce
-                            : BureauCouleurs.attenue,
+                    backgroundColor: _ongletLot3 == i
+                        ? BureauCouleurs.bleuDoux
+                        : Colors.transparent,
+                    foregroundColor: _ongletLot3 == i
+                        ? BureauCouleurs.bleuFonce
+                        : BureauCouleurs.attenue,
                   ),
                   child: Text(
                     onglets[i],
@@ -430,7 +426,11 @@ extension _Lot3Ecrans on _BureauCoquilleState {
               const SizedBox(width: 5),
               const Text('Recettes', style: TextStyle(fontSize: 12)),
               const SizedBox(width: 12),
-              const Icon(Icons.circle, size: 8, color: BureauCouleurs.orange),
+              const Icon(
+                Icons.circle,
+                size: 8,
+                color: BureauCouleurs.bleuClair,
+              ),
               const SizedBox(width: 5),
               const Text('Dépenses', style: TextStyle(fontSize: 12)),
               const Expanded(child: SizedBox()),
@@ -470,10 +470,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                     width: 13,
                                     height: barre(mois[m].recettes),
                                     decoration: BoxDecoration(
-                                      color:
-                                          _moisFinances == m + 1
-                                              ? BureauCouleurs.bleuFonce
-                                              : BureauCouleurs.bleu,
+                                      color: _moisFinances == m + 1
+                                          ? BureauCouleurs.bleuFonce
+                                          : BureauCouleurs.bleu,
                                       borderRadius: const BorderRadius.vertical(
                                         top: Radius.circular(4),
                                       ),
@@ -484,7 +483,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                     width: 13,
                                     height: barre(mois[m].depenses),
                                     decoration: const BoxDecoration(
-                                      color: BureauCouleurs.orange,
+                                      color: BureauCouleurs.bleuClair,
                                       borderRadius: BorderRadius.vertical(
                                         top: Radius.circular(4),
                                       ),
@@ -498,10 +497,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                 maxLines: 1,
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  fontWeight:
-                                      _moisFinances == m + 1
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
+                                  fontWeight: _moisFinances == m + 1
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
                                   color: BureauCouleurs.attenue,
                                 ),
                               ),
@@ -521,16 +519,14 @@ extension _Lot3Ecrans on _BureauCoquilleState {
 
   Widget _tableauOnglet(AppState etat) {
     if (_ongletLot3 == 6) {
-      final banque =
-          _fin.ecritures
-              .where(
-                (e) =>
-                    normaliserRecherche(
-                      '${e.canal} ${e.detail}',
-                    ).contains('banque') ||
-                    normaliserRecherche(e.canal).contains('virement'),
-              )
-              .toList();
+      final banque = _fin.ecritures
+          .where(
+            (e) =>
+                normaliserRecherche('${e.canal} ${e.detail}')
+                    .contains('banque') ||
+                normaliserRecherche(e.canal).contains('virement'),
+          )
+          .toList();
       return _tableauDense(
         colonnes: const [
           ('Écriture banque', 5),
@@ -550,28 +546,26 @@ extension _Lot3Ecrans on _BureauCoquilleState {
       return _tableauDense(
         colonnes: const [('État SYCEBNL', 5), ('Poste', 5), ('Montant', 3)],
         colonnesDroite: const {2},
-        lignes:
-            resume == null
-                ? const []
-                : [
-                  for (final l in _lignesSycebnl(resume))
-                    [l.$1, l.$2, _montant(etat, l.$3)],
-                ],
+        lignes: resume == null
+            ? const []
+            : [
+                for (final l in _lignesSycebnl(resume))
+                  [l.$1, l.$2, _montant(etat, l.$3)],
+              ],
         onLigne: (_) => _ouvrir(BureauModule.rapports),
       );
     }
     if (_ongletLot3 == 4) {
       final f = normaliserRecherche(_filtreModule);
-      final lignes =
-          _fin.cotisations
-              .where(
-                (c) =>
-                    f.isEmpty ||
-                    normaliserRecherche(
-                      '${c.membre} ${c.matricule} ${c.statutLabel}',
-                    ).contains(f),
-              )
-              .toList();
+      final lignes = _fin.cotisations
+          .where(
+            (c) =>
+                f.isEmpty ||
+                normaliserRecherche(
+                  '${c.membre} ${c.matricule} ${c.statutLabel}',
+                ).contains(f),
+          )
+          .toList();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -629,16 +623,13 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     }
     if (_ongletLot3 == 5) {
       final f = normaliserRecherche(_filtreModule);
-      final lignes =
-          _fin.objectifs
-              .where(
-                (o) =>
-                    f.isEmpty ||
-                    normaliserRecherche(
-                      '${o.nom} ${o.statutLabel}',
-                    ).contains(f),
-              )
-              .toList();
+      final lignes = _fin.objectifs
+          .where(
+            (o) =>
+                f.isEmpty ||
+                normaliserRecherche('${o.nom} ${o.statutLabel}').contains(f),
+          )
+          .toList();
       return _tableauDense(
         colonnes: const [
           ('Objectif', 5),
@@ -837,10 +828,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     );
     if (!ok || !mounted) return;
     try {
-      final r =
-          e.origine == 'depense'
-              ? await _source3!.statutDepense(etat, e, statut)
-              : await _source3!.statutContribution(etat, e, statut);
+      final r = e.origine == 'depense'
+          ? await _source3!.statutDepense(etat, e, statut)
+          : await _source3!.statutContribution(etat, e, statut);
       await _apresEcriture(
         r,
         refuser ? 'Écriture refusée' : 'Écriture validée',
@@ -864,9 +854,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
         bytes: octets,
       );
       if (mounted && chemin != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Fichier enregistré')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Fichier enregistré')));
       }
     } catch (e) {
       await _erreur(e);
@@ -979,10 +968,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
   Widget _pageRapports(AppState etat, double marge, double rail) {
     final iso = (etat.church?.paysRapportIso ?? '').trim().toUpperCase();
     final code = RapportVerrouilleMaquette.codeModelePourPays(iso);
-    final titreModele =
-        code == 'sycebnl'
-            ? '${RapportVerrouilleMaquette.nomPays(iso)}, SYCEBNL'
-            : modeleFinancierParCode(code).titre;
+    final titreModele = code == 'sycebnl'
+        ? '${RapportVerrouilleMaquette.nomPays(iso)}, SYCEBNL'
+        : modeleFinancierParCode(code).titre;
     final annees = anneesDisponibles(
       _fin.ecritures,
       anneeCourante: _maintenant.year,
@@ -1060,8 +1048,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                     Text(
                                       iso.isEmpty
                                           ? RapportVerrouilleMaquette.nomPays(
-                                            iso,
-                                          )
+                                              iso,
+                                            )
                                           : '${RapportVerrouilleMaquette.nomPays(iso)} · $iso',
                                       maxLines: 1,
                                       style: const TextStyle(
@@ -1171,34 +1159,31 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                         ),
                         const Divider(height: 1, color: BureauCouleurs.bordure),
                         Expanded(
-                          child:
-                              _sycebnlEnCours
-                                  ? const Center(
-                                    child: CircularProgressIndicator(),
-                                  )
-                                  : resume == null
-                                  ? const Padding(
-                                    padding: EdgeInsets.all(14),
-                                    child: Text(
-                                      'Aucun état chargé pour cette année.',
-                                      style: TextStyle(
-                                        color: BureauCouleurs.attenue,
-                                        fontSize: 13,
-                                      ),
+                          child: _sycebnlEnCours
+                              ? const Center(child: CircularProgressIndicator())
+                              : resume == null
+                              ? const Padding(
+                                  padding: EdgeInsets.all(14),
+                                  child: Text(
+                                    'Aucun état chargé pour cette année.',
+                                    style: TextStyle(
+                                      color: BureauCouleurs.attenue,
+                                      fontSize: 13,
                                     ),
-                                  )
-                                  : _tableauDense(
-                                    colonnes: const [
-                                      ('État', 2),
-                                      ('Poste', 5),
-                                      ('Montant', 3),
-                                    ],
-                                    colonnesDroite: const {2},
-                                    lignes: [
-                                      for (final l in _lignesSycebnl(resume))
-                                        [l.$1, l.$2, _montant(etat, l.$3)],
-                                    ],
                                   ),
+                                )
+                              : _tableauDense(
+                                  colonnes: const [
+                                    ('État', 2),
+                                    ('Poste', 5),
+                                    ('Montant', 3),
+                                  ],
+                                  colonnesDroite: const {2},
+                                  lignes: [
+                                    for (final l in _lignesSycebnl(resume))
+                                      [l.$1, l.$2, _montant(etat, l.$3)],
+                                  ],
+                                ),
                         ),
                       ],
                     ),
@@ -1278,28 +1263,25 @@ extension _Lot3Ecrans on _BureauCoquilleState {
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: BureauCouleurs.bordure),
         ),
-        child:
-            def == null
-                ? const Icon(
-                  Icons.flag_rounded,
-                  size: 18,
-                  color: BureauCouleurs.attenue,
-                )
-                : def.$1
-                ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final c in def.$2)
-                      Expanded(child: ColoredBox(color: c)),
-                  ],
-                )
-                : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final c in def.$2)
-                      Expanded(child: ColoredBox(color: c)),
-                  ],
-                ),
+        child: def == null
+            ? const Icon(
+                Icons.flag_rounded,
+                size: 18,
+                color: BureauCouleurs.attenue,
+              )
+            : def.$1
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final c in def.$2) Expanded(child: ColoredBox(color: c)),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final c in def.$2) Expanded(child: ColoredBox(color: c)),
+                ],
+              ),
       ),
     );
   }
@@ -1400,48 +1382,47 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder:
-          (dialog) => AlertDialog(
-            title: Text('Comparer $_anneeRapportSel et $autre'),
-            content: SizedBox(
-              width: 480,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    dense: true,
-                    title: const Text('Recettes'),
-                    subtitle: Text(
-                      '$_anneeRapportSel ${_montant(etat, a.recettes)} · '
-                      '$autre ${_montant(etat, b.recettes)}',
-                    ),
-                  ),
-                  ListTile(
-                    dense: true,
-                    title: const Text('Dépenses'),
-                    subtitle: Text(
-                      '$_anneeRapportSel ${_montant(etat, a.depenses)} · '
-                      '$autre ${_montant(etat, b.depenses)}',
-                    ),
-                  ),
-                  ListTile(
-                    dense: true,
-                    title: const Text('Solde'),
-                    subtitle: Text(
-                      '$_anneeRapportSel ${_montant(etat, a.solde)} · '
-                      '$autre ${_montant(etat, b.solde)}',
-                    ),
-                  ),
-                ],
+      builder: (dialog) => AlertDialog(
+        title: Text('Comparer $_anneeRapportSel et $autre'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                dense: true,
+                title: const Text('Recettes'),
+                subtitle: Text(
+                  '$_anneeRapportSel ${_montant(etat, a.recettes)} · '
+                  '$autre ${_montant(etat, b.recettes)}',
+                ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog),
-                child: const Text('Retour'),
+              ListTile(
+                dense: true,
+                title: const Text('Dépenses'),
+                subtitle: Text(
+                  '$_anneeRapportSel ${_montant(etat, a.depenses)} · '
+                  '$autre ${_montant(etat, b.depenses)}',
+                ),
+              ),
+              ListTile(
+                dense: true,
+                title: const Text('Solde'),
+                subtitle: Text(
+                  '$_anneeRapportSel ${_montant(etat, a.solde)} · '
+                  '$autre ${_montant(etat, b.solde)}',
+                ),
               ),
             ],
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Retour'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1481,55 +1462,50 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder:
-          (context) => AlertDialog(
-            title: const Text('Nouvel objectif'),
-            content: SizedBox(
-              width: 440,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (champ, libelle) in [
-                    (nom, 'Nom *'),
-                    (objectif, 'Objectif FCFA *'),
-                    (fin, 'Date fin AAAA-MM-JJ'),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: TextField(
-                        controller: champ,
-                        decoration: InputDecoration(
-                          labelText: libelle,
-                          border: const OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                      ),
+      builder: (context) => AlertDialog(
+        title: const Text('Nouvel objectif'),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (champ, libelle) in [
+                (nom, 'Nom *'),
+                (objectif, 'Objectif FCFA *'),
+                (fin, 'Date fin AAAA-MM-JJ'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: TextField(
+                    controller: champ,
+                    decoration: InputDecoration(
+                      labelText: libelle,
+                      border: const OutlineInputBorder(),
+                      isDense: true,
                     ),
-                  ValueListenableBuilder<String>(
-                    valueListenable: BureauAutosave.etat,
-                    builder:
-                        (context, valeur, _) => Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            valeur,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
                   ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Annuler'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Créer'),
+                ),
+              ValueListenableBuilder<String>(
+                valueListenable: BureauAutosave.etat,
+                builder: (context, valeur, _) => Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(valeur, style: const TextStyle(fontSize: 12)),
+                ),
               ),
             ],
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Créer'),
+          ),
+        ],
+      ),
     );
     final montant =
         int.tryParse(objectif.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
@@ -1546,9 +1522,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
       await autosave.effacer();
       await _charger();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Objectif créé')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Objectif créé')));
       }
     } catch (e) {
       if (mounted) {
@@ -1625,257 +1600,227 @@ extension _Lot3Ecrans on _BureauCoquilleState {
 
     final ok = await showDialog<bool>(
       context: context,
-      builder:
-          (contexte) => StatefulBuilder(
-            builder:
-                (contexte, majDialogue) => AlertDialog(
-                  title: Text(
-                    confirmation ? 'Confirmer l’écriture' : 'Nouvelle écriture',
-                  ),
-                  content: SizedBox(
-                    width: 560,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (!confirmation) ...[
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: DropdownButtonFormField<String>(
-                                    initialValue: type,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Type *',
-                                      border: OutlineInputBorder(),
-                                      isDense: true,
-                                    ),
-                                    items: [
-                                      for (final e in types.entries)
-                                        DropdownMenuItem(
-                                          value: e.key,
-                                          child: Text(e.value),
-                                        ),
-                                    ],
-                                    onChanged:
-                                        (v) => majDialogue(() {
-                                          type = v ?? type;
-                                          typeChoisi.text = type;
-                                        }),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: DropdownButtonFormField<String>(
-                                    initialValue: canal,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Canal *',
-                                      border: OutlineInputBorder(),
-                                      isDense: true,
-                                    ),
-                                    items: [
-                                      for (final e in canaux.entries)
-                                        DropdownMenuItem(
-                                          value: e.key,
-                                          child: Text(e.value),
-                                        ),
-                                    ],
-                                    onChanged:
-                                        (v) => majDialogue(() {
-                                          canal = v ?? canal;
-                                          canalChoisi.text = canal;
-                                        }),
-                                  ),
-                                ),
-                              ],
+      builder: (contexte) => StatefulBuilder(
+        builder: (contexte, majDialogue) => AlertDialog(
+          title: Text(
+            confirmation ? 'Confirmer l’écriture' : 'Nouvelle écriture',
+          ),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!confirmation) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: type,
+                            decoration: const InputDecoration(
+                              labelText: 'Type *',
+                              border: OutlineInputBorder(),
+                              isDense: true,
                             ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: montant,
-                                    keyboardType: TextInputType.number,
-                                    onChanged: (_) => majDialogue(() {}),
-                                    decoration: InputDecoration(
-                                      labelText: 'Montant (${etat.devise}) *',
-                                      border: const OutlineInputBorder(),
-                                      isDense: true,
-                                    ),
-                                  ),
+                            items: [
+                              for (final e in types.entries)
+                                DropdownMenuItem(
+                                  value: e.key,
+                                  child: Text(e.value),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _champ(date, 'Date AAAA-MM-JJ'),
-                                ),
-                              ],
-                            ),
-                            _champ(
-                              libelle,
-                              const {
-                                    'depense',
-                                    'entree',
-                                    'sortie',
-                                  }.contains(type)
-                                  ? 'Motif'
-                                  : 'Note',
-                              requis: const {
-                                'depense',
-                                'entree',
-                                'sortie',
-                              }.contains(type),
-                            ),
-                            if (!const {'entree', 'sortie'}.contains(type))
-                              _champ(
-                                reference,
-                                type == 'depense'
-                                    ? 'Référence facture externe'
-                                    : 'Référence transaction externe',
-                              ),
-                            const ListTile(
-                              dense: true,
-                              leading: Icon(Icons.lock_outline_rounded),
-                              title: Text('Référence automatique'),
-                              subtitle: Text(
-                                'Numéro séquentiel généré, non modifiable',
-                              ),
-                            ),
-                            if (!const {
-                              'depense',
-                              'entree',
-                              'sortie',
-                            }.contains(type)) ...[
-                              TextField(
-                                controller: membreRecherche,
-                                onChanged: (_) {
-                                  final q = normaliserRecherche(
-                                    membreRecherche.text,
-                                  );
-                                  final exact =
-                                      _donnees.membresLot2
-                                          .where(
-                                            (m) =>
-                                                normaliserRecherche(
-                                                  m.matricule,
-                                                ) ==
-                                                q,
-                                          )
-                                          .firstOrNull;
-                                  majDialogue(() {
-                                    membreId = exact?.id;
-                                    membreNom = exact?.nom ?? '';
-                                  });
-                                },
-                                decoration: const InputDecoration(
-                                  labelText: 'Matricule ou recherche membre',
-                                  border: OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                              ),
-                              if (membreNom.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(
-                                    membreNom,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      color: BureauCouleurs.vert,
-                                    ),
-                                  ),
-                                ),
-                              ..._donnees.membresLot2
-                                  .where((m) {
-                                    final q = normaliserRecherche(
-                                      membreRecherche.text,
-                                    );
-                                    return q.isNotEmpty &&
-                                        normaliserRecherche(
-                                          '${m.nom} ${m.matricule}',
-                                        ).contains(q);
-                                  })
-                                  .take(5)
-                                  .map(
-                                    (m) => ListTile(
-                                      dense: true,
-                                      title: Text(m.nom),
-                                      subtitle: Text(m.matricule),
-                                      onTap:
-                                          () => majDialogue(() {
-                                            membreId = m.id;
-                                            membreNom = m.nom;
-                                            membreRecherche.text = m.matricule;
-                                          }),
-                                    ),
-                                  ),
-                              const SizedBox(height: 12),
                             ],
-                          ] else ...[
-                            Text(
-                              '${types[type]} · ${canaux[canal]}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
+                            onChanged: (v) => majDialogue(() {
+                              type = v ?? type;
+                              typeChoisi.text = type;
+                            }),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: canal,
+                            decoration: const InputDecoration(
+                              labelText: 'Canal *',
+                              border: OutlineInputBorder(),
+                              isDense: true,
                             ),
-                            const SizedBox(height: 6),
-                            if (libelle.text.trim().isNotEmpty)
-                              Text(libelle.text.trim()),
-                            if (reference.text.trim().isNotEmpty)
-                              Text(
-                                'Référence externe ${reference.text.trim()}',
-                              ),
-                            const Text(
-                              'Référence automatique à l’enregistrement',
-                            ),
-                            if (membreNom.isNotEmpty) Text(membreNom),
-                            Text('Date ${date.text.trim()}'),
-                            const SizedBox(height: 12),
-                          ],
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: BureauCouleurs.bleuDoux,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              'Total : ${_montant(etat, montantLu())}',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: BureauCouleurs.texte,
-                              ),
+                            items: [
+                              for (final e in canaux.entries)
+                                DropdownMenuItem(
+                                  value: e.key,
+                                  child: Text(e.value),
+                                ),
+                            ],
+                            onChanged: (v) => majDialogue(() {
+                              canal = v ?? canal;
+                              canalChoisi.text = canal;
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: montant,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => majDialogue(() {}),
+                            decoration: InputDecoration(
+                              labelText: 'Montant (${etat.devise}) *',
+                              border: const OutlineInputBorder(),
+                              isDense: true,
                             ),
                           ),
-                        ],
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: _champ(date, 'Date AAAA-MM-JJ')),
+                      ],
+                    ),
+                    _champ(
+                      libelle,
+                      const {'depense', 'entree', 'sortie'}.contains(type)
+                          ? 'Motif'
+                          : 'Note',
+                      requis: const {
+                        'depense',
+                        'entree',
+                        'sortie',
+                      }.contains(type),
+                    ),
+                    if (!const {'entree', 'sortie'}.contains(type))
+                      _champ(
+                        reference,
+                        type == 'depense'
+                            ? 'Référence facture externe'
+                            : 'Référence transaction externe',
+                      ),
+                    const ListTile(
+                      dense: true,
+                      leading: Icon(Icons.lock_outline_rounded),
+                      title: Text('Référence automatique'),
+                      subtitle: Text(
+                        'Numéro séquentiel généré, non modifiable',
+                      ),
+                    ),
+                    if (!const {
+                      'depense',
+                      'entree',
+                      'sortie',
+                    }.contains(type)) ...[
+                      TextField(
+                        controller: membreRecherche,
+                        onChanged: (_) {
+                          final q = normaliserRecherche(membreRecherche.text);
+                          final exact = _donnees.membresLot2
+                              .where(
+                                (m) => normaliserRecherche(m.matricule) == q,
+                              )
+                              .firstOrNull;
+                          majDialogue(() {
+                            membreId = exact?.id;
+                            membreNom = exact?.nom ?? '';
+                          });
+                        },
+                        decoration: const InputDecoration(
+                          labelText: 'Matricule ou recherche membre',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      if (membreNom.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            membreNom,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: BureauCouleurs.vert,
+                            ),
+                          ),
+                        ),
+                      ..._donnees.membresLot2
+                          .where((m) {
+                            final q = normaliserRecherche(membreRecherche.text);
+                            return q.isNotEmpty &&
+                                normaliserRecherche('${m.nom} ${m.matricule}')
+                                    .contains(q);
+                          })
+                          .take(5)
+                          .map(
+                            (m) => ListTile(
+                              dense: true,
+                              title: Text(m.nom),
+                              subtitle: Text(m.matricule),
+                              onTap: () => majDialogue(() {
+                                membreId = m.id;
+                                membreNom = m.nom;
+                                membreRecherche.text = m.matricule;
+                              }),
+                            ),
+                          ),
+                      const SizedBox(height: 12),
+                    ],
+                  ] else ...[
+                    Text(
+                      '${types[type]} · ${canaux[canal]}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    if (libelle.text.trim().isNotEmpty)
+                      Text(libelle.text.trim()),
+                    if (reference.text.trim().isNotEmpty)
+                      Text('Référence externe ${reference.text.trim()}'),
+                    const Text('Référence automatique à l’enregistrement'),
+                    if (membreNom.isNotEmpty) Text(membreNom),
+                    Text('Date ${date.text.trim()}'),
+                    const SizedBox(height: 12),
+                  ],
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: BureauCouleurs.bleuDoux,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'Total : ${_montant(etat, montantLu())}',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: BureauCouleurs.texte,
                       ),
                     ),
                   ),
-                  actions: [
-                    TextButton(
-                      onPressed:
-                          () =>
-                              confirmation
-                                  ? majDialogue(() => confirmation = false)
-                                  : Navigator.pop(contexte, false),
-                      child: Text(confirmation ? 'Retour' : 'Annuler'),
-                    ),
-                    FilledButton(
-                      onPressed:
-                          !valide()
-                              ? null
-                              : () {
-                                if (!confirmation) {
-                                  majDialogue(() => confirmation = true);
-                                } else {
-                                  Navigator.pop(contexte, true);
-                                }
-                              },
-                      child: Text(
-                        confirmation ? 'Confirmer et enregistrer' : 'Vérifier',
-                      ),
-                    ),
-                  ],
-                ),
+                ],
+              ),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => confirmation
+                  ? majDialogue(() => confirmation = false)
+                  : Navigator.pop(contexte, false),
+              child: Text(confirmation ? 'Retour' : 'Annuler'),
+            ),
+            FilledButton(
+              onPressed: !valide()
+                  ? null
+                  : () {
+                      if (!confirmation) {
+                        majDialogue(() => confirmation = true);
+                      } else {
+                        Navigator.pop(contexte, true);
+                      }
+                    },
+              child: Text(
+                confirmation ? 'Confirmer et enregistrer' : 'Vérifier',
+              ),
+            ),
+          ],
+        ),
+      ),
     );
     if (ok != true || !mounted) return;
     final valeur = montantLu();

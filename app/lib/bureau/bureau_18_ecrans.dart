@@ -753,6 +753,7 @@ extension _Ecrans18 on _BureauCoquilleState {
     required String titre,
     required String cleBrouillon,
     required List<(String, TextEditingController, bool)> champs,
+    TextEditingController? champReferenceBible,
     String valider = 'Créer',
   }) async {
     final autosave = BureauAutosave(cleBrouillon, {
@@ -810,15 +811,22 @@ extension _Ecrans18 on _BureauCoquilleState {
                           for (final c in champs)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 14),
-                              child: TextField(
-                                controller: c.$2,
-                                maxLines: c.$3 ? 5 : 1,
-                                decoration: InputDecoration(
-                                  labelText: c.$1,
-                                  border: const OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                              ),
+                              child:
+                                  identical(c.$2, champReferenceBible)
+                                      ? BureauChampReferenceBible(
+                                        controller: c.$2,
+                                        labelText: c.$1,
+                                        hintText: '1 J · 1 Jean 3 V1-5',
+                                      )
+                                      : TextField(
+                                        controller: c.$2,
+                                        maxLines: c.$3 ? 5 : 1,
+                                        decoration: InputDecoration(
+                                          labelText: c.$1,
+                                          border: const OutlineInputBorder(),
+                                          isDense: true,
+                                        ),
+                                      ),
                             ),
                           ValueListenableBuilder<String>(
                             valueListenable: BureauAutosave.etat,
@@ -869,13 +877,11 @@ extension _Ecrans18 on _BureauCoquilleState {
     return ok == true;
   }
 
-  /// Inventaire 18, filtres Tous Existant Partiel Nouveau.
-  /// Cartes dix-huit, Ouvrir écran, aucune donnée fictive.
+  /// Inventaire, accès direct aux fonctionnalités du logiciel.
+  /// Aucun badge ni statut de chantier dans le produit fini.
   Widget _pageInventaire18(AppState etat, double marge) {
-    final filtre = _statutFiltre;
     final visibles =
         inventaire18
-            .where((f) => filtre.isEmpty || f.etat == filtre)
             .where(
               (f) =>
                   _filtreModule.isEmpty ||
@@ -884,8 +890,6 @@ extension _Ecrans18 on _BureauCoquilleState {
                   ).contains(normaliserRecherche(_filtreModule)),
             )
             .toList();
-    int compte(String etatF) =>
-        inventaire18.where((f) => f.etat == etatF).length;
     return Padding(
       padding: EdgeInsets.fromLTRB(marge, 16, marge, 18),
       child: Column(
@@ -893,88 +897,28 @@ extension _Ecrans18 on _BureauCoquilleState {
         children: [
           _titre18(
             etat,
-            'Inventaire 18',
-            'Dix-huit fonctionnalités, état audit, écran réel',
+            'Inventaire',
+            'Fonctionnalités du logiciel, accès direct',
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            height: 76,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _carteChiffre18((
-                    '${inventaire18.length}',
-                    'Toutes',
-                    '',
-                  )),
+          Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: 260,
+              height: 36,
+              child: TextField(
+                onChanged: (v) => _maj(() => _filtreModule = v),
+                style: const TextStyle(fontSize: 13),
+                decoration: const InputDecoration(
+                  hintText: 'Rechercher…',
+                  prefixIcon: Icon(Icons.search_rounded, size: 17),
+                  border: OutlineInputBorder(),
+                  isDense: true,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _carteChiffre18((
-                    '${compte('Existant')}',
-                    'Existant',
-                    'Existant',
-                  )),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _carteChiffre18((
-                    '${compte('Partiel')}',
-                    'Partiel',
-                    'Partiel',
-                  )),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _carteChiffre18((
-                    '${compte('Nouveau')}',
-                    'Nouveau',
-                    'Nouveau',
-                  )),
-                ),
-              ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 40,
-            child: Row(
-              children: [
-                for (final f in const [
-                  ('', 'Tous'),
-                  ('Existant', 'Existant'),
-                  ('Partiel', 'Partiel'),
-                  ('Nouveau', 'Nouveau'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(f.$2, style: const TextStyle(fontSize: 12)),
-                      selected: _statutFiltre == f.$1,
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) => _maj(() => _statutFiltre = f.$1),
-                    ),
-                  ),
-                const Spacer(),
-                SizedBox(
-                  width: 220,
-                  height: 34,
-                  child: TextField(
-                    onChanged: (v) => _maj(() => _filtreModule = v),
-                    style: const TextStyle(fontSize: 13),
-                    decoration: const InputDecoration(
-                      hintText: 'Rechercher…',
-                      prefixIcon: Icon(Icons.search_rounded, size: 17),
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
           Expanded(
             child: GridView.builder(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1012,7 +956,6 @@ extension _Ecrans18 on _BureauCoquilleState {
                               ),
                             ),
                           ),
-                          _puce18(f.etat, Icons.fact_check_rounded),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -1034,7 +977,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                               'Réservé ${verrouModule(f.module)}',
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: BureauCouleurs.orange,
+                                color: BureauCouleurs.bleuClair,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -1175,7 +1118,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                                   width: 12,
                                   height: 12,
                                   decoration: const BoxDecoration(
-                                    color: BureauCouleurs.dore,
+                                    color: BureauCouleurs.bleu,
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -1591,7 +1534,55 @@ extension _Ecrans18 on _BureauCoquilleState {
     );
   }
 
+  /// Porte unique Documents et actes. Onglets Documents,
+  /// documents existants gardés, et Certificats, galerie
+  /// templates, éditeur, génération, registre.
   Widget _pageDocuments18(AppState etat, double marge) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(marge, 14, marge, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(
+                  value: 0,
+                  icon: Icon(Icons.folder_rounded, size: 16),
+                  label: Text('Documents'),
+                ),
+                ButtonSegment(
+                  value: 1,
+                  icon: Icon(Icons.badge_rounded, size: 16),
+                  label: Text('Certificats'),
+                ),
+              ],
+              selected: {_ongletDocuments},
+              onSelectionChanged: (v) =>
+                  _maj(() => _ongletDocuments = v.first),
+            ),
+          ),
+        ),
+        Expanded(
+          child: IndexedStack(
+            index: _ongletDocuments,
+            children: [
+              _pageDocumentsActes18(etat, marge),
+              BureauCertificatsPage(
+                etat: etat,
+                marge: marge,
+                membresExistants: _donnees.membresLot2,
+                dateReference: _maintenant,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pageDocumentsActes18(AppState etat, double marge) {
     final lignes = _donnees.lignes[BureauModule.documents] ?? const [];
     int compte(String mot) =>
         lignes
@@ -2303,7 +2294,7 @@ extension _Ecrans18 on _BureauCoquilleState {
   }
 
   /// Prédication et Louange, routes migration 096.
-  /// Versets Louis Segond, notes, tonalités, programme,
+  /// Versets Bible, notes, tonalités, programme,
   /// répétition, Envoyer projection vers régie réelle.
   Widget _pageRegie18(
     AppState etat,
@@ -2320,7 +2311,7 @@ extension _Ecrans18 on _BureauCoquilleState {
       titre: predication ? 'Prédication' : 'Louange',
       sousTitre:
           predication
-              ? 'Versets Louis Segond, notes, préparation, projection'
+              ? 'Versets Bible, notes, préparation, projection'
               : 'Tonalités, programme, répétition, projection',
       cartes: [
         ('${lignes.length}', predication ? 'Préparations' : 'Programmes', ''),
@@ -2445,17 +2436,18 @@ extension _Ecrans18 on _BureauCoquilleState {
               : 'Modifier · ${ligne.titre}',
       cleBrouillon:
           '${predication ? 'predication' : 'louange'}_${ligne?.id ?? 'nouveau'}',
+      champReferenceBible: predication ? detail : null,
       champs: [
         ('Titre *', titre, false),
         (
           predication
-              ? 'Référence biblique, ex. Genèse 1:1'
+              ? 'Référence biblique'
               : 'Chants et tonalités, un par ligne',
           detail,
           !predication,
         ),
         (
-          predication ? 'Versets Louis Segond et notes' : 'Répétition, notes',
+          predication ? 'Versets Bible et notes' : 'Répétition, notes',
           contenu,
           true,
         ),

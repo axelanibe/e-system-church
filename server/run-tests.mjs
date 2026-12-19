@@ -49,7 +49,7 @@ for (const test of tests) {
   // cwd 'server' se lancent depuis la racine du dépôt, les autres
   // depuis server/.
   const depuisRacine = /cwd:\s*['"]server['"]/.test(contenu);
-  const r = spawnSync("node", [test], {
+  const r = spawnSync("node", [depuisRacine ? `server/${test}` : test], {
     cwd: depuisRacine ? RACINE : SERVEUR,
     env: process.env,
     stdio: "inherit",

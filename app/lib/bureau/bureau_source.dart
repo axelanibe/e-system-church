@@ -1874,7 +1874,28 @@ class BureauSourceApi
     }
     final base = sauvegardes.first;
     final compte = etat.user?.id;
-    if (compte == null) return;
+    final eglise = etat.church?.id;
+    if (compte == null || eglise == null) return;
+    // État actuel gardé avant restauration, retour possible.
+    final actuel = BureauBaseLocale(
+      compteId: compte,
+      egliseId: eglise,
+      donnees: await _cache.lire(etat) ?? const BureauDonnees(),
+      historique: await historique(etat),
+      actions: await _file.lire(compte),
+      creeeLe: DateTime.now(),
+      automatique: true,
+    );
+    await _cache._stockage.write(
+      key: _cleSauvegardes(etat),
+      value: jsonEncode(
+        [
+          base,
+          actuel,
+          ...sauvegardes.skip(1),
+        ].take(3).map((e) => e.encoder()).toList(),
+      ),
+    );
     // Reprise coupure, écritures ordre fixe, file restaurée telle
     // quelle, aucune action perdue ni rejouée en silence.
     await _cache.sauver(etat, base.donnees);

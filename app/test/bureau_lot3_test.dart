@@ -320,7 +320,7 @@ Widget _app({bool mere = true, _SourceLot3? source}) {
   return ChangeNotifierProvider<AppState>.value(
     value: etat,
     child: MaterialApp(
-      theme: ThemeData(useMaterial3: true, fontFamily: 'Inter'),
+      theme: BureauApp.theme,
       home: BureauCoquille(
         source: source ?? _SourceLot3(),
         heureFixe: DateTime(2026, 12, 16, 18, 9),
