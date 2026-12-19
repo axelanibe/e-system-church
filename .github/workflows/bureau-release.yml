@@ -6,7 +6,7 @@ on:
       version:
         description: Version sans v
         required: true
-        default: 0.4.0
+        default: 0.5.0
   push:
     tags: ['bureau-v*']
   pull_request:
@@ -43,7 +43,7 @@ jobs:
             runner: ubuntu-latest
             cible: linux
     env:
-      VERSION: ${{ inputs.version || '0.4.0' }}
+      VERSION: ${{ inputs.version || '0.5.0' }}
       ESC_UPDATE_PUBLIC_KEY: ${{ vars.ESC_UPDATE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -237,7 +237,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     env:
-      VERSION: ${{ inputs.version || '0.4.0' }}
+      VERSION: ${{ inputs.version || '0.5.0' }}
       ESC_UPDATE_PRIVATE_KEY: ${{ secrets.ESC_UPDATE_PRIVATE_KEY }}
     steps:
       - uses: actions/download-artifact@v4
