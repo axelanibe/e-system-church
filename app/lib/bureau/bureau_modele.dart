@@ -33,7 +33,9 @@ enum BureauModule {
   louange('Louange', 'Régie', Icons.music_note_rounded),
   rapports('Rapports dirigeants', 'Système', Icons.assessment_rounded),
   parametres('Paramètres', 'Système', Icons.settings_rounded),
-  evenements('Événements', 'Gestion', Icons.calendar_month_rounded);
+  evenements('Événements', 'Gestion', Icons.calendar_month_rounded),
+  centreAccueil('Centre Accueil', 'Régie', Icons.volunteer_activism_rounded),
+  projectionTablette('Projection tablette', 'Régie', Icons.tablet_rounded);
 
   const BureauModule(this.libelle, this.groupe, this.icone);
   final String libelle;
@@ -82,6 +84,15 @@ bool _pasteur(String? role) => role == 'admin_eglise' || role == 'super_admin';
 /// Le serveur reste juge, ce verrou ne fait que l'affichage.
 bool accesModuleBureau(String? role, BureauModule module) {
   if (!roleBureauAutorise(role)) return false;
+  if (role == 'accueil_culte') {
+    return module == BureauModule.centreAccueil ||
+        module == BureauModule.projectionTablette;
+  }
+  if (role == 'regie_culte') {
+    return module == BureauModule.centreAccueil ||
+        module == BureauModule.projectionTablette ||
+        module == BureauModule.projection;
+  }
   return switch (module) {
     BureauModule.budgets ||
     BureauModule.rapports => _pasteur(role) || role == 'tresorier',
@@ -102,16 +113,22 @@ String verrouModule(BureauModule module) => switch (module) {
 
 /// Navigation visible par rôle autorisé, dix-neuf entrées.
 /// Les écrans verrouillés restent visibles, accès refusé net.
-List<BureauModule> modulesPourRole(String? role) =>
-    roleBureauAutorise(role)
-        ? navigationBureau
-        : const [BureauModule.tableauBord];
+List<BureauModule> modulesPourRole(String? role) {
+  if (role == 'accueil_culte' || role == 'regie_culte') {
+    return const [BureauModule.centreAccueil];
+  }
+  return roleBureauAutorise(role)
+      ? navigationBureau
+      : const [BureauModule.tableauBord];
+}
 
 bool roleBureauAutorise(String? role) =>
     role == 'admin_eglise' ||
     role == 'super_admin' ||
     role == 'tresorier' ||
-    role == 'responsable_culte';
+    role == 'responsable_culte' ||
+    role == 'accueil_culte' ||
+    role == 'regie_culte';
 
 /// Une des dix-huit fonctionnalités cibles de la maquette.
 class Fonctionnalite18 {

@@ -16,6 +16,8 @@ import '../models/church.dart';
 import '../models/code_tutelle.dart';
 import '../models/contribution.dart';
 import '../models/cultes.dart';
+import '../models/centre_accueil.dart';
+import '../models/projection_tablette.dart';
 import '../models/checkin_enfant.dart';
 import '../models/enfants.dart';
 import '../models/ecole_biblique.dart';
@@ -302,6 +304,39 @@ abstract class ApiService {
   // côté application seulement, comme pour les stories de Connexion
   // Prophétique.
   Future<TemoignagesPageData> getTemoignages();
+
+  /// Centre Accueil culte, file unique validée.
+  Future<CentreAccueilData> getCentreAccueil();
+  Future<DemandeCentreAccueil> creerDemandeCentreAccueil(
+    Map<String, dynamic> corps,
+  );
+  Future<DemandeCentreAccueil> majDemandeCentreAccueil(
+    String id,
+    Map<String, dynamic> corps,
+  );
+  Future<SessionQrCentreAccueil> creerSessionQrCentreAccueil();
+  Future<String> egliseCentreAccueilPublic(String jeton);
+  Future<void> envoyerDemandeCentreAccueilPublic(
+    String jeton,
+    Map<String, dynamic> corps,
+  );
+
+  /// Projection tablette, appairage, file régie, direct pasteur.
+  Future<ProjectionTabletteData> getProjectionTablette();
+  Future<AppairageProjection> creerSessionProjectionTablette();
+  Future<AppairageProjection> appairerProjectionTablette(
+    Map<String, dynamic> corps,
+  );
+  Future<void> revoquerSessionProjectionTablette(String id);
+  Future<void> reglagesProjectionTablette(bool directPasteur);
+  Future<DemandeProjectionTablette> creerDemandeProjectionTablette(
+    Map<String, dynamic> corps,
+  );
+  Future<DemandeProjectionTablette> majDemandeProjectionTablette(
+    String id,
+    Map<String, dynamic> corps,
+  );
+  Future<Map<String, dynamic>> contenuDemandeProjectionTablette(String id);
 
   Future<Temoignage> publierTemoignage({
     String? texte,

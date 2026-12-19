@@ -44,7 +44,14 @@ const parametresSchema = z.object({
 });
 
 const roleSchema = z.object({
-  role: z.enum(["admin_eglise", "tresorier", "responsable_culte", "membre"]),
+  role: z.enum([
+    "admin_eglise",
+    "tresorier",
+    "responsable_culte",
+    "accueil_culte",
+    "regie_culte",
+    "membre",
+  ]),
 });
 
 export function registerParametresRoutes(app: FastifyInstance, db: Pool) {

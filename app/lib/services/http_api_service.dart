@@ -20,6 +20,8 @@ import '../models/church.dart';
 import '../models/code_tutelle.dart';
 import '../models/contribution.dart';
 import '../models/cultes.dart';
+import '../models/centre_accueil.dart';
+import '../models/projection_tablette.dart';
 import '../models/checkin_enfant.dart';
 import '../models/confiance.dart';
 import '../models/corrections.dart';
@@ -1176,6 +1178,99 @@ class HttpApiService implements ApiService {
   }
 
   // -- Témoignages (lot 3c) -------------------------------------------------
+  @override
+  @override
+  Future<CentreAccueilData> getCentreAccueil() async =>
+      CentreAccueilData.fromJson(await _call('GET', '/centre-accueil'));
+
+  @override
+  Future<DemandeCentreAccueil> creerDemandeCentreAccueil(
+    Map<String, dynamic> corps,
+  ) async => DemandeCentreAccueil.fromJson(
+    await _call('POST', '/centre-accueil/demandes', body: corps),
+  );
+
+  @override
+  Future<DemandeCentreAccueil> majDemandeCentreAccueil(
+    String id,
+    Map<String, dynamic> corps,
+  ) async => DemandeCentreAccueil.fromJson(
+    await _call('PATCH', '/centre-accueil/demandes/$id', body: corps),
+  );
+
+  @override
+  Future<SessionQrCentreAccueil> creerSessionQrCentreAccueil() async =>
+      SessionQrCentreAccueil.fromJson(
+        await _call('POST', '/centre-accueil/session-qr', body: const {}),
+      );
+
+  @override
+  Future<String> egliseCentreAccueilPublic(String jeton) async {
+    final data = await _call('GET', '/public/centre-accueil/$jeton');
+    return '${data['eglise'] ?? ''}';
+  }
+
+  @override
+  Future<void> envoyerDemandeCentreAccueilPublic(
+    String jeton,
+    Map<String, dynamic> corps,
+  ) async {
+    await _call('POST', '/public/centre-accueil/$jeton/demandes', body: corps);
+  }
+
+  @override
+  Future<ProjectionTabletteData> getProjectionTablette() async =>
+      ProjectionTabletteData.fromJson(
+        await _call('GET', '/projection-tablette'),
+      );
+
+  @override
+  Future<AppairageProjection> creerSessionProjectionTablette() async =>
+      AppairageProjection.fromJson(
+        await _call('POST', '/projection-tablette/session', body: const {}),
+      );
+
+  @override
+  Future<AppairageProjection> appairerProjectionTablette(
+    Map<String, dynamic> corps,
+  ) async => AppairageProjection.fromJson(
+    await _call('POST', '/projection-tablette/appairer', body: corps),
+  );
+
+  @override
+  Future<void> revoquerSessionProjectionTablette(String id) async {
+    await _call('POST', '/projection-tablette/sessions/$id/revoquer', body: const {});
+  }
+
+  @override
+  Future<void> reglagesProjectionTablette(bool directPasteur) async {
+    await _call(
+      'PATCH',
+      '/projection-tablette/reglages',
+      body: {'direct_pasteur': directPasteur},
+    );
+  }
+
+  @override
+  Future<DemandeProjectionTablette> creerDemandeProjectionTablette(
+    Map<String, dynamic> corps,
+  ) async => DemandeProjectionTablette.fromJson(
+    await _call('POST', '/projection-tablette/demandes', body: corps),
+  );
+
+  @override
+  Future<DemandeProjectionTablette> majDemandeProjectionTablette(
+    String id,
+    Map<String, dynamic> corps,
+  ) async => DemandeProjectionTablette.fromJson(
+    await _call('PATCH', '/projection-tablette/demandes/$id', body: corps),
+  );
+
+  @override
+  Future<Map<String, dynamic>> contenuDemandeProjectionTablette(
+    String id,
+  ) async => _call('GET', '/projection-tablette/demandes/$id/contenu');
+
   @override
   Future<TemoignagesPageData> getTemoignages() async =>
       TemoignagesPageData.fromJson(await _call('GET', '/temoignages'));

@@ -1174,7 +1174,8 @@ extension _Ecrans18 on _BureauCoquilleState {
                   child: Container(
                     decoration: _decorationPanneau(),
                     padding: const EdgeInsets.all(14),
-                    child: Column(
+                    child: SingleChildScrollView(
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text(
@@ -1217,6 +1218,23 @@ extension _Ecrans18 on _BureauCoquilleState {
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
+                          onPressed: () =>
+                              _ouvrir(BureauModule.centreAccueil),
+                          icon: const Icon(
+                            Icons.volunteer_activism_rounded,
+                            size: 17,
+                          ),
+                          label: const Text('Centre Accueil'),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              _ouvrir(BureauModule.projectionTablette),
+                          icon: const Icon(Icons.tablet_rounded, size: 17),
+                          label: const Text('Projection tablette'),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
                           onPressed: () => _ouvrir(BureauModule.comptabilite),
                           icon: const Icon(
                             Icons.account_balance_wallet_rounded,
@@ -1230,7 +1248,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                           icon: const Icon(Icons.assessment_rounded, size: 17),
                           label: const Text('Générer rapport'),
                         ),
-                        const Spacer(),
+                        const SizedBox(height: 18),
                         OutlinedButton.icon(
                           onPressed:
                               _source2 == null
@@ -1240,6 +1258,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                           label: const Text('Nouveau culte'),
                         ),
                       ],
+                      ),
                     ),
                   ),
                 ),

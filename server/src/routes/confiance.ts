@@ -13,6 +13,11 @@ import { matriculeDepuisQrCarte } from "../qr_carte.js";
 import { envoyerSauvegardeSurDrive } from "./drive.js";
 import { pointerPresence, pointerSchema } from "./presences.js";
 import { prochaineReferenceAutomatique } from "../references_automatiques.js";
+import {
+  creerDemandeCentreAccueil,
+  formaterDemandeCentreAccueil,
+  majDemandeCentreAccueil,
+} from "./centre_accueil.js";
 
 /**
  * Tranche T11 — Socle de confiance.
@@ -424,6 +429,8 @@ export const TYPES_REJEU_HORS_LIGNE = [
   "bureau.contribution.statut",
   "bureau.depense.statut",
   "bureau.caisse.mouvement",
+  "centre_accueil.creer",
+  "centre_accueil.maj",
 ] as const;
 export type TypeRejeuHorsLigne = (typeof TYPES_REJEU_HORS_LIGNE)[number];
 
@@ -439,6 +446,9 @@ const TYPES_FINANCES_REJEU = new Set<string>([
 export function rolesRejeuHorsLigne(typeAction: string): string[] {
   if (!(TYPES_REJEU_HORS_LIGNE as readonly string[]).includes(typeAction)) {
     return [];
+  }
+  if (typeAction.startsWith("centre_accueil.")) {
+    return ["admin_eglise", "responsable_culte", "accueil_culte", "regie_culte"];
   }
   return TYPES_FINANCES_REJEU.has(typeAction)
     ? ["admin_eglise", "tresorier"]
@@ -737,6 +747,41 @@ const schemasChargeRejeu: Record<TypeRejeuHorsLigne, z.ZodTypeAny> = {
         .nullable()
         .optional()
         .transform((v) => v ?? null),
+      ...metaCharge,
+    })
+    .strict(),
+  "centre_accueil.creer": z
+    .object({
+      type: z.enum([
+        "temoignage",
+        "nouvelle_personne",
+        "priere",
+        "assistance",
+        "urgence_discrete",
+      ]),
+      nom: z.string().trim().min(2).max(120),
+      source: z.enum(["main_levee", "qr_television", "accueil"]).default("accueil"),
+      motif_demande: texteVideNull(500),
+      afficher_nom_tv: z.boolean().default(false),
+      partager_contact: z.boolean().default(false),
+      telephone: texteVideNull(30),
+      culte_id: uuidVideNull,
+      temoignage_id: uuidVideNull.optional(),
+      client_uuid: z.string().trim().min(8).max(120).nullable().optional(),
+      ...metaCharge,
+    })
+    .strict(),
+  "centre_accueil.maj": z
+    .object({
+      id: uuid,
+      statut: z
+        .enum(["en_attente", "validee", "en_cours", "terminee", "reportee", "ecartee"])
+        .optional(),
+      afficher_nom_tv: z.boolean().optional(),
+      monter: z.boolean().optional(),
+      saluee: z.boolean().optional(),
+      message_envoye: z.boolean().optional(),
+      appel_fait: z.boolean().optional(),
       ...metaCharge,
     })
     .strict(),
@@ -1776,6 +1821,48 @@ async function executerChargeRejeu(
       );
       await auditRejeu(client, ctx, "caisse.cree", { id: rows[0].id });
       return rows[0];
+    }
+
+    case "centre_accueil.creer": {
+      const demande = await creerDemandeCentreAccueil(client, {
+        churchId,
+        userId: ctx.userId,
+        role: ctx.role,
+        data: {
+          type: data.type,
+          nom: data.nom,
+          source: data.source,
+          motif: data.motif_demande,
+          afficher_nom_tv: data.afficher_nom_tv,
+          partager_contact: data.partager_contact,
+          telephone: data.telephone,
+          culte_id: data.culte_id,
+          temoignage_id: data.temoignage_id ?? null,
+          client_uuid: data.client_uuid ?? ctx.cleClient,
+        },
+      });
+      return formaterDemandeCentreAccueil(demande, ctx.role);
+    }
+
+    case "centre_accueil.maj": {
+      const demande = await majDemandeCentreAccueil(client, {
+        churchId,
+        userId: ctx.userId,
+        role: ctx.role,
+        id: data.id,
+        data: {
+          statut: data.statut,
+          afficher_nom_tv: data.afficher_nom_tv,
+          monter: data.monter,
+          saluee: data.saluee,
+          message_envoye: data.message_envoye,
+          appel_fait: data.appel_fait,
+        },
+      });
+      if (!demande) {
+        throw new ErreurMetier("not_found", "Demande Centre Accueil introuvable.", 409);
+      }
+      return formaterDemandeCentreAccueil(demande, ctx.role);
     }
 
     default:
