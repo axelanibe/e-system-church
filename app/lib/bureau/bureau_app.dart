@@ -236,7 +236,19 @@ class _BureauConnexionState extends State<BureauConnexion> {
     super.dispose();
   }
 
+  bool _connexionEnCours = false;
+
   Future<void> _connecter() async {
+    if (_connexionEnCours) return;
+    _connexionEnCours = true;
+    try {
+      await _connecterInterne();
+    } finally {
+      _connexionEnCours = false;
+    }
+  }
+
+  Future<void> _connecterInterne() async {
     setState(() {
       _enCours = true;
       _erreur = null;
@@ -417,7 +429,8 @@ class _BureauConnexionState extends State<BureauConnexion> {
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
-                    onSubmitted: (_) => _connecter(),
+                    onSubmitted:
+                        (_) => _creation ? _creerCompte() : _connecter(),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -435,7 +448,8 @@ class _BureauConnexionState extends State<BureauConnexion> {
                         ),
                       ),
                     ),
-                    onSubmitted: (_) => _connecter(),
+                    onSubmitted:
+                        (_) => _creation ? _creerCompte() : _connecter(),
                   ),
                   if (_erreur != null) ...[
                     const SizedBox(height: 12),
@@ -561,6 +575,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   bool _sycebnlEnCours = false;
   BureauDonnees _donnees = const BureauDonnees();
   bool _chargement = true;
+  bool _premierChargement = true;
   Timer? _horloge;
   DateTime _maintenant = DateTime.now();
   String? _egliseChargee;
@@ -602,6 +617,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     setState(() {
       _donnees = donnees;
       _chargement = false;
+      _premierChargement = false;
     });
   }
 
@@ -743,7 +759,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _navigation(etat, modules, nav),
-                        Expanded(child: _contenu(etat, modules, marge, rail)),
+                        Expanded(
+                          child: KeyedSubtree(
+                            key: ValueKey(
+                              'eglise-${etat.church?.id ?? 'sans'}',
+                            ),
+                            child: _contenu(etat, modules, marge, rail),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1606,7 +1629,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     double marge,
     double rail,
   ) {
-    if (_chargement) {
+    if (_chargement && _premierChargement) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_importGeneral) return const ImportGeneralScreen(embarque: true);

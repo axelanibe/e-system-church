@@ -2363,7 +2363,11 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
       withData: true,
     );
     final fichier = resultat?.files.firstOrNull;
-    if (fichier == null || fichier.bytes == null) return;
+    if (!mounted || fichier == null || fichier.bytes == null) return;
+    if (fichier.bytes!.length > 8 * 1024 * 1024) {
+      _message('Logo trop lourd, maximum 8 Mo.');
+      return;
+    }
     setState(() {
       _logoBytes = fichier.bytes;
       _logoNom = fichier.name;
@@ -2379,7 +2383,11 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
       withData: true,
     );
     final fichier = resultat?.files.firstOrNull;
-    if (fichier == null || fichier.bytes == null) return;
+    if (!mounted || fichier == null || fichier.bytes == null) return;
+    if (fichier.bytes!.length > 8 * 1024 * 1024) {
+      _message('Motif trop lourd, maximum 8 Mo.');
+      return;
+    }
     setState(() {
       _motifBytes = fichier.bytes;
       _motifNom = fichier.name;
@@ -3148,6 +3156,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
         );
       }
       final nombre = emis.length;
+      if (!mounted) return;
       setState(() {
         _beneficiaires.clear();
         _cleIdempotenceGeneration = null;
@@ -3161,7 +3170,8 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
         pdfCertificatsA4Paysage(pages),
       );
     } catch (e) {
-      if (mounted) setState(() => _generationEnCours = false);
+      if (!mounted) return;
+      setState(() => _generationEnCours = false);
       _message('Génération refusée, liste gardée. $e');
     }
   }

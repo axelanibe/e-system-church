@@ -707,9 +707,17 @@ extension _Ecrans18 on _BureauCoquilleState {
     );
   }
 
+  static bool _action18EnCours = false;
+  static String? _dernierBrouillon18;
+
   Future<void> _action18(Future<void> Function() geste, String message) async {
+    if (_action18EnCours) return;
+    _action18EnCours = true;
     try {
       await geste();
+      final cle = _dernierBrouillon18;
+      _dernierBrouillon18 = null;
+      if (cle != null) await BureauAutosave(cle, const {}).effacer();
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -722,6 +730,8 @@ extension _Ecrans18 on _BureauCoquilleState {
           content: Text(e is ApiException ? e.message : 'Action refusée.'),
         ),
       );
+    } finally {
+      _action18EnCours = false;
     }
   }
 
@@ -756,6 +766,7 @@ extension _Ecrans18 on _BureauCoquilleState {
     TextEditingController? champReferenceBible,
     String valider = 'Créer',
   }) async {
+    _dernierBrouillon18 = cleBrouillon;
     final autosave = BureauAutosave(cleBrouillon, {
       for (var i = 0; i < champs.length; i++) 'champ$i': champs[i].$2,
     });
@@ -870,9 +881,8 @@ extension _Ecrans18 on _BureauCoquilleState {
             child: enfant,
           ),
     );
-    if (ok == true) {
-      await autosave.effacer();
-    }
+    // Brouillon gardé, effacement seulement après succès API
+    // confirmé par l'appelant. Échec réseau, saisie reprise.
     autosave.disposer();
     return ok == true;
   }
@@ -1559,8 +1569,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                 ),
               ],
               selected: {_ongletDocuments},
-              onSelectionChanged: (v) =>
-                  _maj(() => _ongletDocuments = v.first),
+              onSelectionChanged: (v) => _maj(() => _ongletDocuments = v.first),
             ),
           ),
         ),

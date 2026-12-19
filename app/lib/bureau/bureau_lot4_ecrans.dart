@@ -1408,6 +1408,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   bool _glisserMedia = false;
   String _groupeAnimation = 'Début';
   Timer? _diaporama;
+  bool _ouvertureSortieEnCours = false;
+  bool _envoiSortieEnCours = false;
+  bool _envoiSortieEnAttente = false;
+  final ValueNotifier<BureauEtatSortie?> _sortieLocale = ValueNotifier(null);
   int _ongletMelangeur = 0;
   List<BureauCalqueMelangeur> _calquesApercu = const [];
   List<BureauCalqueMelangeur> _calquesDirect = const [];
@@ -1664,6 +1668,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       }
     } catch (_) {
       // Hors ligne, lot gardé, rejeu automatique ensuite.
+      if (!mounted) return;
       setState(
         () =>
             _lotsEnAttente = [
@@ -2409,8 +2414,26 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   );
 
   void _envoyerFenetre() {
+    _sortieLocale.value = _etatSortie;
     final fenetre = _fenetre;
-    if (fenetre != null) unawaited(fenetre.envoyer(_etatSortie));
+    if (fenetre == null) return;
+    if (_envoiSortieEnCours) {
+      _envoiSortieEnAttente = true;
+      return;
+    }
+    _envoiSortieEnCours = true;
+    unawaited(() async {
+      try {
+        await fenetre.envoyer(_etatSortie);
+      } catch (_) {
+      } finally {
+        _envoiSortieEnCours = false;
+        if (_envoiSortieEnAttente && mounted) {
+          _envoiSortieEnAttente = false;
+          _envoyerFenetre();
+        }
+      }
+    }());
   }
 
   void _mettreDirect(BureauDiapo diapo, {int? index}) {
@@ -2802,6 +2825,16 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   Future<void> _ouvrirSortie() async {
+    if (_ouvertureSortieEnCours || _fenetre != null) return;
+    _ouvertureSortieEnCours = true;
+    try {
+      await _ouvrirSortieInterne();
+    } finally {
+      _ouvertureSortieEnCours = false;
+    }
+  }
+
+  Future<void> _ouvrirSortieInterne() async {
     await _chargerEcrans();
     if (!mounted) return;
     final secondaire = _ecrans.where((e) => !e.principal).firstOrNull;
@@ -2819,7 +2852,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _mettreDirect(_apercu);
     try {
       final fenetre = await ouvrirFenetreSortie(ecran, _etatSortie);
-      if (!mounted) return;
+      if (!mounted) {
+        await fenetre.fermer();
+        return;
+      }
       setState(() {
         _ecranChoisi = ecran;
         _fenetre = fenetre;
@@ -2828,7 +2864,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       _envoyerFenetre();
       // Renvoi régulier, état direct toujours synchronisé.
       _renvoiSortie?.cancel();
-      _diaporama?.cancel();
+      _programmerDiaporama();
       _renvoiSortie = Timer.periodic(
         const Duration(seconds: 2),
         (_) => _envoyerFenetre(),
@@ -2854,7 +2890,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       MaterialPageRoute<void>(
         builder:
             (context) => _SortieLocale(
-              etat: _etatSortie,
+              etat: _sortieLocale,
+              etatInitial: _etatSortie,
               suivant: () => _suivant(1),
               precedent: () => _suivant(-1),
               noir: () => _mettreDirect(BureauDiapo.noir),
@@ -5913,11 +5950,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 class _SortieLocale extends StatefulWidget {
   const _SortieLocale({
     required this.etat,
+    required this.etatInitial,
     required this.suivant,
     required this.precedent,
     required this.noir,
   });
-  final BureauEtatSortie etat;
+  final ValueNotifier<BureauEtatSortie?> etat;
+  final BureauEtatSortie etatInitial;
   final VoidCallback suivant;
   final VoidCallback precedent;
   final VoidCallback noir;
@@ -5927,7 +5966,7 @@ class _SortieLocale extends StatefulWidget {
 }
 
 class _SortieLocaleState extends State<_SortieLocale> {
-  late BureauDiapo _diapo = widget.etat.diapo;
+  bool _noirLocal = false;
 
   @override
   Widget build(BuildContext context) {
@@ -5952,7 +5991,7 @@ class _SortieLocaleState extends State<_SortieLocale> {
             return KeyEventResult.handled;
           }
           if (touche == LogicalKeyboardKey.keyB) {
-            setState(() => _diapo = BureauDiapo.noir);
+            setState(() => _noirLocal = true);
             widget.noir();
             return KeyEventResult.handled;
           }
@@ -5963,15 +6002,20 @@ class _SortieLocaleState extends State<_SortieLocale> {
           cursor: SystemMouseCursors.none,
           child: GestureDetector(
             onTap: widget.suivant,
-            child: BureauRenduComposition(
-              diapo: _diapo,
-              calques:
-                  _diapo == widget.etat.diapo ? widget.etat.calques : const [],
-              reglages: widget.etat.reglages,
-              eglise: widget.etat.eglise,
-              transition: widget.etat.transition,
-              dureeFonduMs: widget.etat.dureeFonduMs,
-              sequence: widget.etat.sequence,
+            child: ValueListenableBuilder<BureauEtatSortie?>(
+              valueListenable: widget.etat,
+              builder: (context, valeur, _) {
+                final etat = valeur ?? widget.etatInitial;
+                return BureauRenduComposition(
+                  diapo: _noirLocal ? BureauDiapo.noir : etat.diapo,
+                  calques: _noirLocal ? const [] : etat.calques,
+                  reglages: etat.reglages,
+                  eglise: etat.eglise,
+                  transition: etat.transition,
+                  dureeFonduMs: etat.dureeFonduMs,
+                  sequence: etat.sequence,
+                );
+              },
             ),
           ),
         ),
