@@ -206,6 +206,160 @@ class _RegisterScreenState extends State<RegisterScreen> {
     prefereTempleReduit: _prefereTempleReduit,
   );
 
+  /// Affiliation déclarée, question neutre du pare-feu. Champ
+  /// compact, choix dans un tiroir bas, espace maximisé.
+  static const _choixAffiliation = [
+    ('independante', 'Église indépendante'),
+    ('annexe', 'Annexe'),
+    ('inconnu', 'Je ne sais pas'),
+  ];
+
+  String get _affiliationAffichee => _annexe ? 'annexe' : _affiliation;
+
+  String get _libelleAffiliation => _choixAffiliation
+      .firstWhere((choix) => choix.$1 == _affiliationAffichee)
+      .$2;
+
+  Future<void> _ouvrirTiroirAffiliation() async {
+    final choisi = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: PaletteEsc.blanc,
+      constraints: const BoxConstraints(maxWidth: 560),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder:
+          (contexte) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.ligne,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Votre église fait partie d’un ministère ou d’un réseau ?',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final choix in _choixAffiliation)
+                  Material(
+                    color: PaletteEsc.blanc,
+                    child: InkWell(
+                      key: Key('affiliation_choix_${choix.$1}'),
+                      onTap: () => Navigator.of(contexte).pop(choix.$1),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                choix.$2,
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 15.5,
+                                  fontWeight:
+                                      _affiliationAffichee == choix.$1
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                  color: PaletteEsc.texte,
+                                ),
+                              ),
+                            ),
+                            if (_affiliationAffichee == choix.$1)
+                              const IconeLucide(
+                                nom: 'check',
+                                taille: 22,
+                                couleur: PaletteEsc.bleu,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+    );
+    if (choisi != null && mounted) {
+      setState(() => _affiliation = choisi);
+    }
+  }
+
+  Widget _champAffiliation() {
+    return Material(
+      color: PaletteEsc.blanc,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        key: const Key('champ_affiliation'),
+        onTap: _ouvrirTiroirAffiliation,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: PaletteEsc.ligne),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'Ministère ou réseau',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                    Text(
+                      _libelleAffiliation,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const IconeLucide(
+                nom: 'chevron-down',
+                taille: 22,
+                couleur: PaletteEsc.texteSecondaire,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Choix du logo, PNG ou JPG, 2 Mo maximum. Facultatif, absent
   /// en mode annexe, logo de la mère hérité après acceptation.
   Future<void> _choisirLogo() async {
@@ -873,38 +1027,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                      const Text(
-                                        'Votre église fait partie d’un ministère ou d’un réseau ?',
-                                        style: TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: PaletteEsc.texte,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 8,
-                                        children: [
-                                          for (final choix in const [
-                                            ('independante', 'Église indépendante'),
-                                            ('annexe', 'Annexe'),
-                                            ('inconnu', 'Je ne sais pas'),
-                                          ])
-                                            ChoiceChip(
-                                              label: Text(choix.$2),
-                                              selected:
-                                                  (_annexe
-                                                      ? 'annexe'
-                                                      : _affiliation) ==
-                                                  choix.$1,
-                                              onSelected: (_) => setState(
-                                                () => _affiliation = choix.$1,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
+                                      _champAffiliation(),
                                       const SizedBox(height: 12),
                                         if (!_bienvenue) ...[
                                           RechercheEgliseSmart(
