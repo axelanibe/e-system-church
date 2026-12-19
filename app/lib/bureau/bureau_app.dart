@@ -3338,6 +3338,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               importerChants: etat.api.importerChantsProjection,
               importerBible: etat.api.importerBibleProjection,
               chargerChants: etat.api.getChantsProjection,
+              nomsMembres: [
+                for (final nom
+                    in _donnees.membresLot2
+                        .map((membre) => membre.nom.trim())
+                        .where((nom) => nom.isNotEmpty)
+                        .toSet())
+                  nom,
+              ]..sort(),
             ),
           ),
         ],

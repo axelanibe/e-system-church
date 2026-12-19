@@ -369,6 +369,109 @@ void main() {
     );
   });
 
+
+  testWidgets('nom témoignage membre consentement scène autosave', (
+    tester,
+  ) async {
+    for (final taille in [const Size(1440, 900), const Size(1280, 800)]) {
+      tester.view.physicalSize = taille;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      stockageTest.clear();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: BureauApp.theme,
+          home: Scaffold(
+            body: BureauRegieProjection(
+              key: ValueKey('regie-nom-${taille.width.round()}'),
+              eglise: 'Temple Exemple',
+              cleCache: 'test-nom-temoignage-${taille.width.round()}',
+              heureFixe: DateTime(2026, 12, 19, 12),
+              nomsMembres: const ['Marie Exemple', 'Paul Exemple'],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Bibliothèque').first);
+      await tester.pump();
+      await tester.tap(find.text('Parole').first);
+      await tester.pump();
+      await tester.tap(find.text('Témoignage').first);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('nom-temoignage')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('nom-temoignage')),
+        'Mar',
+      );
+      await tester.pump();
+      expect(find.text('Marie Exemple'), findsOneWidget);
+      await tester.tap(find.text('Marie Exemple'));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('sortie-nom-temoignage')),
+        findsNothing,
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('afficher-nom-temoignage')),
+      );
+      await tester.tap(find.byKey(const ValueKey('afficher-nom-temoignage')));
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        find.byKey(const ValueKey('sortie-nom-temoignage')),
+        findsWidgets,
+      );
+      expect(
+        tester.widget<SwitchListTile>(
+          find.byKey(const ValueKey('afficher-nom-temoignage')),
+        ).value,
+        isTrue,
+      );
+      expect(
+        stockageTest.values.join().contains('Marie Exemple'),
+        isTrue,
+      );
+      await expectLater(
+        find.byType(BureauRegieProjection),
+        matchesGoldenFile(
+          'goldens/bureau_temoignage_nom_regie_${taille.width.round()}.png',
+        ),
+      );
+      await tester.tap(find.text('Scènes').first);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Témoignage').first);
+      await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('enregistrer-scene-melangeur')),
+      );
+      await tester.tap(find.byKey(const ValueKey('enregistrer-scene-melangeur')));
+      await tester.pump();
+      await tester.tap(find.text('Sources').first);
+      await tester.pump();
+      await tester.tap(find.text('Bibliothèque').first);
+      await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('effacer-nom-temoignage')),
+      );
+      await tester.tap(find.byKey(const ValueKey('effacer-nom-temoignage')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('sortie-nom-temoignage')),
+        findsNothing,
+      );
+      await tester.tap(find.text('Scènes').first);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Témoignage').first);
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('sortie-nom-temoignage')),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('régie mélangeur capture 1280', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;

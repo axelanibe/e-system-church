@@ -255,6 +255,8 @@ class BureauReglagesProjection {
     this.qualite = BureauQualiteProjection.auto,
     this.palette = BureauPaletteEglise.eSystem,
     this.couleurPersonnalisee = 0xFF1463D8,
+    this.nomTemoignage = '',
+    this.afficherNomTemoignage = false,
   });
 
   /// Facteur taille texte, 0,7 à 1,6.
@@ -277,6 +279,10 @@ class BureauReglagesProjection {
   /// Couleur libre ARGB, contraste corrigé à l'affichage.
   final int couleurPersonnalisee;
 
+  /// Nom optionnel, consentement affichage séparé.
+  final String nomTemoignage;
+  final bool afficherNomTemoignage;
+
   BureauReglagesProjection copie({
     double? taille,
     BureauFondProjection? fond,
@@ -291,6 +297,8 @@ class BureauReglagesProjection {
     BureauQualiteProjection? qualite,
     BureauPaletteEglise? palette,
     int? couleurPersonnalisee,
+    String? nomTemoignage,
+    bool? afficherNomTemoignage,
   }) => BureauReglagesProjection(
     taille: taille ?? this.taille,
     fond: fond ?? this.fond,
@@ -305,6 +313,9 @@ class BureauReglagesProjection {
     qualite: qualite ?? this.qualite,
     palette: palette ?? this.palette,
     couleurPersonnalisee: couleurPersonnalisee ?? this.couleurPersonnalisee,
+    nomTemoignage: nomTemoignage ?? this.nomTemoignage,
+    afficherNomTemoignage:
+        afficherNomTemoignage ?? this.afficherNomTemoignage,
   );
 
   Map<String, dynamic> toJson() => {
@@ -321,6 +332,8 @@ class BureauReglagesProjection {
     'qualite': qualite.name,
     'palette': palette.name,
     'couleur_personnalisee': couleurPersonnalisee,
+    'nom_temoignage': nomTemoignage,
+    'afficher_nom_temoignage': afficherNomTemoignage,
   };
 
   factory BureauReglagesProjection.fromJson(Map<String, dynamic> json) =>
@@ -349,6 +362,8 @@ class BureauReglagesProjection {
         ),
         couleurPersonnalisee:
             (json['couleur_personnalisee'] as num?)?.toInt() ?? 0xFF1463D8,
+        nomTemoignage: json['nom_temoignage']?.toString() ?? '',
+        afficherNomTemoignage: json['afficher_nom_temoignage'] == true,
         qualite: switch (json['qualite']) {
           // Ancien réglage Native, devenu Auto écran réel.
           'native' => BureauQualiteProjection.auto,

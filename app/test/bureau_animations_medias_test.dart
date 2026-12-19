@@ -90,6 +90,14 @@ void main() {
     expect(reglages.fondAnime, isFalse);
     final relu = BureauReglagesProjection.fromJson(reglages.toJson());
     expect(relu.moment, 'Témoignage');
+    const avecNom = BureauReglagesProjection(
+      moment: 'Témoignage',
+      nomTemoignage: 'Marie Exemple',
+      afficherNomTemoignage: true,
+    );
+    final reluNom = BureauReglagesProjection.fromJson(avecNom.toJson());
+    expect(reluNom.nomTemoignage, 'Marie Exemple');
+    expect(reluNom.afficherNomTemoignage, isTrue);
   });
 
   test('qualité Auto Max 8K, écrans bas gamme adaptés', () {
@@ -254,6 +262,69 @@ void main() {
       find.byKey(const ValueKey('sortie-moment-titre')),
     );
     expect(titre8k.style!.fontSize, greaterThan(300));
+  });
+
+
+  testWidgets('nom témoignage consentement, long, sortie TV', (tester) async {
+    const nomLong =
+        'Marie-Claire Exemple Nom Très Long Pour Vérifier La Taille Automatique';
+    for (final taille in [const Size(1280, 720), const Size(1920, 1080)]) {
+      await _taille(tester, taille);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: BureauApp.theme,
+          home: const Scaffold(
+            body: BureauRenduDiapo(
+              diapo: BureauDiapo(
+                type: BureauDiapoType.annonce,
+                titre: 'Témoignage',
+              ),
+              reglages: BureauReglagesProjection(
+                moment: 'Témoignage',
+                fondAnime: false,
+                nomTemoignage: nomLong,
+              ),
+              eglise: 'Temple Exemple',
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(const ValueKey('sortie-nom-temoignage')), findsNothing);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: BureauApp.theme,
+          home: const Scaffold(
+            body: BureauRenduDiapo(
+              diapo: BureauDiapo(
+                type: BureauDiapoType.annonce,
+                titre: 'Témoignage',
+              ),
+              reglages: BureauReglagesProjection(
+                moment: 'Témoignage',
+                fondAnime: false,
+                nomTemoignage: nomLong,
+                afficherNomTemoignage: true,
+              ),
+              eglise: 'Temple Exemple',
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('sortie-nom-temoignage')),
+        findsOneWidget,
+      );
+      expect(find.text(nomLong), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byType(BureauRenduDiapo),
+        matchesGoldenFile(
+          'goldens/bureau_temoignage_nom_sortie_${taille.width.round()}.png',
+        ),
+      );
+    }
   });
 
   testWidgets('navigation noms seuls, bas accessible', (tester) async {

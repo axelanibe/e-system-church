@@ -226,7 +226,15 @@ class BureauRenduDiapo extends StatelessWidget {
                             ? margeHautDeux
                             : reglages.moment.isEmpty
                             ? margeV
-                            : contraintes.maxHeight * 0.47,
+                            : contraintes.maxHeight *
+                                  (compact &&
+                                          reglages.moment == 'Témoignage' &&
+                                          reglages.afficherNomTemoignage &&
+                                          reglages.nomTemoignage
+                                              .trim()
+                                              .isNotEmpty
+                                      ? 0.33
+                                      : 0.47),
                         margeH,
                         deuxVersions
                             ? margeBasDeux
@@ -317,6 +325,47 @@ class BureauRenduDiapo extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (reglages.moment == 'Témoignage' &&
+                                reglages.afficherNomTemoignage &&
+                                reglages.nomTemoignage.trim().isNotEmpty) ...[
+                              SizedBox(
+                                height: contraintes.maxHeight * 0.022,
+                              ),
+                              Center(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: contraintes.maxWidth * 0.72,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      reglages.nomTemoignage.trim(),
+                                      key: const ValueKey(
+                                        'sortie-nom-temoignage',
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: math.max(
+                                          compact ? 11.0 : 20.0,
+                                          tailleTexte * 0.52,
+                                        ),
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.4,
+                                        shadows: const [
+                                          Shadow(
+                                            color: Color(0xFF07162E),
+                                            blurRadius: 10,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ] else if (diapo.type ==
                               BureauDiapoType.minuteur) ...[
                             _MinuteurTexte(
@@ -1339,6 +1388,7 @@ class BureauRegieProjection extends StatefulWidget {
     this.importerChants,
     this.importerBible,
     this.chargerChants,
+    this.nomsMembres = const [],
   });
 
   final String eglise;
@@ -1352,6 +1402,9 @@ class BureauRegieProjection extends StatefulWidget {
   final Future<Map<String, dynamic>> Function(Map<String, dynamic>)?
   importerBible;
   final Future<Map<String, dynamic>> Function()? chargerChants;
+
+  /// Noms seulement, aucun contact exposé régie.
+  final List<String> nomsMembres;
 
   @override
   State<BureauRegieProjection> createState() => _BureauRegieProjectionState();
@@ -1426,8 +1479,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   final List<String> _historiqueRetablir = [];
   int _compteurCalque = 0;
   final _couleurHex = TextEditingController();
+  final _nomTemoignage = TextEditingController();
 
   BureauPaletteEgliseSpec get _palette => paletteEglise(_reglages);
+
+  void _synchroniserNomTemoignage() {
+    if (_nomTemoignage.text != _reglages.nomTemoignage) {
+      _nomTemoignage.text = _reglages.nomTemoignage;
+    }
+  }
 
   @override
   void initState() {
@@ -1450,6 +1510,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _calqueTitre.dispose();
     _calqueTexte.dispose();
     _couleurHex.dispose();
+    _nomTemoignage.dispose();
     _defilementBibliotheque.dispose();
     _focus.dispose();
     super.dispose();
@@ -1522,6 +1583,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ),
         };
         _groupeAnimation = _groupePourMoment(_reglages.moment);
+        _synchroniserNomTemoignage();
         _versionChoisie = json['version_choisie']?.toString() ?? 'lsg1910';
         _versionParallele = json['version_parallele']?.toString() ?? '';
         _apercu = _programme.first;
@@ -2530,6 +2592,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       _calqueChoisi = _calquesApercu.lastOrNull?.id;
       _sequenceDirect++;
       _synchroniserTexteCalque();
+      _synchroniserNomTemoignage();
     });
     _envoyerFenetre();
     unawaited(_sauverCache());
@@ -2718,6 +2781,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       }
       _calqueChoisi = _calquesApercu.lastOrNull?.id;
       _synchroniserTexteCalque();
+      _synchroniserNomTemoignage();
       _message = 'Scène $moment en aperçu.';
     });
     unawaited(_sauverCache());
@@ -4526,6 +4590,101 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     return 'Début';
   }
 
+
+  void _majNomTemoignage({String? nom, bool? afficher}) {
+    setState(
+      () =>
+          _reglages = _reglages.copie(
+            nomTemoignage: nom,
+            afficherNomTemoignage: afficher,
+          ),
+    );
+    _envoyerFenetre();
+    unawaited(_sauverCache());
+  }
+
+  Widget _champNomTemoignage() {
+    final requete = _nomTemoignage.text.trim().toLowerCase();
+    final suggestions =
+        requete.length < 2
+            ? const <String>[]
+            : widget.nomsMembres
+                .where(
+                  (nom) =>
+                      nom.trim().toLowerCase().contains(requete) &&
+                      nom.trim().toLowerCase() != requete,
+                )
+                .take(5)
+                .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const ValueKey('nom-temoignage'),
+          controller: _nomTemoignage,
+          maxLength: 80,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(
+            isDense: true,
+            labelText: 'Nom de la personne, optionnel',
+            hintText: 'Rechercher membre ou écrire',
+            prefixIcon: const Icon(Icons.person_outline_rounded, size: 18),
+            suffixIcon:
+                _nomTemoignage.text.isEmpty
+                    ? null
+                    : IconButton(
+                      key: const ValueKey('effacer-nom-temoignage'),
+                      tooltip: 'Effacer le nom',
+                      onPressed: () {
+                        _nomTemoignage.clear();
+                        _majNomTemoignage(nom: '', afficher: false);
+                      },
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+            counterText: '',
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (valeur) => _majNomTemoignage(nom: valeur),
+        ),
+        for (final nom in suggestions)
+          ListTile(
+            key: ValueKey('membre-temoignage-$nom'),
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            leading: const Icon(Icons.person_rounded, size: 17),
+            title: Text(
+              nom,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5),
+            ),
+            onTap: () {
+              _nomTemoignage.text = nom;
+              _majNomTemoignage(nom: nom);
+            },
+          ),
+        SwitchListTile(
+          key: const ValueKey('afficher-nom-temoignage'),
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          title: const Text(
+            'Afficher le nom, avec consentement',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
+          activeThumbColor: _palette.accent,
+          activeTrackColor: _palette.accentDoux,
+          value: _reglages.afficherNomTemoignage,
+          onChanged:
+              _reglages.nomTemoignage.trim().isEmpty
+                  ? null
+                  : (valeur) => _majNomTemoignage(afficher: valeur),
+        ),
+      ],
+    );
+  }
+
   Widget _selecteurAnimations() {
     final moments = _groupesAnimation[_groupeAnimation]!;
     return Column(
@@ -4650,6 +4809,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ],
           ),
         ),
+        if (_reglages.moment == 'Témoignage') ...[
+          const SizedBox(height: 8),
+          _champNomTemoignage(),
+        ],
         const SizedBox(height: 8),
         Row(
           children: [
