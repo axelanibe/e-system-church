@@ -28,6 +28,7 @@ import '../widgets/logo_app.dart';
 import '../widgets/vitrine_esc.dart';
 import 'a_propos_screen.dart';
 import 'langue_donnees_screen.dart';
+import 'pare_feu_screen.dart';
 import 'verrouillage_screen.dart';
 
 /// Chiffres globaux de la plateforme e-System Church, accès Plateforme
@@ -837,6 +838,17 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                               ),
                               if (superAdmin) ...[
                                 const SizedBox(width: 10),
+                                _BoutonActionPlateforme(
+                                  cle: const ValueKey('accueil-pare-feu'),
+                                  libelle: 'Pare-feu',
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          const PlateformePareFeuScreen(),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
                                 _BoutonActionPlateforme(
                                   cle: const ValueKey(
                                     'accueil-nouveau-code-promo',

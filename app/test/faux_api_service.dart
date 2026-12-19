@@ -651,6 +651,10 @@ class FauxApiService implements ApiService {
     int? packCapaciteGo,
     String? paysIso,
     String? country,
+    String? affiliation,
+    String? nomMinistere,
+    String? nomTemple,
+    String? adresse,
   }) async {
     await _latence();
     packCapaciteInscriptionTest = packCapaciteGo;
@@ -714,6 +718,25 @@ class FauxApiService implements ApiService {
     _applyAuth(result);
     return result;
   }
+
+  @override
+  Future<Map<String, dynamic>> demandePareFeu(
+    Map<String, dynamic> payload,
+  ) async => {'demande': {'id': 'test', 'statut': 'en_attente'}};
+
+  @override
+  Future<List<Map<String, dynamic>>> demandesPareFeuPlateforme() async => [];
+
+  @override
+  Future<Map<String, dynamic>> demandePareFeuPlateforme(String id) async =>
+      {'demande': {'id': id}};
+
+  @override
+  Future<Map<String, dynamic>> deciderPareFeuPlateforme(
+    String id, {
+    required String decision,
+    String? motif,
+  }) async => {'demande': {'id': id, 'statut': decision}};
 
   @override
   Future<MeResult> me() async {
