@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_theme.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
 
@@ -240,7 +241,7 @@ class _FormulaireReglagesPresenceState
             _message!,
             style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: _messageOk ? Colors.green.shade800 : Colors.red.shade800,
+              color: _messageOk ? PaletteEsc.bleuFonce : PaletteEsc.rouge,
             ),
           ),
         ],

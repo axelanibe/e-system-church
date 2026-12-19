@@ -370,7 +370,7 @@ class _QrPresenceScanScreenState extends State<QrPresenceScanScreen> {
                   fontWeight: FontWeight.w800,
                   color:
                       _invitationPositive
-                          ? Colors.green.shade800
+                          ? PaletteEsc.bleuFonce
                           : PaletteEsc.texte,
                 ),
               ),
