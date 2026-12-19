@@ -181,6 +181,21 @@ CREATE TABLE auth_tokens (
 CREATE INDEX idx_auth_tokens_user ON auth_tokens (user_id);
 CREATE INDEX idx_auth_tokens_hash ON auth_tokens (token_hash);
 
+-- Demandes de réinitialisation, migration 095 : limites persistantes
+-- par courriel et par adresse IP, empreintes SHA-256 seulement.
+CREATE TABLE password_reset_requests (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email_hash   TEXT NOT NULL,
+    ip_hash      TEXT NOT NULL,
+    requested_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_password_reset_requests_email_time
+    ON password_reset_requests (email_hash, requested_at DESC);
+CREATE INDEX idx_password_reset_requests_ip_time
+    ON password_reset_requests (ip_hash, requested_at DESC);
+CREATE INDEX idx_password_reset_requests_time
+    ON password_reset_requests (requested_at);
+
 -- Session gardée (migration 014) : jetons de rafraîchissement, un par
 -- appareil, hashés en SHA-256, rotation à chaque usage, 365 jours.
 -- ---------------------------------------------------------------------------

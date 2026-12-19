@@ -254,7 +254,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
 
   /// Lien de réinitialisation généré par l'admin (sans SMTP) : la
   /// personne choisit un nouveau mot de passe avec le lien (valable
-  /// 24 h, usage unique). L'e-mail est saisi ici ; l'appel API a lieu
+  /// 1 heure, usage unique). L'e-mail est saisi ici ; l'appel API a lieu
   /// dans l'écran, puis le lien est affiché à transmettre.
   Future<void> _lienReinitialisation() async {
     final emailController = TextEditingController();
@@ -330,7 +330,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Expire dans 24 heures.'),
+                const Text('Expire dans 1 heure.'),
                 const SizedBox(height: 12),
                 SelectableText(lien),
               ],
