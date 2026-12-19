@@ -243,8 +243,16 @@ export async function verifierQuotaAvantAjout(
   ajouts = 1,
 ): Promise<AlerteQuota | null> {
   if (ajouts <= 0) return null;
-  const quota = await lireQuotaAbonnement(db, churchId);
-  if (!quota || !quotaPlein(quota, type, ajouts)) return null;
+  const premier = await lireQuotaAbonnement(db, churchId);
+  if (!premier) return null;
+  // Même verrou que déclencheur plafond. En transaction, deux
+  // demandes simultanées ne passent pas ensemble quota plein.
+  await db.query(
+    "SELECT pg_advisory_xact_lock(hashtext('abonnement:' || $1))",
+    [premier.racine_id],
+  );
+  const quota = await lireQuotaAbonnement(db, churchId) ?? premier;
+  if (!quotaPlein(quota, type, ajouts)) return null;
   return alerterQuotaMere(db, quota, type, ajouts);
 }
 
