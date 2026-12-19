@@ -36,8 +36,11 @@ import {
  * (401) avant toute lecture ou écriture.
  *
  * POST /webhooks/wave   — Wave (signature HMAC, re-interrogation).
- * POST /webhooks/orange — Orange Money (statut + montant, voir
- *                          paiements_orange.ts pour les limites).
+ * POST /webhooks/orange — Orange Money : notification non authentifiée
+ *                          (notif_token jamais comparé, aucune
+ *                          re-interrogation possible aujourd'hui) :
+ *                          événement marqué 'a_verifier', contribution
+ *                          en_attente, confirmation manuelle admin.
  * POST /webhooks/mtn    — MTN MoMo (re-interrogation obligatoire,
  *                          le callback n'est pas signé) ; PUT accepté
  *                          aussi (le sens de la méthode varie selon
@@ -577,26 +580,41 @@ export function registerWebhooksPaiementsRoutes(app: FastifyInstance, db: Pool):
       });
       return reponseTraitee(reply, "ignore", { raison: montant });
     }
+    // Sécurité : notification Orange non authentifiée. Le notif_token
+    // n'est comparé à rien, aucun jeton stocké, re-interrogation
+    // impossible aujourd'hui. Aucune confirmation sur le corps reçu :
+    // événement 'a_verifier', contribution en_attente, confirmation
+    // manuelle admin après vérification côté Orange. Vérification
+    // complète future, stockage pay_token/notif_token puis
+    // re-interrogation transactionstatus.
     try {
-      const resultat = await confirmerParWebhook(
-        db,
-        {
+      const evenement = await enregistrerEvenement(db, {
+        churchId: contribution.church_id,
+        fournisseur: "orange_money",
+        evenementId,
+        contributionId: contribution.id,
+        statut: "a_verifier",
+        montantFcfa: contribution.amount_fcfa,
+        devise: "XOF",
+        referenceExterne: reference,
+        payloadHash: hash,
+      });
+      if (evenement.nouveau) {
+        await auditLog(db, {
           churchId: contribution.church_id,
-          fournisseur: "orange_money",
-          evenementId,
-          contributionId: contribution.id,
-          statut: "recu",
-          montantFcfa: contribution.amount_fcfa,
-          devise: "XOF",
-          referenceExterne: reference,
-          payloadHash: hash,
-        },
-        contribution,
-        "orange_money",
-      );
-      return reponseTraitee(reply, resultat.traite, {
-        deja_traite: resultat.dejaTraite,
-        ...(resultat.recuNumero ? { recu_numero: resultat.recuNumero } : {}),
+          userId: null,
+          action: "webhook.orange.a_verifier",
+          details: {
+            contribution_id: contribution.id,
+            evenement_id: evenementId,
+            montant_fcfa: contribution.amount_fcfa,
+            raison: "notification_non_authentifiee",
+          },
+        });
+      }
+      return reponseTraitee(reply, "a_verifier", {
+        raison: "verification_orange_requise",
+        deja_traite: !evenement.nouveau,
       });
     } catch (e) {
       return dbError(reply, e);

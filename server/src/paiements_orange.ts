@@ -19,6 +19,10 @@
  * le pay_token à la création et ajouter ici la re-interrogation
  * transactionstatus avant toute confirmation.
  *
+ * En attendant, le webhook ne confirme plus : toute notification
+ * Orange est marquée `a_verifier`, confirmation manuelle par
+ * l'admin_eglise après vérification du paiement côté Orange.
+ *
  * Statuts Orange : INITIATED, PENDING, EXPIRED, SUCCESS, FAILED.
  */
 
