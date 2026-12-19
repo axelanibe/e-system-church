@@ -232,22 +232,12 @@ void main() {
       expect(find.text('Depuis le 15/01/2025'), findsOneWidget);
 
       Future<void> choisirCanada() async {
-        final champ = find.descendant(
-          of: find.byKey(
-            const ValueKey('pays-facturation-CI-0'),
-          ),
-          matching: find.byType(TextField),
-        );
-        // Après annulation, la version du sélecteur a changé.
-        final cible = champ.evaluate().isNotEmpty
-            ? champ
-            : find.descendant(
-                of: find.byKey(const ValueKey('pays-facturation-CI-1')),
-                matching: find.byType(TextField),
-              );
-        await tester.tap(cible);
+        await tester.tap(find.text('Côte d’Ivoire').last);
         await tester.pumpAndSettle();
-        await tester.enterText(cible, 'Canada');
+        await tester.enterText(
+          find.byKey(const Key('recherche_pays')),
+          'canada',
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Canada').last);
         await tester.pumpAndSettle();
@@ -298,7 +288,7 @@ void main() {
     expect(find.text('Défini par l’église mère.'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
     // Un seul sélecteur pays, celui du temple.
-    expect(find.byType(Autocomplete<IndicatifPays>), findsOneWidget);
+    expect(find.byKey(const Key('selecteur_pays')), findsOneWidget);
     expect(api.appelsFacturation, 0);
   });
 }

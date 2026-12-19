@@ -143,6 +143,8 @@ class _Etat extends AppState {
     code: 'ESC-0001',
     name: 'Église Test',
     status: 'active',
+    paysIso: 'CA',
+    country: 'Canada',
   );
 
   @override
@@ -219,6 +221,9 @@ void main() {
     expect(find.text('Fonction'), findsOneWidget);
     expect(find.text('Prestataire'), findsOneWidget);
     expect(find.text('Bénévole'), findsOneWidget);
+    expect(find.text('Pays de déclaration'), findsOneWidget);
+    expect(find.text('Canada'), findsOneWidget);
+    expect(find.text('CA'), findsOneWidget);
     final nom = tester.getRect(find.widgetWithText(TextField, 'Nom complet'));
     final fonction = tester.getRect(find.text('Fonction'));
     expect(fonction.top, greaterThanOrEqualTo(nom.bottom));
@@ -228,7 +233,7 @@ void main() {
     }
     expect(tester.takeException(), isNull);
     await expectLater(
-      find.byType(AlertDialog),
+      find.byType(BottomSheet),
       matchesGoldenFile('goldens/personnel_ajout_390.png'),
     );
   });
@@ -245,8 +250,37 @@ void main() {
     expect(find.text('Prestataire'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await expectLater(
-      find.byType(AlertDialog),
+      find.byType(BottomSheet),
       matchesGoldenFile('goldens/personnel_ajout_logiciel_1440.png'),
+    );
+  });
+
+  testWidgets('ajout personnel 390 clavier statut visible', (tester) async {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    addTearDown(tester.view.resetViewInsets);
+    await _pomper(tester, const PersonnelPaieScreen(), _ApiPersonnel());
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nom complet'),
+      'Nom Visible',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nom Visible'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Statut'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    final statut = tester.getRect(find.text('Statut'));
+    expect(statut.bottom, lessThanOrEqualTo(844 - 336));
+    final ajouter = tester.getRect(find.widgetWithText(FilledButton, 'Ajouter'));
+    expect(ajouter.bottom, lessThanOrEqualTo(844 - 336 + 1));
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(BottomSheet),
+      matchesGoldenFile('goldens/personnel_ajout_clavier_390.png'),
     );
   });
 

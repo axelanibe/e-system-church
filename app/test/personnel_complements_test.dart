@@ -206,7 +206,13 @@ void main() {
     await tester.tap(find.text('Accès, congés, documents, rapport'));
     await tester.pumpAndSettle();
     expect(find.text('Personnel, compléments'), findsOneWidget);
-    expect(find.text('Mon niveau : Gestion'), findsOneWidget);
+    expect(find.text('Niveau : Gestion'), findsOneWidget);
+    expect(find.textContaining('Accès ·'), findsOneWidget);
+    expect(find.textContaining('Lecture voit'), findsNothing);
+    await expectLater(
+      find.byType(PersonnelComplementsScreen),
+      matchesGoldenFile('goldens/personnel_complements_390.png'),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -227,14 +233,14 @@ void main() {
   ) async {
     final api = _ApiComplements();
     await _pomper(tester, api);
-    await tester.tap(find.text('Congés'));
+    await tester.tap(find.textContaining('Congés ·'));
     await tester.pumpAndSettle();
     expect(find.textContaining('5 jours · En demande'), findsOneWidget);
     await tester.tap(find.text('Approuver'));
     await tester.pumpAndSettle();
     expect(api.statutConge, 'approuve');
 
-    await tester.tap(find.text('Documents'));
+    await tester.tap(find.textContaining('Documents ·'));
     await tester.pumpAndSettle();
     expect(find.text('Contrat signé'), findsOneWidget);
     await tester.tap(find.text('Archiver'));
@@ -242,7 +248,7 @@ void main() {
     expect(api.archive, isTrue);
     expect(find.text('Aucun document actif.'), findsOneWidget);
 
-    await tester.tap(find.text('Règles pays'));
+    await tester.tap(find.textContaining('Règles pays ·'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Règle interne déclarée'), findsOneWidget);
     await tester.tap(find.text('Désactiver'));
@@ -255,7 +261,7 @@ void main() {
     await _pomper(tester, _ApiComplements(), taille: const Size(1440, 900));
     await tester.tap(find.text('Rapport'));
     await tester.pumpAndSettle();
-    expect(find.text('Rapport annuel Personnel'), findsOneWidget);
+    expect(find.text('Rapport annuel'), findsOneWidget);
     expect(find.textContaining('330 000 FCFA'), findsWidgets);
     expect(find.text('PDF'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -700));

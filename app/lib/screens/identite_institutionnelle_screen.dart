@@ -6,6 +6,7 @@ import '../models/identite.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/flux_logo.dart';
+import '../widgets/selecteur_indicatif_pays.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
@@ -388,7 +389,19 @@ class _IdentiteInstitutionnelleScreenState
                 const SizedBox(height: 16),
                 _section('Informations', [
                   for (final (cle, label, _) in _champs)
-                    _champ(
+                    if (cle == 'pays')
+                      SelecteurPays(
+                        iso:
+                            paysParNomOuIso(_controleurs['pays']?.text)?.iso ??
+                            context.read<AppState>().church?.paysRapportIso ??
+                            'CI',
+                        actif: peutModifier,
+                        onChanged: (p) => setState(
+                          () => _controleurs['pays']!.text = p.nom,
+                        ),
+                      )
+                    else
+                      _champ(
                       cle,
                       label,
                       peutModifier,

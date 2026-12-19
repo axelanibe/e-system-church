@@ -6,6 +6,8 @@ import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/feuille_formulaire.dart';
+import '../widgets/selecteur_indicatif_pays.dart';
 import 'personnel_complements_screen.dart';
 
 /// Personnel et paie : pasteurs déclarés et payés par l'église.
@@ -71,29 +73,24 @@ String _periodeDecalee(String periode, int mois) {
   return '$annee-${mois2.toString().padLeft(2, '0')}';
 }
 
-/// Champ de dialogue : étiquette au-dessus, jamais flottante sur le champ.
+/// Champ de dialogue : étiquette au-dessus, saisie visible.
 Widget _champDialogue(
   TextEditingController controleur,
   String etiquette, {
   String? indice,
   TextInputType? clavier,
-}) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        etiquette,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-      ),
-      const SizedBox(height: 6),
-      TextField(
-        controller: controleur,
-        keyboardType: clavier,
-        decoration: InputDecoration(hintText: indice),
-      ),
-    ],
-  );
-}
+  bool autofocus = false,
+}) => champFormulaire(
+  controleur,
+  etiquette,
+  indice: indice,
+  clavier: clavier,
+  autofocus: autofocus,
+);
+
+/// Pays église prérempli, repli Côte d’Ivoire si inconnu.
+String _paysEgliseIso(BuildContext context) =>
+    context.read<AppState>().church?.paysRapportIso ?? 'CI';
 
 /// Choix lisibles : pastilles qui passent à la ligne, mots jamais cassés.
 Widget _choixDialogue<T>(
@@ -131,11 +128,6 @@ Widget _choixDialogue<T>(
   );
 }
 
-/// Largeur dialogue adaptée téléphone et logiciel.
-double _largeurDialogue(BuildContext context) {
-  final largeur = MediaQuery.sizeOf(context).width - 64;
-  return largeur > 520 ? 520 : largeur;
-}
 
 class _PersonnelPaieScreenState extends State<PersonnelPaieScreen> {
   String _periode = _periodeActuelle();
@@ -689,65 +681,38 @@ class _PersonnelPaieScreenState extends State<PersonnelPaieScreen> {
     final api = context.read<AppState>().api;
     final nom = TextEditingController();
     final fonction = TextEditingController(text: 'Pasteur');
-    final pays = TextEditingController();
+    var paysIso = _paysEgliseIso(context);
     var statut = 'employe';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialog) => StatefulBuilder(
-            builder:
-                (dialog, setLocal) => AlertDialog(
-                  insetPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 24,
-                  ),
-                  title: const Text('Ajouter au personnel'),
-                  content: SizedBox(
-                    width: _largeurDialogue(dialog),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _champDialogue(nom, 'Nom', indice: 'Nom complet'),
-                          const SizedBox(height: 14),
-                          _champDialogue(fonction, 'Fonction'),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'Statut',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _choixDialogue<String>(
-                            const [
-                              ('employe', 'Employé'),
-                              ('prestataire', 'Prestataire'),
-                              ('benevole', 'Bénévole'),
-                            ],
-                            statut,
-                            (s) => setLocal(() => statut = s),
-                          ),
-                          const SizedBox(height: 16),
-                          _champDialogue(pays, 'Pays de déclaration'),
-                        ],
-                      ),
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(dialog).pop(false),
-                      child: const Text('Annuler'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.of(dialog).pop(true),
-                      child: const Text('Ajouter'),
-                    ),
-                  ],
-                ),
-          ),
+    final ok = await montrerFeuilleFormulaire(
+      context,
+      titre: 'Ajouter au personnel',
+      valider: 'Ajouter',
+      champs: (setLocal) => [
+        _champDialogue(nom, 'Nom', indice: 'Nom complet', autofocus: true),
+        const SizedBox(height: 14),
+        _champDialogue(fonction, 'Fonction'),
+        const SizedBox(height: 16),
+        const Text(
+          'Statut',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        _choixDialogue<String>(
+          const [
+            ('employe', 'Employé'),
+            ('prestataire', 'Prestataire'),
+            ('benevole', 'Bénévole'),
+          ],
+          statut,
+          (v) => setLocal(() => statut = v),
+        ),
+        const SizedBox(height: 16),
+        SelecteurPays(
+          libelle: 'Pays de déclaration',
+          iso: paysIso,
+          onChanged: (p) => setLocal(() => paysIso = p.iso),
+        ),
+      ],
     );
     if (ok != true || !mounted) return;
     await _action(
@@ -755,7 +720,7 @@ class _PersonnelPaieScreenState extends State<PersonnelPaieScreen> {
         'nom': nom.text.trim(),
         'fonction': fonction.text.trim(),
         'statut_contrat': statut,
-        if (pays.text.trim().isNotEmpty) 'pays': pays.text.trim(),
+        'pays': indicatifParIso(paysIso).nom,
       }),
       'Personnel ajouté.',
     );
@@ -764,59 +729,29 @@ class _PersonnelPaieScreenState extends State<PersonnelPaieScreen> {
   Future<void> _ajouterDeclaration() async {
     final api = context.read<AppState>().api;
     final type = TextEditingController(text: 'Déclaration mensuelle personnel');
-    final pays = TextEditingController();
+    var paysIso = _paysEgliseIso(context);
     final limite = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialog) => AlertDialog(
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 24,
-            ),
-            title: Text('Déclaration $_periode'),
-            content: SizedBox(
-              width: _largeurDialogue(dialog),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _champDialogue(type, 'Type'),
-                    const SizedBox(height: 14),
-                    _champDialogue(
-                      pays,
-                      'Pays',
-                      indice: 'Vide = pays église',
-                    ),
-                    const SizedBox(height: 14),
-                    _champDialogue(
-                      limite,
-                      'Date limite',
-                      indice: 'AAAA-MM-JJ',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialog).pop(false),
-                child: const Text('Annuler'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialog).pop(true),
-                child: const Text('Créer'),
-              ),
-            ],
-          ),
+    final ok = await montrerFeuilleFormulaire(
+      context,
+      titre: 'Déclaration $_periode',
+      valider: 'Créer',
+      champs: (setLocal) => [
+        _champDialogue(type, 'Type', autofocus: true),
+        const SizedBox(height: 14),
+        SelecteurPays(
+          iso: paysIso,
+          onChanged: (p) => setLocal(() => paysIso = p.iso),
+        ),
+        const SizedBox(height: 14),
+        _champDialogue(limite, 'Date limite', indice: 'AAAA-MM-JJ'),
+      ],
     );
     if (ok != true || !mounted) return;
     await _action(
       () async => api.creerDeclarationPersonnel({
         'periode': _periode,
         'type_declaration': type.text.trim(),
-        if (pays.text.trim().isNotEmpty) 'pays': pays.text.trim(),
+        'pays': indicatifParIso(paysIso).nom,
         if (limite.text.trim().isNotEmpty) 'date_limite': limite.text.trim(),
       }),
       'Déclaration créée.',
@@ -1056,79 +991,41 @@ class _DetailPersonnelScreenState extends State<_DetailPersonnelScreen> {
       );
     }
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialog) => StatefulBuilder(
-            builder:
-                (dialog, setLocal) => AlertDialog(
-                  insetPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 24,
-                  ),
-                  title: const Text('Nouveau contrat'),
-                  content: SizedBox(
-                    width: _largeurDialogue(dialog),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Type de contrat',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _choixDialogue<String>(
-                            const [
-                              ('cdi', 'CDI'),
-                              ('cdd', 'CDD'),
-                              ('prestation', 'Prestation'),
-                              ('benevolat', 'Bénévolat'),
-                            ],
-                            type,
-                            (s) => setLocal(() => type = s),
-                          ),
-                          const SizedBox(height: 16),
-                          _champDialogue(
-                            salaire,
-                            'Salaire brut FCFA',
-                            clavier: TextInputType.number,
-                          ),
-                          const SizedBox(height: 14),
-                          _champDialogue(
-                            debut,
-                            'Début',
-                            indice: 'AAAA-MM-JJ',
-                          ),
-                          const SizedBox(height: 14),
-                          _champDialogue(
-                            fin,
-                            'Fin, facultatif',
-                            indice: 'AAAA-MM-JJ',
-                          ),
-                          const SizedBox(height: 16),
-                          lignes('Avantages déclarés', avantages, setLocal),
-                          lignes('Retenues déclarées', retenues, setLocal),
-                        ],
-                      ),
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(dialog).pop(false),
-                      child: const Text('Annuler'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.of(dialog).pop(true),
-                      child: const Text('Créer'),
-                    ),
-                  ],
-                ),
-          ),
+    final ok = await montrerFeuilleFormulaire(
+      context,
+      titre: 'Nouveau contrat',
+      valider: 'Créer',
+      champs: (setLocal) => [
+        const Text(
+          'Type de contrat',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        _choixDialogue<String>(
+          const [
+            ('cdi', 'CDI'),
+            ('cdd', 'CDD'),
+            ('prestation', 'Prestation'),
+            ('benevolat', 'Bénévolat'),
+          ],
+          type,
+          (v) => setLocal(() => type = v),
+        ),
+        const SizedBox(height: 16),
+        _champDialogue(
+          salaire,
+          'Salaire brut FCFA',
+          clavier: TextInputType.number,
+          autofocus: true,
+        ),
+        const SizedBox(height: 14),
+        _champDialogue(debut, 'Début', indice: 'AAAA-MM-JJ'),
+        const SizedBox(height: 14),
+        _champDialogue(fin, 'Fin, facultatif', indice: 'AAAA-MM-JJ'),
+        const SizedBox(height: 16),
+        lignes('Avantages déclarés', avantages, setLocal),
+        lignes('Retenues déclarées', retenues, setLocal),
+      ],
     );
     if (ok != true || !mounted) return;
     List<Map<String, dynamic>> convertir(

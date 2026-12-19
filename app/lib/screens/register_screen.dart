@@ -545,17 +545,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Widget _champPays() {
-    final q = _requetePays.trim().toLowerCase();
-    final pays = indicatifsPays
-        .where(
-          (p) =>
-              q.isEmpty ||
-              p.nom.toLowerCase().contains(q) ||
-              p.iso.toLowerCase() == q ||
-              p.indicatif.contains(q),
-        )
-        .take(60)
-        .toList();
+    final pays = filtrerPays(_requetePays).take(60).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
