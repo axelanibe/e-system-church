@@ -1,4 +1,5 @@
 // Mailer Brevo HTTPS prioritaire, repli SMTP sur refus net.
+// En-tête logo pro vérifié sur Brevo et repli SMTP.
 // Aucun réseau réel : fetch Brevo et transport SMTP injectés.
 import assert from "node:assert/strict";
 
@@ -60,7 +61,16 @@ verifier(
   charge.replyTo.email === "e-system@connexionprophetique.com",
 );
 verifier("destinataire exact", charge.to[0].email === "membre@exemple.ci");
-verifier("texte et HTML", charge.textContent === "Texte" && charge.htmlContent === "<p>Texte</p>");
+verifier("texte inchangé", charge.textContent === "Texte");
+verifier(
+  "HTML logo pro en-tête, corps gardé",
+  charge.htmlContent.includes(
+    'src="https://exemple.test/icons/Icon-192.png?v=logo-pro"',
+  ) &&
+    charge.htmlContent.includes('alt="e-System Church"') &&
+    charge.htmlContent.includes("background:#FFFFFF") &&
+    charge.htmlContent.includes("<p>Texte</p>"),
+);
 verifier(
   "pièce jointe base64",
   charge.attachment[0].name === "rapport.pdf" &&
@@ -90,6 +100,12 @@ try {
   console.error = erreurOrigine;
 }
 verifier("refus Brevo, repli SMTP réussi", repli === true && smtpRecu !== null);
+verifier(
+  "repli SMTP HTML logo généré depuis texte",
+  smtpRecu.text === "Texte" &&
+    smtpRecu.html.includes("/icons/Icon-192.png?v=logo-pro") &&
+    smtpRecu.html.includes(">Texte</p>"),
+);
 verifier(
   "repli SMTP Reply-To alias",
   smtpRecu.replyTo === "e-system@connexionprophetique.com",

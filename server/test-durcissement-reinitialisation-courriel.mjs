@@ -72,7 +72,9 @@ async function testerMailer() {
         html: '<p>HTML valable 1 heure</p>',
       },
     );
-    const message = String(captures[0]?.message ?? '');
+    // En-tête logo allonge le HTML, quoted-printable coupe les lignes
+    // par « =\n » au milieu des phrases. Normaliser avant recherche.
+    const message = String(captures[0]?.message ?? '').replace(/=\r?\n/g, '');
     verifier('mailer envoi simulé', ok === true);
     verifier(
       'expéditeur e-System Church support',
@@ -88,6 +90,12 @@ async function testerMailer() {
       'texte et HTML présents',
       message.includes('Texte valable 1 heure') &&
         message.includes('HTML valable 1 heure'),
+      message.slice(0, 1000),
+    );
+    verifier(
+      'logo pro en-tête HTML',
+      message.includes('/icons/Icon-192.png?v=3Dlogo-pro') &&
+        message.includes('alt=3D"e-System Church"'),
       message.slice(0, 1000),
     );
   } finally {
