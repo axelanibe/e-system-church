@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('version refonte distincte ancien installateur', () {
-    expect(versionBureau, '0.4.0');
+    expect(versionBureau, '0.5.0');
   });
 
   test('écran secondaire échelle DPI gardée aller retour', () {
