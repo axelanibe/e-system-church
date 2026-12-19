@@ -56,6 +56,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
   bool _tutelleEnAttente = false;
   int? _heuresLibres;
   int? _demandesTemoignages;
+  bool _accesPersonnel = false;
 
   @override
   void initState() {
@@ -118,6 +119,12 @@ class MaquetteMenuState extends State<MaquetteMenu> {
         setState(() {
           _heuresLibres = chaine.creneaux.where((c) => c.estLibre).length;
         });
+      }
+    } catch (_) {}
+    try {
+      final acces = await api.accesPersonnel();
+      if (mounted) {
+        setState(() => _accesPersonnel = acces['mon_niveau'] != null);
       }
     } catch (_) {}
     try {
@@ -439,7 +446,9 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               const PatrimoineScreen(),
               route: 'patrimoine',
             ),
-            if (state.role == 'admin_eglise' || state.role == 'tresorier')
+            if (state.role == 'admin_eglise' ||
+                state.role == 'tresorier' ||
+                _accesPersonnel)
               _ligne(
                 context,
                 'wallet',

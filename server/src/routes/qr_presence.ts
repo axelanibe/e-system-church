@@ -27,6 +27,9 @@ import {
  * formulaire court, consentement présence requis, suivi et
  * compte facultatifs séparés, aucun compte créé sans accord.
  * Zone église : invitation seulement, jamais pointage automatique.
+ * GPS et balise Bluetooth, lot C migration 094. Position membre
+ * calculée sur le téléphone, jamais envoyée ici. Le QR signé reste
+ * la seule preuve de présence. Lecture invitation sans écriture.
  * Écodim hors QR public, aucun enfant pointé ici.
  */
 
@@ -41,7 +44,55 @@ const reglagesSchema = z.object({
   fermeture_minutes_apres: z.number().int().min(0).max(240).optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
+  balise_uuid: z.string().uuid().nullable().optional(),
+  balise_majeur: z.number().int().min(0).max(65535).nullable().optional(),
+  balise_seuil_rssi: z.number().int().min(-100).max(-30).optional(),
 });
+
+// Réglages église, coordonnées et balise, hors session.
+const reglagesEgliseSchema = z.object({
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  balise_uuid: z.string().uuid().nullable().optional(),
+  balise_majeur: z.number().int().min(0).max(65535).nullable().optional(),
+  balise_seuil_rssi: z.number().int().min(-100).max(-30).optional(),
+});
+
+type ReglagesEglise = z.infer<typeof reglagesEgliseSchema>;
+
+/**
+ * Écrit les seuls champs église fournis, périmètre session.
+ * Null efface vraiment, aucun COALESCE qui garderait l'ancien.
+ */
+async function reglerEglise(
+  db: Pool,
+  churchId: string,
+  champs: ReglagesEglise,
+): Promise<void> {
+  const colonnes = [
+    "latitude", "longitude", "balise_uuid", "balise_majeur",
+    "balise_seuil_rssi",
+  ] as const;
+  const sets: string[] = [];
+  const valeurs: unknown[] = [];
+  for (const colonne of colonnes) {
+    const valeur = champs[colonne];
+    if (valeur !== undefined) {
+      valeurs.push(
+        colonne === "balise_uuid" && typeof valeur === "string"
+          ? valeur.toLowerCase()
+          : valeur,
+      );
+      sets.push(`${colonne} = $${valeurs.length}`);
+    }
+  }
+  if (sets.length === 0) return;
+  valeurs.push(churchId);
+  await db.query(
+    `UPDATE churches SET ${sets.join(", ")} WHERE id = $${valeurs.length}`,
+    valeurs,
+  );
+}
 
 interface SessionQr {
   id: string;
@@ -63,12 +114,16 @@ interface SessionQr {
   eglise_nom: string;
   latitude: number | null;
   longitude: number | null;
+  balise_uuid: string | null;
+  balise_majeur: number | null;
+  balise_seuil_rssi: number;
 }
 
 const SELECT_SESSION = `
   SELECT s.*, c.titre AS culte_titre, c.date_heure AS culte_date_heure,
          c.date_heure_fin AS culte_date_heure_fin,
-         e.name AS eglise_nom, e.latitude, e.longitude
+         e.name AS eglise_nom, e.latitude, e.longitude,
+         e.balise_uuid, e.balise_majeur, e.balise_seuil_rssi
     FROM sessions_qr_presence s
     JOIN cultes c ON c.id = s.culte_id
     JOIN churches e ON e.id = s.church_id`;
@@ -187,6 +242,9 @@ function vueSession(req: FastifyRequest, session: SessionQr) {
     fermeture_minutes_apres: session.fermeture_minutes_apres,
     latitude: session.latitude,
     longitude: session.longitude,
+    balise_uuid: session.balise_uuid,
+    balise_majeur: session.balise_majeur,
+    balise_seuil_rssi: session.balise_seuil_rssi ?? -75,
     eglise_nom: session.eglise_nom,
     culte_titre: session.culte_titre,
     culte_date_heure: session.culte_date_heure,
@@ -283,6 +341,105 @@ async function pointerMembreQr(
 export function registerQrPresenceRoutes(app: FastifyInstance, db: Pool) {
   const bureau = { preHandler: [requireAuth(db), requireRole(...WRITE_STD)] };
 
+  // -- Bureau et paramètres, coordonnées église et balise entrée. --
+  //    Mère et tutelle même interface, périmètre session seul.
+  app.get("/qr-presence/reglages", bureau, async (req, reply) => {
+    try {
+      const { rows } = await db.query(
+        `SELECT name AS eglise_nom, latitude, longitude, balise_uuid,
+                balise_majeur, balise_seuil_rssi
+           FROM churches WHERE id = $1`,
+        [req.session.churchId],
+      );
+      if (rows.length === 0) {
+        return reply.code(404).send({
+          error: "not_found", message: "Église introuvable.",
+        });
+      }
+      return reply.send(rows[0]);
+    } catch (e) { return dbError(reply, e); }
+  });
+
+  app.patch("/qr-presence/reglages", bureau, async (req, reply) => {
+    const parsed = reglagesEgliseSchema.safeParse(req.body);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    try {
+      await reglerEglise(db, req.session.churchId, parsed.data);
+      await auditLog(db, {
+        churchId: req.session.churchId,
+        userId: req.session.userId,
+        action: "qr_presence.reglages_invitation",
+        details: { champs: Object.keys(parsed.data) },
+      });
+      const { rows } = await db.query(
+        `SELECT name AS eglise_nom, latitude, longitude, balise_uuid,
+                balise_majeur, balise_seuil_rssi
+           FROM churches WHERE id = $1`,
+        [req.session.churchId],
+      );
+      return reply.send(rows[0]);
+    } catch (e) { return dbError(reply, e); }
+  });
+
+  // -- Membre connecté, invitation GPS et Bluetooth du culte. -----
+  //    Lecture seule, aucune écriture, aucun jeton QR livré ici.
+  //    Coordonnées église et balise seulement, distance calculée
+  //    sur le téléphone, position membre jamais reçue ici.
+  app.get(
+    "/qr-presence/invitation",
+    { preHandler: [requireAuth(db)] },
+    async (req, reply) => {
+      const parsed = z.object({ culte_id: uuid }).safeParse(req.query);
+      if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+      try {
+        const { rows } = await db.query(
+          `SELECT c.titre AS culte_titre, c.date_heure,
+                  c.date_heure_fin,
+                  e.name AS eglise_nom, e.latitude, e.longitude,
+                  e.balise_uuid, e.balise_majeur, e.balise_seuil_rssi,
+                  s.statut AS session_statut,
+                  s.invitation_zone, s.rayon_metres, s.balise_entree,
+                  s.fermeture_minutes_apres
+             FROM cultes c
+             JOIN churches e ON e.id = c.church_id
+             LEFT JOIN sessions_qr_presence s
+               ON s.culte_id = c.id AND s.church_id = c.church_id
+              AND s.statut IN ('ouverte', 'pause')
+            WHERE c.id = $1 AND c.church_id = $2`,
+          [parsed.data.culte_id, req.session.churchId],
+        );
+        if (rows.length === 0) {
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Culte introuvable dans votre église.",
+          });
+        }
+        const r = rows[0];
+        // Expiration calculée en lecture, session non modifiée ici.
+        const fin = r.date_heure_fin
+          ? new Date(r.date_heure_fin).getTime()
+          : new Date(r.date_heure).getTime() + 3 * 60 * 60 * 1000;
+        const limite = fin + (r.fermeture_minutes_apres ?? 30) * 60_000;
+        const sessionOuverte =
+          r.session_statut === "ouverte" && Date.now() <= limite;
+        return reply.send({
+          culte_id: parsed.data.culte_id,
+          culte_titre: r.culte_titre,
+          eglise_nom: r.eglise_nom,
+          session_ouverte: sessionOuverte,
+          invitation_zone: r.invitation_zone ?? true,
+          rayon_metres: r.rayon_metres ?? 150,
+          balise_entree: r.balise_entree ?? false,
+          latitude: r.latitude,
+          longitude: r.longitude,
+          balise_uuid: r.balise_uuid,
+          balise_majeur: r.balise_majeur,
+          balise_seuil_rssi: r.balise_seuil_rssi ?? -75,
+        });
+      } catch (e) { return dbError(reply, e); }
+    },
+  );
+
   // -- Bureau, ouvrir ou reprendre la session du culte. ----------
   app.post("/qr-presence/sessions", bureau, async (req, reply) => {
     const parsed = z
@@ -290,7 +447,8 @@ export function registerQrPresenceRoutes(app: FastifyInstance, db: Pool) {
       .merge(reglagesSchema)
       .safeParse(req.body);
     if (!parsed.success) { invalidInput(reply, parsed.error); return; }
-    const { culte_id, latitude, longitude, ...reglages } = parsed.data;
+    const { culte_id, latitude, longitude, balise_uuid, balise_majeur,
+      balise_seuil_rssi, ...reglages } = parsed.data;
     try {
       const culte = await db.query(
         `SELECT id FROM cultes WHERE id = $1 AND church_id = $2`,
@@ -301,13 +459,9 @@ export function registerQrPresenceRoutes(app: FastifyInstance, db: Pool) {
           error: "not_found", message: "Culte introuvable dans votre église.",
         });
       }
-      if (latitude !== undefined || longitude !== undefined) {
-        await db.query(
-          `UPDATE churches SET latitude = COALESCE($2, latitude),
-                  longitude = COALESCE($3, longitude) WHERE id = $1`,
-          [req.session.churchId, latitude ?? null, longitude ?? null],
-        );
-      }
+      await reglerEglise(db, req.session.churchId, {
+        latitude, longitude, balise_uuid, balise_majeur, balise_seuil_rssi,
+      });
       const existante = await db.query(
         `${SELECT_SESSION}
           WHERE s.culte_id = $1 AND s.church_id = $2
@@ -395,7 +549,8 @@ export function registerQrPresenceRoutes(app: FastifyInstance, db: Pool) {
       .merge(reglagesSchema)
       .safeParse(req.body);
     if (!parsed.success) { invalidInput(reply, parsed.error); return; }
-    const { latitude, longitude, ...champs } = parsed.data;
+    const { latitude, longitude, balise_uuid, balise_majeur,
+      balise_seuil_rssi, ...champs } = parsed.data;
     try {
       const avant = await sessionParId(
         db, (req.params as { id: string }).id, req.session.churchId,
@@ -409,13 +564,9 @@ export function registerQrPresenceRoutes(app: FastifyInstance, db: Pool) {
           message: "Session fermée. Ouvrez une session sur le prochain culte.",
         });
       }
-      if (latitude !== undefined || longitude !== undefined) {
-        await db.query(
-          `UPDATE churches SET latitude = COALESCE($2, latitude),
-                  longitude = COALESCE($3, longitude) WHERE id = $1`,
-          [req.session.churchId, latitude ?? null, longitude ?? null],
-        );
-      }
+      await reglerEglise(db, req.session.churchId, {
+        latitude, longitude, balise_uuid, balise_majeur, balise_seuil_rssi,
+      });
       const colonnes = [
         "statut", "invitation_zone", "rayon_metres", "visiteurs_qr",
         "balise_entree", "ouverture_minutes_avant", "fermeture_minutes_apres",

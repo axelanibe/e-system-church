@@ -139,7 +139,7 @@ class CulteDetailFideleScreen extends StatelessWidget {
               FilledButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const QrPresenceScanScreen(),
+                    builder: (_) => QrPresenceScanScreen(culteId: culte.id),
                   ),
                 ),
                 icon: const Icon(Icons.qr_code_scanner_rounded),

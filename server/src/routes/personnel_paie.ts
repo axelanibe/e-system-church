@@ -4,8 +4,9 @@ import { z } from "zod";
 import { auditLog } from "../auth.js";
 import { invalidInput } from "../crud.js";
 import { chargerLogo } from "../logo_pdf.js";
-import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { dbError, requireAuth } from "../middleware.js";
 import { formaterMontant, genererRapportPdf } from "../pdf.js";
+import { niveauPersonnel, requirePersonnel } from "../personnel_acces.js";
 
 /**
  * Personnel et paie — pasteurs déclarés et payés par l'église.
@@ -15,11 +16,11 @@ import { formaterMontant, genererRapportPdf } from "../pdf.js";
  * vaut brut + avantages déclarés - retenues déclarées, rien d'autre.
  * Paie payée = dépense Finances catégorie Personnel + sortie caisse,
  * en transaction, jamais deux fois. Bulletin PDF numéroté.
- * Accès confidentiel : admin_eglise et tresorier seulement, le membre
- * ne voit que ses propres bulletins. Isolation par église de session.
+ * Accès confidentiel : admin_eglise, tresorier et accès nommé
+ * lecture ou gestion. Le membre ne voit que ses bulletins.
+ * Isolation par église de session.
  */
 
-const GESTION = ["admin_eglise", "tresorier"] as const;
 const uuid = z.string().uuid();
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const periodeRe = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -112,7 +113,8 @@ const SELECT_PAIE = `
     JOIN personnel p ON p.id = pa.personnel_id`;
 
 export function registerPersonnelPaieRoutes(app: FastifyInstance, db: Pool): void {
-  const gestion = [requireAuth(db), requireRole(...GESTION)];
+  // Lecture nommée pour GET, gestion pour toute écriture.
+  const gestion = [requireAuth(db), requirePersonnel(db)];
 
   // -- Résumé chiffres de la période ---------------------------------------
   app.get("/personnel/resume", { preHandler: gestion }, async (req, reply) => {
@@ -854,7 +856,10 @@ export function registerPersonnelPaieRoutes(app: FastifyInstance, db: Pool): voi
         if (rows.length === 0) return introuvable(reply, "Paie introuvable.");
         const pa = rows[0] as Record<string, unknown>;
         const role = req.session.role;
-        if (role === "membre") {
+        const niveau = await niveauPersonnel(db, req.session);
+        if (niveau !== null) {
+          // Admin, trésorier ou accès nommé, lecture comprise.
+        } else if (role === "membre") {
           const { rows: u } = await db.query<{ member_id: string | null }>(
             `SELECT member_id FROM users WHERE id = $1`,
             [req.session.userId],
@@ -865,7 +870,7 @@ export function registerPersonnelPaieRoutes(app: FastifyInstance, db: Pool): voi
               message: "Ce bulletin n'est pas le vôtre.",
             });
           }
-        } else if (!GESTION.includes(role as (typeof GESTION)[number])) {
+        } else {
           return reply.code(403).send({ error: "forbidden", message: "Accès refusé." });
         }
         if (pa.statut !== "payee" || !pa.bulletin_numero) {

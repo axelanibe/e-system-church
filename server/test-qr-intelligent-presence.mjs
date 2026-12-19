@@ -245,7 +245,76 @@ async function main() {
     });
     verifier('visiteurs QR fermés', visiteurFerme.statut === 403, visiteurFerme.texte);
 
-    console.log('G. Page publique :');
+    console.log('G. Invitation GPS et Bluetooth, migration 094 :');
+    const mig094 = await pool.query(
+      `SELECT 1 FROM schema_migrations
+        WHERE name = '094_invitation_presence_gps_bluetooth'`);
+    verifier('migration 094 enregistrée', mig094.rowCount === 1);
+    const colonnes = await pool.query(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'churches'
+          AND column_name IN ('balise_uuid','balise_majeur','balise_seuil_rssi')`);
+    verifier('colonnes balise église', colonnes.rowCount === 3);
+    const reglages = await appel('PATCH', '/qr-presence/reglages', jetonA, {
+      latitude: 5.3599, longitude: -4.0083,
+      balise_uuid: '11111111-2222-3333-4444-555555555555',
+      balise_majeur: 1, balise_seuil_rssi: -70,
+    });
+    verifier('réglages bureau enregistrés', reglages.statut === 200 &&
+      reglages.json.latitude === 5.3599 &&
+      reglages.json.balise_majeur === 1 &&
+      reglages.json.balise_seuil_rssi === -70, reglages.texte);
+    const reglagesLus = await appel('GET', '/qr-presence/reglages', jetonA);
+    verifier('réglages bureau relus', reglagesLus.statut === 200 &&
+      reglagesLus.json.balise_uuid ===
+        '11111111-2222-3333-4444-555555555555', reglagesLus.texte);
+    const reglagesAutre = await appel('GET', '/qr-presence/reglages', jetonB);
+    verifier('réglages autre église isolés', reglagesAutre.statut === 200 &&
+      reglagesAutre.json.latitude === null &&
+      reglagesAutre.json.balise_uuid === null, reglagesAutre.texte);
+    const uuidFaux = await appel('PATCH', '/qr-presence/reglages', jetonA, {
+      balise_uuid: 'pas-un-uuid',
+    });
+    verifier('UUID balise invalide refusé', uuidFaux.statut === 400,
+      uuidFaux.texte);
+    const avantLecture = await pool.query(
+      `SELECT (SELECT count(*)::int FROM qr_presence_tentatives) AS tentatives,
+              (SELECT count(*)::int FROM presences) AS presences,
+              (SELECT updated_at FROM sessions_qr_presence WHERE id = $1)
+                AS session_maj`,
+      [sessionId]);
+    const invitation = await appel(
+      'GET', `/qr-presence/invitation?culte_id=${culteId}`, jetonA);
+    verifier('invitation membre lue', invitation.statut === 200 &&
+      invitation.json.session_ouverte === true &&
+      invitation.json.invitation_zone === true &&
+      invitation.json.balise_entree === true &&
+      invitation.json.latitude === 5.3599 &&
+      invitation.json.balise_seuil_rssi === -70, invitation.texte);
+    verifier('invitation sans jeton QR',
+      invitation.json.jeton === undefined &&
+      invitation.json.qr_contenu === undefined, invitation.texte);
+    const apresLecture = await pool.query(
+      `SELECT (SELECT count(*)::int FROM qr_presence_tentatives) AS tentatives,
+              (SELECT count(*)::int FROM presences) AS presences,
+              (SELECT updated_at FROM sessions_qr_presence WHERE id = $1)
+                AS session_maj`,
+      [sessionId]);
+    verifier('lecture invitation sans écriture',
+      avantLecture.rows[0].tentatives === apresLecture.rows[0].tentatives &&
+      avantLecture.rows[0].presences === apresLecture.rows[0].presences &&
+      String(avantLecture.rows[0].session_maj) ===
+        String(apresLecture.rows[0].session_maj));
+    const invitationAutre = await appel(
+      'GET', `/qr-presence/invitation?culte_id=${culteId}`, jetonB);
+    verifier('invitation autre église 404', invitationAutre.statut === 404,
+      invitationAutre.texte);
+    const invitationSansCompte = await appel(
+      'GET', `/qr-presence/invitation?culte_id=${culteId}`, null);
+    verifier('invitation sans compte 401',
+      invitationSansCompte.statut === 401, invitationSansCompte.texte);
+
+    console.log('H. Page publique :');
     const page = await fetch(
       `${base}/qr-presence/p?t=${repriseSession.json.session.jeton}`);
     const html = await page.text();

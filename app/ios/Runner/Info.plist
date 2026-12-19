@@ -83,6 +83,10 @@
 	<string>Choisir ta photo de profil et enregistrer ta carte de membre dans la galerie.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Enregistrer ta carte de membre dans la galerie.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Vérifier si tu es près de l’église et t’inviter à scanner le QR de présence. Position jamais envoyée, aucun suivi.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Chercher la balise d’entrée de l’église et t’inviter à scanner le QR de présence.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Enregistrer des messages vocaux dans la messagerie de ton église.</string>
 	<!-- Pas de chiffrement propre à l'application, seulement

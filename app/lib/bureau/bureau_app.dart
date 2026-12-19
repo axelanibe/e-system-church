@@ -14,7 +14,9 @@ import '../models/sycebnl.dart';
 import '../models/cultes.dart';
 import '../models/qr_presence.dart';
 import '../services/api_service.dart';
+import '../services/impression_pdf.dart';
 import '../state/app_state.dart';
+import '../widgets/reglages_presence_invitation.dart';
 import '../utils/format.dart';
 import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
@@ -503,18 +505,26 @@ class BureauAccesReserve extends StatelessWidget {
 /// Barre haute 52 px, navigation pleine hauteur dessous,
 /// pied d'état 28 px en bas de fenêtre.
 class BureauCoquille extends StatefulWidget {
-  const BureauCoquille({super.key, required this.source, this.heureFixe});
+  const BureauCoquille({
+    super.key,
+    required this.source,
+    this.heureFixe,
+    this.moduleInitial = BureauModule.tableauBord,
+  });
   final BureauSource source;
 
   /// Heure figée pour les captures golden seulement.
   final DateTime? heureFixe;
+
+  /// Module ouvert au départ, captures golden par module.
+  final BureauModule moduleInitial;
 
   @override
   State<BureauCoquille> createState() => _BureauCoquilleState();
 }
 
 class _BureauCoquilleState extends State<BureauCoquille> {
-  BureauModule _module = BureauModule.tableauBord;
+  late BureauModule _module = widget.moduleInitial;
   bool _projection = false;
   bool _parametres = false;
   bool _importGeneral = false;
@@ -2454,6 +2464,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   icon: const Icon(Icons.add_rounded, size: 17),
                   label: const Text('Nouveau'),
                 ),
+              if (module == BureauModule.annexes && etat.isAdmin)
+                FilledButton.icon(
+                  onPressed: _formulaireAnnexeBureau,
+                  icon: const Icon(Icons.add_rounded, size: 17),
+                  label: const Text('Nouvelle annexe'),
+                ),
               if (compteur != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 10),
@@ -2761,6 +2777,245 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         ).showSnackBar(SnackBar(content: Text('Échec, brouillon gardé. $e')));
       }
     }
+  }
+
+  /// Création annexe bureau, API POST /eglises existante.
+  /// Admin seulement, aligné serveur. Mère et tutelle même
+  /// formulaire, accès seul différent. Autosave brouillon local,
+  /// codes tutelle et fidèle affichés, liste rafraîchie.
+  Future<void> _formulaireAnnexeBureau() async {
+    final etat = context.read<AppState>();
+    if (!etat.isAdmin) return;
+    final nom = TextEditingController();
+    final ville = TextEditingController();
+    final telephone = TextEditingController();
+    final email = TextEditingController();
+    final autosave = BureauAutosave('annexe_creation', {
+      'nom': nom,
+      'ville': ville,
+      'telephone': telephone,
+      'email': email,
+    });
+    await autosave.demarrer();
+    if (!mounted) return;
+    String? erreur;
+    bool valide() {
+      final tel = telephone.text.trim();
+      final mel = email.text.trim();
+      return nom.text.trim().length >= 2 &&
+          ville.text.trim().length >= 2 &&
+          (tel.isEmpty || tel.length >= 8) &&
+          (mel.isEmpty || RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mel));
+    }
+
+    Widget champ(
+      TextEditingController controleur,
+      String libelle, {
+      TextInputType? clavier,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: controleur,
+          keyboardType: clavier,
+          decoration: InputDecoration(
+            labelText: libelle,
+            border: const OutlineInputBorder(),
+            isDense: true,
+          ),
+        ),
+      );
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialog) => StatefulBuilder(
+            builder:
+                (dialog, maj) => AlertDialog(
+                  title: const Text('Nouvelle annexe'),
+                  content: SizedBox(
+                    width: 480,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          champ(nom, 'Nom de l’annexe *'),
+                          champ(ville, 'Ville *'),
+                          champ(
+                            telephone,
+                            'Téléphone, facultatif',
+                            clavier: TextInputType.phone,
+                          ),
+                          champ(
+                            email,
+                            'E-mail, facultatif',
+                            clavier: TextInputType.emailAddress,
+                          ),
+                          const Text(
+                            'Codes générés automatiquement à la création.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: BureauCouleurs.attenue,
+                            ),
+                          ),
+                          if (erreur != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              erreur!,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: BureauCouleurs.rouge,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          ValueListenableBuilder<String>(
+                            valueListenable: BureauAutosave.etat,
+                            builder:
+                                (context, valeur, _) => Text(
+                                  valeur,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: BureauCouleurs.attenue,
+                                  ),
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: const Text('Annuler'),
+                    ),
+                    FilledButton(
+                      onPressed: () {
+                        if (!valide()) {
+                          maj(
+                            () =>
+                                erreur =
+                                    'Nom et ville requis, deux lettres minimum. '
+                                    'Téléphone huit caractères minimum si renseigné. '
+                                    'E-mail valide si renseigné.',
+                          );
+                          return;
+                        }
+                        Navigator.pop(dialog, true);
+                      },
+                      child: const Text('Créer l’annexe'),
+                    ),
+                  ],
+                ),
+          ),
+    );
+    if (ok != true || !mounted) {
+      autosave.disposer();
+      return;
+    }
+    try {
+      final annexe = await etat.api.createSubChurch(
+        name: nom.text.trim(),
+        city: ville.text.trim(),
+        phone: telephone.text.trim().isEmpty ? null : telephone.text.trim(),
+        email: email.text.trim().isEmpty ? null : email.text.trim(),
+      );
+      await autosave.effacer();
+      autosave.disposer();
+      await _charger();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Annexe créée.')));
+      await showDialog<void>(
+        context: context,
+        builder:
+            (dialog) => AlertDialog(
+              title: const Text('Annexe créée'),
+              content: SizedBox(
+                width: 440,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      annexe.name,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _ligneCodeAnnexe(dialog, 'Code tutelle', annexe.code),
+                    if ((annexe.codeFidele ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _ligneCodeAnnexe(
+                        dialog,
+                        'Code fidèle',
+                        annexe.codeFidele!,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialog),
+                  child: const Text('Fermer'),
+                ),
+              ],
+            ),
+      );
+    } catch (e) {
+      autosave.disposer();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Échec, brouillon gardé. $e')));
+      }
+    }
+  }
+
+  Widget _ligneCodeAnnexe(BuildContext dialog, String libelle, String code) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                libelle,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: BureauCouleurs.attenue,
+                ),
+              ),
+              Text(
+                code,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: code));
+            if (dialog.mounted) {
+              ScaffoldMessenger.of(
+                dialog,
+              ).showSnackBar(const SnackBar(content: Text('Code copié.')));
+            }
+          },
+          icon: const Icon(Icons.copy_rounded, size: 16),
+          label: const Text('Copier'),
+        ),
+      ],
+    );
   }
 
   Future<void> _detailLigne(BureauLigne l) async {

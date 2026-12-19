@@ -2470,6 +2470,103 @@ class HttpApiService implements ApiService {
     Map<String, dynamic> champs,
   ) => _call('PATCH', '/personnel/declarations/$declarationId', body: champs);
 
+  @override
+  Future<Map<String, dynamic>> accesPersonnel() =>
+      _call('GET', '/personnel/acces');
+
+  @override
+  Future<Map<String, dynamic>> attribuerAccesPersonnel(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/personnel/acces', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> revoquerAccesPersonnel(String accesId) =>
+      _call('PATCH', '/personnel/acces/$accesId/revoquer', body: {});
+
+  @override
+  Future<List<Map<String, dynamic>>> listeCongesPersonnel({
+    String? annee,
+  }) async {
+    final data = await _call(
+      'GET',
+      '/personnel/conges${annee == null ? '' : '?annee=$annee'}',
+    );
+    return (data['conges'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> creerCongePersonnel(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/personnel/conges', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> statutCongePersonnel(
+    String congeId,
+    String statut,
+  ) => _call(
+    'PATCH',
+    '/personnel/conges/$congeId/statut',
+    body: {'statut': statut},
+  );
+
+  @override
+  Future<List<Map<String, dynamic>>> listeDocumentsPersonnel({
+    bool? archives,
+  }) async {
+    final data = await _call(
+      'GET',
+      '/personnel/documents${archives == null ? '' : '?archives=${archives ? 1 : 0}'}',
+    );
+    return (data['documents'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> creerDocumentPersonnel(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/personnel/documents', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> archivageDocumentPersonnel(
+    String documentId,
+    bool archive,
+  ) => _call(
+    'PATCH',
+    '/personnel/documents/$documentId/archivage',
+    body: {'archive': archive},
+  );
+
+  @override
+  Future<List<Map<String, dynamic>>> listeReglesPaysPersonnel() async {
+    final data = await _call('GET', '/personnel/regles-pays');
+    return (data['regles'] as List<dynamic>? ?? [])
+        .map((e) => e as Map<String, dynamic>)
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> creerReglePaysPersonnel(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/personnel/regles-pays', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> corrigerReglePaysPersonnel(
+    String regleId,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/personnel/regles-pays/$regleId', body: champs);
+
+  @override
+  Future<Map<String, dynamic>> rapportAnnuelPersonnel({String? annee}) => _call(
+    'GET',
+    '/personnel/rapport-annuel${annee == null ? '' : '?annee=$annee'}',
+  );
+
+  @override
+  Future<Uint8List> telechargerRapportAnnuelPersonnel(String annee) =>
+      _getBytes('/personnel/rapport-annuel.pdf?annee=$annee');
 
   /// GET binaire générique (modèle CSV, comme le PDF d'attestation) :
   /// octets bruts ou [ApiException] avec le message du serveur.
@@ -3414,6 +3511,11 @@ class HttpApiService implements ApiService {
     int? rayonMetres,
     bool? visiteursQr,
     bool? baliseEntree,
+    double? latitude,
+    double? longitude,
+    String? baliseUuid,
+    int? baliseMajeur,
+    int? baliseSeuilRssi,
   }) async =>
       VueQrPresence.fromJson(
         await _call('PATCH', '/qr-presence/sessions/$sessionId', body: {
@@ -3422,7 +3524,58 @@ class HttpApiService implements ApiService {
           if (rayonMetres != null) 'rayon_metres': rayonMetres,
           if (visiteursQr != null) 'visiteurs_qr': visiteursQr,
           if (baliseEntree != null) 'balise_entree': baliseEntree,
+          if (latitude != null) 'latitude': latitude,
+          if (longitude != null) 'longitude': longitude,
+          if (baliseUuid != null) 'balise_uuid': baliseUuid,
+          if (baliseMajeur != null) 'balise_majeur': baliseMajeur,
+          if (baliseSeuilRssi != null) 'balise_seuil_rssi': baliseSeuilRssi,
         }),
+      );
+
+  @override
+  Future<ReglagesPresenceInvitation> reglagesPresenceInvitation() async =>
+      ReglagesPresenceInvitation.fromJson(
+        await _call('GET', '/qr-presence/reglages'),
+      );
+
+  @override
+  Future<ReglagesPresenceInvitation> reglerReglagesPresenceInvitation({
+    double? latitude,
+    double? longitude,
+    String? baliseUuid,
+    int? baliseMajeur,
+    int? baliseSeuilRssi,
+    bool effacerCoordonnees = false,
+    bool effacerBalise = false,
+  }) async =>
+      ReglagesPresenceInvitation.fromJson(
+        await _call('PATCH', '/qr-presence/reglages', body: {
+          if (effacerCoordonnees) ...{
+            'latitude': null,
+            'longitude': null,
+          } else if (latitude != null || longitude != null) ...{
+            'latitude': latitude,
+            'longitude': longitude,
+          },
+          if (effacerBalise) ...{
+            'balise_uuid': null,
+            'balise_majeur': null,
+          } else if (baliseUuid != null) ...{
+            'balise_uuid': baliseUuid,
+            'balise_majeur': baliseMajeur,
+          },
+          if (baliseSeuilRssi != null) 'balise_seuil_rssi': baliseSeuilRssi,
+        }),
+      );
+
+  @override
+  Future<InvitationPresence> invitationPresence(String culteId) async =>
+      InvitationPresence.fromJson(
+        await _call(
+          'GET',
+          '/qr-presence/invitation',
+          query: _q({'culte_id': culteId}),
+        ),
       );
 
   @override

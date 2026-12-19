@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:esystem_church/bureau/bureau_lot4_ecrans.dart';
 import 'package:esystem_church/bureau/bureau_projection_modele.dart';
@@ -46,13 +45,11 @@ Future<void> _afficher(
 }
 
 Future<void> _capture(WidgetTester tester, String nom) async {
-  // Capture seulement si le golden existe déjà, convention lots.
-  if (File('test/goldens/$nom').existsSync()) {
-    await expectLater(
-      find.byType(BureauRenduDiapo),
-      matchesGoldenFile('goldens/$nom'),
-    );
-  }
+  // Golden bureau inconditionnel, échec si absent ou écart.
+  await expectLater(
+    find.byType(BureauRenduDiapo),
+    matchesGoldenFile('goldens/$nom'),
+  );
 }
 
 void _centreEtBornes(WidgetTester tester, Finder cible, Size logique) {

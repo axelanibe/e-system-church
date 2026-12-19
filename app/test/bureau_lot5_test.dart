@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:esystem_church/bureau/bureau_app.dart';
 import 'package:esystem_church/bureau/bureau_modele.dart';
@@ -170,12 +169,10 @@ Future<void> _capture(WidgetTester tester, String nom) async {
     );
   });
   await tester.pump();
-  if (File('test/goldens/$nom').existsSync()) {
-    await expectLater(
-      find.byType(BureauCoquille),
-      matchesGoldenFile('goldens/$nom'),
-    );
-  }
+  await expectLater(
+    find.byType(BureauCoquille),
+    matchesGoldenFile('goldens/$nom'),
+  );
 }
 
 void main() {

@@ -4,6 +4,10 @@ import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/screens/import_general_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
+import 'package:esystem_church/services/ocr_recu_io.dart'
+    show executeurCommandeOcrPourTest;
+import 'package:file_picker/file_picker.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
@@ -13,8 +17,43 @@ import 'package:provider/provider.dart';
 
 import 'faux_api_service.dart';
 
+class _FauxFilePicker extends FilePicker with MockPlatformInterfaceMixin {
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async {
+    return FilePickerResult([
+      PlatformFile(
+        name: 'recu-exemple.jpg',
+        size: 3,
+        bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
+      ),
+    ]);
+  }
+}
+
 class _ApiImportGeneral extends FauxApiService {
   bool annule = false;
+  int apercuRecuAppels = 0;
+
+  @override
+  Future<Map<String, dynamic>> apercuRecuImport(
+    Map<String, dynamic> champs,
+  ) async {
+    apercuRecuAppels++;
+    return {'candidats': <dynamic>[]};
+  }
 
   @override
   Future<List<Map<String, dynamic>>> historiqueImportsGeneraux() async => [
@@ -155,6 +194,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Importer un reçu'), findsOneWidget);
     expect(find.text('Choisir PDF ou image'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reçu image OCR local, champs relus, rien écrit', (
+    tester,
+  ) async {
+    final api = _ApiImportGeneral();
+    FilePicker.platform = _FauxFilePicker();
+    executeurCommandeOcrPourTest = (exe, args) async {
+      if (args.contains('--list-langs')) {
+        return ProcessResult(1, 0, 'eng\nfra\n', '');
+      }
+      return ProcessResult(
+        1,
+        0,
+        'Référence : REC-2026-0042\n12/12/2026\nTotal : 25 000 FCFA',
+        '',
+      );
+    };
+    addTearDown(() {
+      executeurCommandeOcrPourTest = null;
+    });
+    await _pomper(tester, const ImportGeneralScreen(), api);
+    await tester.tap(find.text('Reçus'));
+    await tester.pumpAndSettle();
+    // Fichier temporaire réel de la lecture locale, zone réelle.
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Choisir PDF ou image'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Champs lus sur l’appareil. Relisez avant confirmation.'),
+      findsOneWidget,
+    );
+    expect(find.text('REC-2026-0042'), findsOneWidget);
+    expect(find.text('25000'), findsOneWidget);
+    expect(find.text('2026-12-12'), findsOneWidget);
+    // Lecture locale seule, aucune écriture ni aperçu serveur.
+    expect(api.apercuRecuAppels, 0);
     expect(tester.takeException(), isNull);
   });
 

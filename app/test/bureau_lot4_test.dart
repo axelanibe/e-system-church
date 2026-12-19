@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:esystem_church/bureau/bureau_app.dart';
 import 'package:esystem_church/bureau/bureau_lot4_ecrans.dart';
@@ -84,13 +83,11 @@ Future<void> _capture(WidgetTester tester, String nom) async {
     );
   });
   await tester.pump();
-  // Captures bureau locales, hors dépôt comme les lots 1 à 3.
-  if (File('test/goldens/$nom').existsSync()) {
-    await expectLater(
-      find.byType(BureauCoquille),
-      matchesGoldenFile('goldens/$nom'),
-    );
-  }
+  // Golden bureau inconditionnel, échec si absent ou écart.
+  await expectLater(
+    find.byType(BureauCoquille),
+    matchesGoldenFile('goldens/$nom'),
+  );
 }
 
 Future<void> _stabiliser(WidgetTester tester) async {
@@ -340,12 +337,10 @@ void main() {
     );
     await _stabiliser(tester);
     expect(find.textContaining('Louis Segond 1910'), findsOneWidget);
-    if (File('test/goldens/bureau_lot4_sortie_tv.png').existsSync()) {
-      await expectLater(
-        find.byType(BureauRenduDiapo),
-        matchesGoldenFile('goldens/bureau_lot4_sortie_tv.png'),
-      );
-    }
+    await expectLater(
+      find.byType(BureauRenduDiapo),
+      matchesGoldenFile('goldens/bureau_lot4_sortie_tv.png'),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -403,12 +398,10 @@ void main() {
       expect(tester.takeException(), isNull);
       final nom =
           'bureau_projection_sortie_${taille.width.round()}x${taille.height.round()}.png';
-      if (File('test/goldens/$nom').existsSync()) {
-        await expectLater(
-          find.byType(BureauRenduDiapo),
-          matchesGoldenFile('goldens/$nom'),
-        );
-      }
+      await expectLater(
+        find.byType(BureauRenduDiapo),
+        matchesGoldenFile('goldens/$nom'),
+      );
     }
   });
 
@@ -431,21 +424,15 @@ void main() {
     );
     expect(fond.color, Colors.white);
     expect(find.text('Temple Exemple'), findsOneWidget);
-    if (File('test/goldens/bureau_lot4_sortie_tv_pause_debut.png')
-        .existsSync()) {
-      await expectLater(
-        find.byType(BureauRenduDiapo),
-        matchesGoldenFile('goldens/bureau_lot4_sortie_tv_pause_debut.png'),
-      );
-    }
+    await expectLater(
+      find.byType(BureauRenduDiapo),
+      matchesGoldenFile('goldens/bureau_lot4_sortie_tv_pause_debut.png'),
+    );
     await tester.pump(const Duration(milliseconds: 1700));
-    if (File('test/goldens/bureau_lot4_sortie_tv_pause_milieu.png')
-        .existsSync()) {
-      await expectLater(
-        find.byType(BureauRenduDiapo),
-        matchesGoldenFile('goldens/bureau_lot4_sortie_tv_pause_milieu.png'),
-      );
-    }
+    await expectLater(
+      find.byType(BureauRenduDiapo),
+      matchesGoldenFile('goldens/bureau_lot4_sortie_tv_pause_milieu.png'),
+    );
     expect(tester.takeException(), isNull);
   });
 }

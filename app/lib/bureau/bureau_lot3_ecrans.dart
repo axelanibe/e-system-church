@@ -835,10 +835,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     if (_source3 == null) return;
     try {
       final octets = await _source3!.recuPdf(etat, e.id);
-      await _enregistrerFichier(
+      await _choisirImprimerOuEnregistrer(
         'recu-${e.recu.isEmpty ? e.id : e.recu}.pdf',
         octets,
-        'pdf',
       );
     } catch (err) {
       await _erreur(err);
@@ -1244,10 +1243,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
         etatSycebnl: 'bilan',
         annee: _anneeRapportSel,
       );
-      await _enregistrerFichier(
+      await _choisirImprimerOuEnregistrer(
         'sycebnl-bilan-$_anneeRapportSel.pdf',
         octets,
-        'pdf',
       );
     } catch (e) {
       await _erreur(e);
@@ -1262,10 +1260,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
         detail: detail,
         annee: _anneeRapportSel,
       );
-      await _enregistrerFichier(
+      await _choisirImprimerOuEnregistrer(
         'finances-${detail ? 'detail' : 'resume'}-$_anneeRapportSel.pdf',
         octets,
-        'pdf',
       );
     } catch (e) {
       await _erreur(e);

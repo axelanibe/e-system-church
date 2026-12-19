@@ -178,3 +178,67 @@ Aucun texte en blocs noirs. Comparer chaque capture à la maquette validée, ong
 - lot_fidele_inscription_etape1_390.png
 - lot_fidele_inscription_etape2_390.png
 - lot_fidele_menu_390.png
+
+## Bureau, lot C (57)
+
+Goldens bureau générés localement, base main 5313bb8.
+Comparaison inconditionnelle, échec si absent ou écart.
+Modules douze, largeurs 1440 et 1280, plus lots bureau référencés.
+
+- bureau_comptabilite_1440.png
+- bureau_lot1_1280.png
+- bureau_lot1_1440.png
+- bureau_lot2_cultes_1280.png
+- bureau_lot2_groupes_tutelle_1440.png
+- bureau_lot2_membres_1440.png
+- bureau_lot3_comptabilite_1280.png
+- bureau_lot3_comptabilite_1440.png
+- bureau_lot3_rapports_tutelle_1280.png
+- bureau_lot4_pause_logo_1440.png
+- bureau_lot4_pause_logo_debut_1440.png
+- bureau_lot4_pause_logo_debut_tutelle_1280.png
+- bureau_lot4_pause_logo_tutelle_1280.png
+- bureau_lot4_regie_1440.png
+- bureau_lot4_regie_tutelle_1280.png
+- bureau_lot4_sortie_tv.png
+- bureau_lot4_sortie_tv_pause_debut.png
+- bureau_lot4_sortie_tv_pause_milieu.png
+- bureau_lot5_synchro_1440.png
+- bureau_lot5_synchro_tutelle_1280.png
+- bureau_membres_1440.png
+- bureau_module_annexes_1280.png
+- bureau_module_annexes_1440.png
+- bureau_module_communication_1280.png
+- bureau_module_communication_1440.png
+- bureau_module_comptabilite_1280.png
+- bureau_module_comptabilite_1440.png
+- bureau_module_cultes_1280.png
+- bureau_module_cultes_1440.png
+- bureau_module_departements_1280.png
+- bureau_module_departements_1440.png
+- bureau_module_documents_1280.png
+- bureau_module_documents_1440.png
+- bureau_module_evenements_1280.png
+- bureau_module_evenements_1440.png
+- bureau_module_membres_1280.png
+- bureau_module_membres_1440.png
+- bureau_module_patrimoine_1280.png
+- bureau_module_patrimoine_1440.png
+- bureau_module_rapports_1280.png
+- bureau_module_rapports_1440.png
+- bureau_module_tableau_bord_1280.png
+- bureau_module_tableau_bord_1440.png
+- bureau_module_visiteurs_1280.png
+- bureau_module_visiteurs_1440.png
+- bureau_projection_1440.png
+- bureau_projection_centrage_1366x768.png
+- bureau_projection_centrage_1536x864.png
+- bureau_projection_centrage_1536x864_echelle125.png
+- bureau_projection_centrage_1920x1080.png
+- bureau_projection_centrage_pause_1366x768.png
+- bureau_projection_centrage_pause_1536x864.png
+- bureau_projection_centrage_pause_1920x1080.png
+- bureau_projection_regie_1536x864.png
+- bureau_projection_sortie_1536x864.png
+- bureau_projection_sortie_1920x1080.png
+- bureau_tutelle_1440.png

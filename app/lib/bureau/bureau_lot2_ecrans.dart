@@ -2036,8 +2036,73 @@ extension _Lot2Ecrans on _BureauCoquilleState {
     }
   }
 
-  /// Aperçu feuille A4, PDF enregistré, impression système
-  /// depuis le fichier. Aucun faux bouton direct.
+  /// Dialogue imprimante du système, PDF déjà produit.
+  /// Échec ou annulation, enregistrement PDF reste le repli.
+  Future<void> _imprimerPdfBureau(String nom, Uint8List octets) async {
+    try {
+      final ok = await imprimerPdfDirect(nom: nom, octets: octets);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Impression envoyée à l’imprimante'
+                : 'Impression annulée, PDF toujours enregistrable',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Impression impossible sur cet ordinateur. '
+            'Enregistrez le PDF.',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Choix direct, imprimer ou enregistrer le même PDF.
+  Future<void> _choisirImprimerOuEnregistrer(
+    String nom,
+    Uint8List octets,
+  ) async {
+    final choix = await showDialog<String>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Text(nom),
+            content: const Text('Imprimer directement ou enregistrer le PDF.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Fermer'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(context, 'enregistrer'),
+                icon: const Icon(Icons.save_alt_rounded, size: 16),
+                label: const Text('Enregistrer le PDF'),
+              ),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(context, 'imprimer'),
+                icon: const Icon(Icons.print_rounded, size: 16),
+                label: const Text('Imprimer'),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || choix == null) return;
+    if (choix == 'imprimer') {
+      await _imprimerPdfBureau(nom, octets);
+    } else {
+      await _enregistrerFichier(nom, octets, 'pdf');
+    }
+  }
+
+  /// Aperçu feuille A4, impression directe système ou
+  /// enregistrement PDF en repli, même document.
   Future<void> _imprimerListe(
     AppState etat,
     String titre,
@@ -2090,7 +2155,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Fermer'),
               ),
-              FilledButton.icon(
+              OutlinedButton.icon(
                 onPressed: () async {
                   final pdf = pdfListeBureau(
                     titre: titre,
@@ -2121,8 +2186,22 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                     await _erreur(e);
                   }
                 },
-                icon: const Icon(Icons.print_rounded, size: 16),
+                icon: const Icon(Icons.save_alt_rounded, size: 16),
                 label: const Text('Enregistrer le PDF'),
+              ),
+              FilledButton.icon(
+                onPressed: () async {
+                  final pdf = pdfListeBureau(
+                    titre: titre,
+                    sousTitre: sousTitre,
+                    colonnes: colonnes,
+                    lignes: lignes,
+                  );
+                  Navigator.pop(context);
+                  await _imprimerPdfBureau(titre, pdf);
+                },
+                icon: const Icon(Icons.print_rounded, size: 16),
+                label: const Text('Imprimer'),
               ),
             ],
           ),

@@ -526,12 +526,22 @@ class _BureauQrPresencePageState extends State<_BureauQrPresencePage> {
 
   Widget _rail(SessionQrPresence? session) {
     if (session == null) {
-      return _panneauQr(
-        'QR de session',
-        enfant: const Text(
-          'Choisissez le culte, puis ouvrez la session. Le QR signé se renouvelle toutes les 30 secondes.',
-          style: TextStyle(color: BureauCouleurs.attenue, height: 1.45),
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _panneauQr(
+            'QR de session',
+            enfant: const Text(
+              'Choisissez le culte, puis ouvrez la session. Le QR signé se renouvelle toutes les 30 secondes.',
+              style: TextStyle(color: BureauCouleurs.attenue, height: 1.45),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _panneauQr(
+            'Zone et balise',
+            enfant: const FormulaireReglagesPresence(compact: true),
+          ),
+        ],
       );
     }
     return _panneauQr(
@@ -629,7 +639,7 @@ class _BureauQrPresencePageState extends State<_BureauQrPresencePage> {
               'Invitation zone église',
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
-            subtitle: const Text('Notification une fois par culte.'),
+            subtitle: const Text('Après toucher membre, position locale.'),
             value: session.invitationZone,
             onChanged:
                 (v) => _action(
@@ -668,7 +678,7 @@ class _BureauQrPresencePageState extends State<_BureauQrPresencePage> {
               'Balise entrée',
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
-            subtitle: const Text('Précision entrée, optionnelle.'),
+            subtitle: const Text('Invitation entrée, jamais preuve.'),
             value: session.baliseEntree,
             onChanged:
                 (v) => _action(
@@ -696,6 +706,8 @@ class _BureauQrPresencePageState extends State<_BureauQrPresencePage> {
             'Ouverture 45 minutes avant. Fermeture 30 minutes après.',
             style: TextStyle(color: BureauCouleurs.attenue),
           ),
+          const Divider(height: 32),
+          const FormulaireReglagesPresence(compact: true),
           const SizedBox(height: 16),
           OutlinedButton(
             onPressed:

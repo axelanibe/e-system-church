@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:esystem_church/bureau/bureau_app.dart';
 import 'package:esystem_church/bureau/bureau_modele.dart';
 import 'package:esystem_church/bureau/bureau_source.dart';
 import 'package:esystem_church/models/auth.dart';
+import 'package:esystem_church/services/impression_pdf.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
@@ -343,12 +343,10 @@ Future<void> _capture(WidgetTester tester, String nom) async {
     );
   });
   await tester.pumpAndSettle();
-  if (File('test/goldens/$nom').existsSync()) {
-    await expectLater(
-      find.byType(BureauCoquille),
-      matchesGoldenFile('goldens/$nom'),
-    );
-  }
+  await expectLater(
+    find.byType(BureauCoquille),
+    matchesGoldenFile('goldens/$nom'),
+  );
 }
 
 void main() {
@@ -521,6 +519,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(source.actions, contains('sycebnl:2025'));
     expect(find.textContaining('100 000'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reçu et SYCEBNL, impression directe ou PDF', (tester) async {
+    final nomsImprimes = <String>[];
+    moteurImpressionPourTest = (nom, octets) async {
+      nomsImprimes.add(nom);
+      return true;
+    };
+    addTearDown(() => moteurImpressionPourTest = null);
+    await _taille(tester, const Size(1440, 900));
+    await tester.pumpWidget(_app(source: _SourceLot3()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Comptabilité').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Reçu PDF').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Imprimer'), findsOneWidget);
+    expect(find.text('Enregistrer le PDF'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Imprimer'));
+    await tester.pumpAndSettle();
+    expect(nomsImprimes, ['recu-REC-2026-0001']);
+    expect(find.text('Impression envoyée à l’imprimante'), findsOneWidget);
+    await tester.tap(find.text('Rapports').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PDF SYCEBNL'));
+    await tester.pumpAndSettle();
+    expect(find.text('Imprimer'), findsOneWidget);
+    expect(find.text('Enregistrer le PDF'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Imprimer'));
+    await tester.pumpAndSettle();
+    expect(nomsImprimes.last, startsWith('sycebnl-bilan-'));
     expect(tester.takeException(), isNull);
   });
 }
