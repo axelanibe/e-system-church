@@ -697,7 +697,8 @@ export async function registerChurch(
     const { rows: churchRows } = await client.query<ChurchSummary>(
       `INSERT INTO churches (code, code_fidele, name, city, phone, email, status,
                              pays, country, modele_financier)
-       VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8, $9)
+       VALUES ($1, $2, $3, $4, $5, $6, 'active', $7,
+               COALESCE($8, 'Côte d’Ivoire'), $9)
        RETURNING id, code, code_fidele, name, parent_church_id, status,
                  logo_url, couleur_principale, devise, fuseau_horaire,
                  description, horaires_cultes, pays, country, modele_financier`,
