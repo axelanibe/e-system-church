@@ -1591,7 +1591,55 @@ extension _Ecrans18 on _BureauCoquilleState {
     );
   }
 
+  /// Porte unique Documents et actes. Onglets Documents,
+  /// documents existants gardés, et Certificats, galerie
+  /// templates, éditeur, génération, registre.
   Widget _pageDocuments18(AppState etat, double marge) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(marge, 14, marge, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(
+                  value: 0,
+                  icon: Icon(Icons.folder_rounded, size: 16),
+                  label: Text('Documents'),
+                ),
+                ButtonSegment(
+                  value: 1,
+                  icon: Icon(Icons.badge_rounded, size: 16),
+                  label: Text('Certificats'),
+                ),
+              ],
+              selected: {_ongletDocuments},
+              onSelectionChanged: (v) =>
+                  _maj(() => _ongletDocuments = v.first),
+            ),
+          ),
+        ),
+        Expanded(
+          child: IndexedStack(
+            index: _ongletDocuments,
+            children: [
+              _pageDocumentsActes18(etat, marge),
+              BureauCertificatsPage(
+                etat: etat,
+                marge: marge,
+                membresExistants: _donnees.membresLot2,
+                dateReference: _maintenant,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pageDocumentsActes18(AppState etat, double marge) {
     final lignes = _donnees.lignes[BureauModule.documents] ?? const [];
     int compte(String mot) =>
         lignes

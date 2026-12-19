@@ -11182,4 +11182,104 @@ class FauxApiService implements ApiService {
   @override
   Future<void> supprimerCertificatFormation(String id) async =>
       certificatsFormationTest.removeWhere((e) => e['id'] == id);
+
+  // Certificats bureau, mémoire de test seulement. Génération
+  // numérote CERT-AAAA-NNNN, statut genere, aucun réseau.
+  final List<Map<String, dynamic>> modelesCertificatsTest = [];
+  final List<Map<String, dynamic>> certificatsRegistreTest = [];
+  int _compteurCertificatsTest = 0;
+  @override
+  Future<List<Map<String, dynamic>>> getModelesCertificats() async => [
+    for (final e in modelesCertificatsTest) Map<String, dynamic>.from(e),
+  ];
+  @override
+  Future<Map<String, dynamic>> creerModeleCertificat(
+    Map<String, dynamic> champs,
+  ) async {
+    final ligne = {
+      'id': 'modele-certificat-${modelesCertificatsTest.length + 1}',
+      ...champs,
+    };
+    modelesCertificatsTest.add(ligne);
+    return Map<String, dynamic>.from(ligne);
+  }
+
+  @override
+  Future<Map<String, dynamic>> modifierModeleCertificat(
+    String id,
+    Map<String, dynamic> champs,
+  ) async {
+    final i = modelesCertificatsTest.indexWhere((e) => e['id'] == id);
+    if (i >= 0) {
+      modelesCertificatsTest[i] = {...modelesCertificatsTest[i], ...champs};
+      return Map<String, dynamic>.from(modelesCertificatsTest[i]);
+    }
+    return {'id': id, ...champs};
+  }
+
+  @override
+  Future<void> supprimerModeleCertificat(String id) async =>
+      modelesCertificatsTest.removeWhere((e) => e['id'] == id);
+  @override
+  Future<List<Map<String, dynamic>>> getCertificatsRegistre({
+    String? usage,
+    String? statut,
+    String? q,
+  }) async => [
+    for (final e in certificatsRegistreTest)
+      if ((usage == null || e['usage'] == usage) &&
+          (statut == null || e['statut'] == statut) &&
+          (q == null ||
+              '${e['numero']} ${e['beneficiaire_nom']}'
+                  .toLowerCase()
+                  .contains(q.toLowerCase())))
+        Map<String, dynamic>.from(e),
+  ];
+  @override
+  Future<List<Map<String, dynamic>>> genererCertificats(
+    Map<String, dynamic> champs,
+  ) async {
+    final annee = DateTime.now().year;
+    final sorties = <Map<String, dynamic>>[];
+    for (final b in (champs['beneficiaires'] as List<dynamic>? ?? const [])) {
+      final benef =
+          b is Map ? Map<String, dynamic>.from(b) : <String, dynamic>{};
+      _compteurCertificatsTest++;
+      final numero =
+          'CERT-$annee-${_compteurCertificatsTest.toString().padLeft(4, '0')}';
+      final ligne = <String, dynamic>{
+        'id': 'certificat-$_compteurCertificatsTest',
+        'numero': numero,
+        'usage': champs['usage'],
+        'template': champs['template'],
+        'modele_id': champs['modele_id'],
+        'beneficiaire_nom': benef['nom'],
+        'member_id': benef['member_id'],
+        'source': benef['source'] ?? 'manuel',
+        'promotion': benef['promotion'],
+        'statut': 'genere',
+        'date': benef['date_evenement'] ?? DateTime.now().toIso8601String(),
+        'configuration': champs['configuration'],
+      };
+      certificatsRegistreTest.add(ligne);
+      sorties.add(Map<String, dynamic>.from(ligne));
+    }
+    return sorties;
+  }
+
+  @override
+  Future<Map<String, dynamic>> modifierCertificatRegistre(
+    String id, {
+    required String statut,
+  }) async {
+    final i = certificatsRegistreTest.indexWhere((e) => e['id'] == id);
+    if (i >= 0) {
+      certificatsRegistreTest[i] = {
+        ...certificatsRegistreTest[i],
+        'statut': statut,
+      };
+      return Map<String, dynamic>.from(certificatsRegistreTest[i]);
+    }
+    return {'id': id, 'statut': statut};
+  }
 }

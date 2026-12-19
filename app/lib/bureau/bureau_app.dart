@@ -22,6 +22,7 @@ import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
 import '../utils/sycebnl_excel.dart';
 import 'bureau_brouillons.dart';
+import 'bureau_certificats_pdf.dart';
 import 'bureau_lot4_ecrans.dart';
 import 'bureau_mise_a_jour.dart';
 import 'bureau_pdf.dart';
@@ -34,6 +35,7 @@ part 'bureau_lot3_ecrans.dart';
 part 'bureau_lot5_ecrans.dart';
 part 'bureau_qr_presence.dart';
 part 'bureau_18_ecrans.dart';
+part 'bureau_certificats.dart';
 
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.
@@ -537,6 +539,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   String _statutFiltre = '';
   int _ongletLot2 = 0;
   int _ongletLot3 = 0;
+  int _ongletDocuments = 0;
   int? _anneeFinances;
   int _moisFinances = 0;
   int? _anneeRapport;

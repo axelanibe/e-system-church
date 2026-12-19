@@ -2926,6 +2926,48 @@ abstract class ApiService {
   );
   Future<void> supprimerCertificatFormation(String id);
 
+  // -- Certificats bureau, modèles et registre ------------------------------
+  /// Modèles enregistrés de l'église, `GET /certificats/modeles`.
+  /// Réponse serveur `{items: [...]}`, chaque modèle garde nom,
+  /// usage, template, défaut par usage et configuration complète.
+  Future<List<Map<String, dynamic>>> getModelesCertificats();
+
+  /// Crée un modèle, `POST /certificats/modeles`.
+  Future<Map<String, dynamic>> creerModeleCertificat(
+    Map<String, dynamic> champs,
+  );
+
+  /// Modifie un modèle, `PATCH /certificats/modeles/:id`.
+  Future<Map<String, dynamic>> modifierModeleCertificat(
+    String id,
+    Map<String, dynamic> champs,
+  );
+
+  /// Supprime un modèle, `DELETE /certificats/modeles/:id`.
+  Future<void> supprimerModeleCertificat(String id);
+
+  /// Registre des certificats émis, `GET /certificats`.
+  /// Filtres facultatifs usage, statut et recherche libre.
+  Future<List<Map<String, dynamic>>> getCertificatsRegistre({
+    String? usage,
+    String? statut,
+    String? q,
+  });
+
+  /// Génère un lot, `POST /certificats/generer`. Le corps garde
+  /// usage, template, configuration et bénéficiaires. La réponse
+  /// `{items: [...]}` donne numéro unique et statut par certificat.
+  Future<List<Map<String, dynamic>>> genererCertificats(
+    Map<String, dynamic> champs,
+  );
+
+  /// Change le statut au registre, `PATCH /certificats/:id`.
+  /// Statuts, genere, imprime, remis, archive, revoque.
+  Future<Map<String, dynamic>> modifierCertificatRegistre(
+    String id, {
+    required String statut,
+  });
+
   String get baseUrl;
   String? get token;
 }

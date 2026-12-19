@@ -7561,4 +7561,54 @@ class HttpApiService implements ApiService {
   Future<void> supprimerCertificatFormation(String id) async {
     await _call('DELETE', '/certificats-formation/$id');
   }
+
+  // Certificats bureau, contrat serveur dédié. Lecture modèles et
+  // registre en {items}, génération lot en {items} numérotés.
+  @override
+  Future<List<Map<String, dynamic>>> getModelesCertificats() async =>
+      _items(await _call('GET', '/certificats/modeles'), (j) => j);
+  @override
+  Future<Map<String, dynamic>> creerModeleCertificat(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/certificats/modeles', body: champs);
+  @override
+  Future<Map<String, dynamic>> modifierModeleCertificat(
+    String id,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/certificats/modeles/$id', body: champs);
+  @override
+  Future<void> supprimerModeleCertificat(String id) async {
+    await _call('DELETE', '/certificats/modeles/$id');
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getCertificatsRegistre({
+    String? usage,
+    String? statut,
+    String? q,
+  }) async => _items(
+    await _call(
+      'GET',
+      '/certificats',
+      query: _q({'usage': usage, 'statut': statut, 'q': q}),
+    ),
+    (j) => j,
+  );
+  @override
+  Future<List<Map<String, dynamic>>> genererCertificats(
+    Map<String, dynamic> champs,
+  ) async {
+    final data = await _call('POST', '/certificats/generer', body: champs);
+    final brut = data['items'] ?? data['certificats'];
+    return [
+      for (final e in (brut as List<dynamic>? ?? const []))
+        if (e is Map) Map<String, dynamic>.from(e),
+    ];
+  }
+
+  @override
+  Future<Map<String, dynamic>> modifierCertificatRegistre(
+    String id, {
+    required String statut,
+  }) => _call('PATCH', '/certificats/$id', body: {'statut': statut});
 }
