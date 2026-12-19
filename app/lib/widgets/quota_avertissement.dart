@@ -43,10 +43,10 @@ class QuotaAvertissement extends StatelessWidget {
                   size: 22,
                 ),
                 const SizedBox(width: 10),
-                Expanded(
+                const Expanded(
                   child: Text(
                     'Abonnement à mettre à jour',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
