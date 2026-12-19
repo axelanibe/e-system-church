@@ -8,7 +8,7 @@ part of 'bureau_app.dart';
 /// numéro QR statuts archive révocation. Modèles et
 /// registre par API, aucun nom fictif, états vides nets.
 
-/// Templates premium, bleu et blanc seulement.
+/// Templates premium, couleurs et motifs au choix église.
 const templatesCertificatsBureau = <(String, String, String, String)>[
   (
     'royal',
@@ -220,6 +220,23 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
   final _verification = TextEditingController();
 
   int _couleur = 0xFF1463D8;
+  int _couleurFond = 0xFFFFFFFF;
+  int _couleurCadre = 0xFF1463D8;
+  int _couleurTexte = 0xFF0D1C2E;
+  int _couleurAccent = 0xFF1463D8;
+  double _logoEchelle = 1;
+  double _logoPositionX = 0;
+  double _logoPositionY = 0;
+  double _logoMarge = 6;
+  bool _logoFondBlanc = false;
+  String _motif = 'aucun';
+  Uint8List? _motifBytes;
+  String _motifNom = '';
+  double _motifTaille = 1;
+  double _motifOpacite = 0.16;
+  double _motifPositionX = 0;
+  double _motifPositionY = 0;
+  bool _motifRepetition = false;
   Uint8List? _logoBytes;
   String _logoNom = '';
   String _logoStyle = 'colombe';
@@ -240,13 +257,13 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
   String _filtreRegistreUsage = '';
   bool _generationEnCours = false;
 
-  static const _couleursBleues = <(int, String)>[
-    (0xFF1463D8, 'Bleu royal'),
-    (0xFF0F4FA8, 'Bleu profond'),
-    (0xFF0B2E5B, 'Bleu nuit'),
-    (0xFF2E7CD6, 'Bleu clair'),
-    (0xFF5B9BD5, 'Bleu doux'),
-    (0xFF123E7C, 'Bleu cathédrale'),
+  static const _palettes = <(String, int, int, int, int)>[
+    ('Bleu blanc', 0xFFFFFFFF, 0xFF1463D8, 0xFF0D1C2E, 0xFF1463D8),
+    ('Bordeaux crème', 0xFFFFF8EE, 0xFF7A1F2B, 0xFF35151B, 0xFFB7791F),
+    ('Forêt blanc', 0xFFFFFFFF, 0xFF176B4D, 0xFF10251D, 0xFF2E9E6B),
+    ('Terracotta', 0xFFFFF7F0, 0xFFB4532A, 0xFF352018, 0xFFD97742),
+    ('Nuit argent', 0xFFF7F9FC, 0xFF263746, 0xFF101820, 0xFF71879A),
+    ('Prune doux', 0xFFFFFAFC, 0xFF6D315E, 0xFF2B1726, 0xFFA85B8E),
   ];
 
   @override
@@ -392,6 +409,23 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
     'date': _date.text.trim(),
     'lieu': _lieu.text.trim(),
     'couleur': _couleur,
+    'couleur_fond': _couleurFond,
+    'couleur_cadre': _couleurCadre,
+    'couleur_texte': _couleurTexte,
+    'couleur_accent': _couleurAccent,
+    'logo_echelle': _logoEchelle,
+    'logo_position_x': _logoPositionX,
+    'logo_position_y': _logoPositionY,
+    'logo_marge': _logoMarge,
+    'logo_fond_blanc': _logoFondBlanc,
+    'motif': _motif,
+    if (_motifBytes != null) 'motif_base64': base64Encode(_motifBytes!),
+    if (_motifNom.isNotEmpty) 'motif_nom': _motifNom,
+    'motif_taille': _motifTaille,
+    'motif_opacite': _motifOpacite,
+    'motif_position_x': _motifPositionX,
+    'motif_position_y': _motifPositionY,
+    'motif_repetition': _motifRepetition,
     'logo_style': _logoStyle,
     if (_logoBytes != null) 'logo_base64': base64Encode(_logoBytes!),
     if (_logoNom.isNotEmpty) 'logo_nom': _logoNom,
@@ -437,6 +471,25 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
       texte('signataire2', _sign2);
       texte('fonction2', _fonction2);
       _couleur = (config['couleur'] as num?)?.toInt() ?? _couleur;
+      _couleurFond = (config['couleur_fond'] as num?)?.toInt() ?? _couleurFond;
+      _couleurCadre = (config['couleur_cadre'] as num?)?.toInt() ?? _couleur;
+      _couleurTexte =
+          (config['couleur_texte'] as num?)?.toInt() ?? _couleurTexte;
+      _couleurAccent = (config['couleur_accent'] as num?)?.toInt() ?? _couleur;
+      _logoEchelle = (config['logo_echelle'] as num?)?.toDouble() ?? 1;
+      _logoPositionX = (config['logo_position_x'] as num?)?.toDouble() ?? 0;
+      _logoPositionY = (config['logo_position_y'] as num?)?.toDouble() ?? 0;
+      _logoMarge = (config['logo_marge'] as num?)?.toDouble() ?? 6;
+      _logoFondBlanc = config['logo_fond_blanc'] == true;
+      _motif = '${config['motif'] ?? 'aucun'}';
+      _motifNom = '${config['motif_nom'] ?? ''}';
+      final motif64 = '${config['motif_base64'] ?? ''}';
+      _motifBytes = motif64.isEmpty ? null : base64Decode(motif64);
+      _motifTaille = (config['motif_taille'] as num?)?.toDouble() ?? 1;
+      _motifOpacite = (config['motif_opacite'] as num?)?.toDouble() ?? 0.16;
+      _motifPositionX = (config['motif_position_x'] as num?)?.toDouble() ?? 0;
+      _motifPositionY = (config['motif_position_y'] as num?)?.toDouble() ?? 0;
+      _motifRepetition = config['motif_repetition'] == true;
       _logoStyle = '${config['logo_style'] ?? _logoStyle}';
       _logoNom = '${config['logo_nom'] ?? ''}';
       final logo64 = '${config['logo_base64'] ?? ''}';
@@ -497,13 +550,18 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
       final c = configRegistre;
       String v(String cle, String repli) =>
           '${c[cle] ?? ''}'.isEmpty ? repli : '${c[cle]}';
-      final logo64 = '${c['logo_base64'] ?? ''}';
-      Uint8List? logo;
-      if (logo64.isNotEmpty) {
+      Uint8List? decoder(String cle) {
+        final valeur = '${c[cle] ?? ''}';
+        if (valeur.isEmpty) return null;
         try {
-          logo = base64Decode(logo64);
-        } catch (_) {}
+          return base64Decode(valeur);
+        } catch (_) {
+          return null;
+        }
       }
+
+      final logo = decoder('logo_base64');
+      final motif = decoder('motif_base64');
       return CertificatPagePdf(
         template: templateRegistre ?? _template,
         couleur: (c['couleur'] as num?)?.toInt() ?? _couleur,
@@ -540,6 +598,22 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
         alignGauche: c['align_gauche'] == true,
         echelleTitre: (c['echelle_titre'] as num?)?.toDouble() ?? 1,
         echelleNom: (c['echelle_nom'] as num?)?.toDouble() ?? 1,
+        couleurFond: (c['couleur_fond'] as num?)?.toInt() ?? _couleurFond,
+        couleurCadre: (c['couleur_cadre'] as num?)?.toInt(),
+        couleurTexte: (c['couleur_texte'] as num?)?.toInt() ?? _couleurTexte,
+        couleurAccent: (c['couleur_accent'] as num?)?.toInt(),
+        logoEchelle: (c['logo_echelle'] as num?)?.toDouble() ?? 1,
+        logoPositionX: (c['logo_position_x'] as num?)?.toDouble() ?? 0,
+        logoPositionY: (c['logo_position_y'] as num?)?.toDouble() ?? 0,
+        logoMarge: (c['logo_marge'] as num?)?.toDouble() ?? 6,
+        logoFondBlanc: c['logo_fond_blanc'] == true,
+        motif: v('motif', 'aucun'),
+        motifBytes: motif,
+        motifTaille: (c['motif_taille'] as num?)?.toDouble() ?? 1,
+        motifOpacite: (c['motif_opacite'] as num?)?.toDouble() ?? 0.16,
+        motifPositionX: (c['motif_position_x'] as num?)?.toDouble() ?? 0,
+        motifPositionY: (c['motif_position_y'] as num?)?.toDouble() ?? 0,
+        motifRepetition: c['motif_repetition'] == true,
       );
     }
     return CertificatPagePdf(
@@ -568,6 +642,22 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
       alignGauche: _alignGauche,
       echelleTitre: _echelleTitre,
       echelleNom: _echelleNom,
+      couleurFond: _couleurFond,
+      couleurCadre: _couleurCadre,
+      couleurTexte: _couleurTexte,
+      couleurAccent: _couleurAccent,
+      logoEchelle: _logoEchelle,
+      logoPositionX: _logoPositionX,
+      logoPositionY: _logoPositionY,
+      logoMarge: _logoMarge,
+      logoFondBlanc: _logoFondBlanc,
+      motif: _motif,
+      motifBytes: _motifBytes,
+      motifTaille: _motifTaille,
+      motifOpacite: _motifOpacite,
+      motifPositionX: _motifPositionX,
+      motifPositionY: _motifPositionY,
+      motifRepetition: _motifRepetition,
     );
   }
 
@@ -600,7 +690,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                     ),
                     SizedBox(height: 3),
                     Text(
-                      'Templates bleu blanc, A4 paysage, registre QR',
+                      'Templates personnalisables, A4 paysage, registre QR',
                       style: TextStyle(
                         fontSize: 13,
                         color: BureauCouleurs.attenue,
@@ -869,7 +959,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
           ),
         const SizedBox(height: 12),
         const Text(
-          'Tous les templates sont en bleu et blanc. Format A4 paysage, '
+          'Couleurs et motifs au choix de l’église. Format A4 paysage, '
           'prêt pour impression et PDF. Le même modèle sert au baptême, '
           'à l’anniversaire, au mariage, au diplôme et à la promotion.',
           style: TextStyle(fontSize: 12.5, color: BureauCouleurs.attenue),
@@ -1157,7 +1247,9 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
   /// galerie, éditeur et PDF. Tailles en échelle pure, sans
   /// constante ajoutée, sinon la miniature déborde.
   Widget _apercu({String? template, _BeneficiaireCertificat? b}) {
-    final couleur = Color(_couleur);
+    final couleur = Color(_couleurCadre);
+    final accent = Color(_couleurAccent);
+    final texteCouleur = Color(_couleurTexte);
     return AspectRatio(
       aspectRatio: 297 / 210,
       child: LayoutBuilder(
@@ -1171,7 +1263,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
           final texteAlign = _alignGauche ? TextAlign.left : TextAlign.center;
           return Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Color(_couleurFond),
               border: Border.all(color: BureauCouleurs.bordure),
             ),
             child: Stack(
@@ -1181,17 +1273,54 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                     painter: _DecorCertificatPainter(
                       template ?? _template,
                       couleur,
+                      fond: Color(_couleurFond),
+                      accent: accent,
+                      motif: _motif,
+                      motifOpacite: _motifOpacite,
+                      motifTaille: _motifTaille,
+                      motifPosition: Offset(_motifPositionX, _motifPositionY),
                     ),
                   ),
                 ),
+                if (_motif == 'personnel' && _motifBytes != null)
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: _motifOpacite.clamp(0, 1).toDouble(),
+                      child:
+                          _motifRepetition
+                              ? Image.memory(
+                                _motifBytes!,
+                                fit: BoxFit.none,
+                                repeat: ImageRepeat.repeat,
+                                alignment: Alignment(
+                                  _motifPositionX / 421,
+                                  _motifPositionY / 297,
+                                ),
+                              )
+                              : Transform.translate(
+                                offset: Offset(
+                                  _motifPositionX * s,
+                                  -_motifPositionY * s,
+                                ),
+                                child: Center(
+                                  child: Image.memory(
+                                    _motifBytes!,
+                                    width: 260 * _motifTaille * s,
+                                    height: 260 * _motifTaille * s,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ),
+                    ),
+                  ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                     92 * s + decalage,
                     // Horizon, logo centré médaillon bandeau,
                     // église sous le bandeau, jamais recouverte.
                     ((template ?? _template) == 'horizon'
-                            ? (_logoVisible ? 80 : 112)
-                            : 20) *
+                            ? (_logoVisible ? 72 : 112)
+                            : 26) *
                         s,
                     92 * s,
                     96 * s,
@@ -1200,33 +1329,57 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                     crossAxisAlignment: align,
                     children: [
                       if (_logoVisible)
-                        _logoBytes != null
-                            ? Image.memory(
-                              _logoBytes!,
-                              height: 52 * s,
-                              fit: BoxFit.contain,
-                            )
-                            : Container(
-                              width: 48 * s,
-                              height: 48 * s,
+                        SizedBox(
+                          height: 56 * _logoEchelle * s,
+                          child: Align(
+                            alignment: Alignment(
+                              (_logoPositionX / 300).clamp(-1, 1).toDouble(),
+                              (-_logoPositionY / 80).clamp(-1, 1).toDouble(),
+                            ),
+                            child: Container(
+                              key: const Key('certificat-logo-zone-sure'),
+                              width:
+                                  ((template ?? _template) == 'horizon'
+                                      ? 92
+                                      : 150) *
+                                  _logoEchelle *
+                                  s,
+                              height: 56 * _logoEchelle * s,
+                              padding: EdgeInsets.all(_logoMarge * s),
                               decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(color: couleur, width: 1.6),
+                                color:
+                                    _logoFondBlanc
+                                        ? Colors.white
+                                        : Colors.transparent,
                               ),
-                              child: Icon(
-                                switch (_logoStyle) {
-                                  'globe' => Icons.public_rounded,
-                                  'monogramme' => Icons.abc_rounded,
-                                  _ => Icons.flutter_dash_rounded,
-                                },
-                                size: 28 * s,
-                                color: couleur,
+                              child: CustomPaint(
+                                foregroundPainter: _ZoneSurePainter(accent),
+                                child: Center(
+                                  child:
+                                      _logoBytes != null
+                                          ? Image.memory(
+                                            _logoBytes!,
+                                            fit: BoxFit.contain,
+                                            alignment: Alignment.center,
+                                          )
+                                          : Icon(
+                                            switch (_logoStyle) {
+                                              'globe' => Icons.public_rounded,
+                                              'monogramme' => Icons.abc_rounded,
+                                              _ => Icons.flutter_dash_rounded,
+                                            },
+                                            size: 40 * _logoEchelle * s,
+                                            color: accent,
+                                          ),
+                                ),
                               ),
                             ),
+                          ),
+                        ),
                       // Horizon, église sous le médaillon bandeau.
                       SizedBox(
                         height:
-                            ((template ?? _template) == 'horizon' ? 28 : 8) * s,
+                            ((template ?? _template) == 'horizon' ? 20 : 2) * s,
                       ),
                       Text(
                         _eglise.text.trim().toUpperCase(),
@@ -1237,11 +1390,11 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                           fontSize: 13 * s,
                           height: 1.2,
                           fontWeight: FontWeight.w800,
-                          color: couleur,
+                          color: accent,
                           letterSpacing: 1.2 * s,
                         ),
                       ),
-                      SizedBox(height: 10 * s),
+                      SizedBox(height: 5 * s),
                       Text(
                         _titre.text.trim(),
                         maxLines: 1,
@@ -1251,7 +1404,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                           fontSize: (34 * _echelleTitre) * s,
                           height: 1.2,
                           fontWeight: FontWeight.w800,
-                          color: BureauCouleurs.nuit1,
+                          color: texteCouleur,
                         ),
                       ),
                       SizedBox(height: 8 * s),
@@ -1281,8 +1434,8 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                       Container(
                         width: 300 * s,
                         height: 1.4 * s,
-                        color: couleur,
-                        margin: EdgeInsets.symmetric(vertical: 10 * s),
+                        color: accent,
+                        margin: EdgeInsets.symmetric(vertical: 6 * s),
                       ),
                       Text(
                         _substituer(_texte.text.trim(), b),
@@ -1292,7 +1445,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                         style: TextStyle(
                           fontSize: 14.5 * s,
                           height: 1.35,
-                          color: BureauCouleurs.texte,
+                          color: texteCouleur,
                         ),
                       ),
                       const Spacer(),
@@ -1305,7 +1458,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                           color: BureauCouleurs.attenue,
                         ),
                       ),
-                      SizedBox(height: 14 * s),
+                      SizedBox(height: 8 * s),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
@@ -1324,7 +1477,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                               height: 84 * s,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(color: couleur, width: 1.8),
+                                border: Border.all(color: accent, width: 1.8),
                               ),
                               child: Center(
                                 child: Text(
@@ -1333,7 +1486,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                                   style: TextStyle(
                                     fontSize: 8.5 * s,
                                     fontWeight: FontWeight.w800,
-                                    color: couleur,
+                                    color: accent,
                                     height: 1.25,
                                   ),
                                 ),
@@ -1455,7 +1608,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                   _styleSignature == 'cursive'
                       ? FontStyle.italic
                       : FontStyle.normal,
-              color: Color(_couleur),
+              color: Color(_couleurAccent),
             ),
           ),
         Container(
@@ -1641,54 +1794,187 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'Couleur principale',
+                  'Palettes prêtes',
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    for (final (valeur, nom) in _couleursBleues)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Tooltip(
-                          message: nom,
-                          child: InkWell(
-                            onTap: () => setState(() => _couleur = valeur),
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: Color(valeur),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color:
-                                      _couleur == valeur
-                                          ? BureauCouleurs.texte
-                                          : Colors.white,
-                                  width: 2.4,
+                    for (final palette in _palettes)
+                      ChoiceChip(
+                        label: Text(palette.$1),
+                        selected:
+                            _couleurFond == palette.$2 &&
+                            _couleurCadre == palette.$3 &&
+                            _couleurTexte == palette.$4 &&
+                            _couleurAccent == palette.$5,
+                        avatar: SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: Stack(
+                            children: [
+                              for (var i = 0; i < 3; i++)
+                                Positioned(
+                                  left: i * 4.0,
+                                  top: 3,
+                                  child: Container(
+                                    width: 9,
+                                    height: 9,
+                                    decoration: BoxDecoration(
+                                      color: Color(
+                                        [palette.$2, palette.$3, palette.$5][i],
+                                      ),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: BureauCouleurs.bordure,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              child:
-                                  _couleur == valeur
-                                      ? const Icon(
-                                        Icons.check_rounded,
-                                        size: 17,
-                                        color: Colors.white,
-                                      )
-                                      : null,
-                            ),
+                            ],
                           ),
                         ),
+                        onSelected:
+                            (_) => setState(() {
+                              _couleurFond = palette.$2;
+                              _couleurCadre = palette.$3;
+                              _couleurTexte = palette.$4;
+                              _couleurAccent = palette.$5;
+                              _couleur = palette.$3;
+                            }),
                       ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 12),
+                const Text(
+                  'Couleur libre',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _boutonCouleur(
+                      'Fond',
+                      _couleurFond,
+                      (v) => _couleurFond = v,
+                    ),
+                    _boutonCouleur('Cadre', _couleurCadre, (v) {
+                      _couleurCadre = v;
+                      _couleur = v;
+                    }),
+                    _boutonCouleur(
+                      'Texte',
+                      _couleurTexte,
+                      (v) => _couleurTexte = v,
+                    ),
+                    _boutonCouleur(
+                      'Accents',
+                      _couleurAccent,
+                      (v) => _couleurAccent = v,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Text(
-                  '${_couleursBleues.where((c) => c.$1 == _couleur).map((c) => c.$2).firstOrNull ?? 'Bleu'}. Bleu et blanc seulement.',
-                  style: const TextStyle(
+                  _contraste(_couleurTexte, _couleurFond) >= 4.5
+                      ? 'Contraste texte lisible.'
+                      : 'Contraste faible. Choisissez un texte plus foncé ou un fond plus clair.',
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: BureauCouleurs.attenue,
+                    color:
+                        _contraste(_couleurTexte, _couleurFond) >= 4.5
+                            ? BureauCouleurs.attenue
+                            : Colors.red.shade700,
+                    fontWeight: FontWeight.w700,
                   ),
+                ),
+                const Divider(height: 24),
+                const Text(
+                  'Motif',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final motif in const [
+                      ('aucun', 'Aucun'),
+                      ('points', 'Points'),
+                      ('lignes', 'Lignes'),
+                      ('cercles', 'Cercles'),
+                      ('feuilles', 'Feuilles'),
+                      ('croix', 'Croix'),
+                      ('personnel', 'Personnel'),
+                    ])
+                      ChoiceChip(
+                        label: Text(motif.$2),
+                        selected: _motif == motif.$1,
+                        onSelected: (_) => setState(() => _motif = motif.$1),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _importerMotif,
+                  icon: const Icon(Icons.image_rounded, size: 17),
+                  label: Text(
+                    _motifNom.isEmpty
+                        ? 'Importer un motif ou fond'
+                        : 'Motif importé : $_motifNom',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (_motifBytes != null)
+                  TextButton(
+                    onPressed:
+                        () => setState(() {
+                          _motifBytes = null;
+                          _motifNom = '';
+                          if (_motif == 'personnel') _motif = 'aucun';
+                        }),
+                    child: const Text('Retirer le motif importé'),
+                  ),
+                _curseur(
+                  'Taille motif',
+                  _motifTaille,
+                  (v) => _motifTaille = v,
+                  min: 0.3,
+                  max: 3,
+                ),
+                _curseur(
+                  'Opacité motif',
+                  _motifOpacite,
+                  (v) => _motifOpacite = v,
+                  min: 0,
+                  max: 1,
+                ),
+                _curseur(
+                  'Position motif horizontale',
+                  _motifPositionX,
+                  (v) => _motifPositionX = v,
+                  min: -300,
+                  max: 300,
+                  suffixe: ' pt',
+                ),
+                _curseur(
+                  'Position motif verticale',
+                  _motifPositionY,
+                  (v) => _motifPositionY = v,
+                  min: -200,
+                  max: 200,
+                  suffixe: ' pt',
+                ),
+                _interrupteur(
+                  'Répétition motif',
+                  'Motif répété sur toute la page',
+                  _motifRepetition,
+                  (v) => _motifRepetition = v,
                 ),
                 const SizedBox(height: 14),
                 const Text(
@@ -1736,6 +2022,59 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                         }),
                     child: const Text('Retirer le logo importé'),
                   ),
+                _curseur(
+                  'Taille logo entier',
+                  _logoEchelle,
+                  (v) => _logoEchelle = v,
+                  min: 0.4,
+                  max: 1.8,
+                ),
+                _curseur(
+                  'Position logo horizontale',
+                  _logoPositionX,
+                  (v) => _logoPositionX = v,
+                  min: -300,
+                  max: 300,
+                  suffixe: ' pt',
+                ),
+                _curseur(
+                  'Position logo verticale',
+                  _logoPositionY,
+                  (v) => _logoPositionY = v,
+                  min: -80,
+                  max: 80,
+                  suffixe: ' pt',
+                ),
+                _curseur(
+                  'Marge logo',
+                  _logoMarge,
+                  (v) => _logoMarge = v,
+                  min: 0,
+                  max: 24,
+                  suffixe: ' pt',
+                ),
+                const Text(
+                  'Fond logo',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Transparent')),
+                    ButtonSegment(value: true, label: Text('Blanc')),
+                  ],
+                  selected: {_logoFondBlanc},
+                  onSelectionChanged:
+                      (v) => setState(() => _logoFondBlanc = v.first),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Logo toujours entier, jamais coupé. Cadre, zone sûre.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: BureauCouleurs.attenue,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   'Alignement du texte',
@@ -1824,7 +2163,124 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
     );
   }
 
-  Widget _curseur(String libelle, double valeur, void Function(double) maj) {
+  double _contraste(int a, int b) {
+    double lum(int v) {
+      double canal(int x) {
+        final s = x / 255;
+        return s <= 0.03928
+            ? s / 12.92
+            : ((s + 0.055) / 1.055) * ((s + 0.055) / 1.055);
+      }
+
+      return 0.2126 * canal((v >> 16) & 255) +
+          0.7152 * canal((v >> 8) & 255) +
+          0.0722 * canal(v & 255);
+    }
+
+    final x = lum(a), y = lum(b);
+    return (x > y ? x + 0.05 : y + 0.05) / (x > y ? y + 0.05 : x + 0.05);
+  }
+
+  Widget _boutonCouleur(String libelle, int valeur, void Function(int) maj) {
+    return OutlinedButton.icon(
+      onPressed: () async {
+        final controleur = TextEditingController(
+          text:
+              '#${(valeur & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
+        );
+        final choix = await showDialog<int>(
+          context: context,
+          builder:
+              (context) => AlertDialog(
+                title: Text('Couleur $libelle'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final c in const [
+                          0xFFFFFFFF,
+                          0xFFFFF8EE,
+                          0xFF1463D8,
+                          0xFF0B2E5B,
+                          0xFF7A1F2B,
+                          0xFFB7791F,
+                          0xFF176B4D,
+                          0xFFB4532A,
+                          0xFF263746,
+                          0xFF6D315E,
+                          0xFF111111,
+                        ])
+                          InkWell(
+                            onTap: () => Navigator.pop(context, c),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: Color(c),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: BureauCouleurs.bordure,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: controleur,
+                      decoration: const InputDecoration(
+                        labelText: 'Hexadécimal',
+                        hintText: '#1463D8',
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Annuler'),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      final brut = controleur.text.trim().replaceAll('#', '');
+                      final parsed = int.tryParse(brut, radix: 16);
+                      Navigator.pop(
+                        context,
+                        parsed == null ? null : 0xFF000000 | parsed,
+                      );
+                    },
+                    child: const Text('Appliquer'),
+                  ),
+                ],
+              ),
+        );
+        if (choix != null && mounted) setState(() => maj(choix));
+      },
+      icon: Container(
+        width: 18,
+        height: 18,
+        decoration: BoxDecoration(
+          color: Color(valeur),
+          shape: BoxShape.circle,
+          border: Border.all(color: BureauCouleurs.bordure),
+        ),
+      ),
+      label: Text(libelle),
+    );
+  }
+
+  Widget _curseur(
+    String libelle,
+    double valeur,
+    void Function(double) maj, {
+    double min = 0.7,
+    double max = 1.3,
+    String suffixe = ' %',
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1839,14 +2295,18 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 ),
               ),
             ),
-            Text('${(valeur * 100).round()} %'),
+            Text(
+              suffixe == ' %'
+                  ? '${(valeur * 100).round()} %'
+                  : '${valeur.round()}$suffixe',
+            ),
           ],
         ),
         Slider(
-          value: valeur,
-          min: 0.7,
-          max: 1.3,
-          divisions: 12,
+          value: valeur.clamp(min, max).toDouble(),
+          min: min,
+          max: max,
+          divisions: 60,
           onChanged: (v) => setState(() => maj(v)),
         ),
       ],
@@ -1904,7 +2364,23 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
       _logoNom = fichier.name;
       _logoVisible = true;
     });
-    _message('Logo importé, visible dans l’aperçu et le PDF.');
+    _message('Logo importé entier, visible aperçu et PDF.');
+  }
+
+  Future<void> _importerMotif() async {
+    final resultat = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg'],
+      withData: true,
+    );
+    final fichier = resultat?.files.firstOrNull;
+    if (fichier == null || fichier.bytes == null) return;
+    setState(() {
+      _motifBytes = fichier.bytes;
+      _motifNom = fichier.name;
+      _motif = 'personnel';
+    });
+    _message('Motif importé, visible aperçu et PDF.');
   }
 
   Future<void> _enregistrerModele() async {
@@ -3223,11 +3699,67 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
   }
 }
 
-/// Décor bleu blanc des douze templates, aperçu écran.
+class _ZoneSurePainter extends CustomPainter {
+  const _ZoneSurePainter(this.couleur);
+  final Color couleur;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint =
+        Paint()
+          ..color = couleur.withValues(alpha: 0.65)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1;
+    const dash = 6.0;
+    for (var x = 0.0; x < size.width; x += dash * 2) {
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset((x + dash).clamp(0, size.width).toDouble(), 0),
+        paint,
+      );
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset((x + dash).clamp(0, size.width).toDouble(), size.height),
+        paint,
+      );
+    }
+    for (var y = 0.0; y < size.height; y += dash * 2) {
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(0, (y + dash).clamp(0, size.height).toDouble()),
+        paint,
+      );
+      canvas.drawLine(
+        Offset(size.width, y),
+        Offset(size.width, (y + dash).clamp(0, size.height).toDouble()),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ZoneSurePainter ancien) => ancien.couleur != couleur;
+}
+
+/// Décor templates et motifs, aperçu écran.
 class _DecorCertificatPainter extends CustomPainter {
-  const _DecorCertificatPainter(this.template, this.couleur);
+  const _DecorCertificatPainter(
+    this.template,
+    this.couleur, {
+    this.fond = Colors.white,
+    this.accent = const Color(0xFF1463D8),
+    this.motif = 'aucun',
+    this.motifOpacite = 0.16,
+    this.motifTaille = 1,
+    this.motifPosition = Offset.zero,
+  });
   final String template;
   final Color couleur;
+  final Color fond;
+  final Color accent;
+  final String motif;
+  final double motifOpacite;
+  final double motifTaille;
+  final Offset motifPosition;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -3247,6 +3779,70 @@ class _DecorCertificatPainter extends CustomPainter {
       size.width - marge * s,
       size.height - marge * s,
     );
+    if (motif != 'aucun' && motif != 'personnel') {
+      final mp =
+          Paint()
+            ..color = accent.withValues(
+              alpha: motifOpacite.clamp(0, 1).toDouble(),
+            );
+      final ms =
+          mp
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2;
+      final pas = 54 * s / motifTaille.clamp(0.3, 3).toDouble();
+      final dx = motifPosition.dx * s;
+      final dy = -motifPosition.dy * s;
+      if (motif == 'points') {
+        for (var x = pas / 2; x < size.width; x += pas) {
+          for (var y = pas / 2; y < size.height; y += pas) {
+            canvas.drawCircle(Offset(x + dx, y + dy), 3 * s, mp);
+          }
+        }
+      } else if (motif == 'lignes') {
+        for (var x = -size.height; x < size.width + size.height; x += pas) {
+          canvas.drawLine(
+            Offset(x + dx, dy),
+            Offset(x + size.height + dx, size.height + dy),
+            ms,
+          );
+        }
+      } else if (motif == 'cercles') {
+        for (var rayon = pas; rayon < 620 * s; rayon += pas) {
+          canvas.drawCircle(
+            Offset(size.width / 2 + dx, size.height / 2 + dy),
+            rayon,
+            ms,
+          );
+        }
+      } else if (motif == 'feuilles') {
+        for (var x = pas; x < size.width; x += pas * 1.6) {
+          for (var y = pas; y < size.height; y += pas * 1.6) {
+            canvas.drawCircle(Offset(x + dx, y + dy), 10 * s, mp);
+            canvas.drawCircle(
+              Offset(x + 14 * s + dx, y - 10 * s + dy),
+              7 * s,
+              mp,
+            );
+          }
+        }
+      } else if (motif == 'croix') {
+        ms.strokeWidth = 2;
+        for (var x = pas; x < size.width; x += pas * 1.8) {
+          for (var y = pas; y < size.height; y += pas * 1.8) {
+            canvas.drawLine(
+              Offset(x + dx, y - 18 * s + dy),
+              Offset(x + dx, y + 14 * s + dy),
+              ms,
+            );
+            canvas.drawLine(
+              Offset(x - 10 * s + dx, y - 6 * s + dy),
+              Offset(x + 10 * s + dx, y - 6 * s + dy),
+              ms,
+            );
+          }
+        }
+      }
+    }
     switch (template) {
       case 'vague':
         trait.strokeWidth = 1.2;
@@ -3382,7 +3978,7 @@ class _DecorCertificatPainter extends CustomPainter {
         canvas.drawCircle(
           Offset(size.width / 2, 104 * s),
           44 * s,
-          Paint()..color = Colors.white,
+          Paint()..color = fond,
         );
         trait.strokeWidth = 1.4;
         canvas.drawCircle(Offset(size.width / 2, 104 * s), 44 * s, trait);
@@ -3404,5 +4000,12 @@ class _DecorCertificatPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DecorCertificatPainter ancien) =>
-      ancien.template != template || ancien.couleur != couleur;
+      ancien.template != template ||
+      ancien.couleur != couleur ||
+      ancien.fond != fond ||
+      ancien.accent != accent ||
+      ancien.motif != motif ||
+      ancien.motifOpacite != motifOpacite ||
+      ancien.motifTaille != motifTaille ||
+      ancien.motifPosition != motifPosition;
 }

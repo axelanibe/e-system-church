@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:esystem_church/bureau/bureau_app.dart';
 import 'package:esystem_church/bureau/bureau_certificats_pdf.dart';
@@ -9,6 +10,7 @@ import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -237,6 +239,85 @@ void main() {
     }
   });
 
+  test('logo entier contain, couleurs motif personnel PDF', () {
+    expect(certificatTailleContain(210, 72, 400, 100), (210, 52.5));
+    expect(certificatTailleContain(210, 72, 100, 400), (18, 72));
+    expect(certificatTailleContain(210, 72, 100, 100), (72, 72));
+    Uint8List png(int w, int h, {bool transparent = false}) {
+      final image = img.Image(width: w, height: h, numChannels: 4);
+      img.fill(
+        image,
+        color: img.ColorRgba8(20, 80, 180, transparent ? 0 : 255),
+      );
+      if (transparent)
+        img.fillRect(
+          image,
+          x1: w ~/ 4,
+          y1: h ~/ 4,
+          x2: w * 3 ~/ 4,
+          y2: h * 3 ~/ 4,
+          color: img.ColorRgba8(180, 30, 40, 255),
+        );
+      return img.encodePng(image);
+    }
+
+    for (final logo in [
+      png(400, 100),
+      png(100, 400),
+      png(160, 160),
+      png(300, 120, transparent: true),
+      png(300, 120),
+    ]) {
+      final pdf = pdfCertificatsA4Paysage([
+        CertificatPagePdf(
+          template: 'royal',
+          couleur: 0xFF7A1F2B,
+          couleurFond: 0xFFFFF8EE,
+          couleurCadre: 0xFF7A1F2B,
+          couleurTexte: 0xFF35151B,
+          couleurAccent: 0xFFB7791F,
+          eglise: 'Temple Exemple',
+          titre: 'Certificat',
+          intro: 'Atteste',
+          nom: 'Marie Exemple',
+          texte: 'Texte.',
+          lieuDate: 'Abidjan',
+          signataire1: 'Pasteur',
+          fonction1: 'Principal',
+          logoBytes: logo,
+          logoEchelle: 1.4,
+          logoMarge: 10,
+          motif: 'personnel',
+          motifBytes: png(80, 80, transparent: true),
+          motifTaille: 0.8,
+          motifOpacite: 0.2,
+          motifRepetition: true,
+        ),
+      ]);
+      final flux = latin1.decode(pdf, allowInvalid: true);
+      expect(flux, contains('/Logo'));
+      expect(flux, contains('/Motif'));
+      expect(flux, contains('/MotifAlpha'));
+      expect(flux, isNot(contains('54.000 0 0 54.000')));
+    }
+    final transparent = pdfCertificatsA4Paysage([
+      CertificatPagePdf(
+        template: 'royal',
+        couleur: 0xFF1463D8,
+        eglise: 'T',
+        titre: 'C',
+        intro: '',
+        nom: 'N',
+        texte: '',
+        lieuDate: '',
+        signataire1: '',
+        fonction1: '',
+        logoBytes: png(300, 120, transparent: true),
+      ),
+    ]);
+    expect(latin1.decode(transparent, allowInvalid: true), contains('/SMask'));
+  });
+
   test('PDF zone sûre bas, aucun texte sous le cadre', () {
     // Coordonnées A4 relues dans le flux PDF, tous templates.
     // Fonction bas 96, numéro et Vérifier bas 62, cadre
@@ -388,7 +469,10 @@ void main() {
     expect(find.text('A4 paysage · 297 × 210 mm'), findsOneWidget);
     expect(find.text('Nom de l’église'), findsOneWidget);
     expect(find.text('{{promotion}}'), findsOneWidget);
-    expect(find.text('Couleur principale'), findsOneWidget);
+    expect(find.text('Palettes prêtes'), findsOneWidget);
+    expect(find.text('Couleur libre'), findsOneWidget);
+    expect(find.text('Motif'), findsWidgets);
+    expect(find.byKey(const Key('certificat-logo-zone-sure')), findsWidgets);
     expect(find.text('Importer le logo de l’église'), findsOneWidget);
     expect(find.text('Sceau de l’église'), findsOneWidget);
     expect(find.text('Enregistrer le modèle'), findsOneWidget);

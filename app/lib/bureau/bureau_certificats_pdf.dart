@@ -31,6 +31,22 @@ class CertificatPagePdf {
     this.alignGauche = false,
     this.echelleTitre = 1,
     this.echelleNom = 1,
+    this.couleurFond = 0xFFFFFFFF,
+    this.couleurCadre,
+    this.couleurTexte = 0xFF0D1C2E,
+    this.couleurAccent,
+    this.logoEchelle = 1,
+    this.logoPositionX = 0,
+    this.logoPositionY = 0,
+    this.logoMarge = 6,
+    this.logoFondBlanc = false,
+    this.motif = 'aucun',
+    this.motifBytes,
+    this.motifTaille = 1,
+    this.motifOpacite = 0.16,
+    this.motifPositionX = 0,
+    this.motifPositionY = 0,
+    this.motifRepetition = false,
   });
 
   final String template;
@@ -59,6 +75,50 @@ class CertificatPagePdf {
   final bool alignGauche;
   final double echelleTitre;
   final double echelleNom;
+  final int couleurFond;
+  final int? couleurCadre;
+  final int couleurTexte;
+  final int? couleurAccent;
+  final double logoEchelle;
+  final double logoPositionX;
+  final double logoPositionY;
+  final double logoMarge;
+  final bool logoFondBlanc;
+  final String motif;
+  final Uint8List? motifBytes;
+  final double motifTaille;
+  final double motifOpacite;
+  final double motifPositionX;
+  final double motifPositionY;
+  final bool motifRepetition;
+}
+
+/// Taille contain, logo entier, jamais crop ni déformation.
+(double, double) certificatTailleContain(
+  double boiteLargeur,
+  double boiteHauteur,
+  double imageLargeur,
+  double imageHauteur,
+) {
+  if (boiteLargeur <= 0 ||
+      boiteHauteur <= 0 ||
+      imageLargeur <= 0 ||
+      imageHauteur <= 0) {
+    return (0, 0);
+  }
+  final echelle = math.min(
+    boiteLargeur / imageLargeur,
+    boiteHauteur / imageHauteur,
+  );
+  return (imageLargeur * echelle, imageHauteur * echelle);
+}
+
+class _ImagePdf {
+  const _ImagePdf(this.jpeg, this.largeur, this.hauteur, this.alpha);
+  final Uint8List jpeg;
+  final int largeur;
+  final int hauteur;
+  final Uint8List? alpha;
 }
 
 /// Zone sûre bas A4, points depuis le bas de page.
@@ -89,67 +149,114 @@ Uint8List pdfCertificatsA4Paysage(List<CertificatPagePdf> pages) {
             ),
           ]
           : pages;
-  // Objets, 1 catalogue, 2 pages, 3 à 6 polices, puis par page
-  // page, contenu, et logo éventuel.
   final objets = <List<int>>[];
   void ajouter(String s) => objets.add(latin1.encode(s));
+  final images = <({_ImagePdf? logo, _ImagePdf? motif})>[
+    for (final page in liste)
+      (
+        logo:
+            page.logoVisible
+                ? _imagePdf(page.logoBytes, transparent: !page.logoFondBlanc)
+                : null,
+        motif: page.motif == 'personnel' ? _imagePdf(page.motifBytes) : null,
+      ),
+  ];
   final refsPages = <String>[];
   var prochain = 7;
-  final numeros = <(int, int, int?)>[];
-  for (final page in liste) {
-    final logo = page.logoVisible ? _logoJpeg(page.logoBytes) : null;
-    numeros.add((prochain, prochain + 1, logo == null ? null : prochain + 2));
-    refsPages.add('$prochain 0 R');
-    prochain += logo == null ? 2 : 3;
+  final numeros =
+      <
+        ({
+          int page,
+          int contenu,
+          int? logo,
+          int? logoAlpha,
+          int? motif,
+          int? motifAlpha,
+        })
+      >[];
+  for (final image in images) {
+    final page = prochain++;
+    final contenu = prochain++;
+    final logo = image.logo == null ? null : prochain++;
+    final logoAlpha = image.logo?.alpha == null ? null : prochain++;
+    final motif = image.motif == null ? null : prochain++;
+    final motifAlpha = image.motif?.alpha == null ? null : prochain++;
+    numeros.add((
+      page: page,
+      contenu: contenu,
+      logo: logo,
+      logoAlpha: logoAlpha,
+      motif: motif,
+      motifAlpha: motifAlpha,
+    ));
+    refsPages.add('$page 0 R');
   }
   ajouter('<< /Type /Catalog /Pages 2 0 R >>');
   ajouter(
-    '<< /Type /Pages /Kids [${refsPages.join(' ')}] '
-    '/Count ${liste.length} >>',
+    '<< /Type /Pages /Kids [${refsPages.join(' ')}] /Count ${liste.length} >>',
   );
   ajouter(
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica '
-    '/Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
   );
   ajouter(
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold '
-    '/Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
   );
   ajouter(
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic '
-    '/Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>',
   );
   ajouter(
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold '
-    '/Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>',
   );
+  void ajouterImage(_ImagePdf image, int? alphaRef) {
+    final smask = alphaRef == null ? '' : ' /SMask $alphaRef 0 R';
+    final entete = latin1.encode(
+      '<< /Type /XObject /Subtype /Image /Width ${image.largeur} '
+      '/Height ${image.hauteur} /ColorSpace /DeviceRGB '
+      '/BitsPerComponent 8 /Filter /DCTDecode$smask '
+      '/Length ${image.jpeg.length} >>\nstream\n',
+    );
+    objets.add([...entete, ...image.jpeg, ...latin1.encode('\nendstream')]);
+    if (image.alpha != null) {
+      final enteteAlpha = latin1.encode(
+        '<< /Type /XObject /Subtype /Image /Width ${image.largeur} '
+        '/Height ${image.hauteur} /ColorSpace /DeviceGray '
+        '/BitsPerComponent 8 /Length ${image.alpha!.length} >>\nstream\n',
+      );
+      objets.add([
+        ...enteteAlpha,
+        ...image.alpha!,
+        ...latin1.encode('\nendstream'),
+      ]);
+    }
+  }
+
   for (var i = 0; i < liste.length; i++) {
     final page = liste[i];
-    final (numPage, numContenu, numLogo) = numeros[i];
-    final logo = page.logoVisible ? _logoJpeg(page.logoBytes) : null;
+    final n = numeros[i];
+    final image = images[i];
+    final xobjets = <String>[
+      if (n.logo != null) '/Logo ${n.logo} 0 R',
+      if (n.motif != null) '/Motif ${n.motif} 0 R',
+    ];
     final ressources = StringBuffer(
       '<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>',
     );
-    if (numLogo != null) ressources.write(' /XObject << /Logo $numLogo 0 R >>');
-    ressources.write(' >>');
-    ajouter(
-      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] '
-      '/Resources $ressources /Contents $numContenu 0 R >>',
+    if (xobjets.isNotEmpty) {
+      ressources.write(' /XObject << ${xobjets.join(' ')} >>');
+    }
+    ressources.write(
+      ' /ExtGState << /MotifAlpha << /Type /ExtGState /ca ${page.motifOpacite.clamp(0, 1).toDouble().toStringAsFixed(3)} /CA ${page.motifOpacite.clamp(0, 1).toDouble().toStringAsFixed(3)} >> >> >>',
     );
-    assert(objets.length == numPage);
-    final flux = _contenuPage(page, avecLogo: numLogo != null);
+    ajouter(
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources $ressources /Contents ${n.contenu} 0 R >>',
+    );
+    assert(objets.length == n.page);
+    final flux = _contenuPage(page, logo: image.logo, motif: image.motif);
     ajouter(
       '<< /Length ${latin1.encode(flux).length} >>\nstream\n$flux\nendstream',
     );
-    if (logo != null) {
-      final entete = latin1.encode(
-        '<< /Type /XObject /Subtype /Image /Width ${logo.$2} '
-        '/Height ${logo.$3} /ColorSpace /DeviceRGB '
-        '/BitsPerComponent 8 /Filter /DCTDecode '
-        '/Length ${logo.$1.length} >>\nstream\n',
-      );
-      objets.add([...entete, ...logo.$1, ...latin1.encode('\nendstream')]);
-    }
+    if (image.logo != null) ajouterImage(image.logo!, n.logoAlpha);
+    if (image.motif != null) ajouterImage(image.motif!, n.motifAlpha);
   }
   final sortie = BytesBuilder();
   sortie.add(latin1.encode('%PDF-1.4\n'));
@@ -179,24 +286,58 @@ Uint8List pdfCertificatsA4Paysage(List<CertificatPagePdf> pages) {
   return sortie.toBytes();
 }
 
-/// Logo décodé, fond blanc, JPEG embarquable. Null si illisible.
-(Uint8List, int, int)? _logoJpeg(Uint8List? bytes) {
+/// Image décodée entière, alpha conservé si demandé.
+_ImagePdf? _imagePdf(Uint8List? bytes, {bool transparent = true}) {
   if (bytes == null || bytes.isEmpty) return null;
   try {
     final decode = img.decodeImage(bytes);
     if (decode == null) return null;
     var image = decode;
-    if (image.width > 320 || image.height > 320) {
-      image = img.copyResize(
-        image,
-        width: image.width >= image.height ? 320 : null,
-        height: image.height > image.width ? 320 : null,
+    if (image.width > 640 || image.height > 640) {
+      final (w, h) = certificatTailleContain(
+        640,
+        640,
+        image.width.toDouble(),
+        image.height.toDouble(),
       );
+      image = img.copyResize(image, width: w.round(), height: h.round());
     }
-    final fond = img.Image(width: image.width, height: image.height);
-    img.fill(fond, color: img.ColorRgb8(255, 255, 255));
-    img.compositeImage(fond, image);
-    return (img.encodeJpg(fond, quality: 88), fond.width, fond.height);
+    Uint8List? alpha;
+    final rgb = img.Image(width: image.width, height: image.height);
+    var alphaUtile = false;
+    for (var y = 0; y < image.height; y++) {
+      for (var x = 0; x < image.width; x++) {
+        final pixel = image.getPixel(x, y);
+        if (pixel.a < 255) alphaUtile = true;
+        if (transparent) {
+          rgb.setPixelRgb(x, y, pixel.r, pixel.g, pixel.b);
+        } else {
+          final a = pixel.a / 255;
+          rgb.setPixelRgb(
+            x,
+            y,
+            pixel.r * a + 255 * (1 - a),
+            pixel.g * a + 255 * (1 - a),
+            pixel.b * a + 255 * (1 - a),
+          );
+        }
+      }
+    }
+    if (transparent && alphaUtile) {
+      alpha = Uint8List(image.width * image.height);
+      var i = 0;
+      for (var y = 0; y < image.height; y++) {
+        for (var x = 0; x < image.width; x++) {
+          alpha[i++] = image.getPixel(x, y).a.toInt().clamp(0, 255);
+        }
+      }
+    }
+    return _ImagePdf(
+      img.encodeJpg(rgb, quality: 90),
+      image.width,
+      image.height,
+      alpha,
+    );
   } catch (_) {
     return null;
   }
@@ -262,12 +403,21 @@ double _tailleAjustee(
   return t;
 }
 
-String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
+String _contenuPage(CertificatPagePdf p, {_ImagePdf? logo, _ImagePdf? motif}) {
   const l = 842.0;
   const h = 595.0;
-  final r = ((p.couleur >> 16) & 0xFF) / 255;
-  final g = ((p.couleur >> 8) & 0xFF) / 255;
-  final b = (p.couleur & 0xFF) / 255;
+  (double, double, double) rgb(int valeur) => (
+    ((valeur >> 16) & 0xFF) / 255,
+    ((valeur >> 8) & 0xFF) / 255,
+    (valeur & 0xFF) / 255,
+  );
+  final cadre = rgb(p.couleurCadre ?? p.couleur);
+  final accent = rgb(p.couleurAccent ?? p.couleur);
+  final fond = rgb(p.couleurFond);
+  final texteCouleur = rgb(p.couleurTexte);
+  final r = cadre.$1;
+  final g = cadre.$2;
+  final b = cadre.$3;
   String c(double a) => a.toStringAsFixed(3);
   final s = StringBuffer();
   void remplissage(double rr, double gg, double bb) =>
@@ -302,20 +452,102 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
     bool gras = false,
     double? x,
     bool centre = true,
-    (double, double, double) couleur = (0.05, 0.11, 0.18),
+    (double, double, double)? couleur,
   }) {
     if (t.trim().isEmpty) return;
     final largeur = _largeur(t, taille, gras: gras);
     final px = x ?? (centre && !p.alignGauche ? (l - largeur) / 2 : 110);
-    remplissage(couleur.$1, couleur.$2, couleur.$3);
+    final cc = couleur ?? texteCouleur;
+    remplissage(cc.$1, cc.$2, cc.$3);
     s.writeln(
       'BT /$police ${c(taille)} Tf ${c(px)} ${c(y)} Td (${_esc(t)}) Tj ET',
     );
   }
 
-  // Fond blanc, décor bleu selon template.
-  remplissage(1, 1, 1);
+  remplissage(fond.$1, fond.$2, fond.$3);
   rect(0, 0, l, h, plein: true);
+  if (motif != null) {
+    final taille = 260 * p.motifTaille.clamp(0.3, 3).toDouble();
+    final (mw, mh) = certificatTailleContain(
+      taille,
+      taille,
+      motif.largeur.toDouble(),
+      motif.hauteur.toDouble(),
+    );
+    s.writeln('q /MotifAlpha gs');
+    if (p.motifRepetition) {
+      for (var x = -mw; x < l + mw; x += mw) {
+        for (var y = -mh; y < h + mh; y += mh) {
+          s.writeln(
+            'q ${c(mw)} 0 0 ${c(mh)} ${c(x + p.motifPositionX)} ${c(y + p.motifPositionY)} cm /Motif Do Q',
+          );
+        }
+      }
+    } else {
+      s.writeln(
+        'q ${c(mw)} 0 0 ${c(mh)} ${c((l - mw) / 2 + p.motifPositionX)} ${c((h - mh) / 2 + p.motifPositionY)} cm /Motif Do Q',
+      );
+    }
+    s.writeln('Q');
+  } else if (p.motif != 'aucun') {
+    s.writeln('q /MotifAlpha gs');
+    trait(accent.$1, accent.$2, accent.$3);
+    remplissage(accent.$1, accent.$2, accent.$3);
+    final pas = 54 / p.motifTaille.clamp(0.3, 3).toDouble();
+    if (p.motif == 'points') {
+      for (var x = pas / 2; x < l; x += pas) {
+        for (var y = pas / 2; y < h; y += pas) {
+          cercle(x + p.motifPositionX, y + p.motifPositionY, 3, plein: true);
+        }
+      }
+    } else if (p.motif == 'lignes') {
+      s.writeln('1 w');
+      for (var x = -h; x < l + h; x += pas) {
+        ligne(
+          x + p.motifPositionX,
+          p.motifPositionY,
+          x + h + p.motifPositionX,
+          h + p.motifPositionY,
+        );
+      }
+    } else if (p.motif == 'cercles') {
+      s.writeln('1.2 w');
+      for (var rayon = pas; rayon < 620; rayon += pas) {
+        cercle(l / 2 + p.motifPositionX, h / 2 + p.motifPositionY, rayon);
+      }
+    } else if (p.motif == 'feuilles') {
+      for (var x = pas; x < l; x += pas * 1.6) {
+        for (var y = pas; y < h; y += pas * 1.6) {
+          cercle(x + p.motifPositionX, y + p.motifPositionY, 10, plein: true);
+          cercle(
+            x + 14 + p.motifPositionX,
+            y + 10 + p.motifPositionY,
+            7,
+            plein: true,
+          );
+        }
+      }
+    } else if (p.motif == 'croix') {
+      s.writeln('2 w');
+      for (var x = pas; x < l; x += pas * 1.8) {
+        for (var y = pas; y < h; y += pas * 1.8) {
+          ligne(
+            x + p.motifPositionX,
+            y - 14 + p.motifPositionY,
+            x + p.motifPositionX,
+            y + 18 + p.motifPositionY,
+          );
+          ligne(
+            x - 10 + p.motifPositionX,
+            y + 6 + p.motifPositionY,
+            x + 10 + p.motifPositionX,
+            y + 6 + p.motifPositionY,
+          );
+        }
+      }
+    }
+    s.writeln('Q');
+  }
   trait(r, g, b);
   remplissage(r, g, b);
   switch (p.template) {
@@ -327,7 +559,7 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
         '0 0 m 0 74 l 180 118 300 26 470 58 c 640 90 720 44 842 84 c '
         '842 0 l h f',
       );
-      remplissage(1, 1, 1);
+      remplissage(fond.$1, fond.$2, fond.$3);
       s.writeln(
         '0 0 m 0 40 l 200 82 330 8 500 34 c 650 56 740 22 842 48 c '
         '842 0 l h f',
@@ -352,7 +584,7 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
       remplissage(r, g, b);
       s.writeln('0 595 m 250 595 l 0 430 l h f');
       s.writeln('842 0 m 592 0 l 842 165 l h f');
-      remplissage(1, 1, 1);
+      remplissage(fond.$1, fond.$2, fond.$3);
       s.writeln('0 595 m 170 595 l 0 478 l h f');
       s.writeln('842 0 m 672 0 l 842 118 l h f');
       trait(r, g, b);
@@ -385,7 +617,7 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
     case 'bande':
       remplissage(r, g, b);
       rect(0, 0, 118, h, plein: true);
-      remplissage(1, 1, 1);
+      remplissage(fond.$1, fond.$2, fond.$3);
       rect(118, 0, 5, h, plein: true);
       trait(r, g, b);
       s.writeln('1 w');
@@ -417,7 +649,7 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
     case 'horizon':
       remplissage(r, g, b);
       rect(0, h - 104, l, 104, plein: true);
-      remplissage(1, 1, 1);
+      remplissage(fond.$1, fond.$2, fond.$3);
       cercle(l / 2, h - 104, 44, plein: true);
       trait(r, g, b);
       s.writeln('1.4 w');
@@ -447,7 +679,7 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
     double taille, {
     String police = 'F1',
     bool gras = false,
-    (double, double, double) couleur = (0.05, 0.11, 0.18),
+    (double, double, double)? couleur,
   }) {
     final largeur = _largeur(t, taille, gras: gras);
     texte(
@@ -464,25 +696,52 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
   // Horizon, logo dans le médaillon du bandeau, église dessous.
   // Autres templates, logo en tête, église dessous.
   var y = p.template == 'horizon' ? 432.0 : h - 92;
-  if (avecLogo && p.logoVisible) {
-    final yLogo = p.template == 'horizon' ? h - 104 - 27 : y - 6;
-    s.writeln('q 54 0 0 54 ${c(centreX - 27)} ${c(yLogo)} cm /Logo Do Q');
-    if (p.template != 'horizon') y -= 34;
+  if (logo != null && p.logoVisible) {
+    final boiteW =
+        (p.template == 'horizon' ? 92.0 : 210.0) *
+        p.logoEchelle.clamp(0.4, 1.8).toDouble();
+    final boiteH = 56.0 * p.logoEchelle.clamp(0.4, 1.8).toDouble();
+    final (lw, lh) = certificatTailleContain(
+      boiteW,
+      boiteH,
+      logo.largeur.toDouble(),
+      logo.hauteur.toDouble(),
+    );
+    final cx = centreX + p.logoPositionX;
+    final haut = (p.template == 'horizon' ? h - 68 : h - 52) + p.logoPositionY;
+    final x = cx - lw / 2;
+    final yLogo = haut - lh;
+    if (p.logoFondBlanc) {
+      remplissage(1, 1, 1);
+      rect(
+        x - p.logoMarge,
+        yLogo - p.logoMarge,
+        lw + p.logoMarge * 2,
+        lh + p.logoMarge * 2,
+        plein: true,
+      );
+    }
+    s.writeln('q ${c(lw)} 0 0 ${c(lh)} ${c(x)} ${c(yLogo)} cm /Logo Do Q');
+    if (p.template != 'horizon') y = yLogo - 24;
   } else if (p.logoVisible) {
-    trait(r, g, b);
+    trait(accent.$1, accent.$2, accent.$3);
     s.writeln('1.4 w');
     if (p.template == 'horizon') {
+      texteCentre('e', h - 114, 26, police: 'F4', gras: true, couleur: accent);
+    } else {
+      cercle(
+        centreX + p.logoPositionX,
+        y + 16 + p.logoPositionY,
+        24 * p.logoEchelle.clamp(0.4, 1.8).toDouble(),
+      );
       texteCentre(
         'e',
-        h - 114,
+        y + 6 + p.logoPositionY,
         26,
         police: 'F4',
         gras: true,
-        couleur: (r, g, b),
+        couleur: accent,
       );
-    } else {
-      cercle(centreX, y + 16, 24);
-      texteCentre('e', y + 6, 26, police: 'F4', gras: true, couleur: (r, g, b));
       y -= 30;
     }
   }
@@ -491,7 +750,7 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
     y,
     _tailleAjustee(p.eglise.toUpperCase(), 13, 600, gras: true),
     gras: true,
-    couleur: (r, g, b),
+    couleur: accent,
   );
   y -= 44 * p.echelleTitre;
   // Titre et nom sur une ligne, réduits si longs, jamais coupés.
@@ -507,7 +766,7 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
     tailleTitre,
     police: 'F4',
     gras: true,
-    couleur: (r * 0.72, g * 0.72, b * 0.82),
+    couleur: texteCouleur,
   );
   y -= 40 * p.echelleTitre;
   y -= 2;
@@ -516,7 +775,7 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
   final tailleNom = _tailleAjustee(p.nom, 38 * p.echelleNom, 640);
   texteCentre(p.nom, y, tailleNom, police: 'F3', gras: true);
   y -= 44 * p.echelleNom;
-  trait(r, g, b);
+  trait(accent.$1, accent.$2, accent.$3);
   s.writeln('1 w');
   final demi = math.min(230.0, _largeur(p.nom, 38 * p.echelleNom) / 2 + 34);
   ligne(centreX - demi, y + 16, centreX + demi, y + 16);
@@ -563,7 +822,7 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
         police: police,
         gras: p.styleSignature == 'serif',
         x: cx - _largeur(nom, taille) / 2,
-        couleur: (r * 0.8, g * 0.8, b * 0.9),
+        couleur: accent,
       );
     }
     trait(0.35, 0.45, 0.6);
@@ -598,14 +857,14 @@ String _contenuPage(CertificatPagePdf p, {required bool avecLogo}) {
     signature(p.signataire2, p.fonction2, 246 + decalage);
   }
   if (p.sceau) {
-    trait(r, g, b);
+    trait(accent.$1, accent.$2, accent.$3);
     s.writeln('1.8 w');
     cercle(centreX, 138, 42);
     s.writeln('0.8 w');
     cercle(centreX, 138, 34);
-    texteCentre('E-SYSTEM', 148, 8.5, gras: true, couleur: (r, g, b));
-    texteCentre('CHURCH', 136, 8.5, gras: true, couleur: (r, g, b));
-    texteCentre('CERTIFIE', 124, 7.5, couleur: (r, g, b));
+    texteCentre('E-SYSTEM', 148, 8.5, gras: true, couleur: accent);
+    texteCentre('CHURCH', 136, 8.5, gras: true, couleur: accent);
+    texteCentre('CERTIFIE', 124, 7.5, couleur: accent);
   }
   if (p.numero.isNotEmpty) {
     final libelle = 'N° ${p.numero}';
