@@ -139,7 +139,7 @@ void main() {
       hauteur: 4200,
     );
     final titres = _titresMenu(tester);
-    expect(titres.length, 12, reason: '$titres');
+    expect(titres.length, 13, reason: '$titres');
     for (final absent in [
       'Messages admin',
       'Serviteurs',
@@ -154,6 +154,7 @@ void main() {
     }
     expect(titres, contains('Prière'));
     expect(titres, contains('Patrimoine'));
+    expect(titres, contains('Personnel et paie'));
     expect(tester.takeException(), isNull);
   });
 
