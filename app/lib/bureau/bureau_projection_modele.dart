@@ -60,20 +60,19 @@ class BureauDiapo {
     double? mediaVolume,
     bool? mediaBoucle,
     int? dureeSecondes,
-  }) =>
-      BureauDiapo(
-        type: type,
-        titre: titre,
-        texte: texte,
-        section: section,
-        version: version,
-        dureeSecondes: dureeSecondes ?? this.dureeSecondes,
-        debutEpochMs: debutEpochMs,
-        cheminMedia: cheminMedia,
-        mediaLecture: mediaLecture ?? this.mediaLecture,
-        mediaVolume: mediaVolume ?? this.mediaVolume,
-        mediaBoucle: mediaBoucle ?? this.mediaBoucle,
-      );
+  }) => BureauDiapo(
+    type: type,
+    titre: titre,
+    texte: texte,
+    section: section,
+    version: version,
+    dureeSecondes: dureeSecondes ?? this.dureeSecondes,
+    debutEpochMs: debutEpochMs,
+    cheminMedia: cheminMedia,
+    mediaLecture: mediaLecture ?? this.mediaLecture,
+    mediaVolume: mediaVolume ?? this.mediaVolume,
+    mediaBoucle: mediaBoucle ?? this.mediaBoucle,
+  );
 
   static const logo = BureauDiapo(type: BureauDiapoType.logo);
   static const noir = BureauDiapo(type: BureauDiapoType.noir);
@@ -94,18 +93,18 @@ class BureauDiapo {
       );
 
   BureauDiapo demarrerMinuteur(DateTime maintenant) => BureauDiapo(
-        type: type,
-        titre: titre,
-        texte: texte,
-        section: section,
-        version: version,
-        dureeSecondes: dureeSecondes,
-        debutEpochMs: maintenant.millisecondsSinceEpoch,
-        cheminMedia: cheminMedia,
-        mediaLecture: mediaLecture,
-        mediaVolume: mediaVolume,
-        mediaBoucle: mediaBoucle,
-      );
+    type: type,
+    titre: titre,
+    texte: texte,
+    section: section,
+    version: version,
+    dureeSecondes: dureeSecondes,
+    debutEpochMs: maintenant.millisecondsSinceEpoch,
+    cheminMedia: cheminMedia,
+    mediaLecture: mediaLecture,
+    mediaVolume: mediaVolume,
+    mediaBoucle: mediaBoucle,
+  );
 
   int resteSecondes(DateTime maintenant) {
     if (type != BureauDiapoType.minuteur || debutEpochMs == 0) {
@@ -117,45 +116,45 @@ class BureauDiapo {
   }
 
   String get libelle => switch (type) {
-        BureauDiapoType.logo => 'Logo église',
-        BureauDiapoType.noir => 'Écran noir',
-        BureauDiapoType.minuteur => titre.isEmpty ? 'Minuteur' : titre,
-        _ => titre.isEmpty ? texte : titre,
-      };
+    BureauDiapoType.logo => 'Logo église',
+    BureauDiapoType.noir => 'Écran noir',
+    BureauDiapoType.minuteur => titre.isEmpty ? 'Minuteur' : titre,
+    _ => titre.isEmpty ? texte : titre,
+  };
 
   Map<String, dynamic> toJson() => {
-        'type': type.name,
-        'titre': titre,
-        'texte': texte,
-        'section': section,
-        'version': version,
-        'duree': dureeSecondes,
-        'debut': debutEpochMs,
-        'chemin_media': cheminMedia,
-        'media_lecture': mediaLecture,
-        'media_volume': mediaVolume,
-        'media_boucle': mediaBoucle,
-      };
+    'type': type.name,
+    'titre': titre,
+    'texte': texte,
+    'section': section,
+    'version': version,
+    'duree': dureeSecondes,
+    'debut': debutEpochMs,
+    'chemin_media': cheminMedia,
+    'media_lecture': mediaLecture,
+    'media_volume': mediaVolume,
+    'media_boucle': mediaBoucle,
+  };
 
   factory BureauDiapo.fromJson(Map<String, dynamic> json) => BureauDiapo(
-        type: BureauDiapoType.values.firstWhere(
-          (t) => t.name == json['type'],
-          orElse: () => BureauDiapoType.annonce,
-        ),
-        titre: json['titre']?.toString() ?? '',
-        texte: json['texte']?.toString() ?? '',
-        section: json['section']?.toString() ?? '',
-        version: json['version']?.toString() ?? '',
-        dureeSecondes: (json['duree'] as num?)?.toInt() ?? 0,
-        debutEpochMs: (json['debut'] as num?)?.toInt() ?? 0,
-        cheminMedia: json['chemin_media']?.toString() ?? '',
-        mediaLecture: json['media_lecture'] != false,
-        mediaVolume: ((json['media_volume'] as num?)?.toDouble() ?? 0.8).clamp(
-          0.0,
-          1.0,
-        ),
-        mediaBoucle: json['media_boucle'] == true,
-      );
+    type: BureauDiapoType.values.firstWhere(
+      (t) => t.name == json['type'],
+      orElse: () => BureauDiapoType.annonce,
+    ),
+    titre: json['titre']?.toString() ?? '',
+    texte: json['texte']?.toString() ?? '',
+    section: json['section']?.toString() ?? '',
+    version: json['version']?.toString() ?? '',
+    dureeSecondes: (json['duree'] as num?)?.toInt() ?? 0,
+    debutEpochMs: (json['debut'] as num?)?.toInt() ?? 0,
+    cheminMedia: json['chemin_media']?.toString() ?? '',
+    mediaLecture: json['media_lecture'] != false,
+    mediaVolume: ((json['media_volume'] as num?)?.toDouble() ?? 0.8).clamp(
+      0.0,
+      1.0,
+    ),
+    mediaBoucle: json['media_boucle'] == true,
+  );
 }
 
 enum BureauFondProjection { nuit, blanc, bleu }
@@ -267,39 +266,37 @@ class BureauReglagesProjection {
     BureauQualiteProjection? qualite,
     BureauPaletteEglise? palette,
     int? couleurPersonnalisee,
-  }) =>
-      BureauReglagesProjection(
-        taille: taille ?? this.taille,
-        fond: fond ?? this.fond,
-        contraste: contraste ?? this.contraste,
-        centre: centre ?? this.centre,
-        horloge: horloge ?? this.horloge,
-        moment: moment ?? this.moment,
-        animationLecture: animationLecture ?? this.animationLecture,
-        animationDouce: animationDouce ?? this.animationDouce,
-        fondAnime: fondAnime ?? this.fondAnime,
-        animationRejouer: animationRejouer ?? this.animationRejouer,
-        qualite: qualite ?? this.qualite,
-        palette: palette ?? this.palette,
-        couleurPersonnalisee:
-            couleurPersonnalisee ?? this.couleurPersonnalisee,
-      );
+  }) => BureauReglagesProjection(
+    taille: taille ?? this.taille,
+    fond: fond ?? this.fond,
+    contraste: contraste ?? this.contraste,
+    centre: centre ?? this.centre,
+    horloge: horloge ?? this.horloge,
+    moment: moment ?? this.moment,
+    animationLecture: animationLecture ?? this.animationLecture,
+    animationDouce: animationDouce ?? this.animationDouce,
+    fondAnime: fondAnime ?? this.fondAnime,
+    animationRejouer: animationRejouer ?? this.animationRejouer,
+    qualite: qualite ?? this.qualite,
+    palette: palette ?? this.palette,
+    couleurPersonnalisee: couleurPersonnalisee ?? this.couleurPersonnalisee,
+  );
 
   Map<String, dynamic> toJson() => {
-        'taille': taille,
-        'fond': fond.name,
-        'contraste': contraste.name,
-        'centre': centre,
-        'horloge': horloge,
-        'moment': moment,
-        'animation_lecture': animationLecture,
-        'animation_douce': animationDouce,
-        'fond_anime': fondAnime,
-        'animation_rejouer': animationRejouer,
-        'qualite': qualite.name,
-        'palette': palette.name,
-        'couleur_personnalisee': couleurPersonnalisee,
-      };
+    'taille': taille,
+    'fond': fond.name,
+    'contraste': contraste.name,
+    'centre': centre,
+    'horloge': horloge,
+    'moment': moment,
+    'animation_lecture': animationLecture,
+    'animation_douce': animationDouce,
+    'fond_anime': fondAnime,
+    'animation_rejouer': animationRejouer,
+    'qualite': qualite.name,
+    'palette': palette.name,
+    'couleur_personnalisee': couleurPersonnalisee,
+  };
 
   factory BureauReglagesProjection.fromJson(Map<String, dynamic> json) =>
       BureauReglagesProjection(
@@ -331,9 +328,9 @@ class BureauReglagesProjection {
           // Ancien réglage Native, devenu Auto écran réel.
           'native' => BureauQualiteProjection.auto,
           _ => BureauQualiteProjection.values.firstWhere(
-              (q) => q.name == json['qualite'],
-              orElse: () => BureauQualiteProjection.auto,
-            ),
+            (q) => q.name == json['qualite'],
+            orElse: () => BureauQualiteProjection.auto,
+          ),
         },
       );
 }
@@ -368,43 +365,44 @@ class BureauChant {
   List<BureauDiapo> get diapos => sectionsChant(titre, paroles);
 
   Map<String, dynamic> toJson() => {
-        'titre': titre,
-        'paroles': paroles,
-        'auteur': auteur,
-        'copyright': copyright,
-        'ccli': ccli,
-        'recueil': recueil,
-        'langue': langue,
-        'tonalite': tonalite,
-        'source': source,
-        'partage_annexes': partageAnnexes,
-        'lot_id': lotId,
-      };
+    'titre': titre,
+    'paroles': paroles,
+    'auteur': auteur,
+    'copyright': copyright,
+    'ccli': ccli,
+    'recueil': recueil,
+    'langue': langue,
+    'tonalite': tonalite,
+    'source': source,
+    'partage_annexes': partageAnnexes,
+    'lot_id': lotId,
+  };
 
   factory BureauChant.fromJson(Map<String, dynamic> json) => BureauChant(
-        titre: json['titre']?.toString() ?? '',
-        paroles: json['paroles']?.toString() ?? '',
-        auteur: json['auteur']?.toString() ?? '',
-        copyright: json['copyright']?.toString() ?? '',
-        ccli: json['ccli']?.toString() ?? '',
-        recueil: json['recueil']?.toString() ?? '',
-        langue: json['langue']?.toString() ?? '',
-        tonalite: json['tonalite']?.toString() ?? '',
-        source: json['source']?.toString() ?? '',
-        partageAnnexes: json['partage_annexes'] == true,
-        lotId: json['lot_id']?.toString() ?? '',
-      );
+    titre: json['titre']?.toString() ?? '',
+    paroles: json['paroles']?.toString() ?? '',
+    auteur: json['auteur']?.toString() ?? '',
+    copyright: json['copyright']?.toString() ?? '',
+    ccli: json['ccli']?.toString() ?? '',
+    recueil: json['recueil']?.toString() ?? '',
+    langue: json['langue']?.toString() ?? '',
+    tonalite: json['tonalite']?.toString() ?? '',
+    source: json['source']?.toString() ?? '',
+    partageAnnexes: json['partage_annexes'] == true,
+    lotId: json['lot_id']?.toString() ?? '',
+  );
 }
 
 /// Découpe les paroles en sections par ligne vide.
 /// Ligne commençant par Refrain, Couplet, Pont, Intro, Outro
 /// nomme la section. Aucun texte ajouté ni retiré hors le nom.
 List<BureauDiapo> sectionsChant(String titre, String paroles) {
-  final blocs = paroles
-      .split(RegExp(r'\n\s*\n'))
-      .map((b) => b.trim())
-      .where((b) => b.isNotEmpty)
-      .toList();
+  final blocs =
+      paroles
+          .split(RegExp(r'\n\s*\n'))
+          .map((b) => b.trim())
+          .where((b) => b.isNotEmpty)
+          .toList();
   final diapos = <BureauDiapo>[];
   var couplets = 0;
   for (final bloc in blocs) {
@@ -454,48 +452,75 @@ class BureauReferenceBible {
   final int? versetFin;
 }
 
-/// Analyse « Jean 3:16 », « Genèse 1 1 », « 1 Jean 1:1-3 »,
-/// « Matthieu 1:1-3 », « Jn3:16 ». Null si recherche par mot.
+/// Analyse une référence Bible, peu importe le format.
+/// « Jean 3:16 », « Jn3.16 », « Jean 3,16 »,
+/// « 1J3:1-5 », « 1 J 3 1-5 », « 1Jn3v1-5 »,
+/// « 1 Jean 3 V1-5 », « 1 Jean chapitre 3 versets 1 à 5 »,
+/// « Psaume 23.1 », accents, espaces et ponctuation tolérés.
+/// Null si recherche par mot ou référence incomplète.
 BureauReferenceBible? analyserReference(String saisie) {
-  final texte =
-      saisie.trim().replaceAll('–', '-').replaceAll(RegExp(r'\s+'), ' ');
-  final motifs = [
-    RegExp(r'^(.+?)\s*(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?$'),
-    RegExp(r'^(.+?)\s+(\d{1,3})(?:\s+(\d{1,3})(?:\s*-\s*(\d{1,3}))?)?$'),
-  ];
+  var texte = saisie
+      .trim()
+      .replaceAll('–', '-')
+      .replaceAll('—', '-')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  texte = texte.replaceAll(RegExp(r'[.;]+$'), '');
+  if (texte.isEmpty) return null;
+  const plage = r'(?:\s*(?:-|à|a|to)\s*(\d{1,3}))?';
+  final motifs = <String>[
+    // Forme longue, chapitre et versets nommés.
+    r'^(.+?)\s+(?:chapitre|chapter|chap\.?|ch\.?)\s*(\d{1,3})'
+        r'(?:\s*(?:versets?|verses?|v\.?)\s*(\d{1,3})@PLAGE@)?$',
+    // Marqueur V, collé ou espacé, « 3v1-5 », « 3 V 1-5 ».
+    r'^(.+?)\s*(\d{1,3})\s*(?:versets?|verses?|v\.?)\s*(\d{1,3})@PLAGE@$',
+    // Séparateur deux points, point ou virgule.
+    r'^(.+?)\s*(\d{1,3})\s*[:.,]\s*(\d{1,3})@PLAGE@$',
+    // Chapitre et verset séparés par espaces seulement.
+    r'^(.+?)\s+(\d{1,3})\s+(\d{1,3})@PLAGE@$',
+    // Chapitre seul, espacé ou collé à une abréviation.
+    r'^(.+?)\s+(\d{1,3})$',
+    r'^(.+?[A-Za-zÀ-ÿ])(\d{1,3})$',
+  ].map(
+    (motif) => RegExp(motif.replaceAll('@PLAGE@', plage), caseSensitive: false),
+  );
   for (final motif in motifs) {
     final trouve = motif.firstMatch(texte);
     if (trouve == null) continue;
-    final livre = trouve.group(1)!.trim();
+    final livre = trouve.group(1)!.trim().replaceAll(RegExp(r'[.,;]+$'), '');
     if (livre.isEmpty || RegExp(r'^\d+$').hasMatch(livre)) continue;
-    final verset = trouve.group(3) == null ? null : int.parse(trouve.group(3)!);
-    var fin = trouve.group(4) == null ? null : int.parse(trouve.group(4)!);
+    final chapitre = int.parse(trouve.group(2)!);
+    final verset =
+        trouve.groupCount < 3 || trouve.group(3) == null
+            ? null
+            : int.parse(trouve.group(3)!);
+    var fin =
+        trouve.groupCount < 4 || trouve.group(4) == null
+            ? null
+            : int.parse(trouve.group(4)!);
+    if (chapitre < 1 || (verset != null && verset < 1)) continue;
     if (verset != null && fin != null && fin < verset) fin = verset;
-    return BureauReferenceBible(
-      livre,
-      int.parse(trouve.group(2)!),
-      verset,
-      fin,
-    );
+    return BureauReferenceBible(livre, chapitre, verset, fin);
   }
   return null;
 }
 
-/// Plage seule « 1:1-3 », appliquée au livre en aperçu régie.
+/// Plage seule « 3:1-5 », « 3 V1-5 », « 3,16 »,
+/// appliquée au livre en aperçu régie.
 BureauReferenceBible? analyserPlageSeule(String saisie, String livreActuel) {
+  if (livreActuel.isEmpty) return null;
+  final texte = saisie.trim().replaceAll('–', '-').replaceAll('—', '-');
   final trouve = RegExp(
-    r'^(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?$',
-  ).firstMatch(saisie.trim());
-  if (trouve == null || livreActuel.isEmpty) return null;
+    r'^(\d{1,3})(?:\s*(?:[:.,]|versets?|verses?|v\.?)\s*|\s+)(\d{1,3})'
+    r'(?:\s*(?:-|à|a|to)\s*(\d{1,3}))?$',
+    caseSensitive: false,
+  ).firstMatch(texte);
+  if (trouve == null) return null;
+  final chapitre = int.parse(trouve.group(1)!);
   final verset = int.parse(trouve.group(2)!);
   var fin = trouve.group(3) == null ? null : int.parse(trouve.group(3)!);
+  if (chapitre < 1 || verset < 1) return null;
   if (fin != null && fin < verset) fin = verset;
-  return BureauReferenceBible(
-    livreActuel,
-    int.parse(trouve.group(1)!),
-    verset,
-    fin,
-  );
+  return BureauReferenceBible(livreActuel, chapitre, verset, fin);
 }
 
 /// Livre candidat pour les suggestions de référence.
@@ -516,72 +541,72 @@ class BureauSuggestionReference {
 
 /// Abréviations françaises courantes, par code canon.
 const abreviationsLivresBible = <String, List<String>>{
-  'GEN': ['gn', 'gen'],
-  'EXO': ['ex'],
-  'LEV': ['lv', 'lev'],
-  'NUM': ['nb', 'nom'],
-  'DEU': ['dt', 'deut'],
-  'JOS': ['jos'],
-  'JDG': ['jg', 'jug'],
-  'RUT': ['rt', 'rut'],
-  '1SA': ['1s', '1sam'],
-  '2SA': ['2s', '2sam'],
-  '1KI': ['1r', '1rois'],
-  '2KI': ['2r', '2rois'],
-  '1CH': ['1ch', '1chr'],
-  '2CH': ['2ch', '2chr'],
-  'EZR': ['esd'],
-  'NEH': ['ne', 'neh'],
-  'EST': ['est'],
+  'GEN': ['gn', 'gen', 'genesis'],
+  'EXO': ['ex', 'exodus'],
+  'LEV': ['lv', 'lev', 'leviticus'],
+  'NUM': ['nb', 'nom', 'numbers'],
+  'DEU': ['dt', 'deut', 'deuteronomy'],
+  'JOS': ['jos', 'joshua'],
+  'JDG': ['jg', 'jug', 'judges'],
+  'RUT': ['rt', 'rut', 'ruth'],
+  '1SA': ['1s', '1sam', '1samuel'],
+  '2SA': ['2s', '2sam', '2samuel'],
+  '1KI': ['1r', '1rois', '1kings'],
+  '2KI': ['2r', '2rois', '2kings'],
+  '1CH': ['1ch', '1chr', '1chronicles'],
+  '2CH': ['2ch', '2chr', '2chronicles'],
+  'EZR': ['esd', 'ezra'],
+  'NEH': ['ne', 'neh', 'nehemiah'],
+  'EST': ['est', 'esther'],
   'JOB': ['job', 'jb'],
-  'PSA': ['ps', 'psa', 'psaume'],
-  'PRO': ['pr', 'prov'],
-  'ECC': ['ec', 'ecc'],
-  'SNG': ['ct', 'cant'],
-  'ISA': ['es', 'isa', 'esaie'],
-  'JER': ['jr', 'jer'],
-  'LAM': ['lm', 'lam'],
-  'EZK': ['ez', 'eze'],
-  'DAN': ['dn', 'dan'],
-  'HOS': ['os', 'osee'],
+  'PSA': ['ps', 'psa', 'psaume', 'psalm', 'psalms'],
+  'PRO': ['pr', 'prov', 'proverbs'],
+  'ECC': ['ec', 'ecc', 'ecclesiastes'],
+  'SNG': ['ct', 'cant', 'song', 'songofsolomon'],
+  'ISA': ['es', 'isa', 'esaie', 'isaiah'],
+  'JER': ['jr', 'jer', 'jeremiah'],
+  'LAM': ['lm', 'lam', 'lamentations'],
+  'EZK': ['ez', 'eze', 'ezekiel'],
+  'DAN': ['dn', 'dan', 'daniel'],
+  'HOS': ['os', 'osee', 'hosea'],
   'JOL': ['jl', 'joel'],
   'AMO': ['am', 'amos'],
-  'OBA': ['ab', 'abd'],
-  'JON': ['jon', 'jonas'],
-  'MIC': ['mi', 'michee'],
-  'NAM': ['na', 'nah'],
-  'HAB': ['ha', 'hab'],
-  'ZEP': ['so', 'soph'],
-  'HAG': ['ag', 'aggee'],
-  'ZEC': ['za', 'zach'],
-  'MAL': ['ml', 'mal'],
-  'MAT': ['mt', 'mat', 'mathieu', 'matt'],
-  'MRK': ['mc', 'marc'],
-  'LUK': ['lc', 'luc'],
-  'JHN': ['jn', 'jean'],
-  'ACT': ['ac', 'actes'],
-  'ROM': ['rm', 'rom'],
-  '1CO': ['1co', '1cor'],
-  '2CO': ['2co', '2cor'],
-  'GAL': ['ga', 'gal'],
-  'EPH': ['ep', 'eph'],
-  'PHP': ['ph', 'php', 'phil'],
-  'COL': ['col'],
-  '1TH': ['1th', '1thes'],
-  '2TH': ['2th', '2thes'],
-  '1TI': ['1ti', '1tim'],
-  '2TI': ['2ti', '2tim'],
-  'TIT': ['tt', 'tite'],
-  'PHM': ['phm', 'philem'],
-  'HEB': ['he', 'heb', 'hebreux'],
-  'JAS': ['jc', 'jac', 'jacques'],
-  '1PE': ['1p', '1pi', '1pierre'],
-  '2PE': ['2p', '2pi', '2pierre'],
-  '1JN': ['1jn', '1jean', '1j'],
-  '2JN': ['2jn', '2jean', '2j'],
-  '3JN': ['3jn', '3jean', '3j'],
+  'OBA': ['ab', 'abd', 'obadiah'],
+  'JON': ['jon', 'jonas', 'jonah'],
+  'MIC': ['mi', 'michee', 'micah'],
+  'NAM': ['na', 'nah', 'nahum'],
+  'HAB': ['ha', 'hab', 'habakkuk'],
+  'ZEP': ['so', 'soph', 'zephaniah'],
+  'HAG': ['ag', 'aggee', 'haggai'],
+  'ZEC': ['za', 'zach', 'zechariah'],
+  'MAL': ['ml', 'mal', 'malachi'],
+  'MAT': ['mt', 'mat', 'mathieu', 'matt', 'matthew'],
+  'MRK': ['mc', 'marc', 'mark'],
+  'LUK': ['lc', 'luc', 'luke'],
+  'JHN': ['jn', 'jean', 'john'],
+  'ACT': ['ac', 'actes', 'acts'],
+  'ROM': ['rm', 'rom', 'romans'],
+  '1CO': ['1co', '1cor', '1corinthians'],
+  '2CO': ['2co', '2cor', '2corinthians'],
+  'GAL': ['ga', 'gal', 'galatians'],
+  'EPH': ['ep', 'eph', 'ephesians'],
+  'PHP': ['ph', 'php', 'phil', 'philippians'],
+  'COL': ['col', 'colossians'],
+  '1TH': ['1th', '1thes', '1thessalonians'],
+  '2TH': ['2th', '2thes', '2thessalonians'],
+  '1TI': ['1ti', '1tim', '1timothy'],
+  '2TI': ['2ti', '2tim', '2timothy'],
+  'TIT': ['tt', 'tite', 'titus'],
+  'PHM': ['phm', 'philem', 'philemon'],
+  'HEB': ['he', 'heb', 'hebreux', 'hebrews'],
+  'JAS': ['jc', 'jac', 'jacques', 'james'],
+  '1PE': ['1p', '1pi', '1pierre', '1peter'],
+  '2PE': ['2p', '2pi', '2pierre', '2peter'],
+  '1JN': ['1jn', '1jean', '1j', '1john'],
+  '2JN': ['2jn', '2jean', '2j', '2john'],
+  '3JN': ['3jn', '3jean', '3j', '3john'],
   'JUD': ['jude', 'jud'],
-  'REV': ['ap', 'apo', 'apocalypse'],
+  'REV': ['ap', 'apo', 'apocalypse', 'revelation'],
 };
 
 String _compactReference(String texte) =>
@@ -630,12 +655,14 @@ int _scoreLivre(String saisie, BureauLivreReference livre) {
     }
   }
   // Début de chaque mot, « 1 j » vise « 1 Jean », « mat » Matthieu.
-  final motsCherches = normaliserProjection(
-    saisie,
-  ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
-  final motsLivre = normaliserProjection(
-    livre.nomCourt,
-  ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  final motsCherches =
+      normaliserProjection(
+        saisie,
+      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  final motsLivre =
+      normaliserProjection(
+        livre.nomCourt,
+      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
   if (motsCherches.isNotEmpty && motsCherches.length <= motsLivre.length) {
     var tous = true;
     for (var i = 0; i < motsCherches.length; i++) {
@@ -644,6 +671,62 @@ int _scoreLivre(String saisie, BureauLivreReference livre) {
     if (tous && meilleur < 88) meilleur = 88;
   }
   return meilleur;
+}
+
+/// Décomposition saisie, livre cherché et suffixe canonique.
+/// Référence complète, marqueur verset en attente ou livre seul.
+({String livre, String suffixe, bool complete}) _decomposerSaisieReference(
+  String saisie,
+) {
+  final texte = saisie.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final reference = analyserReference(texte);
+  if (reference != null) {
+    var suffixe = ' ${reference.chapitre}';
+    if (reference.verset != null) {
+      suffixe += ':${reference.verset}';
+      if (reference.versetFin != null &&
+          reference.versetFin != reference.verset) {
+        suffixe += '-${reference.versetFin}';
+      }
+    }
+    return (livre: reference.livre, suffixe: suffixe, complete: true);
+  }
+  final marqueur = RegExp(
+    r'^(.+?)(?:\s+(?:chapitre|chapter|chap\.?|ch\.?))?\s+(\d{1,3})'
+    r'\s*(?:versets?|verses?|v\.?)\s*$',
+    caseSensitive: false,
+  ).firstMatch(texte);
+  if (marqueur != null) {
+    return (
+      livre: marqueur.group(1)!.trim(),
+      suffixe: ' ${marqueur.group(2)}:',
+      complete: false,
+    );
+  }
+  final motChapitre = RegExp(
+    r'^(.+?)\s+(?:chapitre|chapter|chap\.?|ch\.?)\s*$',
+    caseSensitive: false,
+  ).firstMatch(texte);
+  if (motChapitre != null) {
+    return (livre: motChapitre.group(1)!.trim(), suffixe: ' ', complete: false);
+  }
+  return (livre: texte, suffixe: ' ', complete: false);
+}
+
+List<(int, int, BureauLivreReference)> _notesLivresReference(
+  String livreSaisi,
+  List<BureauLivreReference> livres,
+) {
+  final notes = <(int, int, BureauLivreReference)>[];
+  for (var i = 0; i < livres.length; i++) {
+    final score = _scoreLivre(livreSaisi, livres[i]);
+    if (score >= 45) notes.add((score, i, livres[i]));
+  }
+  notes.sort((a, b) {
+    final parScore = b.$1.compareTo(a.$1);
+    return parScore != 0 ? parScore : a.$2.compareTo(b.$2);
+  });
+  return notes;
 }
 
 /// Suggestions pendant la frappe. « 1 J » propose 1 Jean,
@@ -655,36 +738,61 @@ List<BureauSuggestionReference> suggestionsReferences(
 }) {
   final texte = saisie.trim();
   if (texte.isEmpty || livres.isEmpty) return const [];
-  var livreSaisi = texte;
-  var suffixe = ' ';
-  final reference = analyserReference(texte);
-  if (reference != null) {
-    livreSaisi = reference.livre;
-    suffixe = ' ${reference.chapitre}';
-    if (reference.verset != null) {
-      suffixe += ':${reference.verset}';
-      if (reference.versetFin != null &&
-          reference.versetFin != reference.verset) {
-        suffixe += '-${reference.versetFin}';
-      }
-    }
-  }
-  final notes = <(int, int, BureauLivreReference)>[];
-  for (var i = 0; i < livres.length; i++) {
-    final score = _scoreLivre(livreSaisi, livres[i]);
-    if (score >= 45) notes.add((score, i, livres[i]));
-  }
-  notes.sort((a, b) {
-    final parScore = b.$1.compareTo(a.$1);
-    return parScore != 0 ? parScore : a.$2.compareTo(b.$2);
-  });
+  final decomposition = _decomposerSaisieReference(texte);
+  final notes = _notesLivresReference(decomposition.livre, livres);
   return [
     for (final note in notes.take(maximum))
       BureauSuggestionReference(
-        '${note.$3.nomCourt}${suffixe.trim().isEmpty ? '' : suffixe}',
-        '${note.$3.nomCourt}$suffixe',
+        '${note.$3.nomCourt}${decomposition.suffixe.trim().isEmpty ? '' : decomposition.suffixe}',
+        '${note.$3.nomCourt}${decomposition.suffixe}',
       ),
   ];
+}
+
+/// Complétion automatique sans clic. Espace ou Entrée valide
+/// le livre quand le candidat est net. Référence complète
+/// canonisée dès la frappe. Ambiguïté signalée, jamais bloquante.
+class BureauCompletionReference {
+  const BureauCompletionReference({
+    required this.suggestion,
+    required this.livre,
+    required this.score,
+    required this.ambigu,
+    required this.complete,
+  });
+
+  final BureauSuggestionReference suggestion;
+  final BureauLivreReference livre;
+  final int score;
+  final bool ambigu;
+  final bool complete;
+}
+
+BureauCompletionReference? completionReference(
+  String saisie,
+  List<BureauLivreReference> livres,
+) {
+  final texte = saisie.trim();
+  if (texte.isEmpty || livres.isEmpty) return null;
+  final decomposition = _decomposerSaisieReference(texte);
+  final notes = _notesLivresReference(decomposition.livre, livres);
+  if (notes.isEmpty) return null;
+  final premier = notes.first;
+  final second = notes.length > 1 ? notes[1] : null;
+  final ambigu =
+      second != null &&
+      (second.$1 == premier.$1 ||
+          (premier.$1 < 100 && premier.$1 - second.$1 < 5));
+  return BureauCompletionReference(
+    suggestion: BureauSuggestionReference(
+      '${premier.$3.nomCourt}${decomposition.suffixe.trim().isEmpty ? '' : decomposition.suffixe}',
+      '${premier.$3.nomCourt}${decomposition.suffixe}',
+    ),
+    livre: premier.$3,
+    score: premier.$1,
+    ambigu: ambigu,
+    complete: decomposition.complete,
+  );
 }
 
 /// Livre exact ou meilleur candidat pour une saisie de référence.
@@ -693,16 +801,8 @@ BureauLivreReference? resoudreLivreReference(
   String saisie,
   List<BureauLivreReference> livres,
 ) {
-  BureauLivreReference? meilleur;
-  var meilleurScore = 0;
-  for (final livre in livres) {
-    final score = _scoreLivre(saisie, livre);
-    if (score > meilleurScore) {
-      meilleurScore = score;
-      meilleur = livre;
-    }
-  }
-  return meilleurScore >= 45 ? meilleur : null;
+  final notes = _notesLivresReference(saisie, livres);
+  return notes.isEmpty ? null : notes.first.$3;
 }
 
 /// Pagination texte long. Aucun texte coupé à l'écran sortie.
@@ -787,9 +887,9 @@ class BureauEcranSortie {
   final double echelle;
 
   ({int largeur, int hauteur}) get resolutionPhysique => (
-        largeur: (largeur * echelleSure).round(),
-        hauteur: (hauteur * echelleSure).round(),
-      );
+    largeur: (largeur * echelleSure).round(),
+    hauteur: (hauteur * echelleSure).round(),
+  );
 
   String get classeResolution {
     final r = resolutionPhysique;
@@ -817,11 +917,11 @@ class BureauEcranSortie {
   /// autres écrans. MoveWindow et SetWindowPos attendent ce
   /// cadre physique, jamais les valeurs logiques mélangées.
   ({double x, double y, double largeur, double hauteur}) get cadrePhysique => (
-        x: x * echelleSure,
-        y: y * echelleSure,
-        largeur: largeur * echelleSure,
-        hauteur: hauteur * echelleSure,
-      );
+    x: x * echelleSure,
+    y: y * echelleSure,
+    largeur: largeur * echelleSure,
+    hauteur: hauteur * echelleSure,
+  );
 
   /// Valeurs à passer à window_manager setBounds sur Windows.
   /// Le natif multiplie par le devicePixelRatio de l'écran où
@@ -845,15 +945,15 @@ class BureauEcranSortie {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nom': nom,
-        'x': x,
-        'y': y,
-        'largeur': largeur,
-        'hauteur': hauteur,
-        'principal': principal,
-        'echelle': echelle,
-      };
+    'id': id,
+    'nom': nom,
+    'x': x,
+    'y': y,
+    'largeur': largeur,
+    'hauteur': hauteur,
+    'principal': principal,
+    'echelle': echelle,
+  };
 
   factory BureauEcranSortie.fromJson(Map<String, dynamic> json) =>
       BureauEcranSortie(
@@ -937,16 +1037,8 @@ class BureauCalqueMelangeur {
       largeur: l,
       hauteur: h,
       opacite: borne(opacite ?? this.opacite, 0.05, 1),
-      recadrageGauche: borne(
-        recadrageGauche ?? this.recadrageGauche,
-        0,
-        0.45,
-      ),
-      recadrageDroite: borne(
-        recadrageDroite ?? this.recadrageDroite,
-        0,
-        0.45,
-      ),
+      recadrageGauche: borne(recadrageGauche ?? this.recadrageGauche, 0, 0.45),
+      recadrageDroite: borne(recadrageDroite ?? this.recadrageDroite, 0, 0.45),
       recadrageHaut: borne(recadrageHaut ?? this.recadrageHaut, 0, 0.45),
       recadrageBas: borne(recadrageBas ?? this.recadrageBas, 0, 0.45),
       visible: visible ?? this.visible,
@@ -955,21 +1047,21 @@ class BureauCalqueMelangeur {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'diapo': diapo.toJson(),
-        'nom': nom,
-        'x': x,
-        'y': y,
-        'largeur': largeur,
-        'hauteur': hauteur,
-        'opacite': opacite,
-        'recadrage_gauche': recadrageGauche,
-        'recadrage_droite': recadrageDroite,
-        'recadrage_haut': recadrageHaut,
-        'recadrage_bas': recadrageBas,
-        'visible': visible,
-        'verrouille': verrouille,
-      };
+    'id': id,
+    'diapo': diapo.toJson(),
+    'nom': nom,
+    'x': x,
+    'y': y,
+    'largeur': largeur,
+    'hauteur': hauteur,
+    'opacite': opacite,
+    'recadrage_gauche': recadrageGauche,
+    'recadrage_droite': recadrageDroite,
+    'recadrage_haut': recadrageHaut,
+    'recadrage_bas': recadrageBas,
+    'visible': visible,
+    'verrouille': verrouille,
+  };
 
   factory BureauCalqueMelangeur.fromJson(Map<String, dynamic> json) =>
       BureauCalqueMelangeur(
@@ -1007,11 +1099,11 @@ class BureauSceneMelangeur {
   final List<BureauCalqueMelangeur> calques;
 
   Map<String, dynamic> toJson() => {
-        'moment': moment,
-        'diapo': diapo.toJson(),
-        'reglages': reglages.toJson(),
-        'calques': [for (final c in calques) c.toJson()],
-      };
+    'moment': moment,
+    'diapo': diapo.toJson(),
+    'reglages': reglages.toJson(),
+    'calques': [for (final c in calques) c.toJson()],
+  };
 
   factory BureauSceneMelangeur.fromJson(Map<String, dynamic> json) =>
       BureauSceneMelangeur(
@@ -1024,9 +1116,7 @@ class BureauSceneMelangeur {
         ),
         calques: [
           for (final e in (json['calques'] as List? ?? const []))
-            BureauCalqueMelangeur.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
+            BureauCalqueMelangeur.fromJson(Map<String, dynamic>.from(e as Map)),
         ],
       );
 }
@@ -1056,15 +1146,15 @@ class BureauEtatSortie {
   final int sequence;
 
   String versJson() => jsonEncode({
-        'diapo': diapo.toJson(),
-        'reglages': reglages.toJson(),
-        'eglise': eglise,
-        'fin_minuteur': finMinuteurEpochMs,
-        'calques': [for (final c in calques) c.toJson()],
-        'transition': transition.name,
-        'duree_fondu_ms': dureeFonduMs,
-        'sequence': sequence,
-      });
+    'diapo': diapo.toJson(),
+    'reglages': reglages.toJson(),
+    'eglise': eglise,
+    'fin_minuteur': finMinuteurEpochMs,
+    'calques': [for (final c in calques) c.toJson()],
+    'transition': transition.name,
+    'duree_fondu_ms': dureeFonduMs,
+    'sequence': sequence,
+  });
 
   factory BureauEtatSortie.depuisJson(String brut) {
     final json = jsonDecode(brut) as Map<String, dynamic>;
@@ -1079,13 +1169,12 @@ class BureauEtatSortie {
       finMinuteurEpochMs: (json['fin_minuteur'] as num?)?.toInt() ?? 0,
       calques: [
         for (final e in (json['calques'] as List? ?? const []))
-          BureauCalqueMelangeur.fromJson(
-            Map<String, dynamic>.from(e as Map),
-          ),
+          BureauCalqueMelangeur.fromJson(Map<String, dynamic>.from(e as Map)),
       ],
-      transition: json['transition'] == 'fondu'
-          ? BureauTransitionMelangeur.fondu
-          : BureauTransitionMelangeur.couper,
+      transition:
+          json['transition'] == 'fondu'
+              ? BureauTransitionMelangeur.fondu
+              : BureauTransitionMelangeur.couper,
       dureeFonduMs: (json['duree_fondu_ms'] as num?)?.toInt() ?? 800,
       sequence: (json['sequence'] as num?)?.toInt() ?? 0,
     );

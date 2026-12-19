@@ -26,6 +26,7 @@ import 'bureau_lot4_ecrans.dart';
 import 'bureau_mise_a_jour.dart';
 import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
+import 'bureau_reference_bible_champ.dart';
 import 'bureau_source.dart';
 import 'bureau_synchro.dart';
 
@@ -3462,12 +3463,15 @@ class _RechercheGlobale extends StatefulWidget {
 
 class _RechercheGlobaleState extends State<_RechercheGlobale> {
   Timer? _delai;
+  final _saisie = TextEditingController();
   List<BureauResultat> _resultats = const [];
+  String _referenceBible = '';
   bool _enCours = false;
 
   @override
   void dispose() {
     _delai?.cancel();
+    _saisie.dispose();
     super.dispose();
   }
 
@@ -3501,25 +3505,44 @@ class _RechercheGlobaleState extends State<_RechercheGlobale> {
           height: 440,
           child: Column(
             children: [
-              TextField(
+              BureauChampReferenceBible(
+                controller: _saisie,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Membre, culte, annexe…',
-                  prefixIcon: Icon(Icons.search_rounded),
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-                onChanged: _chercher,
+                hintText: 'Membre, culte, annexe, 1 Jean 3:1-5…',
+                prefixIcon: const Icon(Icons.search_rounded),
+                onChanged: (v) {
+                  if (_referenceBible.isNotEmpty &&
+                      v.trim() != _referenceBible.trim()) {
+                    setState(() => _referenceBible = '');
+                  }
+                  _chercher(v);
+                },
+                onReferenceComplete: (v) => setState(() => _referenceBible = v),
               ),
               const SizedBox(height: 14),
               Expanded(
                 child:
                     _enCours
                         ? const Center(child: CircularProgressIndicator())
-                        : _resultats.isEmpty
+                        : _resultats.isEmpty && _referenceBible.isEmpty
                         ? const Center(child: Text('Tapez pour chercher'))
                         : ListView(
                           children: [
+                            if (_referenceBible.isNotEmpty)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(
+                                  Icons.menu_book_rounded,
+                                  color: BureauCouleurs.bleu,
+                                ),
+                                title: Text(_referenceBible.trim()),
+                                subtitle: const Text('Bible · Projection'),
+                                onTap:
+                                    () => Navigator.pop(
+                                      context,
+                                      BureauModule.projection,
+                                    ),
+                              ),
                             for (final r in _resultats)
                               ListTile(
                                 dense: true,

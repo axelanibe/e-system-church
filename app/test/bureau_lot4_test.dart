@@ -331,6 +331,7 @@ void main() {
               type: BureauDiapoType.verset,
               titre: 'Genèse 1:1',
               texte: 'Au commencement, Dieu créa les cieux et la terre.',
+              version: 'Louis Segond 1910',
             ),
             reglages: BureauReglagesProjection(),
             eglise: 'Temple Exemple',
@@ -388,6 +389,7 @@ void main() {
                 type: BureauDiapoType.verset,
                 titre: 'Genèse 1:2 · 1/2',
                 texte: long,
+                version: 'Louis Segond 1910',
               ),
               reglages: const BureauReglagesProjection(),
               eglise: 'Temple Exemple',
@@ -436,6 +438,32 @@ void main() {
       find.byType(BureauRenduDiapo),
       matchesGoldenFile('goldens/bureau_lot4_sortie_tv_pause_milieu.png'),
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('référence Bible automatique régie, 1 J puis V1-5', (
+    tester,
+  ) async {
+    await _taille(tester, const Size(1440, 900));
+    await tester.pumpWidget(_app());
+    await _ouvrirRegie(tester);
+    final champ = find.byType(TextField).first;
+    await tester.tap(champ);
+    await tester.enterText(champ, '1 J');
+    await _stabiliser(tester);
+    expect(find.text('1 Jean'), findsWidgets);
+    await tester.enterText(champ, '1 J ');
+    await _stabiliser(tester);
+    var editable = tester.widget<EditableText>(find.byType(EditableText).first);
+    expect(editable.controller.text, '1 Jean ');
+    await tester.enterText(champ, '1 Jean 3 V1-5');
+    await tester.pump(const Duration(milliseconds: 500));
+    await _attendre(tester);
+    editable = tester.widget<EditableText>(find.byType(EditableText).first);
+    expect(editable.controller.text, '1 Jean 3:1-5');
+    expect(find.textContaining('1 Jean 3:1'), findsWidgets);
+    expect(find.textContaining('1 Jean 3:1-5'), findsWidgets);
+    await _capture(tester, 'bureau_lot4_reference_bible_1440.png');
     expect(tester.takeException(), isNull);
   });
 }

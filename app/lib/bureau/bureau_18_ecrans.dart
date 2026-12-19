@@ -753,6 +753,7 @@ extension _Ecrans18 on _BureauCoquilleState {
     required String titre,
     required String cleBrouillon,
     required List<(String, TextEditingController, bool)> champs,
+    TextEditingController? champReferenceBible,
     String valider = 'Créer',
   }) async {
     final autosave = BureauAutosave(cleBrouillon, {
@@ -810,15 +811,22 @@ extension _Ecrans18 on _BureauCoquilleState {
                           for (final c in champs)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 14),
-                              child: TextField(
-                                controller: c.$2,
-                                maxLines: c.$3 ? 5 : 1,
-                                decoration: InputDecoration(
-                                  labelText: c.$1,
-                                  border: const OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                              ),
+                              child:
+                                  identical(c.$2, champReferenceBible)
+                                      ? BureauChampReferenceBible(
+                                        controller: c.$2,
+                                        labelText: c.$1,
+                                        hintText: '1 J · 1 Jean 3 V1-5',
+                                      )
+                                      : TextField(
+                                        controller: c.$2,
+                                        maxLines: c.$3 ? 5 : 1,
+                                        decoration: InputDecoration(
+                                          labelText: c.$1,
+                                          border: const OutlineInputBorder(),
+                                          isDense: true,
+                                        ),
+                                      ),
                             ),
                           ValueListenableBuilder<String>(
                             valueListenable: BureauAutosave.etat,
@@ -2380,6 +2388,7 @@ extension _Ecrans18 on _BureauCoquilleState {
               : 'Modifier · ${ligne.titre}',
       cleBrouillon:
           '${predication ? 'predication' : 'louange'}_${ligne?.id ?? 'nouveau'}',
+      champReferenceBible: predication ? detail : null,
       champs: [
         ('Titre *', titre, false),
         (

@@ -14,6 +14,7 @@ import 'bureau_animations_culte.dart';
 import 'bureau_medias_culte.dart';
 import 'bureau_app.dart' show BureauCouleurs;
 import 'bureau_projection_modele.dart';
+import 'bureau_reference_bible_champ.dart';
 import 'bureau_mise_a_jour.dart' show versionBureau;
 import 'bureau_import.dart';
 import 'bureau_bibliotheque.dart';
@@ -1074,8 +1075,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   BureauFenetreSortie? _fenetre;
   int _minutes = 5;
   List<BureauLivreReference> _livres = const [];
-  List<BureauSuggestionReference> _suggestions = const [];
-  int _suggestionActive = 0;
   List<BureauDiapo> _pagesDirect = const [];
   int _pageDirect = 0;
   bool _navigationVersets = true;
@@ -1756,24 +1755,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     }
   }
 
-  void _majSuggestions(String saisie) {
-    setState(() {
-      _suggestions = suggestionsReferences(saisie, _livres);
-      _suggestionActive = 0;
-    });
-  }
-
-  void _choisirSuggestion(BureauSuggestionReference suggestion) {
-    _recherche.text = suggestion.saisie;
-    _recherche.selection = TextSelection.collapsed(
-      offset: suggestion.saisie.length,
-    );
-    setState(() => _suggestions = const []);
-    if (analyserReference(suggestion.saisie) != null) {
-      unawaited(_chercher());
-    }
-  }
-
   Future<void> _versetDemarrage() async {
     final versionChoisie = _versionChoisie;
     final versionBase = _versionBibleBase;
@@ -1915,7 +1896,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           _livreActuelCode = livre.code;
           _livreActuelNom = livre.nomCourt;
           _chapitreActuel = reference.chapitre;
-          _suggestions = const [];
           _chargementBible = false;
         });
         return;
@@ -2451,26 +2431,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     if (!mounted) return false;
     final touche = evenement.logicalKey;
     if (_enSaisie) {
-      if (_suggestions.isNotEmpty &&
-          (touche == LogicalKeyboardKey.arrowDown ||
-              touche == LogicalKeyboardKey.arrowUp)) {
-        setState(() {
-          final pas = touche == LogicalKeyboardKey.arrowDown ? 1 : -1;
-          _suggestionActive = (_suggestionActive + pas).clamp(
-            0,
-            _suggestions.length - 1,
-          );
-        });
-        return true;
-      }
-      if (_suggestions.isNotEmpty &&
-          touche == LogicalKeyboardKey.enter &&
-          evenement is KeyDownEvent) {
-        _choisirSuggestion(_suggestions[_suggestionActive]);
-        return true;
-      }
       if (touche == LogicalKeyboardKey.escape) {
-        setState(() => _suggestions = const []);
         _focus.requestFocus();
         return true;
       }
@@ -3329,7 +3290,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     setState(() {
       _versionChoisie = version;
       _versionParallele = '';
-      _suggestions = const [];
       _resultats = const [];
       _recherche.clear();
       _message = '';
@@ -3454,21 +3414,20 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: TextField(
+                child: BureauChampReferenceBible(
                   controller: _recherche,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText:
-                        _anglaisBible
-                            ? '1 John 1:9 · Matthew 1:1-3'
-                            : '1 Jean 1:9 · Matthieu 1:1-3',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                    border: const OutlineInputBorder(),
-                  ),
-                  onChanged: _majSuggestions,
+                  livres: _livres,
+                  anglais: _anglaisBible,
+                  hintText:
+                      _anglaisBible
+                          ? '1 John 1:9 · Matthew 1:1-3'
+                          : '1 Jean 1:9 · Matthieu 1:1-3',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
                   onSubmitted: (_) => _chercher(),
+                  onReferenceComplete: (_) => _chercher(),
                 ),
               ),
               const SizedBox(width: 8),
@@ -3486,42 +3445,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ],
           ),
         ),
-        if (_suggestions.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: Material(
-              color: BureauCouleurs.fondDoux,
-              borderRadius: BorderRadius.circular(10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < _suggestions.length; i++)
-                    InkWell(
-                      onTap: () => _choisirSuggestion(_suggestions[i]),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        color:
-                            i == _suggestionActive
-                                ? _palette.accentDoux
-                                : Colors.transparent,
-                        child: Text(
-                          _suggestions[i].libelle,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: BureauCouleurs.texte,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
         if (_message.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
