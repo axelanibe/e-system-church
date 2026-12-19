@@ -334,6 +334,7 @@ class HttpApiService implements ApiService {
       res.statusCode,
       data['error'] as String?,
       (data['retry_after_seconds'] as num?)?.toInt(),
+      data,
     );
   }
 
@@ -488,6 +489,10 @@ class HttpApiService implements ApiService {
     int? packCapaciteGo,
     String? paysIso,
     String? country,
+    String? affiliation,
+    String? nomMinistere,
+    String? nomTemple,
+    String? adresse,
   }) async {
     final data = await _call(
       'POST',
@@ -502,6 +507,12 @@ class HttpApiService implements ApiService {
           if (packCapaciteGo != null) 'pack_capacite_go': packCapaciteGo,
           if (paysIso != null) 'pays': paysIso,
           if (country != null) 'country': country,
+          if (affiliation != null) 'affiliation': affiliation,
+          if (nomMinistere != null && nomMinistere.isNotEmpty)
+            'nom_ministere': nomMinistere,
+          if (nomTemple != null && nomTemple.isNotEmpty)
+            'nom_temple': nomTemple,
+          if (adresse != null && adresse.isNotEmpty) 'adresse': adresse,
         },
         'admin': {
           'full_name': adminName,
@@ -526,6 +537,36 @@ class HttpApiService implements ApiService {
     }
     return result;
   }
+
+  @override
+  Future<Map<String, dynamic>> demandePareFeu(
+    Map<String, dynamic> payload,
+  ) => _call('POST', '/auth/pare-feu/demandes', body: payload);
+
+  @override
+  Future<List<Map<String, dynamic>>> demandesPareFeuPlateforme() async {
+    final data = await _call('GET', '/plateforme/pare-feu');
+    final items = data['demandes'] ?? data['items'] ?? const [];
+    return [
+      for (final item in items as List)
+        Map<String, dynamic>.from(item as Map),
+    ];
+  }
+
+  @override
+  Future<Map<String, dynamic>> demandePareFeuPlateforme(String id) =>
+      _call('GET', '/plateforme/pare-feu/$id');
+
+  @override
+  Future<Map<String, dynamic>> deciderPareFeuPlateforme(
+    String id, {
+    required String decision,
+    String? motif,
+  }) => _call(
+    'POST',
+    '/plateforme/pare-feu/$id/decision',
+    body: {'decision': decision, if (motif != null) 'motif': motif},
+  );
 
   @override
   Future<MeResult> me() async =>

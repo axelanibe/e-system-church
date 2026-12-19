@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
+import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/organes_eglise.dart';
 import '../utils/villes_pays.dart';
 import 'login_plateforme_screen.dart';
+import 'pare_feu_screen.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/confirmation_tutelle.dart';
 import '../widgets/recherche_eglise.dart';
@@ -69,6 +71,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _adminPhoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _deviseController = TextEditingController(text: 'FCFA');
+  final _adresseController = TextEditingController();
+  String _affiliation = 'inconnu';
 
   bool _loading = false;
   String? _error;
@@ -116,6 +120,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final code = widget.codeTutelleInitial;
     if (code != null && code.trim().isNotEmpty) {
       _parentCodeController.text = normaliserCodeEntree(code);
+      _affiliation = 'annexe';
     }
     _paysTelephone = ControleurPaysConnexion(
       baseUrl: baseUrlPaysDepuisContexte(context),
@@ -181,6 +186,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _adminPhoneController,
       _passwordController,
       _deviseController,
+      _adresseController,
       _paysNomController,
     ]) {
       c.removeListener(_rafraichirApercu);
@@ -281,6 +287,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         packCapaciteGo: null,
         paysIso: _paysIso,
         country: indicatifParIso(_paysIso).nom,
+        affiliation: _annexe ? 'annexe' : _affiliation,
+        nomMinistere: _ministereController.text.trim(),
+        nomTemple: _churchNameController.text.trim(),
+        adresse: _adresseController.text.trim(),
       );
       try {
         await etat.api.updateProfil(
@@ -368,6 +378,47 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _bienvenueCodeFidele = result.church.codeFidele;
         _bienvenueTutelle = tutelle;
       });
+    } on ApiException catch (e) {
+      if (e.code == 'pare_feu_ministere' && mounted) {
+        final pareFeu = Map<String, dynamic>.from(
+          e.data?['pare_feu'] as Map? ?? {},
+        );
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PareFeuBlocageScreen(
+              pareFeu: pareFeu,
+              payload: {
+                'eglise': {
+                  'name': _ministereController.text.trim().isEmpty
+                      ? _churchNameController.text.trim()
+                      : _ministereController.text.trim(),
+                  'city': _cityController.text.trim(),
+                  'pays': _paysIso,
+                  'country': indicatifParIso(_paysIso).nom,
+                  'affiliation': _annexe ? 'annexe' : _affiliation,
+                  'nom_ministere': _ministereController.text.trim(),
+                  'nom_temple': _churchNameController.text.trim(),
+                  if (_adresseController.text.trim().isNotEmpty)
+                    'adresse': _adresseController.text.trim(),
+                },
+                'admin': {
+                  'full_name': _adminNameController.text.trim(),
+                  'email': _adminEmailController.text.trim(),
+                  if (_adminPhoneController.text.trim().isNotEmpty)
+                    'phone': identifiantConnexionCompose(
+                      _paysTelephone.iso,
+                      _adminPhoneController.text.trim(),
+                    ),
+                  'password': _passwordController.text,
+                },
+                'channel': 'mobile',
+              },
+            ),
+          ),
+        );
+      } else if (mounted) {
+        setState(() => _error = messageErreurConnexion(e));
+      }
     } catch (e) {
       if (mounted) setState(() => _error = messageErreurConnexion(e));
     } finally {
@@ -815,6 +866,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
+                                      const Text(
+                                        'Votre église fait partie d’un ministère ou d’un réseau ?',
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: PaletteEsc.texte,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          for (final choix in const [
+                                            ('independante', 'Église indépendante'),
+                                            ('annexe', 'Annexe'),
+                                            ('inconnu', 'Je ne sais pas'),
+                                          ])
+                                            ChoiceChip(
+                                              label: Text(choix.$2),
+                                              selected:
+                                                  (_annexe
+                                                      ? 'annexe'
+                                                      : _affiliation) ==
+                                                  choix.$1,
+                                              onSelected: (_) => setState(
+                                                () => _affiliation = choix.$1,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
                                       if (!_bienvenue) ...[
                                         RechercheEgliseSmart(
                                           libelle: 'Code ou ministère',
@@ -1141,6 +1225,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           () => _panneauVille = true,
                                         ),
                                         child: _champVille(),
+                                      ),
+                                      ChampTexteConnexion(
+                                        controller: _adresseController,
+                                        libelle: 'Adresse du temple',
+                                        aide: 'Quartier, rue, repère',
+                                        action: TextInputAction.next,
                                       ),
                                       ChampTexteConnexion(
                                         controller: _deviseController,

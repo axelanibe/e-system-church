@@ -9,6 +9,10 @@ import { verifierCodeTOTP } from "./totp.js";
 import { creerEssai } from "./lecture_seule.js";
 import { deduirePaysFacturation } from "./pays_facturation.js";
 import {
+  evaluerPareFeuDepuisBase,
+  type BlocagePareFeu,
+} from "./pare_feu_ministere.js";
+import {
   creerDemandeTutelle,
   normaliserCodeTutelle,
   notifierAdminsEglise,
@@ -55,6 +59,16 @@ export const registerSchema = z.object({
      */
     pays: z.string().regex(/^[A-Za-z]{2}$/).optional(),
     country: z.string().min(2).max(80).optional(),
+    /**
+     * Pare-feu ministère (migration 097) : déclaration d'affiliation,
+     * nom du ministère, nom du temple et adresse. Tous optionnels,
+     * les anciens clients sont évalués sur le nom d'église seul.
+     */
+    affiliation: z.enum(["independante", "annexe", "inconnu"]).optional(),
+    nom_ministere: z.string().min(2).max(200).optional(),
+    nom_temple: z.string().min(2).max(200).optional(),
+    adresse: z.string().min(2).max(300).optional(),
+    address: z.string().min(2).max(300).optional(),
     pack_capacite_go: z
       .union([z.literal(5), z.literal(10), z.literal(25)])
       .optional(),
@@ -145,6 +159,8 @@ export interface ChurchSummary {
   description?: string | null;
   horaires_cultes?: unknown;
   nom_temple?: string | null;
+  nom_ministere?: string | null;
+  affiliation_declaree?: string | null;
   temple_reduit?: string | null;
   abreviation?: string | null;
   commune?: string | null;
@@ -606,6 +622,7 @@ export async function registerChurch(
 ): Promise<
   | { ok: true; token: string; refreshToken: string; user: { id: string; full_name: string; email: string }; church: ChurchSummary; rattachement: { id: string; status: string; parent_church_id: string; parent_nom: string; origine: string } | null; pack_capacite: { taille_go: number; statut: string } | null }
   | { ok: false; reason: "invalid_input" | "email_taken" | "phone_taken" | "invalid_parent_code" }
+  | { ok: false; reason: "pare_feu_ministere"; pare_feu: BlocagePareFeu }
 > {
   const parsed = registerSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
@@ -619,19 +636,6 @@ export async function registerChurch(
   const client = await db.connect();
   try {
     await client.query("BEGIN");
-
-    const existing = await client.query(`SELECT id FROM users WHERE lower(email) = $1`, [emailNorm]);
-    if (existing.rowCount && existing.rowCount > 0) {
-      await client.query("ROLLBACK");
-      return { ok: false, reason: "email_taken" };
-    }
-    if (adminPhone) {
-      const phonePris = await client.query(`SELECT id FROM users WHERE phone = $1`, [adminPhone]);
-      if (phonePris.rowCount && phonePris.rowCount > 0) {
-        await client.query("ROLLBACK");
-        return { ok: false, reason: "phone_taken" };
-      }
-    }
 
     // Inscription unique. Sans code, église autonome en essai.
     // Avec le code d'une autre église, même inscription, puis demande
@@ -662,6 +666,40 @@ export async function registerChurch(
       resolutionTutelle = resolution;
     }
     const parent = resolutionTutelle?.parent ?? null;
+
+    // Pare-feu intelligent ministère : nom exact d'une racine active,
+    // ou nom fortement semblable avec signaux concordants, bloqué
+    // avant toute création d'église ou de compte. Un code de tutelle
+    // valide de la mère visée vaut preuve et laisse passer la demande
+    // de rattachement existante. Anciens clients évalués sur name.
+    // Verrou de transaction : deux inscriptions simultanées du même
+    // ministère ne peuvent pas passer toutes les deux avant commit.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('pare_feu_ministere'))");
+    const blocage = await evaluerPareFeuDepuisBase(client, {
+      noms: [eglise.nom_ministere, eglise.name],
+      telephones: [eglisePhone, adminPhone],
+      courriels: [eglise.email, emailNorm],
+      pasteur: admin.full_name,
+      adresse: eglise.adresse ?? eglise.address ?? null,
+      ville: eglise.city,
+    });
+    if (blocage && blocage.ministere.id !== parent?.id) {
+      await client.query("ROLLBACK");
+      return { ok: false, reason: "pare_feu_ministere", pare_feu: blocage };
+    }
+
+    const existing = await client.query(`SELECT id FROM users WHERE lower(email) = $1`, [emailNorm]);
+    if (existing.rowCount && existing.rowCount > 0) {
+      await client.query("ROLLBACK");
+      return { ok: false, reason: "email_taken" };
+    }
+    if (adminPhone) {
+      const phonePris = await client.query(`SELECT id FROM users WHERE phone = $1`, [adminPhone]);
+      if (phonePris.rowCount && phonePris.rowCount > 0) {
+        await client.query("ROLLBACK");
+        return { ok: false, reason: "phone_taken" };
+      }
+    }
 
     // Deux codes uniques (réessai en cas de collision) : le code de
     // tutelle (ESC-…) pour rattacher une annexe, et le code fidèle
@@ -696,14 +734,20 @@ export async function registerChurch(
       : null;
     const { rows: churchRows } = await client.query<ChurchSummary>(
       `INSERT INTO churches (code, code_fidele, name, city, phone, email, status,
-                             pays, country, modele_financier)
+                             pays, country, modele_financier,
+                             nom_ministere, nom_temple, affiliation_declaree,
+                             address)
        VALUES ($1, $2, $3, $4, $5, $6, 'active', $7,
-               COALESCE($8, 'Côte d’Ivoire'), $9)
+               COALESCE($8, 'Côte d’Ivoire'), $9, $10, $11, $12, $13)
        RETURNING id, code, code_fidele, name, parent_church_id, status,
                  logo_url, couleur_principale, devise, fuseau_horaire,
-                 description, horaires_cultes, pays, country, modele_financier`,
+                 description, horaires_cultes, pays, country, modele_financier,
+                 nom_ministere, nom_temple, affiliation_declaree`,
       [code, codeFidele, eglise.name, eglise.city, eglisePhone,
-       eglise.email ?? null, paysIso, eglise.country ?? null, modele],
+       eglise.email ?? null, paysIso, eglise.country ?? null, modele,
+       eglise.nom_ministere ?? null, eglise.nom_temple ?? null,
+       eglise.affiliation ?? "inconnu",
+       eglise.adresse ?? eglise.address ?? null],
     );
     const church = churchRows[0];
 
