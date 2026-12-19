@@ -162,159 +162,182 @@ class BureauRenduDiapo extends StatelessWidget {
                 end: Alignment.bottomRight,
               ),
             ),
-            child: LayoutBuilder(
-              builder: (context, contraintes) {
-                final base =
-                    (contraintes.maxHeight / (compact ? 9.5 : 11)) *
-                    reglages.taille;
-                // Texte vectoriel natif, 720p à 8K selon écran réel.
-                final tailleTexte = base.clamp(13.0, 520.0);
-                // Zone sûre symétrique, calculée sur la taille
-                // réelle reçue par LayoutBuilder. Même marge à
-                // gauche et à droite, centre exact de la zone
-                // égal au centre de la fenêtre, toute résolution.
-                final margeH = math.min(
-                  contraintes.maxWidth * 0.18,
-                  math.max(24.0, contraintes.maxWidth * 0.08),
-                );
-                final margeV = math.min(
-                  contraintes.maxHeight * 0.18,
-                  math.max(18.0, contraintes.maxHeight * 0.08),
-                );
-                return Padding(
-                  key: const ValueKey('sortie-zone-sure'),
-                  padding: EdgeInsets.fromLTRB(
-                    margeH,
-                    reglages.moment.isEmpty
-                        ? margeV
-                        : contraintes.maxHeight * 0.47,
-                    margeH,
-                    margeV,
+            child: Stack(
+              children: [
+                if (reglages.moment.isNotEmpty)
+                  Positioned.fill(
+                    child: BureauAnimationMoment(
+                      moment: reglages.moment,
+                      lecture: reglages.animationLecture,
+                      douce: reglages.animationDouce,
+                      fondAnime: reglages.fondAnime,
+                      rejouer: reglages.animationRejouer,
+                    ),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (diapo.section.isNotEmpty)
-                        Text(
-                          diapo.section.toUpperCase(),
-                          textAlign: alignement,
-                          style: TextStyle(
-                            color: _bleuClair,
-                            fontSize: tailleTexte * 0.42,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.6,
-                          ),
-                        ),
-                      if (reglages.moment.isNotEmpty &&
-                          diapo.texte.trim().isEmpty) ...[
-                        Text(
-                          reglages.moment,
-                          key: const ValueKey('sortie-moment-titre'),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: tailleTexte * 1.18,
-                            fontWeight: FontWeight.w700,
-                            height: 1.02,
-                          ),
-                        ),
-                        SizedBox(height: contraintes.maxHeight * 0.025),
-                        Center(
-                          child: Container(
-                            width: contraintes.maxWidth * 0.12,
-                            height: 3,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [
-                                  Colors.transparent,
-                                  Color(0xFF4DA3FF),
-                                  Colors.transparent,
+                LayoutBuilder(
+                  builder: (context, contraintes) {
+                    final base =
+                        (contraintes.maxHeight / (compact ? 9.5 : 11)) *
+                        reglages.taille;
+                    // Texte vectoriel natif, 720p à 8K selon écran réel.
+                    final tailleTexte = base.clamp(13.0, 520.0);
+                    // Zone sûre symétrique, calculée sur la taille
+                    // réelle reçue par LayoutBuilder. Même marge à
+                    // gauche et à droite, centre exact de la zone
+                    // égal au centre de la fenêtre, toute résolution.
+                    final margeH = math.min(
+                      contraintes.maxWidth * 0.18,
+                      math.max(24.0, contraintes.maxWidth * 0.08),
+                    );
+                    final margeV = math.min(
+                      contraintes.maxHeight * 0.18,
+                      math.max(18.0, contraintes.maxHeight * 0.08),
+                    );
+                    return Padding(
+                      key: const ValueKey('sortie-zone-sure'),
+                      padding: EdgeInsets.fromLTRB(
+                        margeH,
+                        reglages.moment.isEmpty
+                            ? margeV
+                            : contraintes.maxHeight * 0.47,
+                        margeH,
+                        margeV,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (diapo.section.isNotEmpty)
+                            Text(
+                              diapo.section.toUpperCase(),
+                              textAlign: alignement,
+                              style: TextStyle(
+                                color: _bleuClair,
+                                fontSize: tailleTexte * 0.42,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.6,
+                              ),
+                            ),
+                          if (reglages.moment.isNotEmpty &&
+                              diapo.texte.trim().isEmpty) ...[
+                            Text(
+                              reglages.moment,
+                              key: const ValueKey('sortie-moment-titre'),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: tailleTexte * 1.18,
+                                fontWeight: FontWeight.w700,
+                                height: 1.02,
+                                shadows: const [
+                                  Shadow(
+                                    color: Color(0xFF07162E),
+                                    blurRadius: 10,
+                                  ),
                                 ],
                               ),
-                              borderRadius: BorderRadius.circular(99),
                             ),
-                          ),
-                        ),
-                        SizedBox(height: contraintes.maxHeight * 0.025),
-                        Text(
-                          sousTitreMomentCulte(reglages.moment),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: const Color(0xFFD7E5FF),
-                            fontSize: math.max(12.0, tailleTexte * 0.42),
-                            fontWeight: FontWeight.w600,
-                            shadows: const [
-                              Shadow(color: Color(0xFF07162E), blurRadius: 8),
-                            ],
-                          ),
-                        ),
-                      ] else if (diapo.type == BureauDiapoType.minuteur) ...[
-                        _MinuteurTexte(
-                          diapo: diapo,
-                          taille: tailleTexte * 2.2,
-                          couleur: texte,
-                          alignement: alignement,
-                        ),
-                        if (diapo.titre.isNotEmpty)
-                          Text(
-                            diapo.titre,
-                            textAlign: alignement,
-                            style: TextStyle(
-                              color: texte,
-                              fontSize: tailleTexte * 0.7,
-                              fontWeight: FontWeight.w700,
+                            SizedBox(height: contraintes.maxHeight * 0.025),
+                            Center(
+                              child: Container(
+                                width: contraintes.maxWidth * 0.12,
+                                height: 3,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Colors.transparent,
+                                      Color(0xFF4DA3FF),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                              ),
                             ),
-                          ),
-                      ] else ...[
-                        Flexible(
-                          child: _TexteAjuste(
-                            texte: diapo.texte,
-                            tailleMax: tailleTexte,
-                            couleur: texte,
-                            alignement: alignement,
-                          ),
-                        ),
-                        SizedBox(height: contraintes.maxHeight * 0.045),
-                        Text(
-                          diapo.type == BureauDiapoType.verset &&
-                                  !diapo.titre.contains(
-                                    diapo.version.isEmpty
-                                        ? 'Louis Segond 1910'
-                                        : diapo.version,
-                                  )
-                              ? '${diapo.titre} · ${diapo.version.isEmpty ? 'Louis Segond 1910' : diapo.version}'
-                              : diapo.titre,
-                          textAlign: alignement,
-                          style: TextStyle(
-                            color: _bleuClair,
-                            fontSize: math.max(
-                              compact ? 11.0 : 18.0,
-                              tailleTexte * 0.52,
+                            SizedBox(height: contraintes.maxHeight * 0.025),
+                            Center(
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: contraintes.maxWidth * 0.018,
+                                  vertical: contraintes.maxHeight * 0.012,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xCC07162E),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  sousTitreMomentCulte(reglages.moment),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: const Color(0xFFD7E5FF),
+                                    fontSize: math.max(
+                                      12.0,
+                                      tailleTexte * 0.42,
+                                    ),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              },
+                          ] else if (diapo.type ==
+                              BureauDiapoType.minuteur) ...[
+                            _MinuteurTexte(
+                              diapo: diapo,
+                              taille: tailleTexte * 2.2,
+                              couleur: texte,
+                              alignement: alignement,
+                            ),
+                            if (diapo.titre.isNotEmpty)
+                              Text(
+                                diapo.titre,
+                                textAlign: alignement,
+                                style: TextStyle(
+                                  color: texte,
+                                  fontSize: tailleTexte * 0.7,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                          ] else ...[
+                            Flexible(
+                              child: _TexteAjuste(
+                                texte: diapo.texte,
+                                tailleMax: tailleTexte,
+                                couleur: texte,
+                                alignement: alignement,
+                              ),
+                            ),
+                            SizedBox(height: contraintes.maxHeight * 0.045),
+                            Text(
+                              diapo.type == BureauDiapoType.verset &&
+                                      !diapo.titre.contains(
+                                        diapo.version.isEmpty
+                                            ? 'Louis Segond 1910'
+                                            : diapo.version,
+                                      )
+                                  ? '${diapo.titre} · ${diapo.version.isEmpty ? 'Louis Segond 1910' : diapo.version}'
+                                  : diapo.titre,
+                              textAlign: alignement,
+                              style: TextStyle(
+                                color: _bleuClair,
+                                fontSize: math.max(
+                                  compact ? 11.0 : 18.0,
+                                  tailleTexte * 0.52,
+                                ),
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
           ),
         ),
-        if (reglages.moment.isNotEmpty)
-          Positioned.fill(
-            child: BureauAnimationMoment(
-              moment: reglages.moment,
-              lecture: reglages.animationLecture,
-              douce: reglages.animationDouce,
-              fondAnime: reglages.fondAnime,
-              rejouer: reglages.animationRejouer,
-            ),
-          ),
         if (reglages.moment.isNotEmpty && !compact)
           const Positioned(
             left: 88,
@@ -331,12 +354,12 @@ class BureauRenduDiapo extends StatelessWidget {
           ),
         if (reglages.moment.isNotEmpty)
           Positioned(
-            right: 88,
-            bottom: 18,
+            right: compact ? 12 : 88,
+            bottom: compact ? 10 : 18,
             child: Image.asset(
               'assets/logo-e-system-pro-transparent.png',
-              width: compact ? 34 : 54,
-              height: compact ? 34 : 54,
+              width: compact ? 26 : 54,
+              height: compact ? 26 : 54,
               fit: BoxFit.contain,
               semanticLabel: 'Logo e-System Church',
             ),
@@ -2736,10 +2759,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   static const _groupesAnimation = <String, List<String>>{
-    'Début': ['Bienvenue', 'Louange', 'Adoration', 'Prière'],
-    'Parole': ['Lecture', 'Prédication'],
-    'Réponse': ['Témoignage', 'Annonces', 'Offrande', 'Sainte Cène', 'Baptême'],
-    'Clôture': ['Bénédiction', 'Au revoir'],
+    'Début': ['Bienvenue', 'Louange', 'Adoration'],
+    'Parole': ['Lecture', 'Prédication', 'Témoignage'],
+    'Réponse': ['Prière', 'Offrande', 'Sainte Cène', 'Baptême'],
+    'Clôture': ['Annonces', 'Bénédiction', 'Au revoir'],
   };
 
   String _groupePourMoment(String moment) {
@@ -3631,11 +3654,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             padding: const EdgeInsets.only(top: 4, bottom: 6),
             child: Text(
               _ecranChoisi == null
-                  ? 'Auto, résolution réelle détectée à l’ouverture écran. '
+                  ? 'Auto, résolution réelle détectée à l’ouverture.\n'
                       'Source média gardée, aucun faux natif.'
                   : 'Écran ${_ecranChoisi!.resolutionPhysique.largeur} × '
                       '${_ecranChoisi!.resolutionPhysique.hauteur} · '
-                      '${_ecranChoisi!.classeResolution}. '
+                      '${_ecranChoisi!.classeResolution}.\n'
                       'Texte vectoriel, source média gardée.',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

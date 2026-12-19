@@ -345,9 +345,13 @@ void main() {
       expect(find.text(groupe), findsWidgets, reason: groupe);
     }
     expect(find.text('Bienvenue'), findsWidgets);
+    expect(find.text('Louange'), findsWidgets);
+    expect(find.text('Adoration'), findsWidgets);
     expect(find.text('Témoignage'), findsNothing);
-    await tester.tap(find.text('Réponse').first);
+    await tester.tap(find.text('Parole').first);
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Lecture'), findsWidgets);
+    expect(find.text('Prédication'), findsWidgets);
     await tester.tap(find.text('Témoignage').first);
     await tester.pump(const Duration(milliseconds: 300));
     for (final controle in [
@@ -370,6 +374,17 @@ void main() {
       find.byType(BureauCoquille),
       matchesGoldenFile('goldens/bureau_regie_animations_1440.png'),
     );
+    await tester.tap(find.text('Réponse').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    for (final moment in ['Prière', 'Offrande', 'Sainte Cène', 'Baptême']) {
+      expect(find.text(moment), findsWidgets, reason: moment);
+    }
+    expect(find.text('Annonces'), findsWidgets);
+    await tester.tap(find.text('Clôture').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    for (final moment in ['Annonces', 'Bénédiction', 'Au revoir']) {
+      expect(find.text(moment), findsWidgets, reason: moment);
+    }
     expect(tester.takeException(), isNull);
   });
 }
