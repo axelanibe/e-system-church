@@ -146,6 +146,48 @@ export function envoiCourrielDisponible(): boolean {
   return cleBrevo() !== null || getTransporter() !== null;
 }
 
+function echapperHtml(texte: string): string {
+  return texte
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * En-tête central de tous les courriels HTML e-System Church.
+ * Logo pro intact, fond blanc, image légère 192 hébergée par le site
+ * public. Le texte brut reste inchangé, l'alt sert de secours si le
+ * client courriel bloque les images. Sans HTML fourni, une version
+ * HTML est générée depuis le texte échappé (rapport d'annexe).
+ */
+export function htmlCourrielAvecLogo(
+  text: string,
+  html?: string,
+): string {
+  const logoUrl = `${appUrlPublique()}/icons/Icon-192.png?v=logo-pro`;
+  if (html?.includes(logoUrl)) return html;
+  const corps =
+    html ??
+    text
+      .split(/\n{2,}/)
+      .map(
+        (paragraphe) =>
+          `<p style="margin:0 0 14px">${echapperHtml(paragraphe).replace(/\n/g, "<br>")}</p>`,
+      )
+      .join("");
+  return (
+    `<div style="background:#FFFFFF;color:#050505;` +
+    `font-family:Arial,Helvetica,sans-serif;font-size:15px;` +
+    `line-height:1.55;max-width:560px;margin:0 auto;padding:24px 20px">` +
+    `<div style="text-align:center;padding-bottom:18px">` +
+    `<img src="${logoUrl}" alt="e-System Church" width="72" height="72" ` +
+    `style="display:block;margin:0 auto;background:#FFFFFF;border:0">` +
+    `<div style="font-size:17px;font-weight:700;padding-top:8px">` +
+    `e-System Church</div></div>${corps}</div>`
+  );
+}
+
 /** Sépare « Nom <adresse> » en nom et adresse pour l'API Brevo. */
 function separerExpediteur(from: string): { name?: string; email: string } {
   const m = from.match(/^\s*(.*?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>\s*$/);
@@ -242,6 +284,10 @@ export async function sendMail(
 ): Promise<boolean> {
   const cfg = getMailConfig();
   const from = options.from ?? cfg?.from ?? EXPEDITEUR_E_SYSTEM;
+  const optionsLogo: OptionsCourriel = {
+    ...options,
+    html: htmlCourrielAvecLogo(text, options.html),
+  };
   const cle = cleBrevo();
   // Transport de test injecté seul : SMTP simulé direct, comme avant.
   // Fetch Brevo injecté : chemin Brevo testé, repli sur le transport.
@@ -252,7 +298,7 @@ export async function sendMail(
       subject,
       text,
       piecesJointes,
-      options,
+      optionsLogo,
       from,
     );
     if (resultat === "envoye") return true;
@@ -268,7 +314,7 @@ export async function sendMail(
       to,
       subject,
       text,
-      html: options.html,
+      html: optionsLogo.html,
       attachments: piecesJointes.map((p) => ({
         filename: p.filename,
         content: p.content,
