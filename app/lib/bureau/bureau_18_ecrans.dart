@@ -2238,7 +2238,7 @@ extension _Ecrans18 on _BureauCoquilleState {
   }
 
   /// Prédication et Louange, routes migration 096.
-  /// Versets Louis Segond, notes, tonalités, programme,
+  /// Versets Bible, notes, tonalités, programme,
   /// répétition, Envoyer projection vers régie réelle.
   Widget _pageRegie18(
     AppState etat,
@@ -2255,7 +2255,7 @@ extension _Ecrans18 on _BureauCoquilleState {
       titre: predication ? 'Prédication' : 'Louange',
       sousTitre:
           predication
-              ? 'Versets Louis Segond, notes, préparation, projection'
+              ? 'Versets Bible, notes, préparation, projection'
               : 'Tonalités, programme, répétition, projection',
       cartes: [
         ('${lignes.length}', predication ? 'Préparations' : 'Programmes', ''),
@@ -2384,13 +2384,13 @@ extension _Ecrans18 on _BureauCoquilleState {
         ('Titre *', titre, false),
         (
           predication
-              ? 'Référence biblique, ex. Genèse 1:1'
+              ? 'Référence biblique'
               : 'Chants et tonalités, un par ligne',
           detail,
           !predication,
         ),
         (
-          predication ? 'Versets Louis Segond et notes' : 'Répétition, notes',
+          predication ? 'Versets Bible et notes' : 'Répétition, notes',
           contenu,
           true,
         ),

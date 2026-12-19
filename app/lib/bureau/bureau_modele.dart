@@ -151,7 +151,7 @@ const inventaire18 = <Fonctionnalite18>[
     'Prédication',
     'Partiel',
     BureauModule.predication,
-    'Versets Louis Segond, notes, projection',
+    'Versets Bible, notes, projection',
   ),
   Fonctionnalite18(
     'Louange',

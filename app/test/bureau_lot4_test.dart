@@ -117,7 +117,7 @@ Future<void> _ouvrirRegie(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
   await _attendre(tester);
   expect(find.text('Programme du culte'), findsOneWidget);
-  expect(find.text('Direct télévision'), findsOneWidget);
+  expect(find.text('Programme télévision'), findsOneWidget);
 }
 
 void main() {
@@ -255,7 +255,7 @@ void main() {
     // Pause, logo pro blanc animé, jamais noir vide.
     await tester.tap(find.byTooltip('Pause logo'));
     await tester.pump(const Duration(milliseconds: 140));
-    expect(find.text('Direct · pause logo'), findsOneWidget);
+    expect(find.text('Programme · pause logo'), findsOneWidget);
     expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
     expect(find.byKey(const ValueKey('logo-pause-blanc-anime')), findsWidgets);
     expect(find.text('Temple Exemple'), findsWidgets);
@@ -265,7 +265,7 @@ void main() {
     // Reprise exacte du verset en direct.
     await tester.tap(find.byTooltip('Reprendre'));
     await _stabiliser(tester);
-    expect(find.text('Direct télévision'), findsOneWidget);
+    expect(find.text('Programme télévision'), findsOneWidget);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
 
     await tester.tap(find.byTooltip('Écran noir · B'));
@@ -288,7 +288,7 @@ void main() {
     await _capture(tester, 'bureau_lot4_regie_tutelle_1280.png');
     await tester.tap(find.byTooltip('Pause logo'));
     await tester.pump(const Duration(milliseconds: 140));
-    expect(find.text('Direct · pause logo'), findsOneWidget);
+    expect(find.text('Programme · pause logo'), findsOneWidget);
     expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
     expect(find.text('Temple Exemple'), findsWidgets);
     await _capture(tester, 'bureau_lot4_pause_logo_debut_tutelle_1280.png');

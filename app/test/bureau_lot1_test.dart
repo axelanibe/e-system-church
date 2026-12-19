@@ -280,7 +280,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Régie'), findsWidgets);
-    expect(find.text('Direct télévision'), findsOneWidget);
+    expect(find.text('Programme télévision'), findsOneWidget);
     await expectLater(
       find.byType(BureauCoquille),
       matchesGoldenFile('goldens/bureau_projection_1440.png'),

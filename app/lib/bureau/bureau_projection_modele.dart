@@ -60,19 +60,20 @@ class BureauDiapo {
     double? mediaVolume,
     bool? mediaBoucle,
     int? dureeSecondes,
-  }) => BureauDiapo(
-    type: type,
-    titre: titre,
-    texte: texte,
-    section: section,
-    version: version,
-    dureeSecondes: dureeSecondes ?? this.dureeSecondes,
-    debutEpochMs: debutEpochMs,
-    cheminMedia: cheminMedia,
-    mediaLecture: mediaLecture ?? this.mediaLecture,
-    mediaVolume: mediaVolume ?? this.mediaVolume,
-    mediaBoucle: mediaBoucle ?? this.mediaBoucle,
-  );
+  }) =>
+      BureauDiapo(
+        type: type,
+        titre: titre,
+        texte: texte,
+        section: section,
+        version: version,
+        dureeSecondes: dureeSecondes ?? this.dureeSecondes,
+        debutEpochMs: debutEpochMs,
+        cheminMedia: cheminMedia,
+        mediaLecture: mediaLecture ?? this.mediaLecture,
+        mediaVolume: mediaVolume ?? this.mediaVolume,
+        mediaBoucle: mediaBoucle ?? this.mediaBoucle,
+      );
 
   static const logo = BureauDiapo(type: BureauDiapoType.logo);
   static const noir = BureauDiapo(type: BureauDiapoType.noir);
@@ -93,18 +94,18 @@ class BureauDiapo {
       );
 
   BureauDiapo demarrerMinuteur(DateTime maintenant) => BureauDiapo(
-    type: type,
-    titre: titre,
-    texte: texte,
-    section: section,
-    version: version,
-    dureeSecondes: dureeSecondes,
-    debutEpochMs: maintenant.millisecondsSinceEpoch,
-    cheminMedia: cheminMedia,
-    mediaLecture: mediaLecture,
-    mediaVolume: mediaVolume,
-    mediaBoucle: mediaBoucle,
-  );
+        type: type,
+        titre: titre,
+        texte: texte,
+        section: section,
+        version: version,
+        dureeSecondes: dureeSecondes,
+        debutEpochMs: maintenant.millisecondsSinceEpoch,
+        cheminMedia: cheminMedia,
+        mediaLecture: mediaLecture,
+        mediaVolume: mediaVolume,
+        mediaBoucle: mediaBoucle,
+      );
 
   int resteSecondes(DateTime maintenant) {
     if (type != BureauDiapoType.minuteur || debutEpochMs == 0) {
@@ -116,50 +117,65 @@ class BureauDiapo {
   }
 
   String get libelle => switch (type) {
-    BureauDiapoType.logo => 'Logo église',
-    BureauDiapoType.noir => 'Écran noir',
-    BureauDiapoType.minuteur => titre.isEmpty ? 'Minuteur' : titre,
-    _ => titre.isEmpty ? texte : titre,
-  };
+        BureauDiapoType.logo => 'Logo église',
+        BureauDiapoType.noir => 'Écran noir',
+        BureauDiapoType.minuteur => titre.isEmpty ? 'Minuteur' : titre,
+        _ => titre.isEmpty ? texte : titre,
+      };
 
   Map<String, dynamic> toJson() => {
-    'type': type.name,
-    'titre': titre,
-    'texte': texte,
-    'section': section,
-    'version': version,
-    'duree': dureeSecondes,
-    'debut': debutEpochMs,
-    'chemin_media': cheminMedia,
-    'media_lecture': mediaLecture,
-    'media_volume': mediaVolume,
-    'media_boucle': mediaBoucle,
-  };
+        'type': type.name,
+        'titre': titre,
+        'texte': texte,
+        'section': section,
+        'version': version,
+        'duree': dureeSecondes,
+        'debut': debutEpochMs,
+        'chemin_media': cheminMedia,
+        'media_lecture': mediaLecture,
+        'media_volume': mediaVolume,
+        'media_boucle': mediaBoucle,
+      };
 
   factory BureauDiapo.fromJson(Map<String, dynamic> json) => BureauDiapo(
-    type: BureauDiapoType.values.firstWhere(
-      (t) => t.name == json['type'],
-      orElse: () => BureauDiapoType.annonce,
-    ),
-    titre: json['titre']?.toString() ?? '',
-    texte: json['texte']?.toString() ?? '',
-    section: json['section']?.toString() ?? '',
-    version: json['version']?.toString() ?? '',
-    dureeSecondes: (json['duree'] as num?)?.toInt() ?? 0,
-    debutEpochMs: (json['debut'] as num?)?.toInt() ?? 0,
-    cheminMedia: json['chemin_media']?.toString() ?? '',
-    mediaLecture: json['media_lecture'] != false,
-    mediaVolume: ((json['media_volume'] as num?)?.toDouble() ?? 0.8).clamp(
-      0.0,
-      1.0,
-    ),
-    mediaBoucle: json['media_boucle'] == true,
-  );
+        type: BureauDiapoType.values.firstWhere(
+          (t) => t.name == json['type'],
+          orElse: () => BureauDiapoType.annonce,
+        ),
+        titre: json['titre']?.toString() ?? '',
+        texte: json['texte']?.toString() ?? '',
+        section: json['section']?.toString() ?? '',
+        version: json['version']?.toString() ?? '',
+        dureeSecondes: (json['duree'] as num?)?.toInt() ?? 0,
+        debutEpochMs: (json['debut'] as num?)?.toInt() ?? 0,
+        cheminMedia: json['chemin_media']?.toString() ?? '',
+        mediaLecture: json['media_lecture'] != false,
+        mediaVolume: ((json['media_volume'] as num?)?.toDouble() ?? 0.8).clamp(
+          0.0,
+          1.0,
+        ),
+        mediaBoucle: json['media_boucle'] == true,
+      );
 }
 
 enum BureauFondProjection { nuit, blanc, bleu }
 
 enum BureauContrasteProjection { blancSurNuit, nuitSurBlanc, bleuSurNuit }
+
+/// Palette église régie, scènes, animations.
+/// Défaut e-System bleu blanc, logo jamais recoloré.
+enum BureauPaletteEglise {
+  eSystem('e-System'),
+  emeraude('Émeraude'),
+  rubis('Rubis'),
+  violet('Violet'),
+  ambre('Ambre'),
+  turquoise('Turquoise'),
+  personnalisee('Personnalisée');
+
+  const BureauPaletteEglise(this.libelle);
+  final String libelle;
+}
 
 /// Qualité sortie projection.
 /// Auto, résolution physique réelle écran, 720p à 8K.
@@ -213,6 +229,8 @@ class BureauReglagesProjection {
     this.fondAnime = true,
     this.animationRejouer = 0,
     this.qualite = BureauQualiteProjection.auto,
+    this.palette = BureauPaletteEglise.eSystem,
+    this.couleurPersonnalisee = 0xFF1463D8,
   });
 
   /// Facteur taille texte, 0,7 à 1,6.
@@ -230,6 +248,10 @@ class BureauReglagesProjection {
   final bool fondAnime;
   final int animationRejouer;
   final BureauQualiteProjection qualite;
+  final BureauPaletteEglise palette;
+
+  /// Couleur libre ARGB, contraste corrigé à l'affichage.
+  final int couleurPersonnalisee;
 
   BureauReglagesProjection copie({
     double? taille,
@@ -243,33 +265,41 @@ class BureauReglagesProjection {
     bool? fondAnime,
     int? animationRejouer,
     BureauQualiteProjection? qualite,
-  }) => BureauReglagesProjection(
-    taille: taille ?? this.taille,
-    fond: fond ?? this.fond,
-    contraste: contraste ?? this.contraste,
-    centre: centre ?? this.centre,
-    horloge: horloge ?? this.horloge,
-    moment: moment ?? this.moment,
-    animationLecture: animationLecture ?? this.animationLecture,
-    animationDouce: animationDouce ?? this.animationDouce,
-    fondAnime: fondAnime ?? this.fondAnime,
-    animationRejouer: animationRejouer ?? this.animationRejouer,
-    qualite: qualite ?? this.qualite,
-  );
+    BureauPaletteEglise? palette,
+    int? couleurPersonnalisee,
+  }) =>
+      BureauReglagesProjection(
+        taille: taille ?? this.taille,
+        fond: fond ?? this.fond,
+        contraste: contraste ?? this.contraste,
+        centre: centre ?? this.centre,
+        horloge: horloge ?? this.horloge,
+        moment: moment ?? this.moment,
+        animationLecture: animationLecture ?? this.animationLecture,
+        animationDouce: animationDouce ?? this.animationDouce,
+        fondAnime: fondAnime ?? this.fondAnime,
+        animationRejouer: animationRejouer ?? this.animationRejouer,
+        qualite: qualite ?? this.qualite,
+        palette: palette ?? this.palette,
+        couleurPersonnalisee:
+            couleurPersonnalisee ?? this.couleurPersonnalisee,
+      );
 
   Map<String, dynamic> toJson() => {
-    'taille': taille,
-    'fond': fond.name,
-    'contraste': contraste.name,
-    'centre': centre,
-    'horloge': horloge,
-    'moment': moment,
-    'animation_lecture': animationLecture,
-    'animation_douce': animationDouce,
-    'fond_anime': fondAnime,
-    'animation_rejouer': animationRejouer,
-    'qualite': qualite.name,
-  };
+        'taille': taille,
+        'fond': fond.name,
+        'contraste': contraste.name,
+        'centre': centre,
+        'horloge': horloge,
+        'moment': moment,
+        'animation_lecture': animationLecture,
+        'animation_douce': animationDouce,
+        'fond_anime': fondAnime,
+        'animation_rejouer': animationRejouer,
+        'qualite': qualite.name,
+        'palette': palette.name,
+        'couleur_personnalisee': couleurPersonnalisee,
+      };
 
   factory BureauReglagesProjection.fromJson(Map<String, dynamic> json) =>
       BureauReglagesProjection(
@@ -291,13 +321,19 @@ class BureauReglagesProjection {
         animationDouce: json['animation_douce'] == true,
         fondAnime: json['fond_anime'] != false,
         animationRejouer: (json['animation_rejouer'] as num?)?.toInt() ?? 0,
+        palette: BureauPaletteEglise.values.firstWhere(
+          (p) => p.name == json['palette'],
+          orElse: () => BureauPaletteEglise.eSystem,
+        ),
+        couleurPersonnalisee:
+            (json['couleur_personnalisee'] as num?)?.toInt() ?? 0xFF1463D8,
         qualite: switch (json['qualite']) {
           // Ancien réglage Native, devenu Auto écran réel.
           'native' => BureauQualiteProjection.auto,
           _ => BureauQualiteProjection.values.firstWhere(
-            (q) => q.name == json['qualite'],
-            orElse: () => BureauQualiteProjection.auto,
-          ),
+              (q) => q.name == json['qualite'],
+              orElse: () => BureauQualiteProjection.auto,
+            ),
         },
       );
 }
@@ -332,44 +368,43 @@ class BureauChant {
   List<BureauDiapo> get diapos => sectionsChant(titre, paroles);
 
   Map<String, dynamic> toJson() => {
-    'titre': titre,
-    'paroles': paroles,
-    'auteur': auteur,
-    'copyright': copyright,
-    'ccli': ccli,
-    'recueil': recueil,
-    'langue': langue,
-    'tonalite': tonalite,
-    'source': source,
-    'partage_annexes': partageAnnexes,
-    'lot_id': lotId,
-  };
+        'titre': titre,
+        'paroles': paroles,
+        'auteur': auteur,
+        'copyright': copyright,
+        'ccli': ccli,
+        'recueil': recueil,
+        'langue': langue,
+        'tonalite': tonalite,
+        'source': source,
+        'partage_annexes': partageAnnexes,
+        'lot_id': lotId,
+      };
 
   factory BureauChant.fromJson(Map<String, dynamic> json) => BureauChant(
-    titre: json['titre']?.toString() ?? '',
-    paroles: json['paroles']?.toString() ?? '',
-    auteur: json['auteur']?.toString() ?? '',
-    copyright: json['copyright']?.toString() ?? '',
-    ccli: json['ccli']?.toString() ?? '',
-    recueil: json['recueil']?.toString() ?? '',
-    langue: json['langue']?.toString() ?? '',
-    tonalite: json['tonalite']?.toString() ?? '',
-    source: json['source']?.toString() ?? '',
-    partageAnnexes: json['partage_annexes'] == true,
-    lotId: json['lot_id']?.toString() ?? '',
-  );
+        titre: json['titre']?.toString() ?? '',
+        paroles: json['paroles']?.toString() ?? '',
+        auteur: json['auteur']?.toString() ?? '',
+        copyright: json['copyright']?.toString() ?? '',
+        ccli: json['ccli']?.toString() ?? '',
+        recueil: json['recueil']?.toString() ?? '',
+        langue: json['langue']?.toString() ?? '',
+        tonalite: json['tonalite']?.toString() ?? '',
+        source: json['source']?.toString() ?? '',
+        partageAnnexes: json['partage_annexes'] == true,
+        lotId: json['lot_id']?.toString() ?? '',
+      );
 }
 
 /// Découpe les paroles en sections par ligne vide.
 /// Ligne commençant par Refrain, Couplet, Pont, Intro, Outro
 /// nomme la section. Aucun texte ajouté ni retiré hors le nom.
 List<BureauDiapo> sectionsChant(String titre, String paroles) {
-  final blocs =
-      paroles
-          .split(RegExp(r'\n\s*\n'))
-          .map((b) => b.trim())
-          .where((b) => b.isNotEmpty)
-          .toList();
+  final blocs = paroles
+      .split(RegExp(r'\n\s*\n'))
+      .map((b) => b.trim())
+      .where((b) => b.isNotEmpty)
+      .toList();
   final diapos = <BureauDiapo>[];
   var couplets = 0;
   for (final bloc in blocs) {
@@ -422,10 +457,8 @@ class BureauReferenceBible {
 /// Analyse « Jean 3:16 », « Genèse 1 1 », « 1 Jean 1:1-3 »,
 /// « Matthieu 1:1-3 », « Jn3:16 ». Null si recherche par mot.
 BureauReferenceBible? analyserReference(String saisie) {
-  final texte = saisie
-      .trim()
-      .replaceAll('–', '-')
-      .replaceAll(RegExp(r'\s+'), ' ');
+  final texte =
+      saisie.trim().replaceAll('–', '-').replaceAll(RegExp(r'\s+'), ' ');
   final motifs = [
     RegExp(r'^(.+?)\s*(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?$'),
     RegExp(r'^(.+?)\s+(\d{1,3})(?:\s+(\d{1,3})(?:\s*-\s*(\d{1,3}))?)?$'),
@@ -597,14 +630,12 @@ int _scoreLivre(String saisie, BureauLivreReference livre) {
     }
   }
   // Début de chaque mot, « 1 j » vise « 1 Jean », « mat » Matthieu.
-  final motsCherches =
-      normaliserProjection(
-        saisie,
-      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
-  final motsLivre =
-      normaliserProjection(
-        livre.nomCourt,
-      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  final motsCherches = normaliserProjection(
+    saisie,
+  ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  final motsLivre = normaliserProjection(
+    livre.nomCourt,
+  ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
   if (motsCherches.isNotEmpty && motsCherches.length <= motsLivre.length) {
     var tous = true;
     for (var i = 0; i < motsCherches.length; i++) {
@@ -756,9 +787,9 @@ class BureauEcranSortie {
   final double echelle;
 
   ({int largeur, int hauteur}) get resolutionPhysique => (
-    largeur: (largeur * echelleSure).round(),
-    hauteur: (hauteur * echelleSure).round(),
-  );
+        largeur: (largeur * echelleSure).round(),
+        hauteur: (hauteur * echelleSure).round(),
+      );
 
   String get classeResolution {
     final r = resolutionPhysique;
@@ -786,11 +817,11 @@ class BureauEcranSortie {
   /// autres écrans. MoveWindow et SetWindowPos attendent ce
   /// cadre physique, jamais les valeurs logiques mélangées.
   ({double x, double y, double largeur, double hauteur}) get cadrePhysique => (
-    x: x * echelleSure,
-    y: y * echelleSure,
-    largeur: largeur * echelleSure,
-    hauteur: hauteur * echelleSure,
-  );
+        x: x * echelleSure,
+        y: y * echelleSure,
+        largeur: largeur * echelleSure,
+        hauteur: hauteur * echelleSure,
+      );
 
   /// Valeurs à passer à window_manager setBounds sur Windows.
   /// Le natif multiplie par le devicePixelRatio de l'écran où
@@ -814,15 +845,15 @@ class BureauEcranSortie {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'nom': nom,
-    'x': x,
-    'y': y,
-    'largeur': largeur,
-    'hauteur': hauteur,
-    'principal': principal,
-    'echelle': echelle,
-  };
+        'id': id,
+        'nom': nom,
+        'x': x,
+        'y': y,
+        'largeur': largeur,
+        'hauteur': hauteur,
+        'principal': principal,
+        'echelle': echelle,
+      };
 
   factory BureauEcranSortie.fromJson(Map<String, dynamic> json) =>
       BureauEcranSortie(
@@ -837,6 +868,169 @@ class BureauEcranSortie {
       );
 }
 
+/// Transition mélangeur vidéo, coupe nette ou fondu.
+enum BureauTransitionMelangeur { couper, fondu }
+
+/// Calque mélangeur, géométrie normalisée 0 à 1.
+/// Position, taille, recadrage par côté, opacité.
+/// Même rendu aperçu, programme et télévision.
+class BureauCalqueMelangeur {
+  const BureauCalqueMelangeur({
+    required this.id,
+    required this.diapo,
+    this.nom = '',
+    this.x = 0.08,
+    this.y = 0.08,
+    this.largeur = 0.84,
+    this.hauteur = 0.84,
+    this.opacite = 1,
+    this.recadrageGauche = 0,
+    this.recadrageDroite = 0,
+    this.recadrageHaut = 0,
+    this.recadrageBas = 0,
+    this.visible = true,
+    this.verrouille = false,
+  });
+
+  final String id;
+  final BureauDiapo diapo;
+  final String nom;
+  final double x;
+  final double y;
+  final double largeur;
+  final double hauteur;
+  final double opacite;
+  final double recadrageGauche;
+  final double recadrageDroite;
+  final double recadrageHaut;
+  final double recadrageBas;
+  final bool visible;
+  final bool verrouille;
+
+  String get libelle => nom.isEmpty ? diapo.libelle : nom;
+
+  BureauCalqueMelangeur copie({
+    String? id,
+    BureauDiapo? diapo,
+    String? nom,
+    double? x,
+    double? y,
+    double? largeur,
+    double? hauteur,
+    double? opacite,
+    double? recadrageGauche,
+    double? recadrageDroite,
+    double? recadrageHaut,
+    double? recadrageBas,
+    bool? visible,
+    bool? verrouille,
+  }) {
+    double borne(double v, double min, double max) => v.clamp(min, max);
+    final l = borne(largeur ?? this.largeur, 0.08, 1);
+    final h = borne(hauteur ?? this.hauteur, 0.08, 1);
+    return BureauCalqueMelangeur(
+      id: id ?? this.id,
+      diapo: diapo ?? this.diapo,
+      nom: nom ?? this.nom,
+      x: borne(x ?? this.x, -0.5, 1 - 0.04),
+      y: borne(y ?? this.y, -0.5, 1 - 0.04),
+      largeur: l,
+      hauteur: h,
+      opacite: borne(opacite ?? this.opacite, 0.05, 1),
+      recadrageGauche: borne(
+        recadrageGauche ?? this.recadrageGauche,
+        0,
+        0.45,
+      ),
+      recadrageDroite: borne(
+        recadrageDroite ?? this.recadrageDroite,
+        0,
+        0.45,
+      ),
+      recadrageHaut: borne(recadrageHaut ?? this.recadrageHaut, 0, 0.45),
+      recadrageBas: borne(recadrageBas ?? this.recadrageBas, 0, 0.45),
+      visible: visible ?? this.visible,
+      verrouille: verrouille ?? this.verrouille,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'diapo': diapo.toJson(),
+        'nom': nom,
+        'x': x,
+        'y': y,
+        'largeur': largeur,
+        'hauteur': hauteur,
+        'opacite': opacite,
+        'recadrage_gauche': recadrageGauche,
+        'recadrage_droite': recadrageDroite,
+        'recadrage_haut': recadrageHaut,
+        'recadrage_bas': recadrageBas,
+        'visible': visible,
+        'verrouille': verrouille,
+      };
+
+  factory BureauCalqueMelangeur.fromJson(Map<String, dynamic> json) =>
+      BureauCalqueMelangeur(
+        id: json['id']?.toString() ?? '',
+        diapo: BureauDiapo.fromJson(
+          Map<String, dynamic>.from(json['diapo'] as Map? ?? const {}),
+        ),
+        nom: json['nom']?.toString() ?? '',
+        x: (json['x'] as num?)?.toDouble() ?? 0.08,
+        y: (json['y'] as num?)?.toDouble() ?? 0.08,
+        largeur: (json['largeur'] as num?)?.toDouble() ?? 0.84,
+        hauteur: (json['hauteur'] as num?)?.toDouble() ?? 0.84,
+        opacite: (json['opacite'] as num?)?.toDouble() ?? 1,
+        recadrageGauche: (json['recadrage_gauche'] as num?)?.toDouble() ?? 0,
+        recadrageDroite: (json['recadrage_droite'] as num?)?.toDouble() ?? 0,
+        recadrageHaut: (json['recadrage_haut'] as num?)?.toDouble() ?? 0,
+        recadrageBas: (json['recadrage_bas'] as num?)?.toDouble() ?? 0,
+        visible: json['visible'] != false,
+        verrouille: json['verrouille'] == true,
+      ).copie();
+}
+
+/// Scène enregistrée par temps du culte.
+class BureauSceneMelangeur {
+  const BureauSceneMelangeur({
+    required this.moment,
+    required this.diapo,
+    required this.reglages,
+    this.calques = const [],
+  });
+
+  final String moment;
+  final BureauDiapo diapo;
+  final BureauReglagesProjection reglages;
+  final List<BureauCalqueMelangeur> calques;
+
+  Map<String, dynamic> toJson() => {
+        'moment': moment,
+        'diapo': diapo.toJson(),
+        'reglages': reglages.toJson(),
+        'calques': [for (final c in calques) c.toJson()],
+      };
+
+  factory BureauSceneMelangeur.fromJson(Map<String, dynamic> json) =>
+      BureauSceneMelangeur(
+        moment: json['moment']?.toString() ?? '',
+        diapo: BureauDiapo.fromJson(
+          Map<String, dynamic>.from(json['diapo'] as Map? ?? const {}),
+        ),
+        reglages: BureauReglagesProjection.fromJson(
+          Map<String, dynamic>.from(json['reglages'] as Map? ?? const {}),
+        ),
+        calques: [
+          for (final e in (json['calques'] as List? ?? const []))
+            BureauCalqueMelangeur.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+        ],
+      );
+}
+
 /// État envoyé à la fenêtre télévision.
 class BureauEtatSortie {
   const BureauEtatSortie({
@@ -844,19 +1038,33 @@ class BureauEtatSortie {
     required this.reglages,
     required this.eglise,
     this.finMinuteurEpochMs = 0,
+    this.calques = const [],
+    this.transition = BureauTransitionMelangeur.couper,
+    this.dureeFonduMs = 800,
+    this.sequence = 0,
   });
 
   final BureauDiapo diapo;
   final BureauReglagesProjection reglages;
   final String eglise;
   final int finMinuteurEpochMs;
+  final List<BureauCalqueMelangeur> calques;
+  final BureauTransitionMelangeur transition;
+  final int dureeFonduMs;
+
+  /// Change seulement à l'envoi, fondu jamais rejoué au renvoi.
+  final int sequence;
 
   String versJson() => jsonEncode({
-    'diapo': diapo.toJson(),
-    'reglages': reglages.toJson(),
-    'eglise': eglise,
-    'fin_minuteur': finMinuteurEpochMs,
-  });
+        'diapo': diapo.toJson(),
+        'reglages': reglages.toJson(),
+        'eglise': eglise,
+        'fin_minuteur': finMinuteurEpochMs,
+        'calques': [for (final c in calques) c.toJson()],
+        'transition': transition.name,
+        'duree_fondu_ms': dureeFonduMs,
+        'sequence': sequence,
+      });
 
   factory BureauEtatSortie.depuisJson(String brut) {
     final json = jsonDecode(brut) as Map<String, dynamic>;
@@ -869,6 +1077,17 @@ class BureauEtatSortie {
       ),
       eglise: json['eglise']?.toString() ?? '',
       finMinuteurEpochMs: (json['fin_minuteur'] as num?)?.toInt() ?? 0,
+      calques: [
+        for (final e in (json['calques'] as List? ?? const []))
+          BureauCalqueMelangeur.fromJson(
+            Map<String, dynamic>.from(e as Map),
+          ),
+      ],
+      transition: json['transition'] == 'fondu'
+          ? BureauTransitionMelangeur.fondu
+          : BureauTransitionMelangeur.couper,
+      dureeFonduMs: (json['duree_fondu_ms'] as num?)?.toInt() ?? 800,
+      sequence: (json['sequence'] as num?)?.toInt() ?? 0,
     );
   }
 }

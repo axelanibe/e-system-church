@@ -17,6 +17,7 @@ import 'bureau_projection_modele.dart';
 import 'bureau_mise_a_jour.dart' show versionBureau;
 import 'bureau_import.dart';
 import 'bureau_bibliotheque.dart';
+import 'bureau_palette_eglise.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
@@ -29,36 +30,23 @@ import 'bureau_sortie.dart';
 /// télévision double écran. Aucune écriture base en lecture.
 
 const _bleuClair = Color(0xFF7FB2FF);
-const _nuitSortie = Color(0xFF07162E);
 
 Color _fondSortie(BureauReglagesProjection r) => switch (r.fond) {
-  BureauFondProjection.nuit => _nuitSortie,
+  BureauFondProjection.nuit => paletteEglise(r).fondProfond,
   BureauFondProjection.blanc => Colors.white,
-  BureauFondProjection.bleu => BureauCouleurs.nuit2,
+  BureauFondProjection.bleu => paletteEglise(r).fond,
 };
 
-List<Color> _degradeMoment(String moment) => switch (moment) {
-  'Bienvenue' => const [Color(0xFF16305F), Color(0xFF050D20)],
-  'Louange' => const [Color(0xFF10294D), Color(0xFF07162E)],
-  'Adoration' => const [Color(0xFF101E4A), Color(0xFF050D20)],
-  'Prière' => const [Color(0xFF0B2A5B), Color(0xFF050D20)],
-  'Lecture' => const [Color(0xFF16305F), Color(0xFF07162E)],
-  'Prédication' => const [Color(0xFF07162E), Color(0xFF10294D)],
-  'Témoignage' => const [Color(0xFF10294D), Color(0xFF050D20)],
-  'Annonces' => const [Color(0xFF0F3B5C), Color(0xFF07162E)],
-  'Offrande' => const [Color(0xFF16305F), Color(0xFF050D20)],
-  'Sainte Cène' => const [Color(0xFF101E4A), Color(0xFF07162E)],
-  'Baptême' => const [Color(0xFF082F49), Color(0xFF050D20)],
-  'Bénédiction' => const [Color(0xFF16305F), Color(0xFF07162E)],
-  'Au revoir' => const [Color(0xFF10294D), Color(0xFF050D20)],
-  _ => const [_nuitSortie, _nuitSortie],
-};
+List<Color> _degradeMoment(BureauReglagesProjection r) {
+  final palette = paletteEglise(r);
+  return [palette.fond, palette.fondProfond];
+}
 
 Color _texteSortie(BureauReglagesProjection r) => switch (r.contraste) {
   BureauContrasteProjection.blancSurNuit =>
     r.fond == BureauFondProjection.blanc ? BureauCouleurs.texte : Colors.white,
   BureauContrasteProjection.nuitSurBlanc => BureauCouleurs.texte,
-  BureauContrasteProjection.bleuSurNuit => _bleuClair,
+  BureauContrasteProjection.bleuSurNuit => paletteEglise(r).accentClair,
 };
 
 /// Rendu télévision plein écran, aperçu et sortie partagés.
@@ -71,6 +59,7 @@ class BureauRenduDiapo extends StatelessWidget {
     this.compact = false,
     this.finMinuteurEpochMs = 0,
     this.heureFixe,
+    this.fondTransparent = false,
   });
 
   final BureauDiapo diapo;
@@ -79,6 +68,7 @@ class BureauRenduDiapo extends StatelessWidget {
   final bool compact;
   final int finMinuteurEpochMs;
   final DateTime? heureFixe;
+  final bool fondTransparent;
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +136,9 @@ class BureauRenduDiapo extends StatelessWidget {
     }
     final fond = _fondSortie(reglages);
     final texte =
-        reglages.moment.isEmpty ? _texteSortie(reglages) : Colors.white;
+        reglages.moment.isEmpty
+            ? _texteSortie(reglages)
+            : paletteEglise(reglages).texte;
     final alignement = reglages.centre ? TextAlign.center : TextAlign.left;
     return Stack(
       children: [
@@ -155,16 +147,18 @@ class BureauRenduDiapo extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors:
-                    reglages.moment.isEmpty
+                    fondTransparent
+                        ? const [Colors.transparent, Colors.transparent]
+                        : reglages.moment.isEmpty
                         ? [fond, fond]
-                        : _degradeMoment(reglages.moment),
+                        : _degradeMoment(reglages),
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
             ),
             child: Stack(
               children: [
-                if (reglages.moment.isNotEmpty)
+                if (reglages.moment.isNotEmpty && !fondTransparent)
                   Positioned.fill(
                     child: BureauAnimationMoment(
                       moment: reglages.moment,
@@ -172,6 +166,7 @@ class BureauRenduDiapo extends StatelessWidget {
                       douce: reglages.animationDouce,
                       fondAnime: reglages.fondAnime,
                       rejouer: reglages.animationRejouer,
+                      reglages: reglages,
                     ),
                   ),
                 LayoutBuilder(
@@ -212,7 +207,7 @@ class BureauRenduDiapo extends StatelessWidget {
                               diapo.section.toUpperCase(),
                               textAlign: alignement,
                               style: TextStyle(
-                                color: _bleuClair,
+                                color: paletteEglise(reglages).accentClair,
                                 fontSize: tailleTexte * 0.42,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.6,
@@ -244,10 +239,10 @@ class BureauRenduDiapo extends StatelessWidget {
                                 width: contraintes.maxWidth * 0.12,
                                 height: 3,
                                 decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
+                                  gradient: LinearGradient(
                                     colors: [
                                       Colors.transparent,
-                                      Color(0xFF4DA3FF),
+                                      paletteEglise(reglages).accentClair,
                                       Colors.transparent,
                                     ],
                                   ),
@@ -263,7 +258,9 @@ class BureauRenduDiapo extends StatelessWidget {
                                   vertical: contraintes.maxHeight * 0.012,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xCC07162E),
+                                  color: paletteEglise(
+                                    reglages,
+                                  ).fondProfond.withValues(alpha: 0.8),
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
@@ -271,7 +268,7 @@ class BureauRenduDiapo extends StatelessWidget {
                                   textAlign: TextAlign.center,
                                   maxLines: 1,
                                   style: TextStyle(
-                                    color: const Color(0xFFD7E5FF),
+                                    color: paletteEglise(reglages).texteDoux,
                                     fontSize: math.max(
                                       12.0,
                                       tailleTexte * 0.42,
@@ -311,16 +308,13 @@ class BureauRenduDiapo extends StatelessWidget {
                             SizedBox(height: contraintes.maxHeight * 0.045),
                             Text(
                               diapo.type == BureauDiapoType.verset &&
-                                      !diapo.titre.contains(
-                                        diapo.version.isEmpty
-                                            ? 'Louis Segond 1910'
-                                            : diapo.version,
-                                      )
-                                  ? '${diapo.titre} · ${diapo.version.isEmpty ? 'Louis Segond 1910' : diapo.version}'
+                                      diapo.version.isNotEmpty &&
+                                      !diapo.titre.contains(diapo.version)
+                                  ? '${diapo.titre} · ${diapo.version}'
                                   : diapo.titre,
                               textAlign: alignement,
                               style: TextStyle(
-                                color: _bleuClair,
+                                color: paletteEglise(reglages).accentClair,
                                 fontSize: math.max(
                                   compact ? 11.0 : 18.0,
                                   tailleTexte * 0.52,
@@ -338,21 +332,23 @@ class BureauRenduDiapo extends StatelessWidget {
             ),
           ),
         ),
-        if (reglages.moment.isNotEmpty && !compact)
-          const Positioned(
+        if (reglages.moment.isNotEmpty && !compact && !fondTransparent)
+          Positioned(
             left: 88,
             bottom: 24,
             child: Text(
               'e-System Church',
               style: TextStyle(
-                color: Color(0xBFD7E5FF),
+                color: paletteEglise(
+                  reglages,
+                ).texteDoux.withValues(alpha: 0.75),
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.8,
               ),
             ),
           ),
-        if (reglages.moment.isNotEmpty)
+        if (reglages.moment.isNotEmpty && !fondTransparent)
           Positioned(
             right: compact ? 12 : 88,
             bottom: compact ? 10 : 18,
@@ -371,6 +367,205 @@ class BureauRenduDiapo extends StatelessWidget {
             sombre: reglages.fond == BureauFondProjection.blanc,
           ),
       ],
+    );
+  }
+}
+
+/// Composition mélangeur, base plus calques ordonnés.
+/// Aperçu éditable, programme et télévision même rendu.
+/// Fondu seulement quand la séquence d'envoi change.
+class BureauRenduComposition extends StatelessWidget {
+  const BureauRenduComposition({
+    super.key,
+    required this.diapo,
+    required this.calques,
+    required this.reglages,
+    required this.eglise,
+    this.compact = false,
+    this.finMinuteurEpochMs = 0,
+    this.heureFixe,
+    this.transition = BureauTransitionMelangeur.couper,
+    this.dureeFonduMs = 800,
+    this.sequence = 0,
+    this.calqueChoisi,
+    this.onChoisirCalque,
+    this.onDeplacerCalque,
+    this.onRedimensionnerCalque,
+    this.onDebutGeste,
+  });
+
+  final BureauDiapo diapo;
+  final List<BureauCalqueMelangeur> calques;
+  final BureauReglagesProjection reglages;
+  final String eglise;
+  final bool compact;
+  final int finMinuteurEpochMs;
+  final DateTime? heureFixe;
+  final BureauTransitionMelangeur transition;
+  final int dureeFonduMs;
+  final int sequence;
+  final String? calqueChoisi;
+  final ValueChanged<String>? onChoisirCalque;
+  final void Function(String id, double dx, double dy)? onDeplacerCalque;
+  final void Function(String id, double dx, double dy)? onRedimensionnerCalque;
+  final VoidCallback? onDebutGeste;
+
+  Widget _calque(
+    BuildContext context,
+    BureauCalqueMelangeur calque,
+    Size scene,
+  ) {
+    final largeur = scene.width * calque.largeur;
+    final hauteur = scene.height * calque.hauteur;
+    final visibleLargeur = 1 - calque.recadrageGauche - calque.recadrageDroite;
+    final visibleHauteur = 1 - calque.recadrageHaut - calque.recadrageBas;
+    final contenu = ClipRect(
+      child: Stack(
+        clipBehavior: Clip.hardEdge,
+        children: [
+          Positioned(
+            left: -largeur * calque.recadrageGauche / visibleLargeur,
+            top: -hauteur * calque.recadrageHaut / visibleHauteur,
+            width: largeur / visibleLargeur,
+            height: hauteur / visibleHauteur,
+            child: BureauRenduDiapo(
+              diapo: calque.diapo,
+              reglages: reglages.copie(horloge: false, moment: ''),
+              eglise: eglise,
+              compact: true,
+              heureFixe: heureFixe,
+              fondTransparent:
+                  !calque.diapo.estMedia &&
+                  calque.diapo.type != BureauDiapoType.logo &&
+                  calque.diapo.type != BureauDiapoType.noir,
+            ),
+          ),
+        ],
+      ),
+    );
+    final choisi = calque.id == calqueChoisi;
+    final editable = onChoisirCalque != null;
+    return Positioned(
+      left: scene.width * calque.x,
+      top: scene.height * calque.y,
+      width: largeur,
+      height: hauteur,
+      child: Opacity(
+        opacity: calque.opacite,
+        child: GestureDetector(
+          key: ValueKey('calque-melangeur-${calque.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: editable ? () => onChoisirCalque!(calque.id) : null,
+          onPanStart:
+              editable && !calque.verrouille
+                  ? (_) {
+                    onChoisirCalque!(calque.id);
+                    onDebutGeste?.call();
+                  }
+                  : null,
+          onPanUpdate:
+              editable && !calque.verrouille
+                  ? (d) => onDeplacerCalque?.call(
+                    calque.id,
+                    d.delta.dx / scene.width,
+                    d.delta.dy / scene.height,
+                  )
+                  : null,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(child: contenu),
+              if (editable)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color:
+                            choisi
+                                ? paletteEglise(reglages).accent
+                                : Colors.white.withValues(alpha: 0.35),
+                        width: choisi ? 2.5 : 1,
+                      ),
+                    ),
+                  ),
+                ),
+              if (editable && choisi && !calque.verrouille)
+                Positioned(
+                  right: 2,
+                  bottom: 2,
+                  child: Listener(
+                    key: ValueKey('poignee-calque-${calque.id}'),
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (_) => onDebutGeste?.call(),
+                    onPointerMove:
+                        (d) => onRedimensionnerCalque?.call(
+                          calque.id,
+                          d.delta.dx / scene.width,
+                          d.delta.dy / scene.height,
+                        ),
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: paletteEglise(reglages).accent,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.open_in_full_rounded,
+                        size: 12,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scene = LayoutBuilder(
+      builder:
+          (context, contraintes) => Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Positioned.fill(
+                child: BureauRenduDiapo(
+                  diapo: diapo,
+                  reglages: reglages,
+                  eglise: eglise,
+                  compact: compact,
+                  finMinuteurEpochMs: finMinuteurEpochMs,
+                  heureFixe: heureFixe,
+                ),
+              ),
+              for (final calque in calques)
+                if (calque.visible)
+                  _calque(
+                    context,
+                    calque,
+                    Size(contraintes.maxWidth, contraintes.maxHeight),
+                  ),
+            ],
+          ),
+    );
+    if (transition == BureauTransitionMelangeur.couper || sequence == 0) {
+      return scene;
+    }
+    return AnimatedSwitcher(
+      duration: Duration(milliseconds: dureeFonduMs.clamp(100, 3000)),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder:
+          (courant, precedents) => Stack(
+            fit: StackFit.expand,
+            children: [...precedents, if (courant != null) courant],
+          ),
+      child: KeyedSubtree(key: ValueKey('composition-$sequence'), child: scene),
     );
   }
 }
@@ -748,24 +943,37 @@ class BureauSortieApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         backgroundColor: Colors.black,
-        // Taille réelle de la fenêtre fille, rien d'hérité.
-        // Le rendu occupe exactement ces bornes, centré dessus.
-        body: LayoutBuilder(
-          builder:
-              (context, contraintes) => SizedBox(
-                width: contraintes.maxWidth,
-                height: contraintes.maxHeight,
-                child: ValueListenableBuilder<BureauEtatSortie>(
-                  valueListenable: etat,
-                  builder:
-                      (context, valeur, _) => BureauRenduDiapo(
-                        diapo: valeur.diapo,
-                        reglages: valeur.reglages,
-                        eglise: valeur.eglise,
-                        finMinuteurEpochMs: valeur.finMinuteurEpochMs,
+        // Sortie télévision, curseur toujours masqué, aucun focus,
+        // aucun clic. La régie garde son curseur normal.
+        body: MouseRegion(
+          key: const ValueKey('sortie-curseur-masque'),
+          opaque: true,
+          cursor: SystemMouseCursors.none,
+          child: ExcludeFocus(
+            child: IgnorePointer(
+              child: LayoutBuilder(
+                builder:
+                    (context, contraintes) => SizedBox(
+                      width: contraintes.maxWidth,
+                      height: contraintes.maxHeight,
+                      child: ValueListenableBuilder<BureauEtatSortie>(
+                        valueListenable: etat,
+                        builder:
+                            (context, valeur, _) => BureauRenduComposition(
+                              diapo: valeur.diapo,
+                              calques: valeur.calques,
+                              reglages: valeur.reglages,
+                              eglise: valeur.eglise,
+                              finMinuteurEpochMs: valeur.finMinuteurEpochMs,
+                              transition: valeur.transition,
+                              dureeFonduMs: valeur.dureeFonduMs,
+                              sequence: valeur.sequence,
+                            ),
                       ),
-                ),
+                    ),
               ),
+            ),
+          ),
         ),
       ),
     );
@@ -881,12 +1089,30 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   List<Map<String, dynamic>> _lotsEnAttente = const [];
   final Map<String, double> _progressions = {};
   final _rechercheBibliotheque = TextEditingController();
+  final _calqueTitre = TextEditingController();
+  final _calqueTexte = TextEditingController();
   final _defilementBibliotheque = ScrollController();
   int _finMinuteurEpochMs = 0;
   List<BureauMediaLocal> _medias = const [];
   bool _glisserMedia = false;
   String _groupeAnimation = 'Début';
   Timer? _diaporama;
+  int _ongletMelangeur = 0;
+  List<BureauCalqueMelangeur> _calquesApercu = const [];
+  List<BureauCalqueMelangeur> _calquesDirect = const [];
+  String? _calqueChoisi;
+  BureauTransitionMelangeur _transition = BureauTransitionMelangeur.fondu;
+  double _dureeFondu = 0.8;
+  int _sequenceDirect = 0;
+  bool _directVerrouille = false;
+  String _sceneActuelle = '';
+  Map<String, BureauSceneMelangeur> _scenes = const {};
+  final List<String> _historiqueAnnuler = [];
+  final List<String> _historiqueRetablir = [];
+  int _compteurCalque = 0;
+  final _couleurHex = TextEditingController();
+
+  BureauPaletteEgliseSpec get _palette => paletteEglise(_reglages);
 
   @override
   void initState() {
@@ -906,21 +1132,26 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _annonceTitre.dispose();
     _annonceTexte.dispose();
     _rechercheBibliotheque.dispose();
+    _calqueTitre.dispose();
+    _calqueTexte.dispose();
+    _couleurHex.dispose();
     _defilementBibliotheque.dispose();
     _focus.dispose();
     super.dispose();
   }
 
   Future<void> _demarrer() async {
-    // Bible d'abord, cache et écrans en parallèle sans bloquer.
+    // Cache et Bible en parallèle. Si la version église arrive après,
+    // programme, direct, calques et scènes sont convertis sans mélange.
     unawaited(_lireCache());
     unawaited(_chargerEcrans());
-    unawaited(_chargerLivres());
+    await _chargerLivres();
     await _versetDemarrage();
   }
 
   Future<void> _lireCache() async {
     try {
+      final versionAvant = _versionChoisie;
       final brut = await _stockage.read(key: widget.cleCache);
       if (brut == null || brut.isEmpty) return;
       final json = jsonDecode(brut) as Map<String, dynamic>;
@@ -951,12 +1182,39 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               for (final e in (json['medias'] as List? ?? const []))
                 BureauMediaLocal.fromJson(Map<String, dynamic>.from(e as Map)),
             ].where((m) => m.chemin.isNotEmpty).toList();
+        List<BureauCalqueMelangeur> calques(String cle) => [
+          for (final e in (json[cle] as List? ?? const []))
+            BureauCalqueMelangeur.fromJson(Map<String, dynamic>.from(e as Map)),
+        ];
+        _calquesApercu = calques('calques_apercu');
+        _calquesDirect = calques('calques_direct');
+        _calqueChoisi = _calquesApercu.lastOrNull?.id;
+        _transition =
+            json['transition_melangeur'] == 'couper'
+                ? BureauTransitionMelangeur.couper
+                : BureauTransitionMelangeur.fondu;
+        _dureeFondu = ((json['duree_fondu'] as num?)?.toDouble() ?? 0.8).clamp(
+          0.1,
+          3.0,
+        );
+        _directVerrouille = json['direct_verrouille'] == true;
+        _sceneActuelle = json['scene_actuelle']?.toString() ?? '';
+        _scenes = {
+          for (final e
+              in (json['scenes_melangeur'] as Map? ?? const {}).entries)
+            e.key.toString(): BureauSceneMelangeur.fromJson(
+              Map<String, dynamic>.from(e.value as Map),
+            ),
+        };
         _groupeAnimation = _groupePourMoment(_reglages.moment);
         _versionChoisie = json['version_choisie']?.toString() ?? 'lsg1910';
         _versionParallele = json['version_parallele']?.toString() ?? '';
         _apercu = _programme.first;
         _direct = _programme.first;
       });
+      if (_versionChoisie != versionAvant) {
+        await _changerVersionBible(_versionChoisie);
+      }
     } catch (_) {
       // Cache absent ou illisible, régie neuve sans perte.
     }
@@ -991,6 +1249,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           'version_choisie': _versionChoisie,
           'version_parallele': _versionParallele,
           'medias': [for (final m in _medias) m.toJson()],
+          'calques_apercu': [for (final c in _calquesApercu) c.toJson()],
+          'calques_direct': [for (final c in _calquesDirect) c.toJson()],
+          'transition_melangeur': _transition.name,
+          'duree_fondu': _dureeFondu,
+          'direct_verrouille': _directVerrouille,
+          'scene_actuelle': _sceneActuelle,
+          'scenes_melangeur': {
+            for (final e in _scenes.entries) e.key: e.value.toJson(),
+          },
         }),
       );
     } catch (_) {
@@ -1097,9 +1364,26 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     }
   }
 
+  bool get _anglaisBible {
+    if (_versionChoisie == 'kjv') return true;
+    if (_versionChoisie == 'lsg1910') return false;
+    final langue =
+        _versionsImportees
+            .where((v) => v.code == _versionChoisie)
+            .firstOrNull
+            ?.langue
+            .toLowerCase() ??
+        '';
+    return langue.contains('english') ||
+        langue.contains('anglais') ||
+        langue == 'en';
+  }
+
+  String get _versionBibleBase => _anglaisBible ? 'kjv' : 'lsg1910';
+
   String get _nomVersionChoisie => switch (_versionChoisie) {
     'lsg1910' => 'Louis Segond 1910',
-    'kjv' => 'King James',
+    'kjv' => 'King James Version',
     _ =>
       _versionsImportees
               .where((v) => v.code == _versionChoisie)
@@ -1457,9 +1741,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   Future<void> _chargerLivres() async {
+    final versionBase = _versionBibleBase;
     try {
-      final livres = await _bible.getLivresBible();
-      if (!mounted) return;
+      final livres = await _bible.getLivresBible(version: versionBase);
+      if (!mounted || versionBase != _versionBibleBase) return;
       setState(() {
         _livres = [
           for (final l in livres)
@@ -1490,21 +1775,39 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   Future<void> _versetDemarrage() async {
+    final versionChoisie = _versionChoisie;
+    final versionBase = _versionBibleBase;
+    final anglais = _anglaisBible;
+    final nomVersion = _nomVersionChoisie;
     try {
-      final chapitre = await _bible.getChapitreBible(code: 'GEN', chapitre: 1);
-      if (!mounted) return;
+      final chapitre = await _bible.getChapitreBible(
+        code: 'GEN',
+        chapitre: 1,
+        version: versionBase,
+      );
+      if (!mounted || versionChoisie != _versionChoisie) return;
+      final nomGenese = anglais ? 'Genesis' : 'Genèse';
+      final texteGenese =
+          _texteVersion(versionChoisie, 'GEN', 1, 1) ??
+          chapitre.versets.first.texte;
       final verset = BureauDiapo(
         type: BureauDiapoType.verset,
-        titre: 'Genèse 1:1',
-        texte: chapitre.versets.first.texte,
+        titre: '$nomGenese 1:1',
+        version: nomVersion,
+        texte: texteGenese,
       );
+      _livreActuelCode = 'GEN';
+      _livreActuelNom = nomGenese;
+      _chapitreActuel = 1;
       setState(() {
         _resultats = [
           for (final v in chapitre.versets.take(12))
             BureauDiapo(
               type: BureauDiapoType.verset,
-              titre: 'Genèse 1:${v.numero}',
-              texte: v.texte,
+              titre: '$nomGenese 1:${v.numero}',
+              version: nomVersion,
+              texte:
+                  _texteVersion(versionChoisie, 'GEN', 1, v.numero) ?? v.texte,
             ),
         ];
         if (_programme.length == 1 &&
@@ -1518,7 +1821,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       if (mounted) {
         setState(() {
           _chargementBible = false;
-          _message = 'Bible hors ligne indisponible.';
+          _message =
+              _anglaisBible
+                  ? 'Offline Bible unavailable.'
+                  : 'Bible hors ligne indisponible.';
         });
       }
     }
@@ -1536,23 +1842,25 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           analyserReference(saisie) ??
           analyserPlageSeule(saisie, _livreActuelNom);
       if (reference != null) {
-        final livres = await _bible.getLivresBible();
-        if (_livres.isEmpty) {
-          _livres = [
-            for (final l in livres)
-              BureauLivreReference(l.code, l.nomCourt, l.nom),
-          ];
-        }
+        final livres = await _bible.getLivresBible(version: _versionBibleBase);
+        _livres = [
+          for (final l in livres)
+            BureauLivreReference(l.code, l.nomCourt, l.nom),
+        ];
         final resolu = resoudreLivreReference(reference.livre, _livres);
         final livre =
             resolu == null
                 ? null
                 : livres.where((l) => l.code == resolu.code).firstOrNull;
-        if (livre == null) throw const FormatException('Livre introuvable.');
+        if (livre == null) {
+          throw FormatException(
+            _anglaisBible ? 'Book not found.' : 'Livre introuvable.',
+          );
+        }
         final chapitre = await _bible.getChapitreBible(
           code: livre.code,
           chapitre: reference.chapitre,
-          version: _versionChoisie == 'kjv' ? 'kjv' : 'lsg1910',
+          version: _versionBibleBase,
         );
         final fin = reference.versetFin ?? reference.verset;
         final versets =
@@ -1566,7 +1874,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     )
                     .toList();
         if (versets.isEmpty) {
-          throw const FormatException('Verset introuvable.');
+          throw FormatException(
+            _anglaisBible ? 'Verse not found.' : 'Verset introuvable.',
+          );
         }
         if (!mounted) return;
         setState(() {
@@ -1610,7 +1920,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         });
         return;
       }
-      final trouves = await _bible.rechercherBible(saisie);
+      final trouves = await _bible.rechercherBible(
+        saisie,
+        version: _versionBibleBase,
+      );
       if (!mounted) return;
       setState(() {
         _resultats = [
@@ -1618,18 +1931,34 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             BureauDiapo(
               type: BureauDiapoType.verset,
               titre: '${r.livre} ${r.chapitre}:${r.verset}',
-              texte: r.texte,
+              version: _nomVersionChoisie,
+              texte:
+                  _texteVersion(
+                    _versionChoisie,
+                    r.code,
+                    r.chapitre,
+                    r.verset,
+                  ) ??
+                  r.texte,
             ),
         ];
         if (_resultats.isNotEmpty) _apercu = _resultats.first;
-        _message = _resultats.isEmpty ? 'Aucun verset trouvé.' : '';
+        _message =
+            _resultats.isEmpty
+                ? (_anglaisBible ? 'No verse found.' : 'Aucun verset trouvé.')
+                : '';
         _chargementBible = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _chargementBible = false;
-        _message = e is FormatException ? e.message : 'Recherche impossible.';
+        _message =
+            e is FormatException
+                ? e.message
+                : (_anglaisBible
+                    ? 'Search unavailable.'
+                    : 'Recherche impossible.');
       });
     }
   }
@@ -1644,6 +1973,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     reglages: _reglages,
     eglise: widget.eglise,
     finMinuteurEpochMs: _finMinuteurEpochMs,
+    calques: _pause ? const [] : _calquesDirect,
+    transition: _transition,
+    dureeFonduMs: (_dureeFondu * 1000).round(),
+    sequence: _sequenceDirect,
   );
 
   void _envoyerFenetre() {
@@ -1652,6 +1985,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   void _mettreDirect(BureauDiapo diapo, {int? index}) {
+    if (_directVerrouille) {
+      setState(() => _message = 'Direct verrouillé.');
+      return;
+    }
+    _empilerHistorique();
     // Texte long paginé, aucun mot coupé sur la télévision.
     final pages = paginerDiapo(diapo);
     final pret =
@@ -1666,6 +2004,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         _finMinuteurEpochMs = pret.debutEpochMs + pret.dureeSecondes * 1000;
       }
       _apercu = pages.first;
+      _calquesDirect = const [];
+      _sequenceDirect++;
       _pause = false;
       if (index != null) {
         _indexDirect = index;
@@ -1697,6 +2037,260 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _diaporama = Timer(Duration(seconds: _direct.dureeSecondes), () {
       if (mounted && !_pause) _suivant(1);
     });
+  }
+
+  String _instantaneMelangeur() => jsonEncode({
+    'apercu': _apercu.toJson(),
+    'direct': _direct.toJson(),
+    'calques_apercu': [for (final c in _calquesApercu) c.toJson()],
+    'calques_direct': [for (final c in _calquesDirect) c.toJson()],
+    'reglages': _reglages.toJson(),
+    'scene': _sceneActuelle,
+    'pause': _pause,
+  });
+
+  void _empilerHistorique() {
+    _historiqueAnnuler.add(_instantaneMelangeur());
+    if (_historiqueAnnuler.length > 40) _historiqueAnnuler.removeAt(0);
+    _historiqueRetablir.clear();
+  }
+
+  void _restaurerMelangeur(String brut) {
+    final json = jsonDecode(brut) as Map<String, dynamic>;
+    List<BureauCalqueMelangeur> calques(String cle) => [
+      for (final e in (json[cle] as List? ?? const []))
+        BureauCalqueMelangeur.fromJson(Map<String, dynamic>.from(e as Map)),
+    ];
+    setState(() {
+      _apercu = BureauDiapo.fromJson(
+        Map<String, dynamic>.from(json['apercu'] as Map),
+      );
+      _direct = BureauDiapo.fromJson(
+        Map<String, dynamic>.from(json['direct'] as Map),
+      );
+      _calquesApercu = calques('calques_apercu');
+      _calquesDirect = calques('calques_direct');
+      _reglages = BureauReglagesProjection.fromJson(
+        Map<String, dynamic>.from(json['reglages'] as Map),
+      );
+      _sceneActuelle = json['scene']?.toString() ?? '';
+      _pause = json['pause'] == true;
+      _calqueChoisi = _calquesApercu.lastOrNull?.id;
+      _sequenceDirect++;
+      _synchroniserTexteCalque();
+    });
+    _envoyerFenetre();
+    unawaited(_sauverCache());
+  }
+
+  void _annulerMelangeur() {
+    if (_historiqueAnnuler.isEmpty) return;
+    if (_directVerrouille) {
+      setState(() => _message = 'Direct verrouillé.');
+      return;
+    }
+    _historiqueRetablir.add(_instantaneMelangeur());
+    _restaurerMelangeur(_historiqueAnnuler.removeLast());
+    setState(() => _message = 'Annulé.');
+  }
+
+  void _retablirMelangeur() {
+    if (_historiqueRetablir.isEmpty) return;
+    if (_directVerrouille) {
+      setState(() => _message = 'Direct verrouillé.');
+      return;
+    }
+    _historiqueAnnuler.add(_instantaneMelangeur());
+    _restaurerMelangeur(_historiqueRetablir.removeLast());
+    setState(() => _message = 'Rétabli.');
+  }
+
+  BureauCalqueMelangeur? get _calqueSelectionne =>
+      _calquesApercu.where((c) => c.id == _calqueChoisi).firstOrNull;
+
+  void _synchroniserTexteCalque() {
+    final calque = _calqueSelectionne;
+    _calqueTitre.text = calque?.diapo.titre ?? '';
+    _calqueTexte.text = calque?.diapo.texte ?? '';
+  }
+
+  void _choisirCalque(String id) {
+    setState(() {
+      _calqueChoisi = id;
+      _synchroniserTexteCalque();
+    });
+  }
+
+  void _ajouterCalque(BureauDiapo diapo, {String nom = ''}) {
+    _empilerHistorique();
+    final decalage = (_calquesApercu.length % 5) * 0.025;
+    final calque = BureauCalqueMelangeur(
+      id: 'calque-${DateTime.now().microsecondsSinceEpoch}-${_compteurCalque++}',
+      diapo: diapo,
+      nom: nom,
+      x: 0.08 + decalage,
+      y: 0.08 + decalage,
+      largeur: diapo.estMedia ? 0.72 : 0.84,
+      hauteur: diapo.estMedia ? 0.72 : 0.84,
+    );
+    setState(() {
+      _calquesApercu = [..._calquesApercu, calque];
+      _calqueChoisi = calque.id;
+      _ongletMelangeur = 1;
+      _synchroniserTexteCalque();
+      _message = 'Calque ajouté en aperçu.';
+    });
+    unawaited(_sauverCache());
+  }
+
+  void _majCalque(
+    String id,
+    BureauCalqueMelangeur Function(BureauCalqueMelangeur) maj, {
+    bool historique = false,
+  }) {
+    final actuel = _calquesApercu.where((c) => c.id == id).firstOrNull;
+    if (actuel == null || actuel.verrouille) return;
+    if (historique) _empilerHistorique();
+    setState(() {
+      _calquesApercu = [
+        for (final c in _calquesApercu) c.id == id ? maj(c) : c,
+      ];
+    });
+    unawaited(_sauverCache());
+  }
+
+  Future<bool> _confirmerMelangeur(String titre, String texte) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Text(titre),
+            content: Text(texte),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Retour'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Confirmer'),
+              ),
+            ],
+          ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _envoyerMelangeur() async {
+    if (_directVerrouille) {
+      setState(() => _message = 'Direct verrouillé.');
+      return;
+    }
+    if (_apercu.type == BureauDiapoType.noir &&
+        !await _confirmerMelangeur(
+          'Envoyer écran noir ?',
+          'La télévision passera au noir.',
+        )) {
+      return;
+    }
+    _empilerHistorique();
+    final pages = paginerDiapo(_apercu);
+    setState(() {
+      _pagesDirect = pages;
+      _pageDirect = 0;
+      _direct = pages.first;
+      _calquesDirect = _calquesApercu;
+      _pause = false;
+      _sequenceDirect++;
+      _message = 'En direct.';
+      _recents =
+          [
+            _apercu,
+            ..._recents.where(
+              (d) => d.titre != _apercu.titre || d.texte != _apercu.texte,
+            ),
+          ].take(12).toList();
+    });
+    _envoyerFenetre();
+    unawaited(_sauverCache());
+    _programmerDiaporama();
+  }
+
+  Future<void> _echangerMelangeur() async {
+    if (_directVerrouille) {
+      setState(() => _message = 'Direct verrouillé.');
+      return;
+    }
+    if (!await _confirmerMelangeur(
+      'Échanger aperçu et programme ?',
+      'Le direct changera immédiatement.',
+    )) {
+      return;
+    }
+    _empilerHistorique();
+    setState(() {
+      final diapo = _apercu;
+      final calques = _calquesApercu;
+      _apercu = _direct;
+      _calquesApercu = _calquesDirect;
+      _direct = diapo;
+      _calquesDirect = calques;
+      _pause = false;
+      _sequenceDirect++;
+      _calqueChoisi = _calquesApercu.lastOrNull?.id;
+      _synchroniserTexteCalque();
+      _message = 'Échange fait.';
+    });
+    _envoyerFenetre();
+    unawaited(_sauverCache());
+  }
+
+  void _chargerScene(String moment) {
+    _empilerHistorique();
+    final scene = _scenes[moment];
+    setState(() {
+      _sceneActuelle = moment;
+      _groupeAnimation = _groupePourMoment(moment);
+      if (scene == null) {
+        _apercu = const BureauDiapo(
+          type: BureauDiapoType.annonce,
+          titre: '',
+          texte: '',
+        );
+        _calquesApercu = const [];
+        _reglages = _reglages.copie(moment: moment);
+      } else {
+        _apercu = scene.diapo;
+        _calquesApercu = scene.calques;
+        _reglages = scene.reglages.copie(moment: moment);
+      }
+      _calqueChoisi = _calquesApercu.lastOrNull?.id;
+      _synchroniserTexteCalque();
+      _message = 'Scène $moment en aperçu.';
+    });
+    unawaited(_sauverCache());
+  }
+
+  void _enregistrerScene() {
+    final moment = _sceneActuelle.isEmpty ? _reglages.moment : _sceneActuelle;
+    if (moment.isEmpty) {
+      setState(() => _message = 'Choisis une scène.');
+      return;
+    }
+    setState(() {
+      _sceneActuelle = moment;
+      _scenes = {
+        ..._scenes,
+        moment: BureauSceneMelangeur(
+          moment: moment,
+          diapo: _apercu,
+          reglages: _reglages.copie(moment: moment),
+          calques: _calquesApercu,
+        ),
+      };
+      _message = 'Scène $moment enregistrée.';
+    });
+    unawaited(_sauverCache());
   }
 
   void _ajouterProgramme(BureauDiapo diapo) {
@@ -1749,7 +2343,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       final charge = await _bible.getChapitreBible(
         code: _livreActuelCode,
         chapitre: chapitre,
-        version: _versionChoisie == 'kjv' ? 'kjv' : 'lsg1910',
+        version: _versionBibleBase,
       );
       if (!mounted || charge.versets.isEmpty) return;
       setState(() {
@@ -1774,7 +2368,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       _mettreDirect(pas > 0 ? _resultats.first : _resultats.last);
     } catch (_) {
       if (mounted) {
-        setState(() => _message = 'Fin du livre.');
+        setState(
+          () => _message = _anglaisBible ? 'End of book.' : 'Fin du livre.',
+        );
       }
     }
   }
@@ -1900,6 +2496,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       return true;
     }
     if (touche == LogicalKeyboardKey.keyP) {
+      if (_directVerrouille) return true;
       setState(() => _pause = !_pause);
       _envoyerFenetre();
       return true;
@@ -1909,7 +2506,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       return true;
     }
     if (touche == LogicalKeyboardKey.enter) {
-      _mettreDirect(_apercu);
+      unawaited(_envoyerMelangeur());
       return true;
     }
     return false;
@@ -1919,9 +2516,56 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
+        colorScheme: Theme.of(context).colorScheme.copyWith(
+          primary: _palette.accent,
+          primaryContainer: _palette.accentDoux,
+          onPrimaryContainer: _palette.accent,
+          secondary: _palette.accent,
+          secondaryContainer: _palette.accentDoux,
+          onSecondaryContainer: _palette.accent,
+          tertiary: _palette.accentClair,
+        ),
+        focusColor: _palette.accentDoux,
+        highlightColor: _palette.accentDoux,
+        splashColor: _palette.accentDoux,
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: _palette.accent),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(foregroundColor: _palette.accent),
+        ),
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.resolveWith(
+            (etats) =>
+                etats.contains(WidgetState.selected)
+                    ? _palette.accent
+                    : BureauCouleurs.attenue,
+          ),
+          trackColor: WidgetStateProperty.resolveWith(
+            (etats) =>
+                etats.contains(WidgetState.selected)
+                    ? _palette.accentDoux
+                    : BureauCouleurs.bordure,
+          ),
+        ),
+        inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
+          focusedBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: _palette.accent, width: 1.6),
+          ),
+          labelStyle: TextStyle(color: _palette.accent),
+        ),
+        chipTheme: Theme.of(context).chipTheme.copyWith(
+          selectedColor: _palette.accentDoux,
+          checkmarkColor: _palette.accent,
+        ),
+        sliderTheme: Theme.of(context).sliderTheme.copyWith(
+          activeTrackColor: _palette.accent,
+          thumbColor: _palette.accent,
+          inactiveTrackColor: _palette.accentDoux,
+        ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: BureauCouleurs.bleu,
+            backgroundColor: _palette.accent,
             foregroundColor: Colors.white,
             minimumSize: const Size(0, 40),
             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1934,7 +2578,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            foregroundColor: BureauCouleurs.bleuFonce,
+            foregroundColor: _palette.accent,
             side: const BorderSide(color: BureauCouleurs.bordure),
             minimumSize: const Size(0, 40),
             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1946,25 +2590,30 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           ),
         ),
       ),
-      child: Focus(
-        focusNode: _focus,
-        autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, contraintes) {
-            final compact = contraintes.maxWidth < 1080;
-            final gauche = compact ? 272.0 : 308.0;
-            final droite = compact ? 264.0 : 292.0;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(width: gauche, child: _panneauSources()),
-                const SizedBox(width: 12),
-                Expanded(child: _panneauMoniteurs()),
-                const SizedBox(width: 12),
-                SizedBox(width: droite, child: _panneauProgramme()),
-              ],
-            );
-          },
+      child: MouseRegion(
+        key: const ValueKey('regie-curseur-visible'),
+        opaque: false,
+        cursor: SystemMouseCursors.basic,
+        child: Focus(
+          focusNode: _focus,
+          autofocus: true,
+          child: LayoutBuilder(
+            builder: (context, contraintes) {
+              final compact = contraintes.maxWidth < 1080;
+              final gauche = compact ? 272.0 : 308.0;
+              final droite = compact ? 264.0 : 292.0;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(width: gauche, child: _panneauMelangeur()),
+                  const SizedBox(width: 12),
+                  Expanded(child: _panneauMoniteurs()),
+                  const SizedBox(width: 12),
+                  SizedBox(width: droite, child: _panneauProgramme()),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -2012,11 +2661,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   Widget _segment(String libelle, bool actif, VoidCallback onTap) {
     return Material(
-      color: actif ? BureauCouleurs.bleuDoux : Colors.white,
+      color: actif ? _palette.accentDoux : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(9),
         side: BorderSide(
-          color: actif ? BureauCouleurs.bleu : BureauCouleurs.bordure,
+          color: actif ? _palette.accent : BureauCouleurs.bordure,
         ),
       ),
       child: InkWell(
@@ -2034,8 +2683,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color:
-                      actif ? BureauCouleurs.bleuFonce : BureauCouleurs.attenue,
+                  color: actif ? _palette.accent : BureauCouleurs.attenue,
                 ),
               ),
             ),
@@ -2066,31 +2714,657 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         ],
       ],
     );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+          child: Column(
+            children: [
+              rangee(0),
+              const SizedBox(height: 6),
+              rangee(3),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const ValueKey('ajouter-calque-apercu'),
+                      onPressed: () => _ajouterCalque(_apercu),
+                      icon: const Icon(Icons.layers_rounded, size: 17),
+                      label: const Text('Ajouter calque'),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton.outlined(
+                    tooltip: 'Logo en calque',
+                    onPressed:
+                        () => _ajouterCalque(BureauDiapo.logo, nom: 'Logo'),
+                    icon: const Icon(Icons.church_rounded, size: 18),
+                  ),
+                  IconButton.outlined(
+                    tooltip: 'Noir en calque',
+                    onPressed:
+                        () => _ajouterCalque(BureauDiapo.noir, nom: 'Noir'),
+                    icon: const Icon(Icons.tv_off_rounded, size: 18),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: switch (_onglet) {
+            0 => _sourceBible(),
+            1 => _sourceChants(),
+            2 => _sourceMedias(),
+            3 => _sourceBibliotheque(),
+            4 => _sourceAnnonces(),
+            _ => _listeDiapos(_recents, vide: 'Aucun récent.'),
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _panneauMelangeur() {
+    const onglets = ['Sources', 'Calques', 'Réglages', 'Scènes'];
     return _panneau(
-      'Sources',
+      'Mélangeur vidéo',
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-            child: Column(
-              children: [rangee(0), const SizedBox(height: 6), rangee(3)],
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+            child: Row(
+              children: [
+                for (var i = 0; i < onglets.length; i++) ...[
+                  Expanded(
+                    child: _segment(onglets[i], _ongletMelangeur == i, () {
+                      setState(() => _ongletMelangeur = i);
+                    }),
+                  ),
+                  if (i < onglets.length - 1) const SizedBox(width: 5),
+                ],
+              ],
             ),
           ),
           Expanded(
-            child: switch (_onglet) {
-              0 => _sourceBible(),
-              1 => _sourceChants(),
-              2 => _sourceMedias(),
-              3 => _sourceBibliotheque(),
-              4 => _sourceAnnonces(),
-              _ => _listeDiapos(_recents, vide: 'Aucun récent.'),
+            child: switch (_ongletMelangeur) {
+              0 => _panneauSources(),
+              1 => _panneauCalques(),
+              2 => _panneauReglagesCalque(),
+              _ => _panneauScenes(),
             },
           ),
         ],
       ),
       action: _HorlogeRegie(heureFixe: widget.heureFixe),
     );
+  }
+
+  Widget _panneauCalques() {
+    if (_calquesApercu.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(14),
+        child: Text(
+          'Aucun calque. Choisis une source, puis Ajouter calque.',
+          style: TextStyle(color: BureauCouleurs.attenue),
+        ),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+      itemCount: _calquesApercu.length,
+      itemBuilder: (context, i) {
+        final index = _calquesApercu.length - 1 - i;
+        final calque = _calquesApercu[index];
+        final choisi = calque.id == _calqueChoisi;
+        return Material(
+          color: choisi ? _palette.accentDoux : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(9),
+            onTap: () => _choisirCalque(calque.id),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 7, 2, 7),
+              child: Row(
+                children: [
+                  Icon(
+                    calque.diapo.estMedia
+                        ? Icons.perm_media_rounded
+                        : Icons.text_fields_rounded,
+                    size: 18,
+                    color: _palette.accent,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      calque.libelle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: calque.visible ? 'Masquer' : 'Afficher',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      _empilerHistorique();
+                      setState(() {
+                        _calquesApercu = [
+                          for (final c in _calquesApercu)
+                            c.id == calque.id
+                                ? c.copie(visible: !c.visible)
+                                : c,
+                        ];
+                      });
+                      unawaited(_sauverCache());
+                    },
+                    icon: Icon(
+                      calque.visible
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
+                      size: 17,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip:
+                        calque.verrouille ? 'Déverrouiller' : 'Verrouiller',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      _empilerHistorique();
+                      setState(() {
+                        _calquesApercu = [
+                          for (final c in _calquesApercu)
+                            c.id == calque.id
+                                ? c.copie(verrouille: !c.verrouille)
+                                : c,
+                        ];
+                      });
+                      unawaited(_sauverCache());
+                    },
+                    icon: Icon(
+                      calque.verrouille
+                          ? Icons.lock_rounded
+                          : Icons.lock_open_rounded,
+                      size: 17,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _curseurCalque(
+    String libelle,
+    double valeur,
+    double min,
+    double max,
+    ValueChanged<double> onChanged, {
+    bool actif = true,
+    String suffixe = '%',
+  }) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 92,
+          child: Text(libelle, style: const TextStyle(fontSize: 12)),
+        ),
+        Expanded(
+          child: Slider(
+            value: valeur.clamp(min, max),
+            min: min,
+            max: max,
+            onChangeStart: actif ? (_) => _empilerHistorique() : null,
+            onChanged: actif ? onChanged : null,
+          ),
+        ),
+        SizedBox(
+          width: 42,
+          child: Text(
+            '${(valeur * 100).round()}$suffixe',
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _panneauReglagesCalque() {
+    final calque = _calqueSelectionne;
+    if (calque == null) {
+      return const Padding(
+        padding: EdgeInsets.all(14),
+        child: Text(
+          'Aucun calque choisi.',
+          style: TextStyle(color: BureauCouleurs.attenue),
+        ),
+      );
+    }
+    final actif = !calque.verrouille;
+    void maj(BureauCalqueMelangeur Function(BureauCalqueMelangeur) f) =>
+        _majCalque(calque.id, f);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+      children: [
+        Text(
+          calque.libelle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _calqueTitre,
+          enabled: actif,
+          decoration: const InputDecoration(
+            labelText: 'Titre affiché',
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (v) {
+            _empilerHistorique();
+            maj((c) => c.copie(diapo: c.diapo.avecTexte(v, c.diapo.texte)));
+          },
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _calqueTexte,
+          enabled: actif,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Texte du calque',
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (v) {
+            _empilerHistorique();
+            maj((c) => c.copie(diapo: c.diapo.avecTexte(c.diapo.titre, v)));
+          },
+        ),
+        const SizedBox(height: 8),
+        _curseurCalque(
+          'Position X',
+          calque.x,
+          -0.25,
+          0.92,
+          (v) => maj((c) => c.copie(x: v)),
+          actif: actif,
+        ),
+        _curseurCalque(
+          'Position Y',
+          calque.y,
+          -0.25,
+          0.92,
+          (v) => maj((c) => c.copie(y: v)),
+          actif: actif,
+        ),
+        _curseurCalque(
+          'Largeur',
+          calque.largeur,
+          0.08,
+          1,
+          (v) => maj((c) => c.copie(largeur: v)),
+          actif: actif,
+        ),
+        _curseurCalque(
+          'Hauteur',
+          calque.hauteur,
+          0.08,
+          1,
+          (v) => maj((c) => c.copie(hauteur: v)),
+          actif: actif,
+        ),
+        _curseurCalque(
+          'Opacité',
+          calque.opacite,
+          0.05,
+          1,
+          (v) => maj((c) => c.copie(opacite: v)),
+          actif: actif,
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 6, bottom: 2),
+          child: Text(
+            'Recadrage par côté',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+          ),
+        ),
+        _curseurCalque(
+          'Gauche',
+          calque.recadrageGauche,
+          0,
+          0.45,
+          (v) => maj((c) => c.copie(recadrageGauche: v)),
+          actif: actif,
+        ),
+        _curseurCalque(
+          'Droite',
+          calque.recadrageDroite,
+          0,
+          0.45,
+          (v) => maj((c) => c.copie(recadrageDroite: v)),
+          actif: actif,
+        ),
+        _curseurCalque(
+          'Haut',
+          calque.recadrageHaut,
+          0,
+          0.45,
+          (v) => maj((c) => c.copie(recadrageHaut: v)),
+          actif: actif,
+        ),
+        _curseurCalque(
+          'Bas',
+          calque.recadrageBas,
+          0,
+          0.45,
+          (v) => maj((c) => c.copie(recadrageBas: v)),
+          actif: actif,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            OutlinedButton(
+              onPressed:
+                  actif
+                      ? () {
+                        _empilerHistorique();
+                        maj(
+                          (c) => c.copie(
+                            x: (1 - c.largeur) / 2,
+                            y: (1 - c.hauteur) / 2,
+                          ),
+                        );
+                      }
+                      : null,
+              child: const Text('Centrer'),
+            ),
+            OutlinedButton(
+              onPressed:
+                  actif
+                      ? () {
+                        _empilerHistorique();
+                        maj((c) => c.copie(x: 0, y: 0, largeur: 1, hauteur: 1));
+                      }
+                      : null,
+              child: const Text('Plein écran'),
+            ),
+            OutlinedButton(
+              onPressed:
+                  actif
+                      ? () {
+                        _empilerHistorique();
+                        final index = _calquesApercu.indexWhere(
+                          (c) => c.id == calque.id,
+                        );
+                        if (index < _calquesApercu.length - 1) {
+                          setState(() {
+                            final liste = [..._calquesApercu];
+                            final item = liste.removeAt(index);
+                            liste.insert(index + 1, item);
+                            _calquesApercu = liste;
+                          });
+                          unawaited(_sauverCache());
+                        }
+                      }
+                      : null,
+              child: const Text('Avancer'),
+            ),
+            OutlinedButton(
+              onPressed:
+                  actif
+                      ? () {
+                        _empilerHistorique();
+                        final index = _calquesApercu.indexWhere(
+                          (c) => c.id == calque.id,
+                        );
+                        if (index > 0) {
+                          setState(() {
+                            final liste = [..._calquesApercu];
+                            final item = liste.removeAt(index);
+                            liste.insert(index - 1, item);
+                            _calquesApercu = liste;
+                          });
+                          unawaited(_sauverCache());
+                        }
+                      }
+                      : null,
+              child: const Text('Reculer'),
+            ),
+            OutlinedButton(
+              onPressed:
+                  actif
+                      ? () => _ajouterCalque(calque.diapo, nom: calque.nom)
+                      : null,
+              child: const Text('Dupliquer'),
+            ),
+            OutlinedButton(
+              onPressed:
+                  actif
+                      ? () {
+                        _empilerHistorique();
+                        setState(() {
+                          _calquesApercu =
+                              _calquesApercu
+                                  .where((c) => c.id != calque.id)
+                                  .toList();
+                          _calqueChoisi = _calquesApercu.lastOrNull?.id;
+                          _synchroniserTexteCalque();
+                        });
+                        unawaited(_sauverCache());
+                      }
+                      : null,
+              child: const Text('Supprimer'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _panneauScenes() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+      children: [
+        const Text(
+          'Une scène charge l’aperçu seulement.',
+          style: TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
+        ),
+        const SizedBox(height: 8),
+        for (final groupe in _groupesAnimation.entries) ...[
+          Text(
+            groupe.key,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: _palette.accent,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final moment in groupe.value)
+                ChoiceChip(
+                  label: Text(moment),
+                  selected: _sceneActuelle == moment,
+                  onSelected: (_) => _chargerScene(moment),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        FilledButton.icon(
+          key: const ValueKey('enregistrer-scene-melangeur'),
+          onPressed: _enregistrerScene,
+          icon: const Icon(Icons.save_rounded, size: 17),
+          label: const Text('Enregistrer dans la scène'),
+        ),
+        const SizedBox(height: 6),
+        OutlinedButton(
+          onPressed:
+              _sceneActuelle.isEmpty
+                  ? null
+                  : () {
+                    _empilerHistorique();
+                    setState(() {
+                      _scenes = {..._scenes}..remove(_sceneActuelle);
+                      _calquesApercu = const [];
+                      _calqueChoisi = null;
+                      _message = 'Scène réinitialisée.';
+                    });
+                    unawaited(_sauverCache());
+                  },
+          child: const Text('Réinitialiser la scène'),
+        ),
+        if (_scenes.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Enregistrées, ${_scenes.keys.join(', ')}',
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: BureauCouleurs.attenue,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<BureauDiapo?> _convertirDiapoVersion(BureauDiapo diapo) async {
+    if (diapo.type != BureauDiapoType.verset) return diapo;
+    final reference = analyserReference(diapo.titre);
+    if (reference == null || reference.verset == null) return null;
+    try {
+      final livresFr = await _bible.getLivresBible();
+      final livresEn = await _bible.getLivresBible(version: 'kjv');
+      final references = [
+        for (final l in [...livresFr, ...livresEn])
+          BureauLivreReference(l.code, l.nomCourt, l.nom),
+      ];
+      final resolu = resoudreLivreReference(reference.livre, references);
+      if (resolu == null) return null;
+      final livresBase = _anglaisBible ? livresEn : livresFr;
+      final livre = livresBase.where((l) => l.code == resolu.code).firstOrNull;
+      if (livre == null) return null;
+      final chapitre = await _bible.getChapitreBible(
+        code: livre.code,
+        chapitre: reference.chapitre,
+        version: _versionBibleBase,
+      );
+      final fin = reference.versetFin ?? reference.verset!;
+      final versets = chapitre.versets.where(
+        (v) => v.numero >= reference.verset! && v.numero <= fin,
+      );
+      if (versets.isEmpty) return null;
+      final suffixe = fin == reference.verset ? '' : '-$fin';
+      return BureauDiapo(
+        type: BureauDiapoType.verset,
+        titre:
+            '${livre.nomCourt} ${reference.chapitre}:${reference.verset}$suffixe',
+        version: _nomVersionChoisie,
+        texte: [
+          for (final v in versets)
+            _texteVersion(
+                  _versionChoisie,
+                  livre.code,
+                  reference.chapitre,
+                  v.numero,
+                ) ??
+                v.texte,
+        ].join(' '),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<BureauDiapo>> _convertirDiaposVersion(
+    List<BureauDiapo> diapos,
+  ) async {
+    final converties = <BureauDiapo>[];
+    for (final diapo in diapos) {
+      final convertie = await _convertirDiapoVersion(diapo);
+      if (convertie != null) converties.add(convertie);
+    }
+    return converties;
+  }
+
+  Future<List<BureauCalqueMelangeur>> _convertirCalquesVersion(
+    List<BureauCalqueMelangeur> calques,
+  ) async {
+    final convertis = <BureauCalqueMelangeur>[];
+    for (final calque in calques) {
+      final diapo = await _convertirDiapoVersion(calque.diapo);
+      if (diapo != null) {
+        convertis.add(
+          calque.copie(
+            diapo: diapo,
+            nom:
+                calque.diapo.type == BureauDiapoType.verset
+                    ? diapo.titre
+                    : calque.nom,
+          ),
+        );
+      }
+    }
+    return convertis;
+  }
+
+  Future<void> _changerVersionBible(String version) async {
+    setState(() {
+      _versionChoisie = version;
+      _versionParallele = '';
+      _suggestions = const [];
+      _resultats = const [];
+      _recherche.clear();
+      _message = '';
+      _chargementBible = true;
+    });
+    await _chargerLivres();
+    final programme = await _convertirDiaposVersion(_programme);
+    final recents = await _convertirDiaposVersion(_recents);
+    final apercu = await _convertirDiapoVersion(_apercu);
+    final direct = await _convertirDiapoVersion(_direct);
+    final calquesApercu = await _convertirCalquesVersion(_calquesApercu);
+    final calquesDirect = await _convertirCalquesVersion(_calquesDirect);
+    final scenes = <String, BureauSceneMelangeur>{};
+    for (final entree in _scenes.entries) {
+      final diapo = await _convertirDiapoVersion(entree.value.diapo);
+      scenes[entree.key] = BureauSceneMelangeur(
+        moment: entree.value.moment,
+        diapo: diapo ?? BureauDiapo.logo,
+        reglages: entree.value.reglages,
+        calques: await _convertirCalquesVersion(entree.value.calques),
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      _programme = programme.isEmpty ? [BureauDiapo.logo] : programme;
+      _recents = recents;
+      _apercu = apercu ?? BureauDiapo.logo;
+      _direct = direct ?? BureauDiapo.logo;
+      _calquesApercu = calquesApercu;
+      _calquesDirect = calquesDirect;
+      _scenes = scenes;
+    });
+    _envoyerFenetre();
+    await _versetDemarrage();
+    unawaited(_sauverCache());
   }
 
   Widget _sourceBible() {
@@ -2116,7 +3390,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     const DropdownMenuItem(
                       value: 'kjv',
                       child: Text(
-                        'King James',
+                        'King James Version',
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -2127,14 +3401,16 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       ),
                   ],
                   onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _versionChoisie = v);
-                    unawaited(_sauverCache());
+                    if (v == null || v == _versionChoisie) return;
+                    unawaited(_changerVersionBible(v));
                   },
                 ),
               ),
               IconButton(
-                tooltip: 'Importer une version Bible',
+                tooltip:
+                    _anglaisBible
+                        ? 'Import a Bible version'
+                        : 'Importer une version Bible',
                 onPressed: () => _importerFichier(true),
                 icon: const Icon(Icons.file_upload_rounded, size: 19),
               ),
@@ -2147,15 +3423,24 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             isExpanded: true,
             value: _versionParallele,
             items: [
-              const DropdownMenuItem(
+              DropdownMenuItem(
                 value: '',
-                child: Text('Parallèle, aucune'),
+                child: Text(
+                  _anglaisBible ? 'Parallel, none' : 'Parallèle, aucune',
+                ),
               ),
-              for (final v in _versionsImportees)
+              for (final v in _versionsImportees.where((v) {
+                final langue = v.langue.toLowerCase();
+                final anglais =
+                    langue.contains('english') ||
+                    langue.contains('anglais') ||
+                    langue == 'en';
+                return anglais == _anglaisBible;
+              }))
                 DropdownMenuItem(
                   value: v.code,
                   child: Text(
-                    'Parallèle, ${v.nom}',
+                    '${_anglaisBible ? 'Parallel' : 'Parallèle'}, ${v.nom}',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -2173,11 +3458,14 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               Expanded(
                 child: TextField(
                   controller: _recherche,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
-                    hintText: '1 Jean 1:9 · Matthieu 1:1-3',
-                    prefixIcon: Icon(Icons.search_rounded, size: 18),
-                    border: OutlineInputBorder(),
+                    hintText:
+                        _anglaisBible
+                            ? '1 John 1:9 · Matthew 1:1-3'
+                            : '1 Jean 1:9 · Matthieu 1:1-3',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                    border: const OutlineInputBorder(),
                   ),
                   onChanged: _majSuggestions,
                   onSubmitted: (_) => _chercher(),
@@ -2188,7 +3476,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 width: 96,
                 child: FilledButton(
                   onPressed: _chargementBible ? null : _chercher,
-                  child: const Text('Chercher', maxLines: 1, softWrap: false),
+                  child: Text(
+                    _anglaisBible ? 'Search' : 'Chercher',
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
                 ),
               ),
             ],
@@ -2214,7 +3506,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                         ),
                         color:
                             i == _suggestionActive
-                                ? BureauCouleurs.bleuDoux
+                                ? _palette.accentDoux
                                 : Colors.transparent,
                         child: Text(
                           _suggestions[i].libelle,
@@ -2268,7 +3560,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         final d = diapos[i];
         final actif = d.titre == _apercu.titre && d.texte == _apercu.texte;
         return Material(
-          color: actif ? BureauCouleurs.bleuDoux : Colors.transparent,
+          color: actif ? _palette.accentDoux : Colors.transparent,
           child: InkWell(
             onTap: () => setState(() => _apercu = d),
             child: Padding(
@@ -2307,19 +3599,25 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Ajouter au programme',
+                    tooltip:
+                        _anglaisBible && d.type == BureauDiapoType.verset
+                            ? 'Add to programme'
+                            : 'Ajouter au programme',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => _ajouterProgramme(d),
                     icon: const Icon(Icons.playlist_add_rounded, size: 19),
                   ),
                   IconButton(
-                    tooltip: 'Envoyer en direct',
+                    tooltip:
+                        _anglaisBible && d.type == BureauDiapoType.verset
+                            ? 'Send live'
+                            : 'Envoyer en direct',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => _mettreDirect(d),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.play_arrow_rounded,
                       size: 19,
-                      color: BureauCouleurs.bleu,
+                      color: _palette.accent,
                     ),
                   ),
                 ],
@@ -2525,22 +3823,17 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color:
-                  _glisserMedia
-                      ? BureauCouleurs.bleuDoux
-                      : BureauCouleurs.fondDoux,
+                  _glisserMedia ? _palette.accentDoux : BureauCouleurs.fondDoux,
               border: Border.all(
-                color:
-                    _glisserMedia
-                        ? BureauCouleurs.bleu
-                        : BureauCouleurs.bordure,
+                color: _glisserMedia ? _palette.accent : BureauCouleurs.bordure,
               ),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
               children: [
-                const Icon(
+                Icon(
                   Icons.perm_media_rounded,
-                  color: BureauCouleurs.bleu,
+                  color: _palette.accent,
                   size: 30,
                 ),
                 const SizedBox(height: 8),
@@ -2589,7 +3882,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               dense: true,
               leading: Icon(
                 media.video ? Icons.movie_rounded : Icons.image_rounded,
-                color: BureauCouleurs.bleu,
+                color: _palette.accent,
               ),
               title: Text(
                 media.nom,
@@ -2788,15 +4081,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: BureauCouleurs.bleuDoux,
+                color: _palette.accentDoux,
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
                 _reglages.moment.isEmpty ? 'Aucune' : _reglages.moment,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w800,
-                  color: BureauCouleurs.bleuFonce,
+                  color: _palette.accent,
                 ),
               ),
             ),
@@ -2831,7 +4124,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 Material(
                   color:
                       _reglages.moment == moments[i]
-                          ? BureauCouleurs.bleuDoux
+                          ? _palette.accentDoux
                           : Colors.white,
                   borderRadius: BorderRadius.vertical(
                     top: i == 0 ? const Radius.circular(9) : Radius.zero,
@@ -2865,7 +4158,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                               size: 17,
                               color:
                                   _reglages.moment == moments[i]
-                                      ? BureauCouleurs.bleu
+                                      ? _palette.accent
                                       : BureauCouleurs.bordure,
                             ),
                             const SizedBox(width: 8),
@@ -2972,6 +4265,174 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
+  void _majPalette(BureauReglagesProjection reglages) {
+    setState(() => _reglages = reglages);
+    _envoyerFenetre();
+    unawaited(_sauverCache());
+  }
+
+  Widget _selecteurCouleursEglise() {
+    final palette = _palette;
+    final personnalisee = Color(_reglages.couleurPersonnalisee);
+    final hsv = HSVColor.fromColor(personnalisee);
+    if (_couleurHex.text.isEmpty) {
+      _couleurHex.text = hexCouleur(personnalisee);
+    }
+    void majHsv(HSVColor valeur) {
+      final couleur = valeur.toColor();
+      _couleurHex.text = hexCouleur(couleur);
+      _majPalette(
+        _reglages.copie(
+          palette: BureauPaletteEglise.personnalisee,
+          couleurPersonnalisee: couleur.toARGB32(),
+        ),
+      );
+    }
+
+    return Column(
+      key: const ValueKey('couleurs-eglise'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Couleurs église',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Régie, scènes et animations. Logo intact.',
+          style: TextStyle(fontSize: 11.5, color: BureauCouleurs.attenue),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final choix in BureauPaletteEglise.values)
+              ChoiceChip(
+                key: ValueKey('palette-${choix.name}'),
+                avatar: CircleAvatar(
+                  radius: 7,
+                  backgroundColor:
+                      paletteEglise(_reglages.copie(palette: choix)).accent,
+                ),
+                label: Text(choix.libelle),
+                selected: _reglages.palette == choix,
+                onSelected: (_) => _majPalette(_reglages.copie(palette: choix)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: personnalisee,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: BureauCouleurs.bordure),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _couleurHex,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'Couleur libre, hexadécimal',
+                  hintText: '#1463D8',
+                  border: OutlineInputBorder(),
+                ),
+                onSubmitted: (v) {
+                  final couleur = analyserHexCouleur(v);
+                  if (couleur == null) {
+                    setState(() => _message = 'Couleur hexadécimale invalide.');
+                    return;
+                  }
+                  _majPalette(
+                    _reglages.copie(
+                      palette: BureauPaletteEglise.personnalisee,
+                      couleurPersonnalisee: couleur,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            const SizedBox(width: 58, child: Text('Teinte')),
+            Expanded(
+              child: Slider(
+                value: hsv.hue,
+                min: 0,
+                max: 360,
+                onChanged: (v) => majHsv(hsv.withHue(v)),
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            const SizedBox(
+              width: 66,
+              child: Text('Intensité', maxLines: 1, softWrap: false),
+            ),
+            Expanded(
+              child: Slider(
+                value: hsv.saturation,
+                onChanged: (v) => majHsv(hsv.withSaturation(v)),
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            const SizedBox(width: 58, child: Text('Clarté')),
+            Expanded(
+              child: Slider(
+                value: hsv.value,
+                onChanged: (v) => majHsv(hsv.withValue(v)),
+              ),
+            ),
+          ],
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: palette.fondProfond,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                palette.lisible
+                    ? Icons.check_circle_rounded
+                    : Icons.warning_rounded,
+                color: palette.accentClair,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Contraste texte ${palette.contrasteTexte.toStringAsFixed(1)}:1 · '
+                  'bouton ${palette.contrasteBouton.toStringAsFixed(1)}:1 · '
+                  '${palette.lisible ? 'Lisible' : 'Corrigé automatiquement'}',
+                  style: TextStyle(
+                    color: palette.texte,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _sourceBibliotheque() {
     final entrees = chercherBibliotheque(_rechercheBibliotheque.text);
     return Scrollbar(
@@ -3005,11 +4466,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          _selecteurCouleursEglise(),
           const SizedBox(height: 10),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
             title: const Text('Horloge télévision'),
+            activeThumbColor: _palette.accent,
+            activeTrackColor: _palette.accentDoux,
             value: _reglages.horloge,
             onChanged: (v) {
               setState(() => _reglages = _reglages.copie(horloge: v));
@@ -3137,7 +4602,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 child: ChoiceChip(
                   label: Text('$minutes min'),
                   selected: _minutes == minutes,
-                  selectedColor: BureauCouleurs.bleuDoux,
+                  selectedColor: _palette.accentDoux,
                   showCheckmark: false,
                   visualDensity: VisualDensity.compact,
                   onSelected: (_) => setState(() => _minutes = minutes),
@@ -3168,7 +4633,14 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
-  Widget _moniteur(String libelle, BureauDiapo diapo, Color pastille) {
+  Widget _moniteur(
+    String libelle,
+    BureauDiapo diapo,
+    Color pastille, {
+    List<BureauCalqueMelangeur> calques = const [],
+    bool editable = false,
+    bool programme = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -3183,35 +4655,70 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               ),
             ),
             const SizedBox(width: 7),
-            Text(
-              libelle,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: BureauCouleurs.texte,
+            Expanded(
+              child: Text(
+                libelle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: BureauCouleurs.texte,
+                ),
               ),
             ),
-            const Spacer(),
-            Text(
-              diapo.libelle,
-              style: const TextStyle(
-                fontSize: 12,
-                color: BureauCouleurs.attenue,
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                diapo.libelle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: BureauCouleurs.attenue,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 6),
-        Expanded(
+        AspectRatio(
+          aspectRatio: 16 / 9,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: BureauRenduDiapo(
+            child: BureauRenduComposition(
               diapo: diapo,
+              calques: calques,
               reglages: _reglages,
               eglise: widget.eglise,
               compact: true,
               finMinuteurEpochMs: _finMinuteurEpochMs,
               heureFixe: widget.heureFixe,
+              transition:
+                  programme ? _transition : BureauTransitionMelangeur.couper,
+              dureeFonduMs: (_dureeFondu * 1000).round(),
+              sequence: programme ? _sequenceDirect : 0,
+              calqueChoisi: editable ? _calqueChoisi : null,
+              onChoisirCalque: editable ? _choisirCalque : null,
+              onDebutGeste: editable ? _empilerHistorique : null,
+              onDeplacerCalque:
+                  editable
+                      ? (id, dx, dy) => _majCalque(
+                        id,
+                        (c) => c.copie(x: c.x + dx, y: c.y + dy),
+                      )
+                      : null,
+              onRedimensionnerCalque:
+                  editable
+                      ? (id, dx, dy) => _majCalque(
+                        id,
+                        (c) => c.copie(
+                          largeur: c.largeur + dx,
+                          hauteur: c.hauteur + dy,
+                        ),
+                      )
+                      : null,
             ),
           ),
         ),
@@ -3227,21 +4734,102 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _moniteur('Aperçu', _apercu, _bleuClair)),
-            const SizedBox(height: 12),
-            Expanded(
-              child: _moniteur(
-                _pause ? 'Direct · pause logo' : 'Direct télévision',
-                _diapoAffichee,
-                BureauCouleurs.rouge,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _moniteur(
+                    'Prévisualisation',
+                    _apercu,
+                    _palette.accentClair,
+                    calques: _calquesApercu,
+                    editable: true,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _moniteur(
+                    _pause ? 'Programme · pause logo' : 'Programme télévision',
+                    _diapoAffichee,
+                    BureauCouleurs.rouge,
+                    calques: _pause ? const [] : _calquesDirect,
+                    programme: true,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Text(
+                  'Transition',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 82,
+                  child: _segment(
+                    'Couper',
+                    _transition == BureauTransitionMelangeur.couper,
+                    () => setState(
+                      () => _transition = BureauTransitionMelangeur.couper,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 82,
+                  child: _segment(
+                    'Fondu',
+                    _transition == BureauTransitionMelangeur.fondu,
+                    () => setState(
+                      () => _transition = BureauTransitionMelangeur.fondu,
+                    ),
+                  ),
+                ),
+                if (_transition == BureauTransitionMelangeur.fondu) ...[
+                  Expanded(
+                    child: Slider(
+                      value: _dureeFondu,
+                      min: 0.1,
+                      max: 3,
+                      onChanged: (v) => setState(() => _dureeFondu = v),
+                      onChangeEnd: (_) => unawaited(_sauverCache()),
+                    ),
+                  ),
+                  Text(
+                    '${_dureeFondu.toStringAsFixed(1).replaceAll('.', ',')} s',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ] else
+                  const Spacer(),
+                IconButton(
+                  tooltip: 'Annuler',
+                  onPressed:
+                      _historiqueAnnuler.isEmpty ? null : _annulerMelangeur,
+                  icon: const Icon(Icons.undo_rounded, size: 19),
+                ),
+                IconButton(
+                  tooltip: 'Rétablir',
+                  onPressed:
+                      _historiqueRetablir.isEmpty ? null : _retablirMelangeur,
+                  icon: const Icon(Icons.redo_rounded, size: 19),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed: () => _mettreDirect(_apercu),
+                    key: const ValueKey('envoyer-melangeur'),
+                    onPressed:
+                        _directVerrouille
+                            ? null
+                            : () => unawaited(_envoyerMelangeur()),
                     icon: const Icon(Icons.play_arrow_rounded, size: 19),
                     label: const Text('Envoyer en direct'),
                   ),
@@ -3249,8 +4837,39 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
                   style: IconButton.styleFrom(
-                    backgroundColor: BureauCouleurs.bleuDoux,
-                    foregroundColor: BureauCouleurs.bleuFonce,
+                    backgroundColor: _palette.accentDoux,
+                    foregroundColor: _palette.accent,
+                  ),
+                  tooltip: 'Échanger aperçu et programme',
+                  onPressed:
+                      _directVerrouille
+                          ? null
+                          : () => unawaited(_echangerMelangeur()),
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                ),
+                IconButton.filledTonal(
+                  style: IconButton.styleFrom(
+                    backgroundColor: _palette.accentDoux,
+                    foregroundColor: _palette.accent,
+                  ),
+                  tooltip:
+                      _directVerrouille
+                          ? 'Déverrouiller le direct'
+                          : 'Verrouiller le direct',
+                  onPressed: () {
+                    setState(() => _directVerrouille = !_directVerrouille);
+                    unawaited(_sauverCache());
+                  },
+                  icon: Icon(
+                    _directVerrouille
+                        ? Icons.lock_rounded
+                        : Icons.lock_open_rounded,
+                  ),
+                ),
+                IconButton.filledTonal(
+                  style: IconButton.styleFrom(
+                    backgroundColor: _palette.accentDoux,
+                    foregroundColor: _palette.accent,
                   ),
                   tooltip: 'Précédent · flèche gauche',
                   onPressed: () => _suivant(-1),
@@ -3258,8 +4877,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 ),
                 IconButton.filledTonal(
                   style: IconButton.styleFrom(
-                    backgroundColor: BureauCouleurs.bleuDoux,
-                    foregroundColor: BureauCouleurs.bleuFonce,
+                    backgroundColor: _palette.accentDoux,
+                    foregroundColor: _palette.accent,
                   ),
                   tooltip: 'Suivant · espace',
                   onPressed: () => _suivant(1),
@@ -3267,22 +4886,29 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 ),
                 IconButton.filledTonal(
                   style: IconButton.styleFrom(
-                    backgroundColor: BureauCouleurs.bleuDoux,
-                    foregroundColor: BureauCouleurs.bleuFonce,
+                    backgroundColor: _palette.accentDoux,
+                    foregroundColor: _palette.accent,
                   ),
                   tooltip: _pause ? 'Reprendre' : 'Pause logo',
-                  onPressed: () {
-                    setState(() => _pause = !_pause);
-                    _envoyerFenetre();
-                  },
+                  onPressed:
+                      _directVerrouille
+                          ? null
+                          : () {
+                            _empilerHistorique();
+                            setState(() {
+                              _pause = !_pause;
+                              _sequenceDirect++;
+                            });
+                            _envoyerFenetre();
+                          },
                   icon: Icon(
                     _pause ? Icons.play_arrow_rounded : Icons.pause_rounded,
                   ),
                 ),
                 IconButton.filledTonal(
                   style: IconButton.styleFrom(
-                    backgroundColor: BureauCouleurs.bleuDoux,
-                    foregroundColor: BureauCouleurs.bleuFonce,
+                    backgroundColor: _palette.accentDoux,
+                    foregroundColor: _palette.accent,
                   ),
                   tooltip: 'Écran noir · B',
                   onPressed: () => _mettreDirect(BureauDiapo.noir),
@@ -3290,8 +4916,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 ),
                 IconButton.filledTonal(
                   style: IconButton.styleFrom(
-                    backgroundColor: BureauCouleurs.bleuDoux,
-                    foregroundColor: BureauCouleurs.bleuFonce,
+                    backgroundColor: _palette.accentDoux,
+                    foregroundColor: _palette.accent,
                   ),
                   tooltip: 'Logo église · L',
                   onPressed: () => _mettreDirect(BureauDiapo.logo),
@@ -3299,15 +4925,146 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 ),
               ],
             ),
+            if (_message.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                _message,
+                key: const ValueKey('statut-melangeur'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: _palette.accent,
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             const Text(
               'Flèches et espace, verset suivant · Entrée, direct · P, pause logo · B, noir · L, logo',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11.5, color: BureauCouleurs.attenue),
             ),
+            const SizedBox(height: 12),
+            Expanded(child: _resumeComposition()),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _ligneResume(String libelle, String valeur) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              libelle,
+              style: const TextStyle(
+                fontSize: 12,
+                color: BureauCouleurs.attenue,
+              ),
+            ),
+          ),
+          Flexible(
+            child: Text(
+              valeur,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _resumeComposition() {
+    Widget boite(String titre, String action, int onglet, Widget enfant) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: BureauCouleurs.bordure),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 8, 2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      titre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _ongletMelangeur = onglet),
+                    child: Text(action),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: enfant),
+          ],
+        ),
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: boite('Composition aperçu', 'Calques', 1, _panneauCalques()),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: boite(
+            _sceneActuelle.isEmpty
+                ? 'Scènes du culte'
+                : 'Scène, $_sceneActuelle',
+            'Scènes',
+            3,
+            ListView(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+              children: [
+                _ligneResume('Aperçu', '${_calquesApercu.length} calque(s)'),
+                _ligneResume('Programme', '${_calquesDirect.length} calque(s)'),
+                _ligneResume(
+                  'Transition',
+                  _transition == BureauTransitionMelangeur.fondu
+                      ? 'Fondu ${_dureeFondu.toStringAsFixed(1).replaceAll('.', ',')} s'
+                      : 'Couper',
+                ),
+                _ligneResume(
+                  'Direct',
+                  _directVerrouille ? 'Verrouillé' : 'Libre',
+                ),
+                _ligneResume(
+                  'Scènes enregistrées',
+                  _scenes.isEmpty ? 'Aucune' : _scenes.keys.join(', '),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Une scène charge l’aperçu seulement. '
+                  'Le programme change seulement à l’envoi.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: BureauCouleurs.attenue,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -3334,9 +5091,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                         final direct = i == _indexDirect;
                         return Material(
                           color:
-                              direct
-                                  ? BureauCouleurs.bleuDoux
-                                  : Colors.transparent,
+                              direct ? _palette.accentDoux : Colors.transparent,
                           child: InkWell(
                             onTap: () => setState(() => _apercu = d),
                             onDoubleTap: () => _mettreDirect(d, index: i),
@@ -3348,7 +5103,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                     radius: 12,
                                     backgroundColor:
                                         direct
-                                            ? BureauCouleurs.bleu
+                                            ? _palette.accent
                                             : BureauCouleurs.bordure,
                                     child: Text(
                                       '${i + 1}',
@@ -3594,8 +5349,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               ),
               Expanded(
                 child: Slider(
-                  activeColor: BureauCouleurs.bleu,
-                  thumbColor: BureauCouleurs.bleu,
+                  activeColor: _palette.accent,
+                  thumbColor: _palette.accent,
                   value: _reglages.taille,
                   min: 0.7,
                   max: 1.6,
@@ -3773,12 +5528,21 @@ class _SortieLocaleState extends State<_SortieLocale> {
           }
           return KeyEventResult.ignored;
         },
-        child: GestureDetector(
-          onTap: widget.suivant,
-          child: BureauRenduDiapo(
-            diapo: _diapo,
-            reglages: widget.etat.reglages,
-            eglise: widget.etat.eglise,
+        child: MouseRegion(
+          opaque: true,
+          cursor: SystemMouseCursors.none,
+          child: GestureDetector(
+            onTap: widget.suivant,
+            child: BureauRenduComposition(
+              diapo: _diapo,
+              calques:
+                  _diapo == widget.etat.diapo ? widget.etat.calques : const [],
+              reglages: widget.etat.reglages,
+              eglise: widget.etat.eglise,
+              transition: widget.etat.transition,
+              dureeFonduMs: widget.etat.dureeFonduMs,
+              sequence: widget.etat.sequence,
+            ),
           ),
         ),
       ),

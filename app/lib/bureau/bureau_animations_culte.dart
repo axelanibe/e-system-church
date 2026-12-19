@@ -2,16 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'bureau_palette_eglise.dart';
+import 'bureau_projection_modele.dart';
+
 /// Animations des treize temps du culte, copie maquette
-/// validée. Bleu et blanc seulement, logo intact ailleurs.
+/// validée. Palette église, défaut bleu blanc, logo intact.
 /// Lecture, Pause, Rejouer, Douce, Normale, Animé, Fixe
 /// sont pilotés par les réglages régie.
-
-const _ciel = Color(0xFF4DA3FF);
-const _glace = Color(0xFFCFE6FF);
-const _bleu = Color(0xFF7FB2FF);
-const _bleuProfond = Color(0xFF2B5EA8);
-const _blancDoux = Color(0xFFF7FBFF);
 
 /// Sous-titre maquette de chaque temps.
 String sousTitreMomentCulte(String moment) => switch (moment) {
@@ -39,6 +36,7 @@ class BureauAnimationMoment extends StatefulWidget {
     required this.douce,
     required this.fondAnime,
     required this.rejouer,
+    this.reglages = const BureauReglagesProjection(),
   });
 
   final String moment;
@@ -46,6 +44,7 @@ class BureauAnimationMoment extends StatefulWidget {
   final bool douce;
   final bool fondAnime;
   final int rejouer;
+  final BureauReglagesProjection reglages;
 
   @override
   State<BureauAnimationMoment> createState() => _BureauAnimationMomentState();
@@ -99,7 +98,11 @@ class _BureauAnimationMomentState extends State<BureauAnimationMoment>
         final phase = (!widget.fondAnime || reduit) ? 0.32 : _controleur.value;
         return CustomPaint(
           key: ValueKey('animation-moment-${widget.moment}'),
-          painter: _PeintreMoment(widget.moment, phase),
+          painter: _PeintreMoment(
+            widget.moment,
+            phase,
+            paletteEglise(widget.reglages),
+          ),
           size: Size.infinite,
         );
       },
@@ -108,10 +111,17 @@ class _BureauAnimationMomentState extends State<BureauAnimationMoment>
 }
 
 class _PeintreMoment extends CustomPainter {
-  _PeintreMoment(this.moment, this.phase);
+  _PeintreMoment(this.moment, this.phase, this.palette);
 
   final String moment;
   final double phase;
+  final BureauPaletteEgliseSpec palette;
+
+  Color get _ciel => palette.accentClair;
+  Color get _glace => palette.texteDoux;
+  Color get _bleu => palette.accentClair;
+  Color get _bleuProfond => palette.accent;
+  Color get _blancDoux => palette.texte;
 
   double get _t => phase * math.pi * 2;
   double _sin(double decalage) => math.sin(_t + decalage);
@@ -788,7 +798,7 @@ class _PeintreMoment extends CustomPainter {
       }
       canvas.drawPath(
         vague,
-        _trait([_bleu, const Color(0xFF3F8FE0), _glace][i], 8, 0.95 - i * 0.1),
+        _trait([_bleu, _ciel, _glace][i], 8, 0.95 - i * 0.1),
       );
     }
     _particules(canvas, [(150, 168, 4), (272, 162, 4)], montent: false);
@@ -872,5 +882,8 @@ class _PeintreMoment extends CustomPainter {
 
   @override
   bool shouldRepaint(_PeintreMoment ancien) =>
-      ancien.moment != moment || ancien.phase != phase;
+      ancien.moment != moment ||
+      ancien.phase != phase ||
+      ancien.palette.accent != palette.accent ||
+      ancien.palette.fond != palette.fond;
 }
