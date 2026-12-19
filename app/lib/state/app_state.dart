@@ -315,6 +315,8 @@ class AppState extends ChangeNotifier {
     String? logoBase64,
     String? logoFilename,
     int? packCapaciteGo,
+    String? paysIso,
+    String? country,
   }) async {
     final result = await _api.register(
       churchName: churchName,
@@ -329,6 +331,8 @@ class AppState extends ChangeNotifier {
       logoBase64: logoBase64,
       logoFilename: logoFilename,
       packCapaciteGo: packCapaciteGo,
+      paysIso: paysIso,
+      country: country,
     );
     _applyAuth(result);
     await _chargerAbonnement();

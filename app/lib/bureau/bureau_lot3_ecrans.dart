@@ -933,7 +933,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
   ];
 
   Widget _pageRapports(AppState etat, double marge, double rail) {
-    final iso = (etat.church?.paysIso ?? '').trim().toUpperCase();
+    final iso = (etat.church?.paysRapportIso ?? '').trim().toUpperCase();
     final code = RapportVerrouilleMaquette.codeModelePourPays(iso);
     final titreModele =
         code == 'sycebnl'

@@ -115,6 +115,8 @@ abstract class ApiService {
     // Pack capacité enseignements optionnel, 5, 10 ou 25 Go.
     // Commande en attente, total figé au paiement seulement.
     int? packCapaciteGo,
+    String? paysIso,
+    String? country,
   });
 
   Future<MeResult> me();

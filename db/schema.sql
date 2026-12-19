@@ -1876,6 +1876,13 @@ ALTER TABLE churches ADD COLUMN IF NOT EXISTS modele_financier TEXT
     ('sycebnl','canada_t3010','france_comptes','royaume_uni_annual_return','etats_unis_eglise','generique'));
 ALTER TABLE members ADD COLUMN IF NOT EXISTS annee_naissance_visible BOOLEAN NOT NULL DEFAULT true;
 
+-- Miroir migration 076, pays de facturation lu sans condition au login
+-- (chargerEglises, rapport pays). Idempotent, migration voie production.
+ALTER TABLE churches ADD COLUMN IF NOT EXISTS pays_facturation_iso TEXT
+  CHECK (pays_facturation_iso IS NULL
+         OR pays_facturation_iso ~ '^[A-Z]{2}$');
+ALTER TABLE churches ADD COLUMN IF NOT EXISTS pays_facturation_date_effet DATE;
+
 -- Miroir migration 086, références automatiques séquentielles.
 CREATE TABLE IF NOT EXISTS compteurs_references (
     church_id UUID REFERENCES churches (id) ON DELETE CASCADE,

@@ -486,6 +486,8 @@ class HttpApiService implements ApiService {
     String? logoBase64,
     String? logoFilename,
     int? packCapaciteGo,
+    String? paysIso,
+    String? country,
   }) async {
     final data = await _call(
       'POST',
@@ -498,6 +500,8 @@ class HttpApiService implements ApiService {
           if (churchEmail != null) 'email': churchEmail,
           if (parentCode != null) 'parent_code': parentCode,
           if (packCapaciteGo != null) 'pack_capacite_go': packCapaciteGo,
+          if (paysIso != null) 'pays': paysIso,
+          if (country != null) 'country': country,
         },
         'admin': {
           'full_name': adminName,

@@ -279,6 +279,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             : base64Encode(_logoBytes!),
         logoFilename: _annexe ? null : _logoName,
         packCapaciteGo: null,
+        paysIso: _paysIso,
+        country: indicatifParIso(_paysIso).nom,
       );
       try {
         await etat.api.updateProfil(
