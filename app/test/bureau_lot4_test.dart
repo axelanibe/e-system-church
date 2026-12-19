@@ -401,6 +401,223 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('deux versions remontées agrandies 720p 1080p 4K', (
+    tester,
+  ) async {
+    const court = BureauDiapo(
+      type: BureauDiapoType.verset,
+      titre: 'Genèse 1:1',
+      texte: 'Au commencement, Dieu créa les cieux et la terre.',
+      version: 'Louis Segond 1910',
+      titreSecondaire: 'Genesis 1:1',
+      versionSecondaire: 'King James Version',
+      texteSecondaire: 'In the beginning God created the heaven and the earth.',
+    );
+    final long =
+        paginerDiapo(
+          BureauDiapo(
+            type: BureauDiapoType.verset,
+            titre: 'Genèse 1:2',
+            texte: List.filled(48, 'parole de vie').join(' '),
+            version: 'Louis Segond 1910',
+            titreSecondaire: 'Genesis 1:2',
+            versionSecondaire: 'King James Version',
+            texteSecondaire: List.filled(48, 'word of life').join(' '),
+          ),
+        ).first;
+    expect(long.titre, contains('1/'));
+    expect(long.titreSecondaire, contains('1/'));
+
+    for (final cas in [
+      (
+        const Size(1280, 720),
+        court,
+        52.0,
+        'bureau_deux_versions_sortie_720p.png',
+      ),
+      (
+        const Size(1920, 1080),
+        court,
+        78.0,
+        'bureau_deux_versions_sortie_1080p.png',
+      ),
+      (const Size(3840, 2160), court, 156.0, ''),
+      (const Size(1280, 720), long, 30.0, ''),
+      (const Size(1920, 1080), long, 45.0, ''),
+      (const Size(3840, 2160), long, 90.0, ''),
+    ]) {
+      final (tailleEcran, diapo, tailleMin, golden) = cas;
+      await _taille(tester, tailleEcran);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: BureauApp.theme,
+          home: Scaffold(
+            body: BureauRenduDiapo(
+              diapo: diapo,
+              reglages: const BureauReglagesProjection(),
+              eglise: 'Temple Exemple',
+              heureFixe: DateTime(2026, 12, 16, 18, 9),
+            ),
+          ),
+        ),
+      );
+      await _stabiliser(tester);
+      final texteGauche = find.byKey(
+        const ValueKey('version-principale-texte'),
+      );
+      final texteDroite = find.byKey(
+        const ValueKey('version-secondaire-texte'),
+      );
+      final horloge = find.byKey(const ValueKey('horloge-television'));
+      final rectGauche = tester.getRect(texteGauche);
+      final rectDroite = tester.getRect(texteDroite);
+      final rectHorloge = tester.getRect(horloge);
+      final widgetGauche = tester.widget<Text>(texteGauche);
+      final widgetDroite = tester.widget<Text>(texteDroite);
+      expect(widgetGauche.style?.fontSize, greaterThan(tailleMin));
+      expect(
+        widgetDroite.style?.fontSize,
+        closeTo(widgetGauche.style!.fontSize!, 0.01),
+      );
+      // Références haut, versets remontés, marges sûres.
+      expect(rectGauche.top, lessThan(tailleEcran.height * 0.34));
+      expect(rectDroite.top, closeTo(rectGauche.top, 1));
+      expect(rectGauche.left, greaterThan(tailleEcran.width * 0.04));
+      expect(rectDroite.right, lessThan(tailleEcran.width * 0.96));
+      expect(rectGauche.bottom, lessThan(rectHorloge.top));
+      expect(rectDroite.bottom, lessThan(rectHorloge.top));
+      expect(tester.takeException(), isNull);
+      if (golden.isNotEmpty) {
+        await expectLater(
+          find.byType(BureauRenduDiapo),
+          matchesGoldenFile('goldens/$golden'),
+        );
+      }
+    }
+  });
+
+  testWidgets('Esther 8:9 plus long, plage longue, pages synchronisées', (
+    tester,
+  ) async {
+    late final String estherFr;
+    late final String estherEn;
+    late final String plageFr;
+    late final String plageEn;
+    await tester.runAsync(() async {
+      final bible = BibleHorsLigneService();
+      final fr = await bible.getChapitreBible(code: 'EST', chapitre: 8);
+      final en = await bible.getChapitreBible(
+        code: 'EST',
+        chapitre: 8,
+        version: 'kjv',
+      );
+      String verset(dynamic chapitre, int numero) =>
+          chapitre.versets.firstWhere((v) => v.numero == numero).texte
+              as String;
+      estherFr = verset(fr, 9);
+      estherEn = verset(en, 9);
+      plageFr = [9, 10, 11, 12].map((n) => verset(fr, n)).join(' ');
+      plageEn = [9, 10, 11, 12].map((n) => verset(en, n)).join(' ');
+    });
+    // Source embarquée vérifiée, Esther 8:9 King James plus
+    // long verset, Louis Segond quatrième plus long.
+    expect(estherFr.length, 425);
+    expect(estherEn.length, 528);
+
+    final cas = <(BureauDiapo, String, String)>[
+      (
+        BureauDiapo(
+          type: BureauDiapoType.verset,
+          titre: 'Esther 8:9',
+          texte: estherFr,
+          version: 'Louis Segond 1910',
+          titreSecondaire: 'Esther 8:9',
+          texteSecondaire: estherEn,
+          versionSecondaire: 'King James Version',
+        ),
+        estherFr,
+        estherEn,
+      ),
+      (
+        BureauDiapo(
+          type: BureauDiapoType.verset,
+          titre: 'Esther 8:9-12',
+          texte: plageFr,
+          version: 'Louis Segond 1910',
+          titreSecondaire: 'Esther 8:9-12',
+          texteSecondaire: plageEn,
+          versionSecondaire: 'King James Version',
+        ),
+        plageFr,
+        plageEn,
+      ),
+    ];
+
+    for (var index = 0; index < cas.length; index++) {
+      final (diapo, texteFr, texteEn) = cas[index];
+      final pages = paginerDiapo(diapo);
+      expect(pages.length, greaterThan(1));
+      expect(pages.map((p) => p.texte).join(' '), texteFr);
+      expect(pages.map((p) => p.texteSecondaire).join(' '), texteEn);
+      for (var i = 0; i < pages.length; i++) {
+        expect(pages[i].titre, contains('${i + 1}/${pages.length}'));
+        expect(pages[i].titreSecondaire, contains('${i + 1}/${pages.length}'));
+      }
+
+      for (final tailleEcran in [
+        const Size(1280, 720),
+        const Size(1920, 1080),
+        const Size(3840, 2160),
+      ]) {
+        await _taille(tester, tailleEcran);
+        // Chaque page rendue, aucun mot coupé par débordement.
+        for (var i = 0; i < pages.length; i++) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: BureauApp.theme,
+              home: Scaffold(
+                body: BureauRenduDiapo(
+                  diapo: pages[i],
+                  reglages: const BureauReglagesProjection(),
+                  eglise: 'Temple Exemple',
+                  heureFixe: DateTime(2026, 12, 16, 18, 9),
+                ),
+              ),
+            ),
+          );
+          await _stabiliser(tester);
+          final gauche = find.byKey(const ValueKey('version-principale-texte'));
+          final droite = find.byKey(const ValueKey('version-secondaire-texte'));
+          final horloge = find.byKey(const ValueKey('horloge-television'));
+          final rectGauche = tester.getRect(gauche);
+          final rectDroite = tester.getRect(droite);
+          final rectHorloge = tester.getRect(horloge);
+          final tailleTexte = tester.widget<Text>(gauche).style!.fontSize!;
+          expect(
+            tailleTexte,
+            greaterThan(tailleEcran.height * 0.052),
+            reason: 'Esther page ${i + 1}, ${tailleEcran.height}p',
+          );
+          expect(rectGauche.left, greaterThan(tailleEcran.width * 0.04));
+          expect(rectDroite.right, lessThan(tailleEcran.width * 0.96));
+          expect(rectGauche.bottom, lessThan(rectHorloge.top));
+          expect(rectDroite.bottom, lessThan(rectHorloge.top));
+          expect(tester.takeException(), isNull);
+          if (i == 0 && tailleEcran.height != 2160) {
+            final nom =
+                index == 0
+                    ? 'bureau_esther_8_9_sortie_${tailleEcran.height.round()}p.png'
+                    : 'bureau_esther_plage_sortie_${tailleEcran.height.round()}p.png';
+            await expectLater(
+              find.byType(BureauRenduDiapo),
+              matchesGoldenFile('goldens/$nom'),
+            );
+          }
+        }
+      }
+    }
+  });
+
   testWidgets('flèches verset suivant, plage Matthieu 1:1-3', (tester) async {
     await _taille(tester, const Size(1536, 864));
     await tester.pumpWidget(_app());

@@ -848,8 +848,20 @@ List<BureauDiapo> paginerDiapo(BureauDiapo diapo, {int caracteresMax = 260}) {
     for (var page = 0; page < pagesCible; page++) {
       final restePages = pagesCible - page;
       final resteMots = mots.length - debut;
-      final prendre =
-          restePages == 1 ? resteMots : (resteMots / restePages).ceil();
+      if (restePages == 1) {
+        pages.add(mots.skip(debut).join(' '));
+        break;
+      }
+      // Équilibre par longueur réelle, pas seulement mots.
+      // Pages synchronisées gardent taille proche, lisible.
+      final longueurRestante = mots.skip(debut).join(' ').length;
+      final cible = longueurRestante / restePages;
+      var prendre = 1;
+      var longueur = mots[debut].length;
+      while (prendre < resteMots - (restePages - 1) && longueur < cible) {
+        longueur += 1 + mots[debut + prendre].length;
+        prendre++;
+      }
       pages.add(mots.skip(debut).take(prendre).join(' '));
       debut += prendre;
     }
@@ -862,8 +874,13 @@ List<BureauDiapo> paginerDiapo(BureauDiapo diapo, {int caracteresMax = 260}) {
           : (diapo.texte.trim().length > diapo.texteSecondaire.trim().length
               ? diapo.texte.trim().length
               : diapo.texteSecondaire.trim().length);
-  if (longueur <= caracteresMax) return [diapo];
-  final nombrePages = (longueur / caracteresMax).ceil();
+  // Deux colonnes, pages plus courtes, texte plus grand lisible.
+  final limite =
+      diapo.texteSecondaire.trim().isEmpty
+          ? caracteresMax
+          : (caracteresMax < 150 ? caracteresMax : 150);
+  if (longueur <= limite) return [diapo];
+  final nombrePages = (longueur / limite).ceil();
   final principales = decouper(diapo.texte, nombrePages);
   final secondaires =
       diapo.texteSecondaire.trim().isEmpty

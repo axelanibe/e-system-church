@@ -172,33 +172,63 @@ class BureauRenduDiapo extends StatelessWidget {
                   ),
                 LayoutBuilder(
                   builder: (context, contraintes) {
-                    final base =
-                        (contraintes.maxHeight / (compact ? 9.5 : 11)) *
-                        reglages.taille;
+                    final deuxVersions =
+                        diapo.texteSecondaire.trim().isNotEmpty;
+                    // Deux colonnes, chaque texte dispose de moitié
+                    // largeur. Plafond relevé, ajustement exact ensuite.
                     // Texte vectoriel natif, 720p à 8K selon écran réel.
-                    final tailleTexte = base.clamp(13.0, 520.0);
+                    final base =
+                        (contraintes.maxHeight /
+                            (deuxVersions
+                                ? (compact ? 6.8 : 8.0)
+                                : (compact ? 9.5 : 11))) *
+                        reglages.taille;
+                    final tailleTexte = base.clamp(13.0, 650.0);
                     // Zone sûre symétrique, calculée sur la taille
                     // réelle reçue par LayoutBuilder. Même marge à
                     // gauche et à droite, centre exact de la zone
                     // égal au centre de la fenêtre, toute résolution.
-                    final margeH = math.min(
-                      contraintes.maxWidth * 0.18,
-                      math.max(24.0, contraintes.maxWidth * 0.08),
-                    );
+                    final margeH =
+                        deuxVersions
+                            ? math.min(
+                              contraintes.maxWidth * 0.12,
+                              math.max(
+                                compact ? 14.0 : 24.0,
+                                contraintes.maxWidth *
+                                    (compact ? 0.045 : 0.055),
+                              ),
+                            )
+                            : math.min(
+                              contraintes.maxWidth * 0.18,
+                              math.max(24.0, contraintes.maxWidth * 0.08),
+                            );
                     final margeV = math.min(
                       contraintes.maxHeight * 0.18,
                       math.max(18.0, contraintes.maxHeight * 0.08),
+                    );
+                    // Deux versions remontées. Bas réservé horloge
+                    // et logo, aucun recouvrement possible.
+                    final margeHautDeux = math.max(
+                      compact ? 10.0 : 28.0,
+                      contraintes.maxHeight * (compact ? 0.035 : 0.045),
+                    );
+                    final margeBasDeux = math.max(
+                      reglages.moment.isNotEmpty
+                          ? (compact ? 38.0 : 80.0)
+                          : (compact ? 32.0 : 56.0),
+                      contraintes.maxHeight * (compact ? 0.16 : 0.065),
                     );
                     return Padding(
                       key: const ValueKey('sortie-zone-sure'),
                       padding: EdgeInsets.fromLTRB(
                         margeH,
-                        reglages.moment.isEmpty ||
-                                diapo.texteSecondaire.trim().isNotEmpty
+                        deuxVersions
+                            ? margeHautDeux
+                            : reglages.moment.isEmpty
                             ? margeV
                             : contraintes.maxHeight * 0.47,
                         margeH,
-                        margeV,
+                        deuxVersions ? margeBasDeux : margeV,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -663,6 +693,7 @@ double _tailleTexteQuiTient(
       text: TextSpan(
         text: texte,
         style: TextStyle(
+          fontFamily: 'Inter',
           fontSize: taille,
           height: 1.32,
           fontWeight: FontWeight.w600,
@@ -705,41 +736,83 @@ class _DeuxVersionsAjustees extends StatelessWidget {
   final Color couleurReference;
   final bool compact;
 
+  String _entete(String titre, String version) =>
+      version.isEmpty ? titre : '$titre · $version';
+
+  double _hauteurEntete(
+    String texte,
+    double tailleReference,
+    double largeur,
+    TextScaler echelle,
+  ) {
+    final peintre = TextPainter(
+      text: TextSpan(
+        text: texte,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: tailleReference,
+          fontWeight: FontWeight.w800,
+          height: 1.12,
+        ),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+      textScaler: echelle,
+      maxLines: 3,
+    )..layout(maxWidth: largeur);
+    return peintre.height;
+  }
+
   Widget _colonne(
     String titre,
     String version,
     String texte,
     double taille,
     double tailleReference,
+    double hauteurEntete,
+    double ecart,
     Key cle,
+    Key cleTexte,
   ) {
     return Column(
       key: cle,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          version.isEmpty ? titre : '$titre · $version',
-          textAlign: TextAlign.center,
-          maxLines: 3,
-          softWrap: true,
-          style: TextStyle(
-            color: couleurReference,
-            fontSize: tailleReference,
-            fontWeight: FontWeight.w800,
-            height: 1.15,
+        SizedBox(
+          height: hauteurEntete,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Text(
+              _entete(titre, version),
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              softWrap: true,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                color: couleurReference,
+                fontSize: tailleReference,
+                fontWeight: FontWeight.w800,
+                height: 1.12,
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: ecart),
         Expanded(
-          child: Center(
+          // Bloc remonté, surtout versets courts. Texte long
+          // remplit zone, pagination synchronisée en amont.
+          child: Align(
+            alignment: Alignment.topCenter,
             child: Text(
               texte,
+              key: cleTexte,
               textAlign: TextAlign.center,
               softWrap: true,
               style: TextStyle(
+                fontFamily: 'Inter',
                 color: couleur,
                 fontSize: taille,
-                height: 1.32,
+                height: 1.28,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -753,30 +826,60 @@ class _DeuxVersionsAjustees extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, contraintes) {
-        final separateur = math.max(18.0, contraintes.maxWidth * 0.035);
+        final separateur = math.max(
+          compact ? 12.0 : 18.0,
+          contraintes.maxWidth * 0.028,
+        );
         final largeurColonne = (contraintes.maxWidth - separateur) / 2;
-        final tailleReference = math.max(
-          compact ? 8.0 : 16.0,
-          tailleMax * 0.42,
+        final echelle = MediaQuery.textScalerOf(context);
+        // Référence lisible mais compacte, place au verset.
+        final tailleReference = math.min(
+          (tailleMax * 0.3).clamp(compact ? 7.5 : 16.0, compact ? 10.0 : 38.0),
+          math.max(7.5, contraintes.maxHeight * (compact ? 0.085 : 0.052)),
+        );
+        final titreSecondaire =
+            diapo.titreSecondaire.isEmpty ? diapo.titre : diapo.titreSecondaire;
+        final hauteurEntete =
+            math.max(
+                  _hauteurEntete(
+                    _entete(diapo.titre, diapo.version),
+                    tailleReference,
+                    largeurColonne,
+                    echelle,
+                  ),
+                  _hauteurEntete(
+                    _entete(titreSecondaire, diapo.versionSecondaire),
+                    tailleReference,
+                    largeurColonne,
+                    echelle,
+                  ),
+                ) *
+                1.08 +
+            4;
+        final ecart = (contraintes.maxHeight * 0.035).clamp(
+          compact ? 5.0 : 12.0,
+          compact ? 10.0 : 30.0,
         );
         final hauteurTexte = math.max(
-          40.0,
-          contraintes.maxHeight - tailleReference * 3.8 - 10,
+          32.0,
+          contraintes.maxHeight - hauteurEntete - ecart,
         );
-        final echelle = MediaQuery.textScalerOf(context);
+        // Marge mesure 1,5 pour cent, arrondis jamais coupés.
+        final largeurMesure = largeurColonne * 0.985;
+        final hauteurMesure = hauteurTexte * 0.985;
         final taille = math.min(
           _tailleTexteQuiTient(
             diapo.texte,
             tailleMax,
-            largeurColonne,
-            hauteurTexte,
+            largeurMesure,
+            hauteurMesure,
             echelle,
           ),
           _tailleTexteQuiTient(
             diapo.texteSecondaire,
             tailleMax,
-            largeurColonne,
-            hauteurTexte,
+            largeurMesure,
+            hauteurMesure,
             echelle,
           ),
         );
@@ -791,28 +894,35 @@ class _DeuxVersionsAjustees extends StatelessWidget {
                 diapo.texte,
                 taille,
                 tailleReference,
+                hauteurEntete,
+                ecart,
                 const ValueKey('version-principale-colonne'),
+                const ValueKey('version-principale-texte'),
               ),
             ),
             SizedBox(
               width: separateur,
-              child: Center(
-                child: Container(
-                  width: 1.5,
-                  color: couleurReference.withValues(alpha: 0.45),
+              child: Padding(
+                padding: EdgeInsets.only(top: hauteurEntete + ecart),
+                child: Center(
+                  child: Container(
+                    width: 1.5,
+                    color: couleurReference.withValues(alpha: 0.45),
+                  ),
                 ),
               ),
             ),
             Expanded(
               child: _colonne(
-                diapo.titreSecondaire.isEmpty
-                    ? diapo.titre
-                    : diapo.titreSecondaire,
+                titreSecondaire,
                 diapo.versionSecondaire,
                 diapo.texteSecondaire,
                 taille,
                 tailleReference,
+                hauteurEntete,
+                ecart,
                 const ValueKey('version-secondaire-colonne'),
+                const ValueKey('version-secondaire-texte'),
               ),
             ),
           ],
