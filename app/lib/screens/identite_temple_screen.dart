@@ -62,8 +62,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
       text: eglise?.commune ?? eglise?.city ?? '',
     );
     _paysIso = eglise?.paysIso ?? 'CI';
-    _paysFacturationIso =
-        eglise?.paysFacturationIso ?? eglise?.paysIso ?? 'CI';
+    _paysFacturationIso = eglise?.paysFacturationIso ?? eglise?.paysIso ?? 'CI';
     _paysFacturationDate = eglise?.paysFacturationDate;
     _prefereReduit = eglise?.prefereTempleReduit ?? false;
     _modele = RapportVerrouilleMaquette.codeModelePourPays(_paysIso);
@@ -130,61 +129,67 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     dateEffet = DateTime(dateEffet.year, dateEffet.month, dateEffet.day);
     return showDialog<DateTime>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text(
-            'Pays de facturation',
-            style: TextStyle(fontSize: 17),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${drapeauPays(pays.iso)} ${pays.nom}',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+      builder:
+          (dialogContext) => StatefulBuilder(
+            builder:
+                (dialogContext, setDialogState) => AlertDialog(
+                  title: const Text(
+                    'Pays de facturation',
+                    style: TextStyle(fontSize: 17),
+                  ),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '${drapeauPays(pays.iso)} ${pays.nom}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Date d’effet',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: () async {
+                          final choisie = await showDatePicker(
+                            context: dialogContext,
+                            initialDate: dateEffet,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                          );
+                          if (choisie != null) {
+                            setDialogState(() => dateEffet = choisie);
+                          }
+                        },
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(44, 48),
+                          alignment: Alignment.centerLeft,
+                        ),
+                        child: Text(formatDateSeule(dateEffet)),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Annuler'),
+                    ),
+                    FilledButton(
+                      onPressed:
+                          () => Navigator.of(dialogContext).pop(dateEffet),
+                      child: const Text('Confirmer'),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Date d’effet',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: () async {
-                  final choisie = await showDatePicker(
-                    context: dialogContext,
-                    initialDate: dateEffet,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
-                  );
-                  if (choisie != null) {
-                    setDialogState(() => dateEffet = choisie);
-                  }
-                },
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(44, 48),
-                  alignment: Alignment.centerLeft,
-                ),
-                child: Text(formatDateSeule(dateEffet)),
-              ),
-            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(dateEffet),
-              child: const Text('Confirmer'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -239,17 +244,19 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Pays de facturation',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        if (annexe)
+        if (annexe) ...[
+          const Text(
+            'Pays de facturation',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
           BlocGrisEsc(
             enfant: Row(
               children: [
-                Text(drapeauPays(pays.iso),
-                    style: const TextStyle(fontSize: 20)),
+                Text(
+                  drapeauPays(pays.iso),
+                  style: const TextStyle(fontSize: 20),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(pays.nom, style: const TextStyle(fontSize: 16)),
@@ -257,44 +264,13 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
                 const Icon(Icons.lock_outline, size: 20),
               ],
             ),
-          )
-        else
-          Autocomplete<IndicatifPays>(
-            key: ValueKey(
-                'pays-facturation-$_paysFacturationIso-$_facturationVersion'),
-            initialValue: TextEditingValue(text: pays.nom),
-            displayStringForOption: (p) => p.nom,
-            optionsBuilder: (v) {
-              final q = v.text.trim().toLowerCase();
-              if (q.isEmpty || q == pays.nom.toLowerCase()) {
-                return indicatifsPays;
-              }
-              return indicatifsPays.where(
-                (p) =>
-                    p.nom.toLowerCase().contains(q) ||
-                    p.iso.toLowerCase() == q,
-              );
-            },
-            onSelected: _changerPaysFacturation,
-            fieldViewBuilder: (context, controller, focus, onSubmit) =>
-                TextField(
-              controller: controller,
-              focusNode: focus,
-              enabled: !_facturationEnvoi,
-              style: const TextStyle(fontSize: 16),
-              decoration: InputDecoration(
-                hintText: 'Rechercher un pays',
-                prefixIcon: SizedBox(
-                  width: 52,
-                  child: Center(
-                    child: Text(
-                      drapeauPays(_paysFacturationIso),
-                      style: const TextStyle(fontSize: 20),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          ),
+        ] else
+          SelecteurPays(
+            libelle: 'Pays de facturation',
+            iso: _paysFacturationIso,
+            actif: !_facturationEnvoi,
+            onChanged: _changerPaysFacturation,
           ),
         if (_paysFacturationDate != null)
           Padding(
@@ -410,21 +386,9 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            'Pays',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Autocomplete<IndicatifPays>(
-            initialValue: TextEditingValue(text: indicatifParIso(_paysIso).nom),
-            displayStringForOption: (p) => p.nom,
-            optionsBuilder: (v) {
-              final q = v.text.toLowerCase();
-              return indicatifsPays.where(
-                (p) => p.nom.toLowerCase().contains(q),
-              );
-            },
-            onSelected:
+          SelecteurPays(
+            iso: _paysIso,
+            onChanged:
                 (p) => setState(() {
                   _paysIso = p.iso;
                   _modele = RapportVerrouilleMaquette.codeModelePourPays(p.iso);
@@ -439,10 +403,51 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
           Autocomplete<String>(
             initialValue: TextEditingValue(text: _commune.text),
             optionsBuilder: (v) {
-              final q = v.text.toLowerCase();
-              return villesPourPays(
-                _paysIso,
-              ).where((ville) => ville.toLowerCase().contains(q));
+              final q = normaliserRecherchePays(v.text);
+              return villesPourPays(_paysIso).where(
+                (ville) =>
+                    q.isEmpty || normaliserRecherchePays(ville).contains(q),
+              );
+            },
+            optionsViewBuilder: (context, onSelected, options) {
+              final largeur = MediaQuery.sizeOf(context).width - 28;
+              return Align(
+                alignment: Alignment.topLeft,
+                child: Material(
+                  elevation: 4,
+                  color: PaletteEsc.blanc,
+                  borderRadius: BorderRadius.circular(14),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: 280,
+                      maxWidth: largeur,
+                    ),
+                    child: SizedBox(
+                      width: largeur,
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: options.length,
+                        itemBuilder: (context, i) {
+                          final ville = options.elementAt(i);
+                          return ListTile(
+                            minTileHeight: 48,
+                            title: Text(
+                              ville,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: PaletteEsc.texte,
+                              ),
+                            ),
+                            onTap: () => onSelected(ville),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              );
             },
             onSelected: (ville) => _commune.text = ville,
             fieldViewBuilder:
@@ -450,7 +455,11 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
                   controller: controller,
                   focusNode: focus,
                   onChanged: (v) => _commune.text = v,
-                  decoration: const InputDecoration(hintText: 'Rechercher'),
+                  style: const TextStyle(fontSize: 16, color: PaletteEsc.texte),
+                  decoration: const InputDecoration(
+                    hintText: 'Rechercher',
+                    floatingLabelBehavior: FloatingLabelBehavior.never,
+                  ),
                 ),
           ),
           const SizedBox(height: 16),

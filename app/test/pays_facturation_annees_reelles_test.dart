@@ -9,7 +9,6 @@ import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:esystem_church/utils/annees_reelles.dart';
 import 'package:esystem_church/utils/format.dart';
-import 'package:esystem_church/widgets/selecteur_indicatif_pays.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -26,13 +25,13 @@ int get _ancienne => _courante - 7;
 int get _autre => _courante - 5;
 
 Contribution _contribution(int annee) => Contribution(
-      id: 'c-$annee',
-      type: 'don',
-      amountFcfa: 1000,
-      paymentMethod: 'especes',
-      status: 'confirme',
-      dateContribution: '$annee-05-01',
-    );
+  id: 'c-$annee',
+  type: 'don',
+  amountFcfa: 1000,
+  paymentMethod: 'especes',
+  status: 'confirme',
+  dateContribution: '$annee-05-01',
+);
 
 class _ApiTest extends FauxApiService {
   int appelsFacturation = 0;
@@ -43,11 +42,10 @@ class _ApiTest extends FauxApiService {
   Future<ContributionPage> getContributions({
     String? type,
     String? status,
-  }) async =>
-      ContributionPage(
-        contributions: [_contribution(_ancienne), _contribution(_autre)],
-        totaux: const {},
-      );
+  }) async => ContributionPage(
+    contributions: [_contribution(_ancienne), _contribution(_autre)],
+    totaux: const {},
+  );
 
   @override
   Future<Church> changerPaysFacturation({
@@ -87,17 +85,17 @@ class _EtatFaux extends AppState {
 }
 
 Church _eglise({String? parentChurchId}) => Church(
-      id: 'eglise-test',
-      code: 'ESC-0001',
-      name: 'Église de test',
-      parentChurchId: parentChurchId,
-      status: 'active',
-      paysIso: 'CI',
-      commune: 'Abidjan',
-      devise: 'FCFA',
-      paysFacturationIso: parentChurchId == null ? 'CI' : 'CA',
-      paysFacturationDate: DateTime(2025, 1, 15),
-    );
+  id: 'eglise-test',
+  code: 'ESC-0001',
+  name: 'Église de test',
+  parentChurchId: parentChurchId,
+  status: 'active',
+  paysIso: 'CI',
+  commune: 'Abidjan',
+  devise: 'FCFA',
+  paysFacturationIso: parentChurchId == null ? 'CI' : 'CA',
+  paysFacturationDate: DateTime(2025, 1, 15),
+);
 
 Future<void> _pomper(
   WidgetTester tester,
@@ -218,67 +216,53 @@ void main() {
     expect(find.text('Année ${_courante - 1}'), findsNothing);
   });
 
-  testWidgets(
-    'pays de facturation, dialogue date d’effet avant appel API',
-    (tester) async {
-      final api = await _connecter(tester);
-      await _pomper(tester, const IdentiteTempleScreen(), api);
-      await tester.scrollUntilVisible(
-        find.text('Pays de facturation'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Depuis le 15/01/2025'), findsOneWidget);
+  testWidgets('pays de facturation, dialogue date d’effet avant appel API', (
+    tester,
+  ) async {
+    final api = await _connecter(tester);
+    await _pomper(tester, const IdentiteTempleScreen(), api);
+    await tester.scrollUntilVisible(
+      find.text('Pays de facturation'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Depuis le 15/01/2025'), findsOneWidget);
 
-      Future<void> choisirCanada() async {
-        final champ = find.descendant(
-          of: find.byKey(
-            const ValueKey('pays-facturation-CI-0'),
-          ),
-          matching: find.byType(TextField),
-        );
-        // Après annulation, la version du sélecteur a changé.
-        final cible = champ.evaluate().isNotEmpty
-            ? champ
-            : find.descendant(
-                of: find.byKey(const ValueKey('pays-facturation-CI-1')),
-                matching: find.byType(TextField),
-              );
-        await tester.tap(cible);
-        await tester.pumpAndSettle();
-        await tester.enterText(cible, 'Canada');
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Canada').last);
-        await tester.pumpAndSettle();
-      }
-
-      // Annulation, aucun appel, valeur revenue à Côte d’Ivoire.
-      await choisirCanada();
-      expect(find.text('Date d’effet'), findsOneWidget);
-      expect(find.text(formatDateSeule(DateTime.now())), findsOneWidget);
-      expect(api.appelsFacturation, 0);
-      await tester.tap(find.text('Annuler'));
+    Future<void> choisirCanada() async {
+      await tester.tap(find.text('Côte d’Ivoire').last);
       await tester.pumpAndSettle();
-      expect(api.appelsFacturation, 0);
-
-      // Confirmation, un seul appel, après le dialogue.
-      await choisirCanada();
-      expect(api.appelsFacturation, 0);
-      await tester.tap(find.text('Confirmer'));
+      await tester.enterText(find.byKey(const Key('recherche_pays')), 'canada');
       await tester.pumpAndSettle();
-      expect(api.appelsFacturation, 1);
-      expect(api.dernierIso, 'CA');
-      expect(
-        api.derniereDateEffet,
-        DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day),
-      );
-      expect(
-        find.text('Depuis le ${formatDateSeule(DateTime.now())}'),
-        findsOneWidget,
-      );
-    },
-  );
+      await tester.tap(find.text('Canada').last);
+      await tester.pumpAndSettle();
+    }
+
+    // Annulation, aucun appel, valeur revenue à Côte d’Ivoire.
+    await choisirCanada();
+    expect(find.text('Date d’effet'), findsOneWidget);
+    expect(find.text(formatDateSeule(DateTime.now())), findsOneWidget);
+    expect(api.appelsFacturation, 0);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    expect(api.appelsFacturation, 0);
+
+    // Confirmation, un seul appel, après le dialogue.
+    await choisirCanada();
+    expect(api.appelsFacturation, 0);
+    await tester.tap(find.text('Confirmer'));
+    await tester.pumpAndSettle();
+    expect(api.appelsFacturation, 1);
+    expect(api.dernierIso, 'CA');
+    expect(
+      api.derniereDateEffet,
+      DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day),
+    );
+    expect(
+      find.text('Depuis le ${formatDateSeule(DateTime.now())}'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('annexe, pays de facturation lecture seule', (tester) async {
     final api = await _connecter(tester);
@@ -298,7 +282,7 @@ void main() {
     expect(find.text('Défini par l’église mère.'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
     // Un seul sélecteur pays, celui du temple.
-    expect(find.byType(Autocomplete<IndicatifPays>), findsOneWidget);
+    expect(find.byKey(const Key('selecteur_pays')), findsOneWidget);
     expect(api.appelsFacturation, 0);
   });
 }

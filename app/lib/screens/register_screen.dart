@@ -244,8 +244,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (codeTutelle.isNotEmpty &&
         typeCodeEntree(codeTutelle) != TypeCodeEntree.annexe) {
       setState(
-        () => _error =
-            'Code tutelle inconnu. Corrige le code, ou laisse le champ vide.',
+        () =>
+            _error =
+                'Code tutelle inconnu. Corrige le code, ou laisse le champ vide.',
       );
       return;
     }
@@ -259,24 +260,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
       // de la mère exige une session admin, elle vient ensuite,
       // avant l’envoi de la demande seulement.
       final result = await etat.register(
-        churchName: _annexe || _ministereController.text.trim().isEmpty
-            ? _churchNameController.text.trim()
-            : _ministereController.text.trim(),
+        churchName:
+            _annexe || _ministereController.text.trim().isEmpty
+                ? _churchNameController.text.trim()
+                : _ministereController.text.trim(),
         city: _cityController.text.trim(),
         churchPhone: null,
         adminName: _adminNameController.text.trim(),
         adminEmail: _adminEmailController.text.trim(),
-        adminPhone: _adminPhoneController.text.trim().isEmpty
-            ? null
-            : identifiantConnexionCompose(
-                _paysTelephone.iso,
-                _adminPhoneController.text.trim(),
-              ),
+        adminPhone:
+            _adminPhoneController.text.trim().isEmpty
+                ? null
+                : identifiantConnexionCompose(
+                  _paysTelephone.iso,
+                  _adminPhoneController.text.trim(),
+                ),
         password: _passwordController.text,
         parentCode: null,
-        logoBase64: _annexe || _logoBytes == null
-            ? null
-            : base64Encode(_logoBytes!),
+        logoBase64:
+            _annexe || _logoBytes == null ? null : base64Encode(_logoBytes!),
         logoFilename: _annexe ? null : _logoName,
         packCapaciteGo: null,
         paysIso: _paysIso,
@@ -285,53 +287,60 @@ class _RegisterScreenState extends State<RegisterScreen> {
       try {
         await etat.api.updateProfil(
           churchId: result.church.id,
-          name: _annexe || _ministereController.text.trim().isEmpty
-              ? null
-              : _ministereController.text.trim(),
+          name:
+              _annexe || _ministereController.text.trim().isEmpty
+                  ? null
+                  : _ministereController.text.trim(),
           nomTemple: _churchNameController.text.trim(),
-          templeReduit: _reduitController.text.trim().isEmpty
-              ? null
-              : _reduitController.text.trim(),
-          abreviation: _abreviationController.text.trim().isEmpty
-              ? null
-              : _abreviationController.text.trim(),
+          templeReduit:
+              _reduitController.text.trim().isEmpty
+                  ? null
+                  : _reduitController.text.trim(),
+          abreviation:
+              _abreviationController.text.trim().isEmpty
+                  ? null
+                  : _abreviationController.text.trim(),
           prefereTempleReduit: _prefereTempleReduit,
           commune: _cityController.text.trim(),
           paysIso: _paysIso,
           country: indicatifParIso(_paysIso).nom,
-          devise: _deviseController.text.trim().isEmpty
-              ? null
-              : _deviseController.text.trim().toUpperCase(),
+          devise:
+              _deviseController.text.trim().isEmpty
+                  ? null
+                  : _deviseController.text.trim().toUpperCase(),
         );
       } catch (_) {
         // Compte créé, identité à compléter dans Identité du temple.
       }
       String? tutelle;
       if ((codeTutelle.isNotEmpty || _mereId != null) && mounted) {
-        final confirme = _mereId != null && codeTutelle.isEmpty
-            ? await showDialog<bool>(
-                    context: context,
-                    builder: (dialogContext) => AlertDialog(
-                      title: const Text('Demander la tutelle'),
-                      content: Text(
-                        '${_mereNom ?? ''}\nEn attente d’acceptation après envoi.',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () =>
-                              Navigator.of(dialogContext).pop(false),
-                          child: const Text('Retour'),
-                        ),
-                        FilledButton(
-                          onPressed: () =>
-                              Navigator.of(dialogContext).pop(true),
-                          child: const Text('Envoyer la demande'),
-                        ),
-                      ],
-                    ),
-                  ) ??
-                  false
-            : await confirmerDemandeTutelle(context, codeTutelle);
+        final confirme =
+            _mereId != null && codeTutelle.isEmpty
+                ? await showDialog<bool>(
+                      context: context,
+                      builder:
+                          (dialogContext) => AlertDialog(
+                            title: const Text('Demander la tutelle'),
+                            content: Text(
+                              '${_mereNom ?? ''}\nEn attente d’acceptation après envoi.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed:
+                                    () =>
+                                        Navigator.of(dialogContext).pop(false),
+                                child: const Text('Retour'),
+                              ),
+                              FilledButton(
+                                onPressed:
+                                    () => Navigator.of(dialogContext).pop(true),
+                                child: const Text('Envoyer la demande'),
+                              ),
+                            ],
+                          ),
+                    ) ??
+                    false
+                : await confirmerDemandeTutelle(context, codeTutelle);
         if (!mounted) return;
         if (confirme) {
           try {
@@ -481,8 +490,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const SizedBox(height: 12),
         BoutonConnexionMaquette(
           libelle: _annexe ? 'Ouvrir mon annexe' : 'Ouvrir mon église',
-          onPressed: () =>
-              Navigator.of(context).popUntil((route) => route.isFirst),
+          onPressed:
+              () => Navigator.of(context).popUntil((route) => route.isFirst),
         ),
       ],
     );
@@ -513,19 +522,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
         color: PaletteEsc.bleu,
         borderRadius: BorderRadius.circular(11),
       ),
-      child: _logoBytes == null
-          ? Center(
-              child: Text(
-                _initiales.isEmpty ? 'ME' : _initiales,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: PaletteEsc.blanc,
+      child:
+          _logoBytes == null
+              ? Center(
+                child: Text(
+                  _initiales.isEmpty ? 'ME' : _initiales,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: PaletteEsc.blanc,
+                  ),
                 ),
-              ),
-            )
-          : Image.memory(_logoBytes!, fit: BoxFit.cover),
+              )
+              : Image.memory(_logoBytes!, fit: BoxFit.cover),
     );
   }
 
@@ -545,17 +555,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Widget _champPays() {
-    final q = _requetePays.trim().toLowerCase();
-    final pays = indicatifsPays
-        .where(
-          (p) =>
-              q.isEmpty ||
-              p.nom.toLowerCase().contains(q) ||
-              p.iso.toLowerCase() == q ||
-              p.indicatif.contains(q),
-        )
-        .take(60)
-        .toList();
+    final pays = filtrerPays(_requetePays).take(60).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -574,10 +574,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           textCapitalization: TextCapitalization.none,
           autocorrect: false,
           onTap: () => setState(() => _panneauPays = true),
-          onChanged: (v) => setState(() {
-            _requetePays = v;
-            _panneauPays = true;
-          }),
+          onChanged:
+              (v) => setState(() {
+                _requetePays = v;
+                _panneauPays = true;
+              }),
           style: const TextStyle(
             fontFamily: 'Inter',
             fontSize: 16,
@@ -627,14 +628,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: pays.length,
-                separatorBuilder: (_, _) =>
-                    const Divider(height: 1, color: PaletteEsc.ligne),
+                separatorBuilder:
+                    (_, _) => const Divider(height: 1, color: PaletteEsc.ligne),
                 itemBuilder: (context, i) {
                   final choix = pays[i];
                   return Material(
-                    color: choix.iso == _paysIso
-                        ? PaletteEsc.bleuPale
-                        : PaletteEsc.blanc,
+                    color:
+                        choix.iso == _paysIso
+                            ? PaletteEsc.bleuPale
+                            : PaletteEsc.blanc,
                     child: InkWell(
                       onTap: () => _choisirPays(choix),
                       child: Container(
@@ -686,9 +688,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Widget _champVille() {
     final q = _cityController.text.trim().toLowerCase();
-    final villes = villesPourPays(_paysIso)
-        .where((v) => q.isEmpty || v.toLowerCase().contains(q))
-        .toList();
+    final villes =
+        villesPourPays(
+          _paysIso,
+        ).where((v) => q.isEmpty || v.toLowerCase().contains(q)).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -711,34 +714,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: villes.length,
-                separatorBuilder: (_, _) =>
-                    const Divider(height: 1, color: PaletteEsc.ligne),
-                itemBuilder: (context, i) => Material(
-                  color: PaletteEsc.blanc,
-                  child: InkWell(
-                    onTap: () => setState(() {
-                      _cityController.text = villes[i];
-                      _panneauVille = false;
-                    }),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        villes[i],
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: PaletteEsc.texte,
+                separatorBuilder:
+                    (_, _) => const Divider(height: 1, color: PaletteEsc.ligne),
+                itemBuilder:
+                    (context, i) => Material(
+                      color: PaletteEsc.blanc,
+                      child: InkWell(
+                        onTap:
+                            () => setState(() {
+                              _cityController.text = villes[i];
+                              _panneauVille = false;
+                            }),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            villes[i],
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: PaletteEsc.texte,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
               ),
             ),
           ),
@@ -756,9 +761,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: Column(
           children: [
             BarreRetourConnexion(
-              titre: _bienvenue
-                  ? 'Bienvenue'
-                  : (_annexe ? 'Nouvelle annexe' : 'Créer une église'),
+              titre:
+                  _bienvenue
+                      ? 'Bienvenue'
+                      : (_annexe ? 'Nouvelle annexe' : 'Créer une église'),
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -766,484 +772,520 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
-                    child: _bienvenue
-                        ? _vueBienvenue()
-                        : Form(
-                            key: _formKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (!_annexe)
-                                  Center(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 13,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: PaletteEsc.bleuPale,
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                      ),
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          IconeLucide(
-                                            nom: 'check',
-                                            taille: 16,
-                                            couleur: PaletteEsc.bleuFonce,
-                                          ),
-                                          SizedBox(width: 6),
-                                          Text(
-                                            'Essai gratuit, 30 jours, sans carte',
-                                            style: TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
-                                              color: PaletteEsc.bleuFonce,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                const SizedBox(height: 14),
-                                CarteConnexionMaquette(
-                                  auth: false,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (!_bienvenue) ...[
-                                        RechercheEgliseSmart(
-                                          libelle: 'Code ou ministère',
-                                          boutonPrincipal: false,
-                                          onTemple: (ministere, temple) {
-                                            setState(() {
-                                              _mereId = temple['id'] as String?;
-                                              _mereNom =
-                                                  '${ministere['nom'] ?? ''}';
-                                              _ministereController.text =
-                                                  _mereNom!;
-                                              final code =
-                                                  ministere['code_tutelle']
-                                                      as String?;
-                                              if (code != null &&
-                                                  code.isNotEmpty) {
-                                                _parentCodeController.text =
-                                                    code;
-                                              }
-                                            });
-                                          },
-                                        ),
-                                        const SizedBox(height: 12),
-                                      ],
-                                      Container(
+                    child:
+                        _bienvenue
+                            ? _vueBienvenue()
+                            : Form(
+                              key: _formKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (!_annexe)
+                                    Center(
+                                      child: Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 11,
-                                        ),
-                                        margin: const EdgeInsets.only(
-                                          bottom: 12,
+                                          horizontal: 13,
+                                          vertical: 8,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: PaletteEsc.surface,
+                                          color: PaletteEsc.bleuPale,
                                           borderRadius: BorderRadius.circular(
-                                            16,
+                                            999,
                                           ),
                                         ),
-                                        child: Row(
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            _avatarEglise(),
-                                            const SizedBox(width: 11),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    _nomApercu,
-                                                    style: const TextStyle(
-                                                      fontFamily: 'Inter',
-                                                      fontSize: 15.5,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color: PaletteEsc.texte,
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    villeApercu.isEmpty
-                                                        ? 'Aperçu'
-                                                        : villeApercu,
-                                                    style: const TextStyle(
-                                                      fontFamily: 'Inter',
-                                                      fontSize: 12.5,
-                                                      color: PaletteEsc
-                                                          .texteSecondaire,
-                                                    ),
-                                                  ),
-                                                ],
+                                            IconeLucide(
+                                              nom: 'check',
+                                              taille: 16,
+                                              couleur: PaletteEsc.bleuFonce,
+                                            ),
+                                            SizedBox(width: 6),
+                                            Text(
+                                              'Essai gratuit, 30 jours, sans carte',
+                                              style: TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: PaletteEsc.bleuFonce,
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                      if (!_annexe)
-                                        Material(
-                                          color: PaletteEsc.surface,
-                                          borderRadius: BorderRadius.circular(
-                                            14,
-                                          ),
-                                          clipBehavior: Clip.antiAlias,
-                                          child: InkWell(
-                                            onTap: _choisirLogo,
-                                            child: Container(
-                                              constraints: const BoxConstraints(
-                                                minHeight: 64,
-                                              ),
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                    vertical: 10,
-                                                  ),
-                                              margin: const EdgeInsets.only(
-                                                bottom: 12,
-                                              ),
-                                              child: Row(
-                                                children: [
-                                                  _avatarEglise(),
-                                                  const SizedBox(width: 12),
-                                                  const Expanded(
-                                                    child: Column(
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment
-                                                              .start,
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .center,
-                                                      children: [
-                                                        Text(
-                                                          'Logo',
-                                                          style: TextStyle(
-                                                            fontFamily: 'Inter',
-                                                            fontSize: 15,
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                            color: PaletteEsc
-                                                                .texte,
-                                                          ),
-                                                        ),
-                                                        Text(
-                                                          'Choisir une image',
-                                                          style: TextStyle(
-                                                            fontFamily: 'Inter',
-                                                            fontSize: 12.5,
-                                                            color: PaletteEsc
-                                                                .texteSecondaire,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      if (!_annexe)
-                                        ChampTexteConnexion(
-                                          controller: _ministereController,
-                                          libelle: 'Nom complet du ministère',
-                                          aide: 'Ministère, nom officiel',
-                                          action: TextInputAction.next,
-                                        ),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              const Expanded(
-                                                child: Text(
-                                                  'Nom du temple',
-                                                  style: TextStyle(
-                                                    fontFamily: 'Inter',
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: PaletteEsc
-                                                        .texteSecondaire,
-                                                  ),
-                                                ),
-                                              ),
-                                              Text(
-                                                '${_churchNameController.text.trim().length}/24',
-                                                style: TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: templeLong
-                                                      ? PaletteEsc.rouge
-                                                      : PaletteEsc
-                                                            .texteSecondaire,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 6),
-                                          TextFormField(
-                                            controller: _churchNameController,
-                                            textInputAction:
-                                                TextInputAction.next,
-                                            textCapitalization:
-                                                TextCapitalization.words,
-                                            onChanged: (v) {
-                                              if (v.trim().length > 24 &&
-                                                  (_reduitController.text
-                                                          .trim()
-                                                          .isEmpty ||
-                                                      _reduitAutomatique)) {
-                                                _reduitAutomatique = true;
-                                                _reduitController.text = v
-                                                    .trim()
-                                                    .substring(0, 24)
-                                                    .trim();
-                                              }
-                                              setState(() {});
+                                    ),
+                                  const SizedBox(height: 14),
+                                  CarteConnexionMaquette(
+                                    auth: false,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        if (!_bienvenue) ...[
+                                          RechercheEgliseSmart(
+                                            libelle: 'Code ou ministère',
+                                            boutonPrincipal: false,
+                                            onTemple: (ministere, temple) {
+                                              setState(() {
+                                                _mereId =
+                                                    temple['id'] as String?;
+                                                _mereNom =
+                                                    '${ministere['nom'] ?? ''}';
+                                                _ministereController.text =
+                                                    _mereNom!;
+                                                final code =
+                                                    ministere['code_tutelle']
+                                                        as String?;
+                                                if (code != null &&
+                                                    code.isNotEmpty) {
+                                                  _parentCodeController.text =
+                                                      code;
+                                                }
+                                              });
                                             },
-                                            validator: (v) =>
-                                                (v == null ||
-                                                    v.trim().length < 2)
-                                                ? 'Nom requis (2 caractères minimum).'
-                                                : null,
-                                            style: const TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: 16,
-                                              color: PaletteEsc.texte,
-                                            ),
-                                            decoration: InputDecoration(
-                                              hintText: 'Temple Shalom',
-                                              filled: true,
-                                              fillColor: PaletteEsc.blanc,
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 14,
-                                                    vertical: 13,
-                                                  ),
-                                              border: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                                borderSide: const BorderSide(
-                                                  color: PaletteEsc.ligne,
-                                                ),
-                                              ),
-                                              enabledBorder: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                                borderSide: const BorderSide(
-                                                  color: PaletteEsc.ligne,
-                                                ),
-                                              ),
-                                              focusedBorder: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                                borderSide: const BorderSide(
-                                                  color: PaletteEsc.bleu,
-                                                  width: 1.5,
-                                                ),
-                                              ),
-                                            ),
                                           ),
                                           const SizedBox(height: 12),
                                         ],
-                                      ),
-                                      if (templeLong) ...[
-                                        ChampTexteConnexion(
-                                          controller: _reduitController,
-                                          libelle: 'Nom du temple réduit',
-                                          aide: 'Temple Shalom',
-                                          action: TextInputAction.next,
-                                        ),
-                                        ChampTexteConnexion(
-                                          controller: _abreviationController,
-                                          libelle: 'Abréviation du ministère',
-                                          aide: 'MEIPP',
-                                          action: TextInputAction.next,
-                                        ),
                                         Container(
-                                          padding: const EdgeInsets.all(4),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 11,
+                                          ),
                                           margin: const EdgeInsets.only(
                                             bottom: 12,
                                           ),
                                           decoration: BoxDecoration(
                                             color: PaletteEsc.surface,
                                             borderRadius: BorderRadius.circular(
-                                              12,
+                                              16,
                                             ),
                                           ),
                                           child: Row(
                                             children: [
-                                              for (final choix in const [
-                                                (true, 'Temple réduit'),
-                                                (false, 'Abréviation'),
-                                              ])
-                                                Expanded(
-                                                  child: Material(
-                                                    color:
-                                                        _prefereTempleReduit ==
-                                                            choix.$1
-                                                        ? PaletteEsc.bleu
-                                                        : Colors.transparent,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          9,
-                                                        ),
-                                                    child: InkWell(
-                                                      onTap: () => setState(
-                                                        () =>
-                                                            _prefereTempleReduit =
-                                                                choix.$1,
+                                              _avatarEglise(),
+                                              const SizedBox(width: 11),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      _nomApercu,
+                                                      style: const TextStyle(
+                                                        fontFamily: 'Inter',
+                                                        fontSize: 15.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: PaletteEsc.texte,
                                                       ),
-                                                      child: Container(
-                                                        constraints:
-                                                            const BoxConstraints(
-                                                              minHeight: 44,
+                                                    ),
+                                                    Text(
+                                                      villeApercu.isEmpty
+                                                          ? 'Aperçu'
+                                                          : villeApercu,
+                                                      style: const TextStyle(
+                                                        fontFamily: 'Inter',
+                                                        fontSize: 12.5,
+                                                        color:
+                                                            PaletteEsc
+                                                                .texteSecondaire,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (!_annexe)
+                                          Material(
+                                            color: PaletteEsc.surface,
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            clipBehavior: Clip.antiAlias,
+                                            child: InkWell(
+                                              onTap: _choisirLogo,
+                                              child: Container(
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      minHeight: 64,
+                                                    ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 10,
+                                                    ),
+                                                margin: const EdgeInsets.only(
+                                                  bottom: 12,
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    _avatarEglise(),
+                                                    const SizedBox(width: 12),
+                                                    const Expanded(
+                                                      child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          Text(
+                                                            'Logo',
+                                                            style: TextStyle(
+                                                              fontFamily:
+                                                                  'Inter',
+                                                              fontSize: 15,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                              color:
+                                                                  PaletteEsc
+                                                                      .texte,
                                                             ),
-                                                        alignment:
-                                                            Alignment.center,
-                                                        child: Text(
-                                                          choix.$2,
-                                                          style: TextStyle(
-                                                            fontFamily: 'Inter',
-                                                            fontSize: 13.5,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            color:
-                                                                _prefereTempleReduit ==
-                                                                    choix.$1
-                                                                ? PaletteEsc
-                                                                      .blanc
-                                                                : PaletteEsc
+                                                          ),
+                                                          Text(
+                                                            'Choisir une image',
+                                                            style: TextStyle(
+                                                              fontFamily:
+                                                                  'Inter',
+                                                              fontSize: 12.5,
+                                                              color:
+                                                                  PaletteEsc
                                                                       .texteSecondaire,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        if (!_annexe)
+                                          ChampTexteConnexion(
+                                            controller: _ministereController,
+                                            libelle: 'Nom complet du ministère',
+                                            aide: 'Ministère, nom officiel',
+                                            action: TextInputAction.next,
+                                          ),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                const Expanded(
+                                                  child: Text(
+                                                    'Nom du temple',
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color:
+                                                          PaletteEsc
+                                                              .texteSecondaire,
+                                                    ),
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '${_churchNameController.text.trim().length}/24',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Inter',
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color:
+                                                        templeLong
+                                                            ? PaletteEsc.rouge
+                                                            : PaletteEsc
+                                                                .texteSecondaire,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 6),
+                                            TextFormField(
+                                              controller: _churchNameController,
+                                              textInputAction:
+                                                  TextInputAction.next,
+                                              textCapitalization:
+                                                  TextCapitalization.words,
+                                              onChanged: (v) {
+                                                if (v.trim().length > 24 &&
+                                                    (_reduitController.text
+                                                            .trim()
+                                                            .isEmpty ||
+                                                        _reduitAutomatique)) {
+                                                  _reduitAutomatique = true;
+                                                  _reduitController.text =
+                                                      v
+                                                          .trim()
+                                                          .substring(0, 24)
+                                                          .trim();
+                                                }
+                                                setState(() {});
+                                              },
+                                              validator:
+                                                  (v) =>
+                                                      (v == null ||
+                                                              v.trim().length <
+                                                                  2)
+                                                          ? 'Nom requis (2 caractères minimum).'
+                                                          : null,
+                                              style: const TextStyle(
+                                                fontFamily: 'Inter',
+                                                fontSize: 16,
+                                                color: PaletteEsc.texte,
+                                              ),
+                                              decoration: InputDecoration(
+                                                hintText: 'Temple Shalom',
+                                                filled: true,
+                                                fillColor: PaletteEsc.blanc,
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 14,
+                                                      vertical: 13,
+                                                    ),
+                                                border: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  borderSide: const BorderSide(
+                                                    color: PaletteEsc.ligne,
+                                                  ),
+                                                ),
+                                                enabledBorder:
+                                                    OutlineInputBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            12,
+                                                          ),
+                                                      borderSide:
+                                                          const BorderSide(
+                                                            color:
+                                                                PaletteEsc
+                                                                    .ligne,
+                                                          ),
+                                                    ),
+                                                focusedBorder:
+                                                    OutlineInputBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            12,
+                                                          ),
+                                                      borderSide:
+                                                          const BorderSide(
+                                                            color:
+                                                                PaletteEsc.bleu,
+                                                            width: 1.5,
+                                                          ),
+                                                    ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                          ],
+                                        ),
+                                        if (templeLong) ...[
+                                          ChampTexteConnexion(
+                                            controller: _reduitController,
+                                            libelle: 'Nom du temple réduit',
+                                            aide: 'Temple Shalom',
+                                            action: TextInputAction.next,
+                                          ),
+                                          ChampTexteConnexion(
+                                            controller: _abreviationController,
+                                            libelle: 'Abréviation du ministère',
+                                            aide: 'MEIPP',
+                                            action: TextInputAction.next,
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.all(4),
+                                            margin: const EdgeInsets.only(
+                                              bottom: 12,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: PaletteEsc.surface,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                for (final choix in const [
+                                                  (true, 'Temple réduit'),
+                                                  (false, 'Abréviation'),
+                                                ])
+                                                  Expanded(
+                                                    child: Material(
+                                                      color:
+                                                          _prefereTempleReduit ==
+                                                                  choix.$1
+                                                              ? PaletteEsc.bleu
+                                                              : Colors
+                                                                  .transparent,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            9,
+                                                          ),
+                                                      child: InkWell(
+                                                        onTap:
+                                                            () => setState(
+                                                              () =>
+                                                                  _prefereTempleReduit =
+                                                                      choix.$1,
+                                                            ),
+                                                        child: Container(
+                                                          constraints:
+                                                              const BoxConstraints(
+                                                                minHeight: 44,
+                                                              ),
+                                                          alignment:
+                                                              Alignment.center,
+                                                          child: Text(
+                                                            choix.$2,
+                                                            style: TextStyle(
+                                                              fontFamily:
+                                                                  'Inter',
+                                                              fontSize: 13.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color:
+                                                                  _prefereTempleReduit ==
+                                                                          choix
+                                                                              .$1
+                                                                      ? PaletteEsc
+                                                                          .blanc
+                                                                      : PaletteEsc
+                                                                          .texteSecondaire,
+                                                            ),
                                                           ),
                                                         ),
                                                       ),
                                                     ),
                                                   ),
-                                                ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                      _champPays(),
-                                      GestureDetector(
-                                        onTap: () => setState(
-                                          () => _panneauVille = true,
-                                        ),
-                                        child: _champVille(),
-                                      ),
-                                      ChampTexteConnexion(
-                                        controller: _deviseController,
-                                        libelle: 'Devise',
-                                        aide: 'FCFA',
-                                        action: TextInputAction.next,
-                                      ),
-                                      ChampTexteConnexion(
-                                        controller: _adminNameController,
-                                        libelle: 'Pasteur Principal',
-                                        aide: 'Nom du Pasteur Principal',
-                                        action: TextInputAction.next,
-                                        validateur: (v) =>
-                                            (v == null || v.trim().length < 2)
-                                            ? 'Écris le nom du Pasteur Principal.'
-                                            : null,
-                                      ),
-                                      ChampTexteConnexion(
-                                        controller: _adminEmailController,
-                                        libelle: 'Courriel',
-                                        aide: 'courriel@exemple.ci',
-                                        clavier: TextInputType.emailAddress,
-                                        action: TextInputAction.next,
-                                        validateur: (v) {
-                                          final texte = (v ?? '').trim();
-                                          if (!RegExp(
-                                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                                          ).hasMatch(texte)) {
-                                            return 'Vérifie ton courriel.';
-                                          }
-                                          return null;
-                                        },
-                                      ),
-                                      ChampIdentifiantConnexion(
-                                        controller: _adminPhoneController,
-                                        pays: _paysTelephone,
-                                        libelle: 'Téléphone',
-                                        telephoneSeul: true,
-                                        facultatif: true,
-                                      ),
-                                      ChampTexteConnexion(
-                                        controller: _passwordController,
-                                        libelle: 'Mot de passe',
-                                        aide: '8 caractères minimum',
-                                        masque: true,
-                                        action: TextInputAction.next,
-                                        autofill: const [
-                                          AutofillHints.newPassword,
                                         ],
-                                        validateur: (v) =>
-                                            (v == null || v.length < 8)
-                                            ? '8 caractères minimum.'
-                                            : null,
-                                      ),
-                                      if (_annexeInitiale)
-                                        const Padding(
-                                          padding: EdgeInsets.symmetric(
-                                            vertical: 11,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  'Rattachement',
+                                        _champPays(),
+                                        GestureDetector(
+                                          onTap:
+                                              () => setState(
+                                                () => _panneauVille = true,
+                                              ),
+                                          child: _champVille(),
+                                        ),
+                                        ChampTexteConnexion(
+                                          controller: _deviseController,
+                                          libelle: 'Devise',
+                                          aide: 'FCFA',
+                                          action: TextInputAction.next,
+                                        ),
+                                        ChampTexteConnexion(
+                                          controller: _adminNameController,
+                                          libelle: 'Pasteur Principal',
+                                          aide: 'Nom du Pasteur Principal',
+                                          action: TextInputAction.next,
+                                          validateur:
+                                              (v) =>
+                                                  (v == null ||
+                                                          v.trim().length < 2)
+                                                      ? 'Écris le nom du Pasteur Principal.'
+                                                      : null,
+                                        ),
+                                        ChampTexteConnexion(
+                                          controller: _adminEmailController,
+                                          libelle: 'Courriel',
+                                          aide: 'courriel@exemple.ci',
+                                          clavier: TextInputType.emailAddress,
+                                          action: TextInputAction.next,
+                                          validateur: (v) {
+                                            final texte = (v ?? '').trim();
+                                            if (!RegExp(
+                                              r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                                            ).hasMatch(texte)) {
+                                              return 'Vérifie ton courriel.';
+                                            }
+                                            return null;
+                                          },
+                                        ),
+                                        ChampIdentifiantConnexion(
+                                          controller: _adminPhoneController,
+                                          pays: _paysTelephone,
+                                          libelle: 'Téléphone',
+                                          telephoneSeul: true,
+                                          facultatif: true,
+                                        ),
+                                        ChampTexteConnexion(
+                                          controller: _passwordController,
+                                          libelle: 'Mot de passe',
+                                          aide: '8 caractères minimum',
+                                          masque: true,
+                                          action: TextInputAction.next,
+                                          autofill: const [
+                                            AutofillHints.newPassword,
+                                          ],
+                                          validateur:
+                                              (v) =>
+                                                  (v == null || v.length < 8)
+                                                      ? '8 caractères minimum.'
+                                                      : null,
+                                        ),
+                                        if (_annexeInitiale)
+                                          const Padding(
+                                            padding: EdgeInsets.symmetric(
+                                              vertical: 11,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    'Rattachement',
+                                                    style: TextStyle(
+                                                      fontFamily: 'Inter',
+                                                      fontSize: 14.5,
+                                                      color:
+                                                          PaletteEsc
+                                                              .texteSecondaire,
+                                                    ),
+                                                  ),
+                                                ),
+                                                Text(
+                                                  'Après confirmation',
                                                   style: TextStyle(
                                                     fontFamily: 'Inter',
                                                     fontSize: 14.5,
-                                                    color: PaletteEsc
-                                                        .texteSecondaire,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: PaletteEsc.texte,
                                                   ),
                                                 ),
-                                              ),
-                                              Text(
-                                                'Après confirmation',
-                                                style: TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 14.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: PaletteEsc.texte,
-                                                ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                      if (_error != null)
-                                        ErreurConnexionMaquette(
-                                          message: _error!,
-                                        ),
-                                    ],
+                                        if (_error != null)
+                                          ErreurConnexionMaquette(
+                                            message: _error!,
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 12),
-                                BoutonConnexionMaquette(
-                                  libelle: _loading
-                                      ? 'Création…'
-                                      : (_annexe
-                                            ? 'Créer mon annexe'
-                                            : 'Créer mon église'),
-                                  onPressed: _loading ? null : _register,
-                                ),
-                              ],
+                                  const SizedBox(height: 12),
+                                  BoutonConnexionMaquette(
+                                    libelle:
+                                        _loading
+                                            ? 'Création…'
+                                            : (_annexe
+                                                ? 'Créer mon annexe'
+                                                : 'Créer mon église'),
+                                    onPressed: _loading ? null : _register,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
                   ),
                 ),
               ),

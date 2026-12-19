@@ -6,6 +6,8 @@ import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/feuille_formulaire.dart';
+import '../widgets/selecteur_indicatif_pays.dart';
 
 /// Point d'entrée unique des compléments Personnel.
 /// Même écran téléphone et logiciel, depuis Personnel et paie.
@@ -88,6 +90,26 @@ class _PersonnelComplementsScreenState
   Map<String, dynamic> _rapport = {};
 
   bool get _gestion => _niveau == 'gestion';
+
+  static const _iconesOnglets = [
+    Icons.lock_outline,
+    Icons.event_busy_outlined,
+    Icons.folder_open_outlined,
+    Icons.public_outlined,
+    Icons.assessment_outlined,
+  ];
+
+  String _libelleOnglet(int i) {
+    final compteurs = <int?>[
+      _acces.where((a) => a['statut'] == 'actif').length,
+      _conges.length,
+      _documents?.length,
+      _regles.length,
+      null,
+    ];
+    final n = compteurs[i];
+    return n == null ? _onglets[i] : '${_onglets[i]} · $n';
+  }
 
   @override
   void initState() {
@@ -208,11 +230,26 @@ class _PersonnelComplementsScreenState
     );
   }
 
-  Widget _vide(String texte) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Text(
-      texte,
-      style: const TextStyle(color: PaletteEsc.texteSecondaire),
+  Widget _vide(String texte) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.inbox_outlined,
+            size: 22,
+            color: PaletteEsc.texteSecondaire,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texte,
+              style: const TextStyle(color: PaletteEsc.texteSecondaire),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 
@@ -271,39 +308,44 @@ class _PersonnelComplementsScreenState
               : _niveau == null
               ? ListView(
                 padding: const EdgeInsets.all(16),
-                children: [
-                  _vide('Accès Personnel refusé pour ce compte.'),
-                  const Text(
-                    'Un admin peut nommer un accès lecture ou gestion.',
-                    style: TextStyle(color: PaletteEsc.texteSecondaire),
-                  ),
-                ],
+                children: [_vide('Accès Personnel refusé pour ce compte.')],
               )
               : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (var i = 0; i < _onglets.length; i++)
-                        ChoiceChip(
-                          label: Text(_onglets[i]),
-                          selected: _onglet == i,
-                          showCheckmark: false,
-                          selectedColor: PaletteEsc.bleu,
-                          backgroundColor: PaletteEsc.surface,
-                          side: const BorderSide(color: PaletteEsc.ligne),
-                          labelStyle: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color:
-                                _onglet == i
-                                    ? PaletteEsc.blanc
-                                    : PaletteEsc.texte,
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < _onglets.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          ChoiceChip(
+                            avatar: Icon(
+                              _iconesOnglets[i],
+                              size: 18,
+                              color:
+                                  _onglet == i
+                                      ? PaletteEsc.blanc
+                                      : PaletteEsc.texteSecondaire,
+                            ),
+                            label: Text(_libelleOnglet(i)),
+                            selected: _onglet == i,
+                            showCheckmark: false,
+                            selectedColor: PaletteEsc.bleu,
+                            backgroundColor: PaletteEsc.blanc,
+                            side: const BorderSide(color: PaletteEsc.ligne),
+                            labelStyle: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color:
+                                  _onglet == i
+                                      ? PaletteEsc.blanc
+                                      : PaletteEsc.texte,
+                            ),
+                            onSelected: (_) => setState(() => _onglet = i),
                           ),
-                          onSelected: (_) => setState(() => _onglet = i),
-                        ),
-                    ],
+                        ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
                   if (_onglet == 0) ..._vueAcces(),
@@ -320,13 +362,8 @@ class _PersonnelComplementsScreenState
   List<Widget> _vueAcces() {
     return [
       Text(
-        'Mon niveau : ${_niveau == 'gestion' ? 'Gestion' : 'Lecture'}',
+        'Niveau : ${_niveau == 'gestion' ? 'Gestion' : 'Lecture'}',
         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-      ),
-      const SizedBox(height: 6),
-      const Text(
-        'Lecture voit sans modifier. Gestion modifie. Révocation immédiate.',
-        style: TextStyle(color: PaletteEsc.texteSecondaire),
       ),
       const SizedBox(height: 16),
       if (!_peutGererAcces)
@@ -336,7 +373,7 @@ class _PersonnelComplementsScreenState
           children: [
             const Expanded(
               child: Text(
-                'Accès nommés et historique',
+                'Accès nommés',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
               ),
             ),
@@ -441,17 +478,12 @@ class _PersonnelComplementsScreenState
         children: [
           const Expanded(
             child: Text(
-              'Registre des congés',
+              'Congés',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
           ),
           if (_gestion) _bouton('Ajouter', _ajouterConge, plein: true),
         ],
-      ),
-      const SizedBox(height: 6),
-      const Text(
-        'Aucun solde calculé. Chevauchement refusé à la validation.',
-        style: TextStyle(color: PaletteEsc.texteSecondaire),
       ),
       const SizedBox(height: 12),
       if (_conges.isEmpty) _vide('Aucun congé cette année.'),
@@ -553,18 +585,13 @@ class _PersonnelComplementsScreenState
         children: [
           const Expanded(
             child: Text(
-              'Documents du personnel',
+              'Documents',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
           ),
           if (documents != null)
             _bouton('Ajouter', _ajouterDocument, plein: true),
         ],
-      ),
-      const SizedBox(height: 6),
-      const Text(
-        'Accès gestion seulement. Archivage gardé dans le registre.',
-        style: TextStyle(color: PaletteEsc.texteSecondaire),
       ),
       const SizedBox(height: 12),
       if (documents == null)
@@ -686,17 +713,12 @@ class _PersonnelComplementsScreenState
         children: [
           const Expanded(
             child: Text(
-              'Règles pays déclarées',
+              'Règles pays',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
           ),
           if (_gestion) _bouton('Déclarer', _ajouterRegle, plein: true),
         ],
-      ),
-      const SizedBox(height: 6),
-      const Text(
-        'Texte déclaré par votre église. Aucune loi ajoutée ici.',
-        style: TextStyle(color: PaletteEsc.texteSecondaire),
       ),
       const SizedBox(height: 12),
       if (_regles.isEmpty) _vide('Aucune règle déclarée.'),
@@ -728,7 +750,7 @@ class _PersonnelComplementsScreenState
 
   Future<void> _ajouterRegle() async {
     final api = context.read<AppState>().api;
-    final pays = TextEditingController();
+    var paysIso = context.read<AppState>().church?.paysRapportIso ?? 'CI';
     final titre = TextEditingController();
     final description = TextEditingController();
     final reference = TextEditingController();
@@ -736,8 +758,11 @@ class _PersonnelComplementsScreenState
     final ok = await _dialogue(
       titre: 'Déclarer une règle pays',
       champs:
-          (_) => [
-            _champ(pays, 'Pays'),
+          (setLocal) => [
+            SelecteurPays(
+              iso: paysIso,
+              onChanged: (p) => setLocal(() => paysIso = p.iso),
+            ),
             const SizedBox(height: 14),
             _champ(titre, 'Titre'),
             const SizedBox(height: 14),
@@ -752,7 +777,7 @@ class _PersonnelComplementsScreenState
     if (ok != true || !mounted) return;
     await _action(
       () async => api.creerReglePaysPersonnel({
-        'pays': pays.text.trim(),
+        'pays': indicatifParIso(paysIso).nom,
         'titre': titre.text.trim(),
         'description': description.text.trim(),
         if (reference.text.trim().isNotEmpty)
@@ -784,17 +809,12 @@ class _PersonnelComplementsScreenState
         children: [
           const Expanded(
             child: Text(
-              'Rapport annuel Personnel',
+              'Rapport annuel',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
           ),
           _bouton('PDF', _partagerRapport, plein: true),
         ],
-      ),
-      const SizedBox(height: 6),
-      const Text(
-        'Totaux réels des paies enregistrées. Aucun taux calculé.',
-        style: TextStyle(color: PaletteEsc.texteSecondaire),
       ),
       const SizedBox(height: 12),
       Card(
@@ -882,22 +902,7 @@ class _PersonnelComplementsScreenState
     TextEditingController controleur,
     String etiquette, {
     String? indice,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          etiquette,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: controleur,
-          decoration: InputDecoration(hintText: indice),
-        ),
-      ],
-    );
-  }
+  }) => champFormulaire(controleur, etiquette, indice: indice);
 
   Widget _choixPersonne({
     required String libelle,
@@ -916,12 +921,28 @@ class _PersonnelComplementsScreenState
         DropdownButtonFormField<String>(
           initialValue: valeur,
           isExpanded: true,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
+          decoration: const InputDecoration(
+            filled: true,
+            fillColor: PaletteEsc.blanc,
+            floatingLabelBehavior: FloatingLabelBehavior.never,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: PaletteEsc.ligne),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: PaletteEsc.ligne),
+            ),
+          ),
           items: [
             for (final o in options)
               DropdownMenuItem(
                 value: o.$1,
-                child: Text(o.$2, overflow: TextOverflow.ellipsis),
+                child: Text(
+                  o.$2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, color: PaletteEsc.texte),
+                ),
               ),
           ],
           onChanged: (v) {
@@ -974,41 +995,10 @@ class _PersonnelComplementsScreenState
     required String titre,
     required List<Widget> Function(StateSetter setLocal) champs,
     required String valider,
-  }) {
-    final largeur = MediaQuery.sizeOf(context).width - 64;
-    return showDialog<bool>(
-      context: context,
-      builder:
-          (dialog) => StatefulBuilder(
-            builder:
-                (dialog, setLocal) => AlertDialog(
-                  insetPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 24,
-                  ),
-                  title: Text(titre),
-                  content: SizedBox(
-                    width: largeur > 520 ? 520 : largeur,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: champs(setLocal),
-                      ),
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(dialog).pop(false),
-                      child: const Text('Annuler'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.of(dialog).pop(true),
-                      child: Text(valider),
-                    ),
-                  ],
-                ),
-          ),
-    );
-  }
+  }) => montrerFeuilleFormulaire(
+    context,
+    titre: titre,
+    champs: champs,
+    valider: valider,
+  );
 }

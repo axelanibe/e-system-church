@@ -286,28 +286,374 @@ class SelecteurIndicatifPays extends StatelessWidget {
         ),
         style: styleIndicatif,
         menuMaxHeight: 320,
-        items: indicatifsPays
-            .map(
-              (pays) => DropdownMenuItem<String>(
-                value: pays.iso,
-                child: Text(
-                  '${drapeauPays(pays.iso)} ${pays.nom} (${pays.indicatif})',
-                  style: const TextStyle(fontSize: 16),
-                ),
-              ),
-            )
-            .toList(),
-        selectedItemBuilder: (context) => indicatifsPays
-            .map(
-              (pays) => Text(
-                '${drapeauPays(pays.iso)} ${pays.indicatif}',
-                style: styleIndicatif,
-              ),
-            )
-            .toList(),
+        items:
+            indicatifsPays
+                .map(
+                  (pays) => DropdownMenuItem<String>(
+                    value: pays.iso,
+                    child: Text(
+                      '${drapeauPays(pays.iso)} ${pays.nom} (${pays.indicatif})',
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
+                )
+                .toList(),
+        selectedItemBuilder:
+            (context) =>
+                indicatifsPays
+                    .map(
+                      (pays) => Text(
+                        '${drapeauPays(pays.iso)} ${pays.indicatif}',
+                        style: styleIndicatif,
+                      ),
+                    )
+                    .toList(),
         onChanged: (nouvelIso) {
           if (nouvelIso != null) onChanged(nouvelIso);
         },
+      ),
+    );
+  }
+}
+
+/// Recherche pays sans accents ni casse : « cote » trouve
+/// « Côte d’Ivoire », « senegal » trouve « Sénégal ».
+String normaliserRecherchePays(String texte) {
+  var t = texte.trim().toLowerCase().replaceAll('’', "'");
+  const accents = {
+    'à': 'a',
+    'á': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'ã': 'a',
+    'å': 'a',
+    'ç': 'c',
+    'è': 'e',
+    'é': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'ì': 'i',
+    'í': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ñ': 'n',
+    'ò': 'o',
+    'ó': 'o',
+    'ô': 'o',
+    'ö': 'o',
+    'õ': 'o',
+    'ù': 'u',
+    'ú': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ý': 'y',
+    'ÿ': 'y',
+    'æ': 'ae',
+    'œ': 'oe',
+  };
+  accents.forEach((k, v) => t = t.replaceAll(k, v));
+  return t.replaceAll(RegExp(r'\s+'), ' ');
+}
+
+/// Pays filtrés par nom sans accents, code ISO ou indicatif.
+List<IndicatifPays> filtrerPays(String requete) {
+  final q = normaliserRecherchePays(requete);
+  if (q.isEmpty) return indicatifsPays;
+  return indicatifsPays
+      .where(
+        (p) =>
+            normaliserRecherchePays(p.nom).contains(q) ||
+            p.iso.toLowerCase() == q ||
+            p.indicatif.contains(q),
+      )
+      .toList();
+}
+
+/// Pays depuis un nom déjà stocké ou un code ISO, correspondance
+/// exacte sans accents. Null si inconnu, aucun pays inventé.
+IndicatifPays? paysParNomOuIso(String? valeur) {
+  final q = normaliserRecherchePays(valeur ?? '');
+  if (q.isEmpty) return null;
+  for (final p in indicatifsPays) {
+    if (p.iso.toLowerCase() == q || normaliserRecherchePays(p.nom) == q) {
+      return p;
+    }
+  }
+  return null;
+}
+
+/// Sélecteur pays commun, 191 pays. Champ lisible, drapeau, nom,
+/// code ISO. Au toucher, feuille basse recherchable sans accents,
+/// clavier pris en compte, aucun panneau coupé, saisie visible.
+class SelecteurPays extends StatelessWidget {
+  const SelecteurPays({
+    super.key,
+    required this.iso,
+    required this.onChanged,
+    this.libelle = 'Pays',
+    this.actif = true,
+  });
+
+  final String iso;
+  final ValueChanged<IndicatifPays> onChanged;
+  final String libelle;
+  final bool actif;
+
+  Future<void> _ouvrir(BuildContext context) async {
+    final choisi = await showModalBottomSheet<IndicatifPays>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: PaletteEsc.blanc,
+      constraints: const BoxConstraints(maxWidth: 560),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _FeuilleChoixPays(isoActuel: iso, libelle: libelle),
+    );
+    if (choisi != null) onChanged(choisi);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pays = indicatifParIso(iso);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          libelle,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: PaletteEsc.texte,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Material(
+          color: PaletteEsc.blanc,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            key: const Key('selecteur_pays'),
+            onTap: actif ? () => _ouvrir(context) : null,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: PaletteEsc.ligne),
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    drapeauPays(pays.iso),
+                    style: const TextStyle(fontSize: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      pays.nom,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    pays.iso,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: PaletteEsc.texteSecondaire,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 22,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FeuilleChoixPays extends StatefulWidget {
+  const _FeuilleChoixPays({required this.isoActuel, required this.libelle});
+
+  final String isoActuel;
+  final String libelle;
+
+  @override
+  State<_FeuilleChoixPays> createState() => _FeuilleChoixPaysState();
+}
+
+class _FeuilleChoixPaysState extends State<_FeuilleChoixPays> {
+  final _recherche = TextEditingController();
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clavier = MediaQuery.viewInsetsOf(context).bottom;
+    final hauteur = MediaQuery.sizeOf(context).height * 0.92;
+    final resultats = filtrerPays(_recherche.text);
+    return Padding(
+      padding: EdgeInsets.only(bottom: clavier),
+      child: SizedBox(
+        height: hauteur,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: PaletteEsc.ligne,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.libelle,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: PaletteEsc.texte,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('recherche_pays'),
+                    controller: _recherche,
+                    autofocus: true,
+                    textInputAction: TextInputAction.search,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: PaletteEsc.texte,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Rechercher un pays',
+                      hintStyle: const TextStyle(
+                        fontSize: 16,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                      floatingLabelBehavior: FloatingLabelBehavior.never,
+                      prefixIcon: const Icon(Icons.search, size: 22),
+                      suffixIcon:
+                          _recherche.text.isEmpty
+                              ? null
+                              : IconButton(
+                                tooltip: 'Effacer',
+                                onPressed:
+                                    () => setState(() => _recherche.clear()),
+                                icon: const Icon(Icons.close, size: 20),
+                              ),
+                      filled: true,
+                      fillColor: PaletteEsc.blanc,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: PaletteEsc.ligne),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: PaletteEsc.ligne),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: PaletteEsc.bleu,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child:
+                  resultats.isEmpty
+                      ? const Center(
+                        child: Text(
+                          'Aucun pays trouvé.',
+                          style: TextStyle(color: PaletteEsc.texteSecondaire),
+                        ),
+                      )
+                      : ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        itemCount: resultats.length,
+                        itemBuilder: (context, i) {
+                          final p = resultats[i];
+                          final choisi = p.iso == widget.isoActuel;
+                          return ListTile(
+                            minTileHeight: 52,
+                            tileColor:
+                                choisi ? PaletteEsc.bleuPale : PaletteEsc.blanc,
+                            leading: Text(
+                              drapeauPays(p.iso),
+                              style: const TextStyle(fontSize: 20),
+                            ),
+                            title: Text(
+                              p.nom,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: PaletteEsc.texte,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${p.iso} · ${p.indicatif}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: PaletteEsc.texteSecondaire,
+                                  ),
+                                ),
+                                if (choisi) ...[
+                                  const SizedBox(width: 6),
+                                  const Icon(
+                                    Icons.check,
+                                    size: 20,
+                                    color: PaletteEsc.bleu,
+                                  ),
+                                ],
+                              ],
+                            ),
+                            onTap: () => Navigator.of(context).pop(p),
+                          );
+                        },
+                      ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -342,7 +688,6 @@ class ChampsPaysVilleDevise extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pays = indicatifParIso(paysIso);
     const styleLibelle = TextStyle(
       fontFamily: 'Inter',
       fontSize: 15,
@@ -352,104 +697,84 @@ class ChampsPaysVilleDevise extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Pays', style: styleLibelle),
-        const SizedBox(height: 8),
-        Autocomplete<IndicatifPays>(
-          key: ValueKey('pays-$paysIso'),
-          initialValue: TextEditingValue(text: pays.nom),
-          displayStringForOption: (p) => p.nom,
-          optionsBuilder: (v) {
-            final q = v.text.trim().toLowerCase();
-            if (q.isEmpty || q == pays.nom.toLowerCase()) {
-              return indicatifsPays;
-            }
-            return indicatifsPays.where(
-              (p) =>
-                  p.nom.toLowerCase().contains(q) || p.iso.toLowerCase() == q,
-            );
-          },
-          optionsViewBuilder: (context, onSelected, options) {
-            return Align(
-              alignment: Alignment.topLeft,
-              child: Material(
-                elevation: 4,
-                borderRadius: BorderRadius.circular(14),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 320),
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: options.length,
-                    itemBuilder: (context, i) {
-                      final p = options.elementAt(i);
-                      return ListTile(
-                        minTileHeight: 44,
-                        leading: Text(
-                          drapeauPays(p.iso),
-                          style: const TextStyle(fontSize: 20),
-                        ),
-                        title: Text(
-                          p.nom,
-                          style: const TextStyle(fontSize: 16),
-                        ),
-                        trailing: Text(
-                          p.indicatif,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: PaletteEsc.texteSecondaire,
-                          ),
-                        ),
-                        onTap: () => onSelected(p),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            );
-          },
-          onSelected: (p) {
+        SelecteurPays(
+          iso: paysIso,
+          onChanged: (p) {
             onPaysChanged(p.iso);
             final devise = deviseParPays[p.iso];
             if (!deviseFigee && devise != null) deviseController.text = devise;
           },
-          fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
-            controller: controller,
-            focusNode: focus,
-            style: const TextStyle(fontSize: 16),
-            decoration: InputDecoration(
-              hintText: 'Rechercher un pays',
-              prefixIcon: SizedBox(
-                width: 52,
-                child: Center(
-                  child: Text(
-                    drapeauPays(paysIso),
-                    style: const TextStyle(fontSize: 20),
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),
         const SizedBox(height: 16),
         Text(libelleVille, style: styleLibelle),
         const SizedBox(height: 8),
-        Autocomplete<String>(
-          key: ValueKey('ville-$paysIso'),
-          initialValue: TextEditingValue(text: villeController.text),
-          optionsBuilder: (v) {
-            final q = v.text.trim().toLowerCase();
-            return villesPourPays(paysIso)
-                .where((ville) => q.isEmpty || ville.toLowerCase().contains(q));
-          },
-          onSelected: (ville) => villeController.text = ville,
-          fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
-            controller: controller,
-            focusNode: focus,
-            style: const TextStyle(fontSize: 16),
-            onChanged: (v) => villeController.text = v,
-            decoration: const InputDecoration(
-              hintText: 'Rechercher ou saisir librement',
-            ),
-          ),
+        LayoutBuilder(
+          builder:
+              (context, contraintes) => Autocomplete<String>(
+                key: ValueKey('ville-$paysIso'),
+                initialValue: TextEditingValue(text: villeController.text),
+                optionsBuilder: (v) {
+                  final q = normaliserRecherchePays(v.text);
+                  return villesPourPays(paysIso).where(
+                    (ville) =>
+                        q.isEmpty || normaliserRecherchePays(ville).contains(q),
+                  );
+                },
+                optionsViewBuilder: (context, onSelected, options) {
+                  return Align(
+                    alignment: Alignment.topLeft,
+                    child: Material(
+                      elevation: 4,
+                      color: PaletteEsc.blanc,
+                      borderRadius: BorderRadius.circular(14),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: 280,
+                          maxWidth: contraintes.maxWidth,
+                        ),
+                        child: SizedBox(
+                          width: contraintes.maxWidth,
+                          child: ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: options.length,
+                            itemBuilder: (context, i) {
+                              final ville = options.elementAt(i);
+                              return ListTile(
+                                minTileHeight: 48,
+                                title: Text(
+                                  ville,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    color: PaletteEsc.texte,
+                                  ),
+                                ),
+                                onTap: () => onSelected(ville),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                onSelected: (ville) => villeController.text = ville,
+                fieldViewBuilder:
+                    (context, controller, focus, onSubmit) => TextField(
+                      controller: controller,
+                      focusNode: focus,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: PaletteEsc.texte,
+                      ),
+                      onChanged: (v) => villeController.text = v,
+                      decoration: const InputDecoration(
+                        hintText: 'Rechercher ou saisir librement',
+                        floatingLabelBehavior: FloatingLabelBehavior.never,
+                      ),
+                    ),
+              ),
         ),
         const SizedBox(height: 16),
         const Text('Devise', style: styleLibelle),
@@ -457,9 +782,10 @@ class ChampsPaysVilleDevise extends StatelessWidget {
         TextField(
           controller: deviseController,
           readOnly: true,
-          style: const TextStyle(fontSize: 16),
+          style: const TextStyle(fontSize: 16, color: PaletteEsc.texte),
           decoration: const InputDecoration(
             hintText: 'FCFA',
+            floatingLabelBehavior: FloatingLabelBehavior.never,
             suffixIcon: Icon(Icons.lock_outline, size: 22),
           ),
         ),
