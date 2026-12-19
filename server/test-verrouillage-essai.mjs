@@ -154,6 +154,15 @@ async function main() {
     const membreId = membre.json?.id ?? membre.json?.membre?.id;
 
     // --- 3. Annexe rattachée à la mère -------------------------------
+    await base.query(
+      `UPDATE abonnements a SET plan='base',plan_code='base',statut='actif',
+         montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,
+         annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,
+         publication_enseignements=p.publication_enseignements,
+         date_expiration=CURRENT_DATE + INTERVAL '1 year'
+       FROM plans_abonnement p WHERE p.code='base' AND a.church_id=$1`,
+      [egliseMereId],
+    );
     const annexe = await appel('POST', '/auth/register', null, {
       eglise: {
         name: 'Annexe EXEMPLE',
@@ -173,15 +182,6 @@ async function main() {
     const jetonAnnexe = annexe.json?.token;
     const egliseAnnexeId = annexe.json?.church?.id;
 
-    await base.query(
-      `UPDATE abonnements a SET plan='base',plan_code='base',statut='actif',
-         montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,
-         annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,
-         publication_enseignements=p.publication_enseignements,
-         date_expiration=CURRENT_DATE + INTERVAL '1 year'
-       FROM plans_abonnement p WHERE p.code='base' AND a.church_id=$1`,
-      [egliseMereId],
-    );
     const demandes = await appel('GET', '/rattachements', jetonMere);
     const demande = (demandes.json?.recues ?? []).find(
       (r) => r.eglise_id === egliseAnnexeId,
