@@ -35,6 +35,9 @@ class ElementNotification {
   final Widget Function() ecran;
   final String? rattachementId;
 
+  /// Bouton visible, Abonnement pour alerte quota mère.
+  final String? actionLibelle;
+
   /// Notification ciblée à marquer lue à l'ouverture.
   final String? notificationId;
 
@@ -45,6 +48,7 @@ class ElementNotification {
     this.poids = 1,
     required this.ecran,
     this.rattachementId,
+    this.actionLibelle,
     this.notificationId,
   });
 }
@@ -150,16 +154,24 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
           final maintenant = DateTime.now();
           return [
             for (final n in notifications)
-              if (n.type == 'offrir_abonnement' &&
+              if ((n.type == 'offrir_abonnement' ||
+                      n.type == 'quota_abonnement') &&
                   (n.envoyerLe == null ||
                       !n.envoyerLe!.isAfter(maintenant)))
                 ElementNotification(
-                  icone: 'heart',
+                  icone: n.type == 'quota_abonnement'
+                      ? 'credit-card'
+                      : 'heart',
                   titre: n.titre,
                   sousTitre: n.message,
                   poids: n.lue ? 0 : 1,
                   notificationId: n.lue ? null : n.id,
-                  ecran: () => const OffrirAbonnementScreen(),
+                  actionLibelle: n.type == 'quota_abonnement'
+                      ? 'Abonnement'
+                      : null,
+                  ecran: () => n.type == 'quota_abonnement'
+                      ? const AbonnementScreen()
+                      : const OffrirAbonnementScreen(),
                 ),
           ];
         }),
@@ -487,7 +499,8 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
                     padding: const EdgeInsets.only(bottom: 32),
                     children: [
                       for (final element in elements)
-                        if (element.rattachementId != null)
+                        if (element.rattachementId != null ||
+                            element.actionLibelle != null)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                             child: Card(
@@ -526,10 +539,19 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 12),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: OutlinedButton(
+                                    if (element.actionLibelle != null)
+                                      FilledButton(
+                                        key: const Key(
+                                          'notification_quota_abonnement',
+                                        ),
+                                        onPressed: () => _ouvrir(element),
+                                        child: Text(element.actionLibelle!),
+                                      )
+                                    else
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: OutlinedButton(
                                             onPressed:
                                                 _decisionsEnCours.contains(
                                                   element.rattachementId,

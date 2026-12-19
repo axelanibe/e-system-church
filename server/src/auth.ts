@@ -19,6 +19,10 @@ import {
   resoudreMereTutelle,
   type ResolutionTutelle,
 } from "./tutelle.js";
+import {
+  envoyerCourrielsQuota,
+  verifierQuotaAvantAjout,
+} from "./quota_abonnement.js";
 
 // ---------------------------------------------------------------------------
 // Constantes (mêmes règles que SanteCI Connect)
@@ -621,7 +625,7 @@ export async function registerChurch(
   rawInput: unknown,
 ): Promise<
   | { ok: true; token: string; refreshToken: string; user: { id: string; full_name: string; email: string }; church: ChurchSummary; rattachement: { id: string; status: string; parent_church_id: string; parent_nom: string; origine: string } | null; pack_capacite: { taille_go: number; statut: string } | null }
-  | { ok: false; reason: "invalid_input" | "email_taken" | "phone_taken" | "invalid_parent_code" }
+  | { ok: false; reason: "invalid_input" | "email_taken" | "phone_taken" | "invalid_parent_code" | "quota_indisponible" }
   | { ok: false; reason: "pare_feu_ministere"; pare_feu: BlocagePareFeu }
 > {
   const parsed = registerSchema.safeParse(rawInput);
@@ -703,6 +707,19 @@ export async function registerChurch(
     if (blocage && blocage.ministere.id !== parent?.id) {
       await client.query("ROLLBACK");
       return { ok: false, reason: "pare_feu_ministere", pare_feu: blocage };
+    }
+
+    // Quota avant demande tutelle : mère pleine, aucun compte ni
+    // demande inutile. Mère avertie, demandeur message neutre.
+    if (parent) {
+      const alerteAnnexes = await verifierQuotaAvantAjout(client, parent.id, "annexes");
+      const alerte = alerteAnnexes ??
+        await verifierQuotaAvantAjout(client, parent.id, "membres");
+      if (alerte) {
+        await client.query("COMMIT");
+        await envoyerCourrielsQuota(alerte);
+        return { ok: false, reason: "quota_indisponible" };
+      }
     }
 
     // Deux codes uniques (réessai en cas de collision) : le code de
@@ -1006,7 +1023,7 @@ export type InscriptionMembreResult =
       eglises: Membership[];
       matricule: string;
     }
-  | { ok: false; reason: "invalid_input" | "invalid_code" | "email_taken" | "phone_taken" };
+  | { ok: false; reason: "invalid_input" | "invalid_code" | "email_taken" | "phone_taken" | "quota_indisponible" };
 
 /**
  * Inscription d'un membre par code fidèle, sans validation (décision de
@@ -1111,6 +1128,15 @@ export async function inscriptionMembreParCode(
         await client.query("ROLLBACK");
         return { ok: false, reason: "phone_taken" };
       }
+    }
+
+    // Quota membres avant compte : ensemble mère plein, aucun
+    // compte inutile, mère avertie, demandeur message neutre.
+    const alerteQuota = await verifierQuotaAvantAjout(client, church.id, "membres");
+    if (alerteQuota) {
+      await client.query("COMMIT");
+      await envoyerCourrielsQuota(alerteQuota);
+      return { ok: false, reason: "quota_indisponible" };
     }
 
     const passwordHash = await hashPassword(mot_de_passe);

@@ -416,6 +416,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     try {
       final etat = context.read<AppState>();
+      // Quota avant demande annexe : mère pleine, aucun compte
+      // inutile créé, message neutre sans données de la mère.
+      if (codeTutelle.isNotEmpty || _mereId != null) {
+        await etat.api.verifierQuotaAnnexe(
+          codeTutelle: codeTutelle.isEmpty ? null : codeTutelle,
+          mereId: codeTutelle.isEmpty ? _mereId : null,
+        );
+      }
       // Création sans tutelle d’abord. La confirmation d’identité
       // de la mère exige une session admin, elle vient ensuite,
       // avant l’envoi de la demande seulement.

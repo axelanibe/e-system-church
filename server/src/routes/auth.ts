@@ -4,6 +4,12 @@ import { z } from "zod";
 import { auditLog, login, refreshSession, registerChurch, revokeRefreshToken } from "../auth.js";
 import { dbError, requireAuth } from "../middleware.js";
 import { reponseBlocagePareFeu } from "../pare_feu_ministere.js";
+import {
+  envoyerCourrielsQuota,
+  reponseQuotaDemandeur,
+  verifierQuotaAvantAjout,
+} from "../quota_abonnement.js";
+import { normaliserCodeTutelle, resoudreMereTutelle } from "../tutelle.js";
 
 /**
  * Authentification + « moi ».
@@ -26,6 +32,9 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
       if (!result.ok) {
         if (result.reason === "pare_feu_ministere") {
           return reply.code(409).send(reponseBlocagePareFeu(result.pare_feu));
+        }
+        if (result.reason === "quota_indisponible") {
+          return reply.code(409).send(reponseQuotaDemandeur());
         }
         const status =
           result.reason === "invalid_input"
@@ -51,6 +60,47 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
         rattachement: result.rattachement,
         pack_capacite: result.pack_capacite,
       });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  });
+
+  // Contrôle quota avant inscription annexe. Réponse neutre,
+  // aucune donnée mère. Quota plein, mère avertie application
+  // et courriel, anti-répétition sept jours.
+  app.post("/auth/quota-annexe/verifier", async (req, reply) => {
+    const parsed = z.object({
+      code_tutelle: z.string().min(4).max(20).optional(),
+      mere_id: z.string().uuid().optional(),
+    }).refine((d) => d.code_tutelle || d.mere_id).safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "invalid_input",
+        message: "Code ou église mère requis.",
+      });
+    }
+    try {
+      const resolution = await resoudreMereTutelle(db, {
+        code: parsed.data.code_tutelle
+          ? normaliserCodeTutelle(parsed.data.code_tutelle)
+          : null,
+        parentChurchId: parsed.data.mere_id ?? null,
+        origineInscription: true,
+        verrouiller: false,
+      });
+      if (!resolution.ok) {
+        return reply.code(resolution.status).send({
+          error: resolution.error,
+          message: resolution.message,
+        });
+      }
+      const alerte = await verifierQuotaAvantAjout(db, resolution.parent.id, "annexes") ??
+        await verifierQuotaAvantAjout(db, resolution.parent.id, "membres");
+      if (alerte) {
+        await envoyerCourrielsQuota(alerte);
+        return reply.code(409).send(reponseQuotaDemandeur());
+      }
+      return reply.send({ disponible: true });
     } catch (e) {
       return dbError(reply, e);
     }

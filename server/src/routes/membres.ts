@@ -3,6 +3,11 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog, generateMatricule, logConsultationSensible, normalizeMatricule, normalizeSexe } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import {
+  envoyerCourrielsQuota,
+  reponseQuotaActeur,
+  verifierQuotaAvantAjout,
+} from "../quota_abonnement.js";
 
 /**
  * Membres de l'église de la session (isolation stricte par church_id).
@@ -217,6 +222,14 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
     const data = parsed.data;
     const sexeNorm = normalizeSexe(data.sexe);
     try {
+      // Quota membres avant création, mère avertie si plein.
+      if (data.status === "actif" || data.status === "nouveau_converti") {
+        const alerte = await verifierQuotaAvantAjout(db, req.session.churchId, "membres");
+        if (alerte) {
+          await envoyerCourrielsQuota(alerte);
+          return reply.code(409).send(reponseQuotaActeur(alerte, req.session.churchId));
+        }
+      }
       // Matricule fourni par l'admin (normalisé : sans espaces ni
       // tirets, en majuscules, forme canonique M-LA-171268-01) : il doit
       // être unique dans tout le système — la chaîne complète ne doit
