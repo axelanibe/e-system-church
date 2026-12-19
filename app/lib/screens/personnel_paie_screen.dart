@@ -6,6 +6,7 @@ import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import 'personnel_complements_screen.dart';
 
 /// Personnel et paie : pasteurs déclarés et payés par l'église.
 /// Employé, prestataire ou bénévole. Contrat, salaire, avantages et
@@ -353,6 +354,8 @@ class _PersonnelPaieScreenState extends State<PersonnelPaieScreen> {
                   selected: {_segment},
                   onSelectionChanged: (s) => setState(() => _segment = s.first),
                 ),
+                const SizedBox(height: 12),
+                const PersonnelComplementsEntree(),
                 const SizedBox(height: 12),
                 if (_segment == 0) ..._ongletPersonnel(),
                 if (_segment == 1) ..._ongletPaies(),

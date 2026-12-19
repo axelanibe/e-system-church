@@ -73,6 +73,7 @@ import { registerSuppressionEgliseRoutes } from "./routes/suppression_eglise.js"
 import { registerImportMembresRoutes } from "./routes/import_membres.js";
 import { registerImportGeneralRoutes } from "./routes/import_general.js";
 import { registerPersonnelPaieRoutes } from "./routes/personnel_paie.js";
+import { registerPersonnelComplementsRoutes } from "./routes/personnel_complements.js";
 import { registerExportsPdfRoutes } from "./routes/exports_pdf.js";
 import { registerDepotSycebnlRoutes } from "./routes/depot_sycebnl.js";
 import { registerPlanComptableRoutes } from "./routes/plan_comptable.js";
@@ -243,6 +244,7 @@ export function buildApp(db: Pool) {
   registerImportMembresRoutes(app, db);
   registerImportGeneralRoutes(app, db);
   registerPersonnelPaieRoutes(app, db);
+  registerPersonnelComplementsRoutes(app, db);
   registerExportsPdfRoutes(app, db);
   registerDepotSycebnlRoutes(app, db);
   registerPlanComptableRoutes(app, db);

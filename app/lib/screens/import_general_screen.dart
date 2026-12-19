@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../services/ocr_recu.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import 'import_membres_screen.dart';
@@ -728,6 +729,8 @@ class _ImportRecuScreenState extends State<_ImportRecuScreen> {
   String? _empreinte;
   Map<String, dynamic>? _apercu;
   bool _enCours = false;
+  bool _lectureEnCours = false;
+  String? _messageLecture;
   String _sens = 'recette';
 
   final _reference = TextEditingController();
@@ -758,17 +761,71 @@ class _ImportRecuScreenState extends State<_ImportRecuScreen> {
       if (mounted) showApiError(context, 'Impossible de lire ce fichier.');
       return;
     }
-    final texte = _textePdf(bytes);
+    final estPdf = fichier.name.toLowerCase().endsWith('.pdf');
     setState(() {
       _nomFichier = fichier.name;
       _empreinte = sha256.convert(bytes).toString();
       _apercu = null;
-      if (texte.isNotEmpty) _preRemplir(texte);
+      _messageLecture = null;
+      // Nouveau document, champs lus repartent de zéro.
+      _reference.clear();
+      _montant.clear();
+      _date.clear();
     });
+    if (estPdf) {
+      final texte = _textePdf(bytes);
+      setState(() {
+        if (texte.trim().isEmpty) {
+          _messageLecture =
+              'PDF sans texte lisible. Saisie manuelle des champs.';
+        } else {
+          _preRemplir(texte);
+          _messageLecture =
+              'Champs lus dans le PDF. Relisez avant confirmation.';
+        }
+      });
+      return;
+    }
+    await _lireImage(bytes, fichier.name);
   }
 
-  /// Texte embarqué d’un PDF simple. Image ou PDF scanné : champs à
-  /// relire et compléter à la main, aucun moteur OCR embarqué.
+  /// Lecture image sur l'appareil seulement, jamais envoyée.
+  /// Mobile ML Kit latin, bureau Tesseract français du système,
+  /// web saisie manuelle. Aucune écriture avant confirmation.
+  Future<void> _lireImage(Uint8List bytes, String nomFichier) async {
+    setState(() => _lectureEnCours = true);
+    try {
+      final resultat = await lireTexteImageLocale(
+        bytes,
+        nomFichier: nomFichier,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (!resultat.disponible) {
+          _messageLecture = resultat.message;
+        } else if (resultat.champs.vide) {
+          _messageLecture =
+              'Aucun champ lu dans l’image. Saisie manuelle des champs.';
+        } else {
+          _preRemplir(resultat.texte);
+          _messageLecture =
+              'Champs lus sur l’appareil. Relisez avant confirmation.';
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _messageLecture =
+              'Lecture image impossible. Saisie manuelle des champs.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _lectureEnCours = false);
+    }
+  }
+
+  /// Texte embarqué d’un PDF simple. PDF scanné sans texte,
+  /// saisie manuelle, aucune page envoyée nulle part.
   String _textePdf(Uint8List bytes) {
     final brut = latin1.decode(bytes, allowInvalid: true);
     final morceaux =
@@ -779,17 +836,16 @@ class _ImportRecuScreenState extends State<_ImportRecuScreen> {
   }
 
   void _preRemplir(String texte) {
-    final montant = RegExp(
-      r'(\d[\d\s]{2,})\s*(?:FCFA|XOF)',
-    ).firstMatch(texte)?.group(1)?.replaceAll(RegExp(r'\s'), '');
-    if (montant != null && _montant.text.isEmpty) _montant.text = montant;
-    final date = RegExp(r'(\d{4})-(\d{2})-(\d{2})').firstMatch(texte);
-    if (date != null && _date.text.isEmpty) _date.text = date.group(0)!;
-    final ref = RegExp(
-      r'(?:REF|REC)[-\s]?[A-Z0-9-]+',
-      caseSensitive: false,
-    ).firstMatch(texte)?.group(0);
-    if (ref != null && _reference.text.isEmpty) _reference.text = ref;
+    final champs = extraireChampsRecu(texte);
+    if (champs.montant != null && _montant.text.isEmpty) {
+      _montant.text = '${champs.montant}';
+    }
+    if (champs.dateIso != null && _date.text.isEmpty) {
+      _date.text = champs.dateIso!;
+    }
+    if (champs.reference != null && _reference.text.isEmpty) {
+      _reference.text = champs.reference!;
+    }
   }
 
   Map<String, dynamic> _champs() => {
@@ -889,8 +945,11 @@ class _ImportRecuScreenState extends State<_ImportRecuScreen> {
                       child: ListTile(
                         leading: const Icon(Icons.receipt_long_outlined),
                         title: Text(_nomFichier!),
-                        subtitle: const Text(
-                          'Relisez chaque champ avant confirmation.',
+                        subtitle: Text(
+                          _lectureEnCours
+                              ? 'Lecture locale en cours sur l’appareil.'
+                              : _messageLecture ??
+                                  'Relisez chaque champ avant confirmation.',
                         ),
                       ),
                     ),
@@ -916,7 +975,7 @@ class _ImportRecuScreenState extends State<_ImportRecuScreen> {
                     _champ('Catégorie', _categorie),
                     _champ('Mode de paiement', _mode),
                     FilledButton.icon(
-                      onPressed: _voirApercu,
+                      onPressed: _lectureEnCours ? null : _voirApercu,
                       icon: const Icon(Icons.preview_outlined, size: 18),
                       label: const Text('Vérifier les doublons'),
                     ),

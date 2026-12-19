@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:esystem_church/bureau/bureau_app.dart';
 import 'package:esystem_church/bureau/bureau_modele.dart';
 import 'package:esystem_church/bureau/bureau_source.dart';
@@ -240,46 +239,38 @@ void main() {
     expect(find.text('Bureau Exemple'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Capture comparée à la maquette, régénérée par --update-goldens.
-    // Le PNG binaire est livré avec le rapport, hors poussée texte.
-    if (File('test/goldens/bureau_lot1_1440.png').existsSync()) {
-      await expectLater(
-        find.byType(BureauCoquille),
-        matchesGoldenFile('goldens/bureau_lot1_1440.png'),
-      );
-    }
+    // Golden bureau inconditionnel, échec si absent ou écart.
+    // Régénération volontaire par --update-goldens seulement.
+    await expectLater(
+      find.byType(BureauCoquille),
+      matchesGoldenFile('goldens/bureau_lot1_1440.png'),
+    );
 
     await tester.tap(find.text('Membres').first);
     await tester.pumpAndSettle();
     expect(find.text('Marie Exemple'), findsOneWidget);
     expect(find.text('Gestion'), findsWidgets);
-    if (File('test/goldens/bureau_membres_1440.png').existsSync()) {
-      await expectLater(
-        find.byType(BureauCoquille),
-        matchesGoldenFile('goldens/bureau_membres_1440.png'),
-      );
-    }
+    await expectLater(
+      find.byType(BureauCoquille),
+      matchesGoldenFile('goldens/bureau_membres_1440.png'),
+    );
 
     await tester.tap(find.text('Comptabilité').first);
     await tester.pumpAndSettle();
-    if (File('test/goldens/bureau_comptabilite_1440.png').existsSync()) {
-      await expectLater(
-        find.byType(BureauCoquille),
-        matchesGoldenFile('goldens/bureau_comptabilite_1440.png'),
-      );
-    }
+    await expectLater(
+      find.byType(BureauCoquille),
+      matchesGoldenFile('goldens/bureau_comptabilite_1440.png'),
+    );
 
     await tester.tap(find.text('Projection').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Régie'), findsWidgets);
     expect(find.text('Direct télévision'), findsOneWidget);
-    if (File('test/goldens/bureau_projection_1440.png').existsSync()) {
-      await expectLater(
-        find.byType(BureauCoquille),
-        matchesGoldenFile('goldens/bureau_projection_1440.png'),
-      );
-    }
+    await expectLater(
+      find.byType(BureauCoquille),
+      matchesGoldenFile('goldens/bureau_projection_1440.png'),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -301,12 +292,10 @@ void main() {
     expect(find.text('Rapport mensuel'), findsOneWidget);
     expect(find.text('Acte de baptême'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    if (File('test/goldens/bureau_lot1_1280.png').existsSync()) {
-      await expectLater(
-        find.byType(BureauCoquille),
-        matchesGoldenFile('goldens/bureau_lot1_1280.png'),
-      );
-    }
+    await expectLater(
+      find.byType(BureauCoquille),
+      matchesGoldenFile('goldens/bureau_lot1_1280.png'),
+    );
   });
 
   testWidgets('Ctrl K ouvre la recherche globale', (tester) async {
@@ -356,11 +345,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Annexe sous tutelle'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    if (File('test/goldens/bureau_tutelle_1440.png').existsSync()) {
-      await expectLater(
-        find.byType(BureauCoquille),
-        matchesGoldenFile('goldens/bureau_tutelle_1440.png'),
-      );
-    }
+    await expectLater(
+      find.byType(BureauCoquille),
+      matchesGoldenFile('goldens/bureau_tutelle_1440.png'),
+    );
   });
 }

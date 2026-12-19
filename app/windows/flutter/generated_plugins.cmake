@@ -5,12 +5,15 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_multi_window
   firebase_core
+  flutter_blue_plus_winrt
   flutter_secure_storage_windows
   flutter_tts
+  geolocator_windows
   local_auth_windows
+  printing
   screen_retriever_windows
-  url_launcher_windows
   share_plus
+  url_launcher_windows
   window_manager
 )
 

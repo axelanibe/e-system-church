@@ -828,6 +828,50 @@ abstract class ApiService {
     Map<String, dynamic> champs,
   );
 
+  // -- Personnel compléments : accès, congés, documents, règles, rapport --
+  Future<Map<String, dynamic>> accesPersonnel();
+
+  Future<Map<String, dynamic>> attribuerAccesPersonnel(
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> revoquerAccesPersonnel(String accesId);
+
+  Future<List<Map<String, dynamic>>> listeCongesPersonnel({String? annee});
+
+  Future<Map<String, dynamic>> creerCongePersonnel(Map<String, dynamic> champs);
+
+  Future<Map<String, dynamic>> statutCongePersonnel(
+    String congeId,
+    String statut,
+  );
+
+  Future<List<Map<String, dynamic>>> listeDocumentsPersonnel({bool? archives});
+
+  Future<Map<String, dynamic>> creerDocumentPersonnel(
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> archivageDocumentPersonnel(
+    String documentId,
+    bool archive,
+  );
+
+  Future<List<Map<String, dynamic>>> listeReglesPaysPersonnel();
+
+  Future<Map<String, dynamic>> creerReglePaysPersonnel(
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> corrigerReglePaysPersonnel(
+    String regleId,
+    Map<String, dynamic> champs,
+  );
+
+  Future<Map<String, dynamic>> rapportAnnuelPersonnel({String? annee});
+
+  Future<Uint8List> telechargerRapportAnnuelPersonnel(String annee);
+
   // -- Membres (complément, module 1) ----------------------------------------
   Future<List<Famille>> getFamilles();
 
@@ -1216,7 +1260,23 @@ abstract class ApiService {
     int? rayonMetres,
     bool? visiteursQr,
     bool? baliseEntree,
+    double? latitude,
+    double? longitude,
+    String? baliseUuid,
+    int? baliseMajeur,
+    int? baliseSeuilRssi,
   });
+  Future<ReglagesPresenceInvitation> reglagesPresenceInvitation();
+  Future<ReglagesPresenceInvitation> reglerReglagesPresenceInvitation({
+    double? latitude,
+    double? longitude,
+    String? baliseUuid,
+    int? baliseMajeur,
+    int? baliseSeuilRssi,
+    bool effacerCoordonnees = false,
+    bool effacerBalise = false,
+  });
+  Future<InvitationPresence> invitationPresence(String culteId);
   Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId);
   Future<Map<String, dynamic>> pointerBorneQrPresence(
     String sessionId,

@@ -15,6 +15,9 @@ class SessionQrPresence {
     this.renouvelleDansSecondes,
     this.latitude,
     this.longitude,
+    this.baliseUuid,
+    this.baliseMajeur,
+    this.baliseSeuilRssi = -75,
   });
 
   final String id;
@@ -30,6 +33,9 @@ class SessionQrPresence {
   final int? renouvelleDansSecondes;
   final double? latitude;
   final double? longitude;
+  final String? baliseUuid;
+  final int? baliseMajeur;
+  final int baliseSeuilRssi;
 
   bool get ouverte => statut == 'ouverte';
   bool get pause => statut == 'pause';
@@ -50,6 +56,9 @@ class SessionQrPresence {
             (json['renouvelle_dans_secondes'] as num?)?.toInt(),
         latitude: (json['latitude'] as num?)?.toDouble(),
         longitude: (json['longitude'] as num?)?.toDouble(),
+        baliseUuid: json['balise_uuid'] as String?,
+        baliseMajeur: (json['balise_majeur'] as num?)?.toInt(),
+        baliseSeuilRssi: (json['balise_seuil_rssi'] as num?)?.toInt() ?? -75,
       );
 }
 
@@ -162,3 +171,102 @@ String libelleSourceQr(String source) => switch (source) {
   'manuel' || 'liste' => 'Accueil',
   _ => source,
 };
+
+/// Réglages église, coordonnées et balise entrée.
+/// Saisis au bureau ou dans les paramètres, mère et tutelle pareils.
+class ReglagesPresenceInvitation {
+  const ReglagesPresenceInvitation({
+    this.egliseNom = '',
+    this.latitude,
+    this.longitude,
+    this.baliseUuid,
+    this.baliseMajeur,
+    this.baliseSeuilRssi = -75,
+  });
+
+  final String egliseNom;
+  final double? latitude;
+  final double? longitude;
+  final String? baliseUuid;
+  final int? baliseMajeur;
+  final int baliseSeuilRssi;
+
+  factory ReglagesPresenceInvitation.fromJson(Map<String, dynamic> json) =>
+      ReglagesPresenceInvitation(
+        egliseNom: json['eglise_nom'] as String? ?? '',
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
+        baliseUuid: json['balise_uuid'] as String?,
+        baliseMajeur: (json['balise_majeur'] as num?)?.toInt(),
+        baliseSeuilRssi: (json['balise_seuil_rssi'] as num?)?.toInt() ?? -75,
+      );
+}
+
+/// Invitation présence d'un culte, lecture membre.
+/// Aucun jeton QR ici, invitation seulement.
+/// Coordonnées église mises en cache local sur le téléphone.
+/// Position membre jamais envoyée, distance calculée localement.
+class InvitationPresence {
+  const InvitationPresence({
+    required this.culteId,
+    this.culteTitre = '',
+    this.egliseNom = '',
+    this.sessionOuverte = false,
+    this.invitationZone = true,
+    this.rayonMetres = 150,
+    this.baliseEntree = false,
+    this.latitude,
+    this.longitude,
+    this.baliseUuid,
+    this.baliseMajeur,
+    this.baliseSeuilRssi = -75,
+  });
+
+  final String culteId;
+  final String culteTitre;
+  final String egliseNom;
+  final bool sessionOuverte;
+  final bool invitationZone;
+  final int rayonMetres;
+  final bool baliseEntree;
+  final double? latitude;
+  final double? longitude;
+  final String? baliseUuid;
+  final int? baliseMajeur;
+  final int baliseSeuilRssi;
+
+  bool get gpsConfigure => latitude != null && longitude != null;
+  bool get baliseConfiguree =>
+      baliseUuid != null && baliseUuid!.trim().isNotEmpty;
+
+  factory InvitationPresence.fromJson(Map<String, dynamic> json) =>
+      InvitationPresence(
+        culteId: json['culte_id'] as String? ?? '',
+        culteTitre: json['culte_titre'] as String? ?? '',
+        egliseNom: json['eglise_nom'] as String? ?? '',
+        sessionOuverte: json['session_ouverte'] as bool? ?? false,
+        invitationZone: json['invitation_zone'] as bool? ?? true,
+        rayonMetres: (json['rayon_metres'] as num?)?.toInt() ?? 150,
+        baliseEntree: json['balise_entree'] as bool? ?? false,
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
+        baliseUuid: json['balise_uuid'] as String?,
+        baliseMajeur: (json['balise_majeur'] as num?)?.toInt(),
+        baliseSeuilRssi: (json['balise_seuil_rssi'] as num?)?.toInt() ?? -75,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'culte_id': culteId,
+    'culte_titre': culteTitre,
+    'eglise_nom': egliseNom,
+    'session_ouverte': sessionOuverte,
+    'invitation_zone': invitationZone,
+    'rayon_metres': rayonMetres,
+    'balise_entree': baliseEntree,
+    'latitude': latitude,
+    'longitude': longitude,
+    'balise_uuid': baliseUuid,
+    'balise_majeur': baliseMajeur,
+    'balise_seuil_rssi': baliseSeuilRssi,
+  };
+}

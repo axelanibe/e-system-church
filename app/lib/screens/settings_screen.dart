@@ -26,6 +26,7 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../utils/plateforme.dart';
 import '../widgets/cartes_paiement_section.dart';
+import '../widgets/reglages_presence_invitation.dart';
 
 /// Réglages et confidentialité (fusion E-CF4 + E-RG1, modèle projection,
 /// écran « Réglages et confidentialité ») : un seul parcours, en 5 onglets
@@ -416,6 +417,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: _logoUrlController,
               label: 'URL du logo',
             ),
+            const TitreSectionMaquette(titre: 'Présence, zone et balise'),
+            const FormulaireReglagesPresence(),
+            const SizedBox(height: 8),
             const TitreSectionMaquette(titre: 'Préférences'),
             dialogTextField(controller: _deviseController, label: 'Devise'),
             dialogTextField(

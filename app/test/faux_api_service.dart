@@ -4418,6 +4418,74 @@ class FauxApiService implements ApiService {
     Map<String, dynamic> champs,
   ) async => throw UnimplementedError('Personnel non géré en démo.');
 
+  @override
+  Future<Map<String, dynamic>> accesPersonnel() async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> attribuerAccesPersonnel(
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> revoquerAccesPersonnel(String accesId) async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<List<Map<String, dynamic>>> listeCongesPersonnel({
+    String? annee,
+  }) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> creerCongePersonnel(
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> statutCongePersonnel(
+    String congeId,
+    String statut,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<List<Map<String, dynamic>>> listeDocumentsPersonnel({
+    bool? archives,
+  }) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> creerDocumentPersonnel(
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> archivageDocumentPersonnel(
+    String documentId,
+    bool archive,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<List<Map<String, dynamic>>> listeReglesPaysPersonnel() async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> creerReglePaysPersonnel(
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> corrigerReglePaysPersonnel(
+    String regleId,
+    Map<String, dynamic> champs,
+  ) async => throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Map<String, dynamic>> rapportAnnuelPersonnel({String? annee}) async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
+  @override
+  Future<Uint8List> telechargerRapportAnnuelPersonnel(String annee) async =>
+      throw UnimplementedError('Personnel non géré en démo.');
+
   // -- Membres (complément) --------------------------------------------------
 
   @override
@@ -5839,8 +5907,45 @@ class FauxApiService implements ApiService {
     int? rayonMetres,
     bool? visiteursQr,
     bool? baliseEntree,
+    double? latitude,
+    double? longitude,
+    String? baliseUuid,
+    int? baliseMajeur,
+    int? baliseSeuilRssi,
   }) async =>
       const VueQrPresence();
+  @override
+  Future<ReglagesPresenceInvitation> reglagesPresenceInvitation() async =>
+      const ReglagesPresenceInvitation();
+  @override
+  Future<ReglagesPresenceInvitation> reglerReglagesPresenceInvitation({
+    double? latitude,
+    double? longitude,
+    String? baliseUuid,
+    int? baliseMajeur,
+    int? baliseSeuilRssi,
+    bool effacerCoordonnees = false,
+    bool effacerBalise = false,
+  }) async =>
+      ReglagesPresenceInvitation(
+        latitude: effacerCoordonnees ? null : latitude,
+        longitude: effacerCoordonnees ? null : longitude,
+        baliseUuid: effacerBalise ? null : baliseUuid,
+        baliseMajeur: effacerBalise ? null : baliseMajeur,
+        baliseSeuilRssi: baliseSeuilRssi ?? -75,
+      );
+  @override
+  Future<InvitationPresence> invitationPresence(String culteId) async =>
+      InvitationPresence(
+        culteId: culteId,
+        sessionOuverte: true,
+        invitationZone: true,
+        baliseEntree: true,
+        latitude: 5.3599,
+        longitude: -4.0083,
+        baliseUuid: '11111111-2222-3333-4444-555555555555',
+        baliseMajeur: 1,
+      );
   @override
   Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId) async =>
       const VueQrPresence();
