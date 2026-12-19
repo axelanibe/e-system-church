@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 
 class _EtatAdmin extends AppState {
@@ -52,6 +54,8 @@ void _taille390(WidgetTester tester) {
 }
 
 void main() {
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   test(
     'notification quota mère, bouton Abonnement, écran Abonnement',
     () async {

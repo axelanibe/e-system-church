@@ -57,7 +57,7 @@ class ParametresFideleScreen extends StatelessWidget {
                 titre: 'Double authentification',
                 onTap: () => _ouvrir(context, const DeuxFaScreen()),
               ),
-              if (!surIosNatif)
+              if (!surMobileSansAchat)
                 LigneMaquette(
                   icone: 'id-card',
                   titre: 'Carte de paiement',

@@ -386,7 +386,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           'Menu',
           () => const MesAttestationsScreen(),
         ),
-        if (!surIosNatif)
+        if (!surMobileSansAchat)
           _EcranCherchable(
             'heart',
             'Offrir l’abonnement',
@@ -573,7 +573,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'État et renouvellement de l’abonnement',
         () => const AbonnementScreen(),
       ),
-      if (!surIosNatif &&
+      if (!surMobileSansAchat &&
           !(state.church?.isMere ?? true))
         _EcranCherchable(
           'heart',

@@ -1,3 +1,5 @@
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/models/cultes.dart';
@@ -88,6 +90,8 @@ Future<void> _ouvrirMenu(WidgetTester tester) async {
 }
 
 void main() {
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   setUp(() => MessagerieLectureService.instance.reinitialiserPourTests());
 
   group('Barre du bas : 5 onglets, Clavardage et Menu', () {
