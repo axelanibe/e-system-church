@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Modules du logiciel ordinateur, copie exacte de la maquette
 /// validée maquette-logiciel-18-fonctionnalites.
-/// Navigation cinq groupes, vingt-deux entrées, ordre maquette.
+/// Navigation cinq groupes, dix-neuf entrées.
+/// Mode Culte, bouton bas fixe unique, hors liste défilante.
 /// `evenements` reste un identifiant interne historique, son
 /// écran vit dans Événements et équipes, aucune porte doublée.
 enum BureauModule {
@@ -40,11 +41,11 @@ enum BureauModule {
   final IconData icone;
 }
 
-/// Vingt-deux entrées de navigation, ordre exact maquette.
+/// Dix-neuf entrées défilantes. Mode Culte bas unique.
+/// Enfants et Projection, accès complet depuis Mode Culte.
 const navigationBureau = <BureauModule>[
   BureauModule.tableauBord,
   BureauModule.inventaire,
-  BureauModule.modeCulte,
   BureauModule.membres,
   BureauModule.visiteurs,
   BureauModule.pastoral,
@@ -56,10 +57,8 @@ const navigationBureau = <BureauModule>[
   BureauModule.documents,
   BureauModule.communication,
   BureauModule.departements,
-  BureauModule.enfants,
   BureauModule.formation,
   BureauModule.personnel,
-  BureauModule.projection,
   BureauModule.predication,
   BureauModule.louange,
   BureauModule.rapports,
@@ -73,21 +72,6 @@ const groupesNavigationBureau = <String>[
   'Régie',
   'Système',
 ];
-
-/// Pastille maquette à droite de l'entrée, vide si aucune.
-String pastilleModule(BureauModule module) => switch (module) {
-  BureauModule.inventaire => '18',
-  BureauModule.modeCulte ||
-  BureauModule.pastoral ||
-  BureauModule.budgets ||
-  BureauModule.departements ||
-  BureauModule.enfants ||
-  BureauModule.predication ||
-  BureauModule.louange ||
-  BureauModule.rapports => 'Complété',
-  BureauModule.formation || BureauModule.personnel => 'Nouveau',
-  _ => '',
-};
 
 bool _pasteur(String? role) => role == 'admin_eglise' || role == 'super_admin';
 
@@ -116,7 +100,7 @@ String verrouModule(BureauModule module) => switch (module) {
   _ => '',
 };
 
-/// Navigation visible par rôle autorisé, vingt-deux entrées.
+/// Navigation visible par rôle autorisé, dix-neuf entrées.
 /// Les écrans verrouillés restent visibles, accès refusé net.
 List<BureauModule> modulesPourRole(String? role) =>
     roleBureauAutorise(role)

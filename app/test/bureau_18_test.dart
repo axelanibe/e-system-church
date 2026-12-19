@@ -317,9 +317,9 @@ Future<void> _pomper(WidgetTester tester, BureauModule module) async {
 }
 
 void main() {
-  test('inventaire 18 et navigation 22 ordre maquette', () {
+  test('inventaire 18 et navigation 19, Mode Culte bas unique', () {
     expect(inventaire18, hasLength(18));
-    expect(navigationBureau, hasLength(22));
+    expect(navigationBureau, hasLength(19));
     expect(groupesNavigationBureau, [
       'Pilotage',
       'Finances',
@@ -330,7 +330,6 @@ void main() {
     expect(navigationBureau.map((m) => m.libelle).toList(), [
       'Tableau de bord',
       'Inventaire 18',
-      'Mode Culte',
       'Membres',
       'Visiteurs',
       'Suivi pastoral',
@@ -342,10 +341,8 @@ void main() {
       'Documents et actes',
       'Communication',
       'Événements et équipes',
-      'Enfants',
       'Formation',
       'Personnel',
-      'Projection',
       'Prédication',
       'Louange',
       'Rapports dirigeants',

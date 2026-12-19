@@ -112,7 +112,9 @@ Future<void> _ouvrirRegie(WidgetTester tester) async {
     await bible.getChapitreBible(code: 'JHN', chapitre: 3);
   });
   await _stabiliser(tester);
-  await tester.tap(find.text('Projection').first);
+  await tester.tap(find.byKey(const ValueKey('mode-culte-bas')));
+  await _attendre(tester);
+  await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
   await _attendre(tester);
   expect(find.text('Programme du culte'), findsOneWidget);
   expect(find.text('Direct télévision'), findsOneWidget);
@@ -310,7 +312,7 @@ void main() {
     await _stabiliser(tester);
     expect(find.textContaining('Couplet 1'), findsWidgets);
 
-    await tester.tap(find.text('Annonce'));
+    await tester.tap(find.text('Annonces'));
     await _stabiliser(tester);
     await tester.tap(find.text('Minuteur au programme'));
     await _stabiliser(tester);
@@ -344,9 +346,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('flèches verset suivant, plage Matthieu 1:1-3', (
-    tester,
-  ) async {
+  testWidgets('flèches verset suivant, plage Matthieu 1:1-3', (tester) async {
     await _taille(tester, const Size(1536, 864));
     await tester.pumpWidget(_app());
     await _ouvrirRegie(tester);

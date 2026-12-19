@@ -4,7 +4,16 @@ import 'dart:convert';
 /// Versets Louis Segond 1910 exacts depuis les assets Bible.
 /// Paroles saisies par l'église, gardées en cache local chiffré.
 
-enum BureauDiapoType { verset, chant, annonce, minuteur, logo, noir }
+enum BureauDiapoType {
+  verset,
+  chant,
+  annonce,
+  minuteur,
+  logo,
+  noir,
+  photo,
+  video,
+}
 
 class BureauDiapo {
   const BureauDiapo({
@@ -15,6 +24,10 @@ class BureauDiapo {
     this.version = '',
     this.dureeSecondes = 0,
     this.debutEpochMs = 0,
+    this.cheminMedia = '',
+    this.mediaLecture = true,
+    this.mediaVolume = 0.8,
+    this.mediaBoucle = false,
   });
 
   final BureauDiapoType type;
@@ -31,6 +44,36 @@ class BureauDiapo {
   final int dureeSecondes;
   final int debutEpochMs;
 
+  /// Média local église, chemin sur cet ordinateur seulement.
+  /// Aucun envoi serveur. Photo, durée diaporama en secondes.
+  /// Vidéo, lecture, volume 0 à 1, boucle.
+  final String cheminMedia;
+  final bool mediaLecture;
+  final double mediaVolume;
+  final bool mediaBoucle;
+
+  bool get estMedia =>
+      type == BureauDiapoType.photo || type == BureauDiapoType.video;
+
+  BureauDiapo copieMedia({
+    bool? mediaLecture,
+    double? mediaVolume,
+    bool? mediaBoucle,
+    int? dureeSecondes,
+  }) => BureauDiapo(
+    type: type,
+    titre: titre,
+    texte: texte,
+    section: section,
+    version: version,
+    dureeSecondes: dureeSecondes ?? this.dureeSecondes,
+    debutEpochMs: debutEpochMs,
+    cheminMedia: cheminMedia,
+    mediaLecture: mediaLecture ?? this.mediaLecture,
+    mediaVolume: mediaVolume ?? this.mediaVolume,
+    mediaBoucle: mediaBoucle ?? this.mediaBoucle,
+  );
+
   static const logo = BureauDiapo(type: BureauDiapoType.logo);
   static const noir = BureauDiapo(type: BureauDiapoType.noir);
 
@@ -43,6 +86,10 @@ class BureauDiapo {
         version: version,
         dureeSecondes: dureeSecondes,
         debutEpochMs: debutEpochMs,
+        cheminMedia: cheminMedia,
+        mediaLecture: mediaLecture,
+        mediaVolume: mediaVolume,
+        mediaBoucle: mediaBoucle,
       );
 
   BureauDiapo demarrerMinuteur(DateTime maintenant) => BureauDiapo(
@@ -53,6 +100,10 @@ class BureauDiapo {
     version: version,
     dureeSecondes: dureeSecondes,
     debutEpochMs: maintenant.millisecondsSinceEpoch,
+    cheminMedia: cheminMedia,
+    mediaLecture: mediaLecture,
+    mediaVolume: mediaVolume,
+    mediaBoucle: mediaBoucle,
   );
 
   int resteSecondes(DateTime maintenant) {
@@ -79,6 +130,10 @@ class BureauDiapo {
     'version': version,
     'duree': dureeSecondes,
     'debut': debutEpochMs,
+    'chemin_media': cheminMedia,
+    'media_lecture': mediaLecture,
+    'media_volume': mediaVolume,
+    'media_boucle': mediaBoucle,
   };
 
   factory BureauDiapo.fromJson(Map<String, dynamic> json) => BureauDiapo(
@@ -92,12 +147,34 @@ class BureauDiapo {
     version: json['version']?.toString() ?? '',
     dureeSecondes: (json['duree'] as num?)?.toInt() ?? 0,
     debutEpochMs: (json['debut'] as num?)?.toInt() ?? 0,
+    cheminMedia: json['chemin_media']?.toString() ?? '',
+    mediaLecture: json['media_lecture'] != false,
+    mediaVolume: ((json['media_volume'] as num?)?.toDouble() ?? 0.8).clamp(
+      0.0,
+      1.0,
+    ),
+    mediaBoucle: json['media_boucle'] == true,
   );
 }
 
 enum BureauFondProjection { nuit, blanc, bleu }
 
-enum BureauContrasteProjection { blancSurNuit, nuitSurBlanc, orSurNuit }
+enum BureauContrasteProjection { blancSurNuit, nuitSurBlanc, bleuSurNuit }
+
+/// Qualité sortie. Native, résolution physique écran,
+/// aucune réduction. Plafonds seulement si choisis régie.
+enum BureauQualiteProjection {
+  native('Native', 0),
+  uhd4k('4K', 3840),
+  qhd1440('1440p', 2560),
+  hd1080('1080p', 1920);
+
+  const BureauQualiteProjection(this.libelle, this.largeurMax);
+  final String libelle;
+
+  /// Largeur décodage maximale, zéro native illimitée.
+  final int largeurMax;
+}
 
 class BureauReglagesProjection {
   const BureauReglagesProjection({
@@ -107,6 +184,11 @@ class BureauReglagesProjection {
     this.centre = true,
     this.horloge = true,
     this.moment = '',
+    this.animationLecture = true,
+    this.animationDouce = false,
+    this.fondAnime = true,
+    this.animationRejouer = 0,
+    this.qualite = BureauQualiteProjection.native,
   });
 
   /// Facteur taille texte, 0,7 à 1,6.
@@ -117,6 +199,14 @@ class BureauReglagesProjection {
   final bool horloge;
   final String moment;
 
+  /// Animations temps du culte, régie Lecture Pause,
+  /// vitesse Douce ou Normale, fond Animé ou Fixe.
+  final bool animationLecture;
+  final bool animationDouce;
+  final bool fondAnime;
+  final int animationRejouer;
+  final BureauQualiteProjection qualite;
+
   BureauReglagesProjection copie({
     double? taille,
     BureauFondProjection? fond,
@@ -124,6 +214,11 @@ class BureauReglagesProjection {
     bool? centre,
     bool? horloge,
     String? moment,
+    bool? animationLecture,
+    bool? animationDouce,
+    bool? fondAnime,
+    int? animationRejouer,
+    BureauQualiteProjection? qualite,
   }) => BureauReglagesProjection(
     taille: taille ?? this.taille,
     fond: fond ?? this.fond,
@@ -131,6 +226,11 @@ class BureauReglagesProjection {
     centre: centre ?? this.centre,
     horloge: horloge ?? this.horloge,
     moment: moment ?? this.moment,
+    animationLecture: animationLecture ?? this.animationLecture,
+    animationDouce: animationDouce ?? this.animationDouce,
+    fondAnime: fondAnime ?? this.fondAnime,
+    animationRejouer: animationRejouer ?? this.animationRejouer,
+    qualite: qualite ?? this.qualite,
   );
 
   Map<String, dynamic> toJson() => {
@@ -140,6 +240,11 @@ class BureauReglagesProjection {
     'centre': centre,
     'horloge': horloge,
     'moment': moment,
+    'animation_lecture': animationLecture,
+    'animation_douce': animationDouce,
+    'fond_anime': fondAnime,
+    'animation_rejouer': animationRejouer,
+    'qualite': qualite.name,
   };
 
   factory BureauReglagesProjection.fromJson(Map<String, dynamic> json) =>
@@ -149,13 +254,23 @@ class BureauReglagesProjection {
           (f) => f.name == json['fond'],
           orElse: () => BureauFondProjection.nuit,
         ),
-        contraste: BureauContrasteProjection.values.firstWhere(
-          (c) => c.name == json['contraste'],
-          orElse: () => BureauContrasteProjection.blancSurNuit,
-        ),
+        // Ancien contraste or lu comme bleu clair, or retiré.
+        contraste: switch (json['contraste']) {
+          'nuitSurBlanc' => BureauContrasteProjection.nuitSurBlanc,
+          'bleuSurNuit' || 'orSurNuit' => BureauContrasteProjection.bleuSurNuit,
+          _ => BureauContrasteProjection.blancSurNuit,
+        },
         centre: json['centre'] != false,
         horloge: json['horloge'] != false,
         moment: json['moment']?.toString() ?? '',
+        animationLecture: json['animation_lecture'] != false,
+        animationDouce: json['animation_douce'] == true,
+        fondAnime: json['fond_anime'] != false,
+        animationRejouer: (json['animation_rejouer'] as num?)?.toInt() ?? 0,
+        qualite: BureauQualiteProjection.values.firstWhere(
+          (q) => q.name == json['qualite'],
+          orElse: () => BureauQualiteProjection.native,
+        ),
       );
 }
 
@@ -537,6 +652,7 @@ List<BureauDiapo> paginerDiapo(BureauDiapo diapo, {int caracteresMax = 260}) {
   if (diapo.type == BureauDiapoType.logo ||
       diapo.type == BureauDiapoType.noir ||
       diapo.type == BureauDiapoType.minuteur ||
+      diapo.estMedia ||
       diapo.texte.trim().length <= caracteresMax) {
     return [diapo];
   }
@@ -611,9 +727,24 @@ class BureauEcranSortie {
   final bool principal;
   final double echelle;
 
-  String get libelle =>
-      '$nom · ${largeur.round()} × ${hauteur.round()}'
-      '${principal ? ' · principal' : ''}';
+  ({int largeur, int hauteur}) get resolutionPhysique => (
+    largeur: (largeur * echelleSure).round(),
+    hauteur: (hauteur * echelleSure).round(),
+  );
+
+  String get classeResolution {
+    final r = resolutionPhysique;
+    if (r.largeur >= 3840 || r.hauteur >= 2160) return '4K';
+    if (r.largeur >= 2560 || r.hauteur >= 1440) return '1440p';
+    if (r.largeur >= 1920 || r.hauteur >= 1080) return '1080p';
+    return 'Native';
+  }
+
+  String get libelle {
+    final r = resolutionPhysique;
+    return '$nom · ${r.largeur} × ${r.hauteur} · $classeResolution'
+        '${principal ? ' · principal' : ''}';
+  }
 
   /// Échelle DPI sûre, jamais zéro ni négative.
   double get echelleSure => echelle <= 0 ? 1 : echelle;
@@ -624,8 +755,7 @@ class BureauEcranSortie {
   /// cadre physique exact, quelle que soit l'échelle des
   /// autres écrans. MoveWindow et SetWindowPos attendent ce
   /// cadre physique, jamais les valeurs logiques mélangées.
-  ({double x, double y, double largeur, double hauteur})
-  get cadrePhysique => (
+  ({double x, double y, double largeur, double hauteur}) get cadrePhysique => (
     x: x * echelleSure,
     y: y * echelleSure,
     largeur: largeur * echelleSure,
@@ -640,8 +770,9 @@ class BureauEcranSortie {
   /// physique exact après multiplication native. Passer x et
   /// largeur tels quels décalait la fenêtre vers la droite
   /// dès que les échelles des deux écrans différaient.
-  ({double x, double y, double largeur, double hauteur})
-  cadreWindowManager(double dprActuel) {
+  ({double x, double y, double largeur, double hauteur}) cadreWindowManager(
+    double dprActuel,
+  ) {
     final dpr = dprActuel <= 0 ? echelleSure : dprActuel;
     final cadre = cadrePhysique;
     return (

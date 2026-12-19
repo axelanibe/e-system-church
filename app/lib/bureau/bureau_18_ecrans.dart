@@ -186,24 +186,20 @@ extension _Ecrans18 on _BureauCoquilleState {
     List<(String, String)> Function(BureauLigne)? detailChamps,
   }) {
     final recherche = normaliserRecherche(_filtreModule);
-    final visibles =
-        lignes.where((l) {
-          final texte = normaliserRecherche(
-            '${l.titre} ${l.detail} ${l.valeur}',
-          );
-          if (recherche.isNotEmpty && !texte.contains(recherche)) {
-            return false;
-          }
-          if (_statutFiltre.isNotEmpty &&
-              !texte.contains(normaliserRecherche(_statutFiltre))) {
-            return false;
-          }
-          return true;
-        }).toList();
-    final selection =
-        visibles.isEmpty
-            ? null
-            : visibles[_selection18.clamp(0, visibles.length - 1)];
+    final visibles = lignes.where((l) {
+      final texte = normaliserRecherche('${l.titre} ${l.detail} ${l.valeur}');
+      if (recherche.isNotEmpty && !texte.contains(recherche)) {
+        return false;
+      }
+      if (_statutFiltre.isNotEmpty &&
+          !texte.contains(normaliserRecherche(_statutFiltre))) {
+        return false;
+      }
+      return true;
+    }).toList();
+    final selection = visibles.isEmpty
+        ? null
+        : visibles[_selection18.clamp(0, visibles.length - 1)];
     return Padding(
       padding: EdgeInsets.fromLTRB(marge, 16, marge, 18),
       child: Column(
@@ -253,8 +249,8 @@ extension _Ecrans18 on _BureauCoquilleState {
                                 const SizedBox(width: 8),
                               ],
                               OutlinedButton.icon(
-                                onPressed:
-                                    () => _exporterCsv18(titre, visibles),
+                                onPressed: () =>
+                                    _exporterCsv18(titre, visibles),
                                 icon: const Icon(
                                   Icons.download_rounded,
                                   size: 16,
@@ -266,12 +262,11 @@ extension _Ecrans18 on _BureauCoquilleState {
                               ),
                               const SizedBox(width: 8),
                               OutlinedButton.icon(
-                                onPressed:
-                                    () =>
-                                        _imprimerListe(etat, titre, colonnes, [
-                                          for (final l in visibles)
-                                            [l.titre, l.detail, l.valeur, ''],
-                                        ]),
+                                onPressed: () =>
+                                    _imprimerListe(etat, titre, colonnes, [
+                                      for (final l in visibles)
+                                        [l.titre, l.detail, l.valeur, ''],
+                                    ]),
                                 icon: const Icon(Icons.print_rounded, size: 16),
                                 label: const Text('Imprimer'),
                                 style: OutlinedButton.styleFrom(
@@ -283,11 +278,10 @@ extension _Ecrans18 on _BureauCoquilleState {
                                 width: 180,
                                 height: 34,
                                 child: TextField(
-                                  onChanged:
-                                      (v) => _maj(() {
-                                        _filtreModule = v;
-                                        _selection18 = 0;
-                                      }),
+                                  onChanged: (v) => _maj(() {
+                                    _filtreModule = v;
+                                    _selection18 = 0;
+                                  }),
                                   style: const TextStyle(fontSize: 13),
                                   decoration: const InputDecoration(
                                     hintText: 'Rechercher…',
@@ -343,11 +337,10 @@ extension _Ecrans18 on _BureauCoquilleState {
                                         ),
                                         selected: _statutFiltre == f.$1,
                                         visualDensity: VisualDensity.compact,
-                                        onSelected:
-                                            (_) => _maj(() {
-                                              _statutFiltre = f.$1;
-                                              _selection18 = 0;
-                                            }),
+                                        onSelected: (_) => _maj(() {
+                                          _statutFiltre = f.$1;
+                                          _selection18 = 0;
+                                        }),
                                       ),
                                     ),
                                   const SizedBox(width: 12),
@@ -413,11 +406,10 @@ extension _Ecrans18 on _BureauCoquilleState {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap:
-            () => _maj(() {
-              _statutFiltre = actif ? '' : carte.$3;
-              _selection18 = 0;
-            }),
+        onTap: () => _maj(() {
+          _statutFiltre = actif ? '' : carte.$3;
+          _selection18 = 0;
+        }),
         borderRadius: BorderRadius.circular(12),
         child: Container(
           decoration: BoxDecoration(
@@ -471,16 +463,15 @@ extension _Ecrans18 on _BureauCoquilleState {
     List<(String, IconData, VoidCallback?)> actions,
     List<(String, String)> Function(BureauLigne)? detailChamps,
   ) {
-    final champs =
-        ligne == null
-            ? const <(String, String)>[]
-            : detailChamps?.call(ligne) ??
-                [
-                  ('Titre', ligne.titre),
-                  if (ligne.detail.isNotEmpty) ('Détail', ligne.detail),
-                  if (ligne.valeur.isNotEmpty) ('État', ligne.valeur),
-                  ('Périmètre', _perimetre(etat)),
-                ];
+    final champs = ligne == null
+        ? const <(String, String)>[]
+        : detailChamps?.call(ligne) ??
+              [
+                ('Titre', ligne.titre),
+                if (ligne.detail.isNotEmpty) ('Détail', ligne.detail),
+                if (ligne.valeur.isNotEmpty) ('État', ligne.valeur),
+                ('Périmètre', _perimetre(etat)),
+              ];
     return Container(
       decoration: _decorationPanneau(),
       clipBehavior: Clip.antiAlias,
@@ -516,49 +507,48 @@ extension _Ecrans18 on _BureauCoquilleState {
           ),
           const Divider(height: 1, color: BureauCouleurs.bordure),
           Expanded(
-            child:
-                ligne == null
-                    ? const Padding(
-                      padding: EdgeInsets.all(14),
-                      child: Text(
-                        'Aucune donnée. Créez la première entrée.',
-                        style: TextStyle(color: BureauCouleurs.attenue),
-                      ),
-                    )
-                    : ListView(
-                      padding: const EdgeInsets.all(14),
-                      children: [
-                        for (final c in champs)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: 92,
-                                  child: Text(
-                                    c.$1,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: BureauCouleurs.attenue,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    c.$2,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+            child: ligne == null
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: Text(
+                      'Aucune donnée. Créez la première entrée.',
+                      style: TextStyle(color: BureauCouleurs.attenue),
                     ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.all(14),
+                    children: [
+                      for (final c in champs)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 92,
+                                child: Text(
+                                  c.$1,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: BureauCouleurs.attenue,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  c.$2,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
           ),
           const Divider(height: 1, color: BureauCouleurs.bordure),
           Padding(
@@ -580,8 +570,9 @@ extension _Ecrans18 on _BureauCoquilleState {
                     ),
                   ),
                 OutlinedButton.icon(
-                  onPressed:
-                      ligne == null ? null : () => _apercu18(titre, ligne),
+                  onPressed: ligne == null
+                      ? null
+                      : () => _apercu18(titre, ligne),
                   icon: const Icon(Icons.visibility_rounded, size: 16),
                   label: const Text('Aperçu'),
                   style: OutlinedButton.styleFrom(
@@ -610,38 +601,34 @@ extension _Ecrans18 on _BureauCoquilleState {
   Future<void> _apercu18(String titre, BureauLigne ligne) async {
     await showDialog<void>(
       context: context,
-      builder:
-          (dialog) => AlertDialog(
-            title: Text(ligne.titre),
-            content: SizedBox(
-              width: 460,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    titre,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 10),
-                  if (ligne.detail.isNotEmpty) Text(ligne.detail),
-                  if (ligne.valeur.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      ligne.valeur,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog),
-                child: const Text('Retour'),
-              ),
+      builder: (dialog) => AlertDialog(
+        title: Text(ligne.titre),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(titre, style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              if (ligne.detail.isNotEmpty) Text(ligne.detail),
+              if (ligne.valeur.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  ligne.valeur,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
             ],
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Retour'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -663,34 +650,32 @@ extension _Ecrans18 on _BureauCoquilleState {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder:
-          (dialog) => AlertDialog(
-            title: Text('Historique audit · $titre'),
-            content: SizedBox(
-              width: 560,
-              height: 420,
-              child:
-                  lignes.isEmpty
-                      ? const Text('Aucune entrée audit lisible.')
-                      : ListView(
-                        children: [
-                          for (final l in lignes)
-                            ListTile(
-                              dense: true,
-                              title: Text(l.titre),
-                              subtitle: Text(l.detail),
-                              trailing: Text(l.valeur),
-                            ),
-                        ],
+      builder: (dialog) => AlertDialog(
+        title: Text('Historique audit · $titre'),
+        content: SizedBox(
+          width: 560,
+          height: 420,
+          child: lignes.isEmpty
+              ? const Text('Aucune entrée audit lisible.')
+              : ListView(
+                  children: [
+                    for (final l in lignes)
+                      ListTile(
+                        dense: true,
+                        title: Text(l.titre),
+                        subtitle: Text(l.detail),
+                        trailing: Text(l.valeur),
                       ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog),
-                child: const Text('Retour'),
-              ),
-            ],
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Retour'),
           ),
+        ],
+      ),
     );
   }
 
@@ -711,9 +696,8 @@ extension _Ecrans18 on _BureauCoquilleState {
     try {
       await geste();
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
       await _charger();
     } catch (e) {
       if (!mounted) return;
@@ -728,21 +712,20 @@ extension _Ecrans18 on _BureauCoquilleState {
   Future<bool> _confirmer18(String titre, String texte) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder:
-          (dialog) => AlertDialog(
-            title: Text(titre),
-            content: Text(texte),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog, false),
-                child: const Text('Retour'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialog, true),
-                child: const Text('Confirmer'),
-              ),
-            ],
+      builder: (dialog) => AlertDialog(
+        title: Text(titre),
+        content: Text(texte),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Retour'),
           ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Confirmer'),
+          ),
+        ],
+      ),
     );
     return ok == true;
   }
@@ -766,101 +749,96 @@ extension _Ecrans18 on _BureauCoquilleState {
       barrierLabel: 'Retour',
       barrierColor: Colors.black.withValues(alpha: 0.35),
       transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder:
-          (dialog, _, _) => Align(
-            alignment: Alignment.centerRight,
-            child: Material(
-              color: Colors.white,
-              child: SizedBox(
-                width: 440,
-                height: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      height: 56,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                titre,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
+      pageBuilder: (dialog, _, _) => Align(
+        alignment: Alignment.centerRight,
+        child: Material(
+          color: Colors.white,
+          child: SizedBox(
+            width: 440,
+            height: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 56,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            titre,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
                             ),
-                            TextButton(
-                              onPressed: () => Navigator.pop(dialog, false),
-                              child: const Text('Retour'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1, color: BureauCouleurs.bordure),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.all(18),
-                        children: [
-                          for (final c in champs)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 14),
-                              child: TextField(
-                                controller: c.$2,
-                                maxLines: c.$3 ? 5 : 1,
-                                decoration: InputDecoration(
-                                  labelText: c.$1,
-                                  border: const OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                              ),
-                            ),
-                          ValueListenableBuilder<String>(
-                            valueListenable: BureauAutosave.etat,
-                            builder:
-                                (_, valeur, _) => Text(
-                                  valeur.isEmpty
-                                      ? 'Brouillon autosave actif'
-                                      : valeur,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: BureauCouleurs.attenue,
-                                  ),
-                                ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1, color: BureauCouleurs.bordure),
-                    Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(dialog, true),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: BureauCouleurs.bleu,
-                          minimumSize: const Size(0, 44),
                         ),
-                        child: Text(valider),
-                      ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialog, false),
+                          child: const Text('Retour'),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                const Divider(height: 1, color: BureauCouleurs.bordure),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(18),
+                    children: [
+                      for (final c in champs)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: TextField(
+                            controller: c.$2,
+                            maxLines: c.$3 ? 5 : 1,
+                            decoration: InputDecoration(
+                              labelText: c.$1,
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ValueListenableBuilder<String>(
+                        valueListenable: BureauAutosave.etat,
+                        builder: (_, valeur, _) => Text(
+                          valeur.isEmpty ? 'Brouillon autosave actif' : valeur,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: BureauCouleurs.attenue,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: BureauCouleurs.bordure),
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(dialog, true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BureauCouleurs.bleu,
+                      minimumSize: const Size(0, 44),
+                    ),
+                    child: Text(valider),
+                  ),
+                ),
+              ],
             ),
           ),
-      transitionBuilder:
-          (_, animation, _, enfant) => SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(1, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: enfant,
-          ),
+        ),
+      ),
+      transitionBuilder: (_, animation, _, enfant) => SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(1, 0),
+          end: Offset.zero,
+        ).animate(animation),
+        child: enfant,
+      ),
     );
     if (ok == true) {
       await autosave.effacer();
@@ -873,17 +851,15 @@ extension _Ecrans18 on _BureauCoquilleState {
   /// Cartes dix-huit, Ouvrir écran, aucune donnée fictive.
   Widget _pageInventaire18(AppState etat, double marge) {
     final filtre = _statutFiltre;
-    final visibles =
-        inventaire18
-            .where((f) => filtre.isEmpty || f.etat == filtre)
-            .where(
-              (f) =>
-                  _filtreModule.isEmpty ||
-                  normaliserRecherche(
-                    '${f.titre} ${f.detail}',
-                  ).contains(normaliserRecherche(_filtreModule)),
-            )
-            .toList();
+    final visibles = inventaire18
+        .where((f) => filtre.isEmpty || f.etat == filtre)
+        .where(
+          (f) =>
+              _filtreModule.isEmpty ||
+              normaliserRecherche('${f.titre} ${f.detail}')
+                  .contains(normaliserRecherche(_filtreModule)),
+        )
+        .toList();
     int compte(String etatF) =>
         inventaire18.where((f) => f.etat == etatF).length;
     return Padding(
@@ -1034,7 +1010,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                               'Réservé ${verrouModule(f.module)}',
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: BureauCouleurs.orange,
+                                color: BureauCouleurs.bleuClair,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -1153,10 +1129,9 @@ extension _Ecrans18 on _BureauCoquilleState {
                           child: Container(
                             height: 58,
                             padding: const EdgeInsets.symmetric(horizontal: 16),
-                            color:
-                                i.isOdd
-                                    ? BureauCouleurs.fondDoux
-                                    : Colors.white,
+                            color: i.isOdd
+                                ? BureauCouleurs.fondDoux
+                                : Colors.white,
                             child: Row(
                               children: [
                                 SizedBox(
@@ -1175,7 +1150,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                                   width: 12,
                                   height: 12,
                                   decoration: const BoxDecoration(
-                                    color: BureauCouleurs.dore,
+                                    color: BureauCouleurs.bleu,
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -1279,10 +1254,9 @@ extension _Ecrans18 on _BureauCoquilleState {
                         ),
                         const Spacer(),
                         OutlinedButton.icon(
-                          onPressed:
-                              _source2 == null
-                                  ? null
-                                  : () => _nouveauLot2(BureauModule.cultes),
+                          onPressed: _source2 == null
+                              ? null
+                              : () => _nouveauLot2(BureauModule.cultes),
                           icon: const Icon(Icons.add_rounded, size: 17),
                           label: const Text('Nouveau culte'),
                         ),
@@ -1300,14 +1274,13 @@ extension _Ecrans18 on _BureauCoquilleState {
 
   Widget _pagePastoral18(AppState etat, double marge) {
     final lignes = _donnees.lignes[BureauModule.pastoral] ?? const [];
-    int compte(String mot) =>
-        lignes
-            .where(
-              (l) => normaliserRecherche(
-                '${l.detail} ${l.valeur}',
-              ).contains(normaliserRecherche(mot)),
-            )
-            .length;
+    int compte(String mot) => lignes
+        .where(
+          (l) =>
+              normaliserRecherche('${l.detail} ${l.valeur}')
+                  .contains(normaliserRecherche(mot)),
+        )
+        .length;
     return _motif18(
       etat: etat,
       marge: marge,
@@ -1329,29 +1302,28 @@ extension _Ecrans18 on _BureauCoquilleState {
         ('malade', 'Malades'),
         ('Nouveau', 'Nouveaux'),
       ],
-      railActions:
-          (ligne) => [
-            (
-              'Assigner parrain',
-              Icons.person_add_alt_1_rounded,
-              ligne == null ? null : () => _assignerParrain18(etat, ligne),
-            ),
-            (
-              'Planifier visite',
-              Icons.home_rounded,
-              ligne == null ? null : () => _planifierVisite18(etat, ligne),
-            ),
-            (
-              'Relance douce',
-              Icons.mail_outline_rounded,
-              ligne == null ? null : () => _relanceDouce18(etat, ligne),
-            ),
-            (
-              'Rapport',
-              Icons.assessment_rounded,
-              () => _ouvrir(BureauModule.rapports),
-            ),
-          ],
+      railActions: (ligne) => [
+        (
+          'Assigner parrain',
+          Icons.person_add_alt_1_rounded,
+          ligne == null ? null : () => _assignerParrain18(etat, ligne),
+        ),
+        (
+          'Planifier visite',
+          Icons.home_rounded,
+          ligne == null ? null : () => _planifierVisite18(etat, ligne),
+        ),
+        (
+          'Relance douce',
+          Icons.mail_outline_rounded,
+          ligne == null ? null : () => _relanceDouce18(etat, ligne),
+        ),
+        (
+          'Rapport',
+          Icons.assessment_rounded,
+          () => _ouvrir(BureauModule.rapports),
+        ),
+      ],
     );
   }
 
@@ -1359,31 +1331,30 @@ extension _Ecrans18 on _BureauCoquilleState {
     if (_donnees.membresLot2.isEmpty) return null;
     return showDialog<BureauMembre>(
       context: context,
-      builder:
-          (dialog) => AlertDialog(
-            title: Text(titre),
-            content: SizedBox(
-              width: 420,
-              height: 380,
-              child: ListView(
-                children: [
-                  for (final m in _donnees.membresLot2.take(60))
-                    ListTile(
-                      dense: true,
-                      title: Text(m.nom),
-                      subtitle: Text('${m.matricule} · ${m.departement}'),
-                      onTap: () => Navigator.pop(dialog, m),
-                    ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog),
-                child: const Text('Retour'),
-              ),
+      builder: (dialog) => AlertDialog(
+        title: Text(titre),
+        content: SizedBox(
+          width: 420,
+          height: 380,
+          child: ListView(
+            children: [
+              for (final m in _donnees.membresLot2.take(60))
+                ListTile(
+                  dense: true,
+                  title: Text(m.nom),
+                  subtitle: Text('${m.matricule} · ${m.departement}'),
+                  onTap: () => Navigator.pop(dialog, m),
+                ),
             ],
           ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Retour'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1476,14 +1447,13 @@ extension _Ecrans18 on _BureauCoquilleState {
 
   Widget _pagePatrimoine18(AppState etat, double marge) {
     final lignes = _donnees.lignes[BureauModule.patrimoine] ?? const [];
-    int compte(String mot) =>
-        lignes
-            .where(
-              (l) => normaliserRecherche(
-                '${l.detail} ${l.valeur}',
-              ).contains(normaliserRecherche(mot)),
-            )
-            .length;
+    int compte(String mot) => lignes
+        .where(
+          (l) =>
+              normaliserRecherche('${l.detail} ${l.valeur}')
+                  .contains(normaliserRecherche(mot)),
+        )
+        .length;
     return _motif18(
       etat: etat,
       marge: marge,
@@ -1506,41 +1476,40 @@ extension _Ecrans18 on _BureauCoquilleState {
         ('vehicule', 'Véhicules'),
         ('terrain', 'Terrains'),
       ],
-      railActions:
-          (ligne) => [
-            (
-              'Inventaire QR',
-              Icons.qr_code_2_rounded,
-              ligne == null ? null : () => _apercu18('Patrimoine', ligne),
-            ),
-            (
-              'Entretien',
-              Icons.build_rounded,
-              ligne == null ? null : () => _entretienPatrimoine18(etat, ligne),
-            ),
-            (
-              'Prêt',
-              Icons.handshake_rounded,
-              ligne == null ? null : () => _pretPatrimoine18(etat, ligne),
-            ),
-            (
-              'Supprimer',
-              Icons.delete_outline_rounded,
-              ligne == null
-                  ? null
-                  : () async {
-                    if (await _confirmer18(
-                      'Supprimer bien',
-                      'Supprimer ${ligne.titre} du patrimoine ?',
-                    )) {
-                      await _action18(
-                        () => etat.api.deleteBienPatrimoine(ligne.id),
-                        'Bien supprimé',
-                      );
-                    }
-                  },
-            ),
-          ],
+      railActions: (ligne) => [
+        (
+          'Inventaire QR',
+          Icons.qr_code_2_rounded,
+          ligne == null ? null : () => _apercu18('Patrimoine', ligne),
+        ),
+        (
+          'Entretien',
+          Icons.build_rounded,
+          ligne == null ? null : () => _entretienPatrimoine18(etat, ligne),
+        ),
+        (
+          'Prêt',
+          Icons.handshake_rounded,
+          ligne == null ? null : () => _pretPatrimoine18(etat, ligne),
+        ),
+        (
+          'Supprimer',
+          Icons.delete_outline_rounded,
+          ligne == null
+              ? null
+              : () async {
+                  if (await _confirmer18(
+                    'Supprimer bien',
+                    'Supprimer ${ligne.titre} du patrimoine ?',
+                  )) {
+                    await _action18(
+                      () => etat.api.deleteBienPatrimoine(ligne.id),
+                      'Bien supprimé',
+                    );
+                  }
+                },
+        ),
+      ],
     );
   }
 
@@ -1593,14 +1562,13 @@ extension _Ecrans18 on _BureauCoquilleState {
 
   Widget _pageDocuments18(AppState etat, double marge) {
     final lignes = _donnees.lignes[BureauModule.documents] ?? const [];
-    int compte(String mot) =>
-        lignes
-            .where(
-              (l) => normaliserRecherche(
-                '${l.detail} ${l.valeur}',
-              ).contains(normaliserRecherche(mot)),
-            )
-            .length;
+    int compte(String mot) => lignes
+        .where(
+          (l) =>
+              normaliserRecherche('${l.detail} ${l.valeur}')
+                  .contains(normaliserRecherche(mot)),
+        )
+        .length;
     return _motif18(
       etat: etat,
       marge: marge,
@@ -1623,38 +1591,35 @@ extension _Ecrans18 on _BureauCoquilleState {
         ('courrier', 'Courriers'),
         ('modele', 'Modèles'),
       ],
-      railActions:
-          (ligne) => [
-            (
-              'Signer',
-              Icons.draw_rounded,
-              ligne == null ? null : () => _signerDocument18(etat, ligne),
-            ),
-            (
-              'Archive',
-              Icons.archive_rounded,
-              ligne == null
-                  ? null
-                  : () => _apercu18('Documents et actes', ligne),
-            ),
-            (
-              'Supprimer',
-              Icons.delete_outline_rounded,
-              ligne == null
-                  ? null
-                  : () async {
-                    if (await _confirmer18(
-                      'Supprimer document',
-                      'Supprimer ${ligne.titre} des documents ?',
-                    )) {
-                      await _action18(
-                        () => etat.api.deleteDocument(ligne.id),
-                        'Document supprimé',
-                      );
-                    }
-                  },
-            ),
-          ],
+      railActions: (ligne) => [
+        (
+          'Signer',
+          Icons.draw_rounded,
+          ligne == null ? null : () => _signerDocument18(etat, ligne),
+        ),
+        (
+          'Archive',
+          Icons.archive_rounded,
+          ligne == null ? null : () => _apercu18('Documents et actes', ligne),
+        ),
+        (
+          'Supprimer',
+          Icons.delete_outline_rounded,
+          ligne == null
+              ? null
+              : () async {
+                  if (await _confirmer18(
+                    'Supprimer document',
+                    'Supprimer ${ligne.titre} des documents ?',
+                  )) {
+                    await _action18(
+                      () => etat.api.deleteDocument(ligne.id),
+                      'Document supprimé',
+                    );
+                  }
+                },
+        ),
+      ],
     );
   }
 
@@ -1680,14 +1645,13 @@ extension _Ecrans18 on _BureauCoquilleState {
 
   Widget _pageAnnexes18(AppState etat, double marge) {
     final lignes = _donnees.lignes[BureauModule.annexes] ?? const [];
-    int compte(String mot) =>
-        lignes
-            .where(
-              (l) => normaliserRecherche(
-                '${l.detail} ${l.valeur}',
-              ).contains(normaliserRecherche(mot)),
-            )
-            .length;
+    int compte(String mot) => lignes
+        .where(
+          (l) =>
+              normaliserRecherche('${l.detail} ${l.valeur}')
+                  .contains(normaliserRecherche(mot)),
+        )
+        .length;
     return _motif18(
       etat: etat,
       marge: marge,
@@ -1704,29 +1668,28 @@ extension _Ecrans18 on _BureauCoquilleState {
       nouveauLibelle: 'Nouvelle annexe',
       onNouveau: etat.isAdmin ? _formulaireAnnexeBureau : null,
       filtresEtat: const [('', 'Toutes'), ('active', 'Actives')],
-      railActions:
-          (ligne) => [
-            (
-              'Consolider',
-              Icons.account_tree_rounded,
-              () => _ouvrir(BureauModule.rapports),
-            ),
-            (
-              'Alerter',
-              Icons.notifications_active_rounded,
-              ligne == null ? null : () => _alerteAnnexe18(etat, ligne),
-            ),
-            (
-              'Comparer',
-              Icons.compare_arrows_rounded,
-              () => _ouvrir(BureauModule.rapports),
-            ),
-            (
-              'Code ministère',
-              Icons.key_rounded,
-              ligne == null ? null : () => _apercu18('Annexes', ligne),
-            ),
-          ],
+      railActions: (ligne) => [
+        (
+          'Consolider',
+          Icons.account_tree_rounded,
+          () => _ouvrir(BureauModule.rapports),
+        ),
+        (
+          'Alerter',
+          Icons.notifications_active_rounded,
+          ligne == null ? null : () => _alerteAnnexe18(etat, ligne),
+        ),
+        (
+          'Comparer',
+          Icons.compare_arrows_rounded,
+          () => _ouvrir(BureauModule.rapports),
+        ),
+        (
+          'Code ministère',
+          Icons.key_rounded,
+          ligne == null ? null : () => _apercu18('Annexes', ligne),
+        ),
+      ],
     );
   }
 
@@ -1775,32 +1738,30 @@ extension _Ecrans18 on _BureauCoquilleState {
         ),
       ],
       filtresEtat: const [('', 'Tous'), ('dépassé', 'Dépassés')],
-      railActions:
-          (ligne) => [
-            (
-              'Modifier enveloppe',
-              Icons.edit_rounded,
-              ligne == null ? null : () => _formulaireBudget18(etat, ligne),
-            ),
-            (
-              'Valider dépenses',
-              Icons.verified_rounded,
-              () => _ouvrir(BureauModule.comptabilite),
-            ),
-            (
-              'Rapport écarts',
-              Icons.assessment_rounded,
-              () => _ouvrir(BureauModule.rapports),
-            ),
-          ],
+      railActions: (ligne) => [
+        (
+          'Modifier enveloppe',
+          Icons.edit_rounded,
+          ligne == null ? null : () => _formulaireBudget18(etat, ligne),
+        ),
+        (
+          'Valider dépenses',
+          Icons.verified_rounded,
+          () => _ouvrir(BureauModule.comptabilite),
+        ),
+        (
+          'Rapport écarts',
+          Icons.assessment_rounded,
+          () => _ouvrir(BureauModule.rapports),
+        ),
+      ],
     );
   }
 
   Future<void> _formulaireBudget18(AppState etat, [BureauLigne? ligne]) async {
-    final groupes =
-        _donnees.groupes
-            .where((g) => g.type == BureauGroupeType.departement)
-            .toList();
+    final groupes = _donnees.groupes
+        .where((g) => g.type == BureauGroupeType.departement)
+        .toList();
     if (groupes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Aucun département chargé.')),
@@ -1813,55 +1774,51 @@ extension _Ecrans18 on _BureauCoquilleState {
     final annee = TextEditingController(text: '${DateTime.now().year}');
     final ok = await showDialog<bool>(
       context: context,
-      builder:
-          (dialog) => StatefulBuilder(
-            builder:
-                (dialog, maj) => AlertDialog(
-                  title: Text(
-                    ligne == null ? 'Nouvelle enveloppe' : 'Modifier enveloppe',
-                  ),
-                  content: SizedBox(
-                    width: 440,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          initialValue:
-                              groupes.any((g) => g.id == departementId)
-                                  ? departementId
-                                  : groupes.first.id,
-                          decoration: const InputDecoration(
-                            labelText: 'Département',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          items: [
-                            for (final g in groupes)
-                              DropdownMenuItem(value: g.id, child: Text(g.nom)),
-                          ],
-                          onChanged:
-                              (v) =>
-                                  maj(() => departementId = v ?? departementId),
-                        ),
-                        const SizedBox(height: 12),
-                        _champ(montant, 'Montant prévu FCFA', requis: true),
-                        _champ(mois, 'Mois 1 à 12', requis: true),
-                        _champ(annee, 'Année', requis: true),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialog, false),
-                      child: const Text('Retour'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialog, true),
-                      child: const Text('Enregistrer'),
-                    ),
-                  ],
-                ),
+      builder: (dialog) => StatefulBuilder(
+        builder: (dialog, maj) => AlertDialog(
+          title: Text(
+            ligne == null ? 'Nouvelle enveloppe' : 'Modifier enveloppe',
           ),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: groupes.any((g) => g.id == departementId)
+                      ? departementId
+                      : groupes.first.id,
+                  decoration: const InputDecoration(
+                    labelText: 'Département',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    for (final g in groupes)
+                      DropdownMenuItem(value: g.id, child: Text(g.nom)),
+                  ],
+                  onChanged: (v) =>
+                      maj(() => departementId = v ?? departementId),
+                ),
+                const SizedBox(height: 12),
+                _champ(montant, 'Montant prévu FCFA', requis: true),
+                _champ(mois, 'Mois 1 à 12', requis: true),
+                _champ(annee, 'Année', requis: true),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Retour'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
     );
     if (ok != true) return;
     final valeur = int.tryParse(montant.text.replaceAll(' ', '')) ?? 0;
@@ -1893,44 +1850,43 @@ extension _Ecrans18 on _BureauCoquilleState {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder:
-            (dialog) => AlertDialog(
-              title: Text('Budgets ${suivi.mois}/${suivi.annee}'),
-              content: SizedBox(
-                width: 560,
-                height: 380,
-                child: ListView(
-                  children: [
-                    ListTile(
-                      dense: true,
-                      title: const Text('Total prévu'),
-                      trailing: Text(formatFcfa(suivi.totalPrevuFcfa)),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: const Text('Total réel'),
-                      trailing: Text(formatFcfa(suivi.totalReelFcfa)),
-                    ),
-                    const Divider(),
-                    for (final l in suivi.parDepartements)
-                      ListTile(
-                        dense: true,
-                        title: Text(l.departement),
-                        subtitle: Text(
-                          'Prévu ${formatFcfa(l.prevuFcfa)} · réel ${formatFcfa(l.reelFcfa)}',
-                        ),
-                        trailing: Text(formatFcfa(l.ecartFcfa)),
-                      ),
-                  ],
+        builder: (dialog) => AlertDialog(
+          title: Text('Budgets ${suivi.mois}/${suivi.annee}'),
+          content: SizedBox(
+            width: 560,
+            height: 380,
+            child: ListView(
+              children: [
+                ListTile(
+                  dense: true,
+                  title: const Text('Total prévu'),
+                  trailing: Text(formatFcfa(suivi.totalPrevuFcfa)),
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialog),
-                  child: const Text('Retour'),
+                ListTile(
+                  dense: true,
+                  title: const Text('Total réel'),
+                  trailing: Text(formatFcfa(suivi.totalReelFcfa)),
                 ),
+                const Divider(),
+                for (final l in suivi.parDepartements)
+                  ListTile(
+                    dense: true,
+                    title: Text(l.departement),
+                    subtitle: Text(
+                      'Prévu ${formatFcfa(l.prevuFcfa)} · réel ${formatFcfa(l.reelFcfa)}',
+                    ),
+                    trailing: Text(formatFcfa(l.ecartFcfa)),
+                  ),
               ],
             ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Retour'),
+            ),
+          ],
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -1944,14 +1900,13 @@ extension _Ecrans18 on _BureauCoquilleState {
 
   Widget _pageEnfants18(AppState etat, double marge) {
     final lignes = _donnees.lignes[BureauModule.enfants] ?? const [];
-    int compte(String mot) =>
-        lignes
-            .where(
-              (l) => normaliserRecherche(
-                '${l.detail} ${l.valeur}',
-              ).contains(normaliserRecherche(mot)),
-            )
-            .length;
+    int compte(String mot) => lignes
+        .where(
+          (l) =>
+              normaliserRecherche('${l.detail} ${l.valeur}')
+                  .contains(normaliserRecherche(mot)),
+        )
+        .length;
     return _motif18(
       etat: etat,
       marge: marge,
@@ -1983,65 +1938,60 @@ extension _Ecrans18 on _BureauCoquilleState {
         ('Classe', 'Classes'),
         ('Alerte', 'Alertes'),
       ],
-      railActions:
-          (ligne) => [
-            (
-              'Marquer présent',
-              Icons.how_to_reg_rounded,
-              ligne == null ||
-                      ligne.detail.startsWith('Enregistrement') ||
-                      ligne.detail.startsWith('Classe ·')
-                  ? null
-                  : () => _action18(
-                    () => etat.api.setEnfantEcodimPresent(
-                      ligne.id,
-                      present: true,
-                    ),
-                    'Enfant présent',
-                  ),
-            ),
-            (
-              'Remise parent',
-              Icons.family_restroom_rounded,
-              ligne == null ||
-                      ligne.detail.startsWith('Enregistrement') ||
-                      ligne.detail.startsWith('Classe ·')
-                  ? null
-                  : () => _action18(
-                    () => etat.api.setEnfantEcodimPresent(
-                      ligne.id,
-                      present: false,
-                    ),
-                    'Remise parent enregistrée',
-                  ),
-            ),
-            (
-              'Alerte sécurité',
-              Icons.warning_amber_rounded,
-              ligne == null || !ligne.detail.startsWith('Enregistrement')
-                  ? null
-                  : () => _alerteEnfant18(etat, ligne),
-            ),
-            (
-              'Supprimer',
-              Icons.delete_outline_rounded,
-              ligne == null ||
-                      ligne.detail.startsWith('Enregistrement') ||
-                      ligne.detail.startsWith('Classe ·')
-                  ? null
-                  : () async {
-                    if (await _confirmer18(
-                      'Supprimer enfant',
-                      'Supprimer ${ligne.titre} de la liste enfants ?',
-                    )) {
-                      await _action18(
-                        () => etat.api.deleteEnfantEcodim(ligne.id),
-                        'Enfant supprimé',
-                      );
-                    }
-                  },
-            ),
-          ],
+      railActions: (ligne) => [
+        (
+          'Marquer présent',
+          Icons.how_to_reg_rounded,
+          ligne == null ||
+                  ligne.detail.startsWith('Enregistrement') ||
+                  ligne.detail.startsWith('Classe ·')
+              ? null
+              : () => _action18(
+                  () =>
+                      etat.api.setEnfantEcodimPresent(ligne.id, present: true),
+                  'Enfant présent',
+                ),
+        ),
+        (
+          'Remise parent',
+          Icons.family_restroom_rounded,
+          ligne == null ||
+                  ligne.detail.startsWith('Enregistrement') ||
+                  ligne.detail.startsWith('Classe ·')
+              ? null
+              : () => _action18(
+                  () =>
+                      etat.api.setEnfantEcodimPresent(ligne.id, present: false),
+                  'Remise parent enregistrée',
+                ),
+        ),
+        (
+          'Alerte sécurité',
+          Icons.warning_amber_rounded,
+          ligne == null || !ligne.detail.startsWith('Enregistrement')
+              ? null
+              : () => _alerteEnfant18(etat, ligne),
+        ),
+        (
+          'Supprimer',
+          Icons.delete_outline_rounded,
+          ligne == null ||
+                  ligne.detail.startsWith('Enregistrement') ||
+                  ligne.detail.startsWith('Classe ·')
+              ? null
+              : () async {
+                  if (await _confirmer18(
+                    'Supprimer enfant',
+                    'Supprimer ${ligne.titre} de la liste enfants ?',
+                  )) {
+                    await _action18(
+                      () => etat.api.deleteEnfantEcodim(ligne.id),
+                      'Enfant supprimé',
+                    );
+                  }
+                },
+        ),
+      ],
     );
   }
 
@@ -2119,14 +2069,13 @@ extension _Ecrans18 on _BureauCoquilleState {
 
   Widget _pageFormation18(AppState etat, double marge) {
     final lignes = _donnees.lignes[BureauModule.formation] ?? const [];
-    int compte(String mot) =>
-        lignes
-            .where(
-              (l) => normaliserRecherche(
-                '${l.detail} ${l.valeur}',
-              ).contains(normaliserRecherche(mot)),
-            )
-            .length;
+    int compte(String mot) => lignes
+        .where(
+          (l) =>
+              normaliserRecherche('${l.detail} ${l.valeur}')
+                  .contains(normaliserRecherche(mot)),
+        )
+        .length;
     return _motif18(
       etat: etat,
       marge: marge,
@@ -2162,50 +2111,46 @@ extension _Ecrans18 on _BureauCoquilleState {
         ('Présence formation', 'Présence'),
         ('Certificat', 'Certificats'),
       ],
-      railActions:
-          (ligne) => [
-            (
-              'Modifier parcours',
-              Icons.edit_rounded,
-              ligne == null || !ligne.detail.startsWith('Parcours')
-                  ? null
-                  : () => _formulaireCours18(etat, ligne),
-            ),
-            (
-              'Archiver certificat',
-              Icons.archive_rounded,
-              ligne == null || !ligne.detail.startsWith('Certificat')
-                  ? null
-                  : () => _action18(
-                    () => etat.api.modifierCertificatFormation(ligne.id, {
-                      'statut': 'archive',
-                    }),
-                    'Certificat archivé',
-                  ),
-            ),
-            (
-              'Supprimer',
-              Icons.delete_outline_rounded,
-              ligne == null || ligne.detail.startsWith('Présence formation')
-                  ? null
-                  : () async {
-                    if (await _confirmer18(
-                      'Supprimer formation',
-                      'Supprimer ${ligne.titre} ?',
-                    )) {
-                      await _action18(
-                        () =>
-                            ligne.detail.startsWith('Certificat')
-                                ? etat.api.supprimerCertificatFormation(
-                                  ligne.id,
-                                )
-                                : etat.api.deleteCoursEcole(ligne.id),
-                        'Formation supprimée',
-                      );
-                    }
-                  },
-            ),
-          ],
+      railActions: (ligne) => [
+        (
+          'Modifier parcours',
+          Icons.edit_rounded,
+          ligne == null || !ligne.detail.startsWith('Parcours')
+              ? null
+              : () => _formulaireCours18(etat, ligne),
+        ),
+        (
+          'Archiver certificat',
+          Icons.archive_rounded,
+          ligne == null || !ligne.detail.startsWith('Certificat')
+              ? null
+              : () => _action18(
+                  () => etat.api.modifierCertificatFormation(ligne.id, {
+                    'statut': 'archive',
+                  }),
+                  'Certificat archivé',
+                ),
+        ),
+        (
+          'Supprimer',
+          Icons.delete_outline_rounded,
+          ligne == null || ligne.detail.startsWith('Présence formation')
+              ? null
+              : () async {
+                  if (await _confirmer18(
+                    'Supprimer formation',
+                    'Supprimer ${ligne.titre} ?',
+                  )) {
+                    await _action18(
+                      () => ligne.detail.startsWith('Certificat')
+                          ? etat.api.supprimerCertificatFormation(ligne.id)
+                          : etat.api.deleteCoursEcole(ligne.id),
+                      'Formation supprimée',
+                    );
+                  }
+                },
+        ),
+      ],
     );
   }
 
@@ -2225,52 +2170,49 @@ extension _Ecrans18 on _BureauCoquilleState {
     );
     if (!ok || titre.text.trim().isEmpty) return;
     await _action18(
-      () =>
-          ligne == null
-              ? etat.api.createCoursEcole(
-                titre: titre.text.trim(),
-                description: description.text.trim(),
-                niveau: niveau.text.trim(),
-              )
-              : etat.api.updateCoursEcole(
-                ligne.id,
-                titre: titre.text.trim(),
-                description: description.text.trim(),
-                niveau: niveau.text.trim(),
-              ),
+      () => ligne == null
+          ? etat.api.createCoursEcole(
+              titre: titre.text.trim(),
+              description: description.text.trim(),
+              niveau: niveau.text.trim(),
+            )
+          : etat.api.updateCoursEcole(
+              ligne.id,
+              titre: titre.text.trim(),
+              description: description.text.trim(),
+              niveau: niveau.text.trim(),
+            ),
       'Parcours enregistré',
     );
   }
 
   Future<void> _inscrireFormation18(AppState etat) async {
-    final cours =
-        (_donnees.lignes[BureauModule.formation] ?? const [])
-            .where((l) => l.detail.startsWith('Parcours'))
-            .toList();
+    final cours = (_donnees.lignes[BureauModule.formation] ?? const [])
+        .where((l) => l.detail.startsWith('Parcours'))
+        .toList();
     if (cours.isEmpty) return;
     final membre = await _choisirMembre18('Inscrire, choisir membre');
     if (membre == null || !mounted) return;
     final choix = await showDialog<BureauLigne>(
       context: context,
-      builder:
-          (dialog) => AlertDialog(
-            title: const Text('Choisir parcours'),
-            content: SizedBox(
-              width: 420,
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final c in cours)
-                    ListTile(
-                      dense: true,
-                      title: Text(c.titre),
-                      subtitle: Text(c.detail),
-                      onTap: () => Navigator.pop(dialog, c),
-                    ),
-                ],
-              ),
-            ),
+      builder: (dialog) => AlertDialog(
+        title: const Text('Choisir parcours'),
+        content: SizedBox(
+          width: 420,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final c in cours)
+                ListTile(
+                  dense: true,
+                  title: Text(c.titre),
+                  subtitle: Text(c.detail),
+                  onTap: () => Navigator.pop(dialog, c),
+                ),
+            ],
           ),
+        ),
+      ),
     );
     if (choix == null) return;
     await _action18(
@@ -2310,18 +2252,18 @@ extension _Ecrans18 on _BureauCoquilleState {
     double marge, {
     required bool predication,
   }) {
-    final module =
-        predication ? BureauModule.predication : BureauModule.louange;
+    final module = predication
+        ? BureauModule.predication
+        : BureauModule.louange;
     final lignes = _donnees.lignes[module] ?? const [];
     int compte(String mot) => lignes.where((l) => l.valeur == mot).length;
     return _motif18(
       etat: etat,
       marge: marge,
       titre: predication ? 'Prédication' : 'Louange',
-      sousTitre:
-          predication
-              ? 'Versets Louis Segond, notes, préparation, projection'
-              : 'Tonalités, programme, répétition, projection',
+      sousTitre: predication
+          ? 'Versets Louis Segond, notes, préparation, projection'
+          : 'Tonalités, programme, répétition, projection',
       cartes: [
         ('${lignes.length}', predication ? 'Préparations' : 'Programmes', ''),
         ('${compte('brouillon')}', 'Brouillons', 'brouillon'),
@@ -2332,13 +2274,13 @@ extension _Ecrans18 on _BureauCoquilleState {
           predication ? 'projete' : 'repetition',
         ),
       ],
-      colonnes:
-          predication
-              ? const ['Titre', 'Référence biblique', 'État', 'Action']
-              : const ['Programme', 'Chants et tonalités', 'État', 'Action'],
+      colonnes: predication
+          ? const ['Titre', 'Référence biblique', 'État', 'Action']
+          : const ['Programme', 'Chants et tonalités', 'État', 'Action'],
       lignes: lignes,
-      nouveauLibelle:
-          predication ? 'Nouvelle préparation' : 'Nouveau programme',
+      nouveauLibelle: predication
+          ? 'Nouvelle préparation'
+          : 'Nouveau programme',
       onNouveau: () => _formulaireRegie18(etat, predication: predication),
       filtresEtat: [
         ('', 'Tous'),
@@ -2348,81 +2290,73 @@ extension _Ecrans18 on _BureauCoquilleState {
         ('projete', 'Projetés'),
         ('archive', 'Archivés'),
       ],
-      railActions:
-          (ligne) => [
-            (
-              'Modifier',
-              Icons.edit_rounded,
-              ligne == null
-                  ? null
-                  : () => _formulaireRegie18(
-                    etat,
-                    predication: predication,
-                    ligne: ligne,
-                  ),
-            ),
-            (
-              'Envoyer projection',
-              Icons.monitor_rounded,
-              ligne == null
-                  ? null
-                  : () async {
+      railActions: (ligne) => [
+        (
+          'Modifier',
+          Icons.edit_rounded,
+          ligne == null
+              ? null
+              : () => _formulaireRegie18(
+                  etat,
+                  predication: predication,
+                  ligne: ligne,
+                ),
+        ),
+        (
+          'Envoyer projection',
+          Icons.monitor_rounded,
+          ligne == null
+              ? null
+              : () async {
+                  await _action18(
+                    () => predication
+                        ? etat.api.modifierPreparationPredication(ligne.id, {
+                            'statut': 'projete',
+                          })
+                        : etat.api.modifierProgrammeLouange(ligne.id, {
+                            'statut': 'projete',
+                          }),
+                    'Envoyé projection',
+                  );
+                  if (mounted) _ouvrir(BureauModule.projection);
+                },
+        ),
+        (
+          'Archiver',
+          Icons.archive_rounded,
+          ligne == null
+              ? null
+              : () => _action18(
+                  () => predication
+                      ? etat.api.modifierPreparationPredication(ligne.id, {
+                          'statut': 'archive',
+                        })
+                      : etat.api.modifierProgrammeLouange(ligne.id, {
+                          'statut': 'archive',
+                        }),
+                  'Archivé',
+                ),
+        ),
+        (
+          'Supprimer',
+          Icons.delete_outline_rounded,
+          ligne == null
+              ? null
+              : () async {
+                  if (await _confirmer18(
+                    'Supprimer',
+                    'Supprimer ${ligne.titre} ?',
+                  )) {
                     await _action18(
-                      () =>
-                          predication
-                              ? etat.api.modifierPreparationPredication(
-                                ligne.id,
-                                {'statut': 'projete'},
-                              )
-                              : etat.api.modifierProgrammeLouange(ligne.id, {
-                                'statut': 'projete',
-                              }),
-                      'Envoyé projection',
+                      () => predication
+                          ? etat.api.supprimerPreparationPredication(ligne.id)
+                          : etat.api.supprimerProgrammeLouange(ligne.id),
+                      'Supprimé',
                     );
-                    if (mounted) _ouvrir(BureauModule.projection);
-                  },
-            ),
-            (
-              'Archiver',
-              Icons.archive_rounded,
-              ligne == null
-                  ? null
-                  : () => _action18(
-                    () =>
-                        predication
-                            ? etat.api.modifierPreparationPredication(
-                              ligne.id,
-                              {'statut': 'archive'},
-                            )
-                            : etat.api.modifierProgrammeLouange(ligne.id, {
-                              'statut': 'archive',
-                            }),
-                    'Archivé',
-                  ),
-            ),
-            (
-              'Supprimer',
-              Icons.delete_outline_rounded,
-              ligne == null
-                  ? null
-                  : () async {
-                    if (await _confirmer18(
-                      'Supprimer',
-                      'Supprimer ${ligne.titre} ?',
-                    )) {
-                      await _action18(
-                        () =>
-                            predication
-                                ? etat.api.supprimerPreparationPredication(
-                                  ligne.id,
-                                )
-                                : etat.api.supprimerProgrammeLouange(ligne.id),
-                        'Supprimé',
-                      );
-                    }
-                  },
-            ),
-          ],
+                  }
+                },
+        ),
+      ],
     );
   }
 
@@ -2439,10 +2373,9 @@ extension _Ecrans18 on _BureauCoquilleState {
     );
     final statut = TextEditingController(text: ligne?.valeur ?? 'brouillon');
     final ok = await _tiroir18(
-      titre:
-          ligne == null
-              ? (predication ? 'Nouvelle préparation' : 'Nouveau programme')
-              : 'Modifier · ${ligne.titre}',
+      titre: ligne == null
+          ? (predication ? 'Nouvelle préparation' : 'Nouveau programme')
+          : 'Modifier · ${ligne.titre}',
       cleBrouillon:
           '${predication ? 'predication' : 'louange'}_${ligne?.id ?? 'nouveau'}',
       champs: [
@@ -2471,44 +2404,41 @@ extension _Ecrans18 on _BureauCoquilleState {
       valider: ligne == null ? 'Créer' : 'Enregistrer',
     );
     if (!ok || titre.text.trim().isEmpty) return;
-    final champs =
-        predication
-            ? <String, dynamic>{
-              'titre': titre.text.trim(),
-              'reference_biblique': detail.text.trim(),
-              'notes': contenu.text.trim(),
-              'date_culte': date.text.trim(),
-              'statut': statut.text.trim(),
-            }
-            : <String, dynamic>{
-              'titre': titre.text.trim(),
-              'chants': detail.text.trim(),
-              'date_service': date.text.trim(),
-              'statut': statut.text.trim(),
-            };
+    final champs = predication
+        ? <String, dynamic>{
+            'titre': titre.text.trim(),
+            'reference_biblique': detail.text.trim(),
+            'notes': contenu.text.trim(),
+            'date_culte': date.text.trim(),
+            'statut': statut.text.trim(),
+          }
+        : <String, dynamic>{
+            'titre': titre.text.trim(),
+            'chants': detail.text.trim(),
+            'date_service': date.text.trim(),
+            'statut': statut.text.trim(),
+          };
     await _action18(
-      () =>
-          ligne == null
-              ? (predication
-                  ? etat.api.creerPreparationPredication(champs)
-                  : etat.api.creerProgrammeLouange(champs))
-              : (predication
-                  ? etat.api.modifierPreparationPredication(ligne.id, champs)
-                  : etat.api.modifierProgrammeLouange(ligne.id, champs)),
+      () => ligne == null
+          ? (predication
+                ? etat.api.creerPreparationPredication(champs)
+                : etat.api.creerProgrammeLouange(champs))
+          : (predication
+                ? etat.api.modifierPreparationPredication(ligne.id, champs)
+                : etat.api.modifierProgrammeLouange(ligne.id, champs)),
       predication ? 'Préparation enregistrée' : 'Programme enregistré',
     );
   }
 
   Widget _pageCommunication18(AppState etat, double marge) {
     final lignes = _donnees.lignes[BureauModule.communication] ?? const [];
-    int compte(String mot) =>
-        lignes
-            .where(
-              (l) => normaliserRecherche(
-                '${l.detail} ${l.valeur}',
-              ).contains(normaliserRecherche(mot)),
-            )
-            .length;
+    int compte(String mot) => lignes
+        .where(
+          (l) =>
+              normaliserRecherche('${l.detail} ${l.valeur}')
+                  .contains(normaliserRecherche(mot)),
+        )
+        .length;
     return _motif18(
       etat: etat,
       marge: marge,
@@ -2538,53 +2468,48 @@ extension _Ecrans18 on _BureauCoquilleState {
         ('Campagne', 'Campagnes'),
         ('programme', 'Programmées'),
       ],
-      railActions:
-          (ligne) => [
-            (
-              'Programmer',
-              Icons.schedule_rounded,
-              ligne == null || !ligne.detail.startsWith('Campagne')
-                  ? null
-                  : () => _action18(
-                    () => etat.api.modifierCampagneCommunication(ligne.id, {
-                      'statut': 'programme',
-                      'programmee_le':
-                          DateTime.now()
-                              .add(const Duration(hours: 1))
-                              .toUtc()
-                              .toIso8601String(),
-                    }),
-                    'Campagne programmée',
-                  ),
-            ),
-            (
-              'Statistiques',
-              Icons.bar_chart_rounded,
-              ligne == null ? null : () => _apercu18('Communication', ligne),
-            ),
-            (
-              'Supprimer',
-              Icons.delete_outline_rounded,
-              ligne == null
-                  ? null
-                  : () async {
-                    if (await _confirmer18(
-                      'Supprimer communication',
-                      'Supprimer ${ligne.titre} ?',
-                    )) {
-                      await _action18(
-                        () =>
-                            ligne.detail.startsWith('Campagne')
-                                ? etat.api.supprimerCampagneCommunication(
-                                  ligne.id,
-                                )
-                                : etat.api.deleteAnnonce(ligne.id),
-                        'Communication supprimée',
-                      );
-                    }
-                  },
-            ),
-          ],
+      railActions: (ligne) => [
+        (
+          'Programmer',
+          Icons.schedule_rounded,
+          ligne == null || !ligne.detail.startsWith('Campagne')
+              ? null
+              : () => _action18(
+                  () => etat.api.modifierCampagneCommunication(ligne.id, {
+                    'statut': 'programme',
+                    'programmee_le': DateTime.now()
+                        .add(const Duration(hours: 1))
+                        .toUtc()
+                        .toIso8601String(),
+                  }),
+                  'Campagne programmée',
+                ),
+        ),
+        (
+          'Statistiques',
+          Icons.bar_chart_rounded,
+          ligne == null ? null : () => _apercu18('Communication', ligne),
+        ),
+        (
+          'Supprimer',
+          Icons.delete_outline_rounded,
+          ligne == null
+              ? null
+              : () async {
+                  if (await _confirmer18(
+                    'Supprimer communication',
+                    'Supprimer ${ligne.titre} ?',
+                  )) {
+                    await _action18(
+                      () => ligne.detail.startsWith('Campagne')
+                          ? etat.api.supprimerCampagneCommunication(ligne.id)
+                          : etat.api.deleteAnnonce(ligne.id),
+                      'Communication supprimée',
+                    );
+                  }
+                },
+        ),
+      ],
     );
   }
 
@@ -2643,14 +2568,13 @@ extension _Ecrans18 on _BureauCoquilleState {
       ...lignesBrutes.where((l) => !idsGroupes.contains(l.id)),
       ...(_donnees.lignes[BureauModule.evenements] ?? const <BureauLigne>[]),
     ];
-    int compte(String mot) =>
-        lignes
-            .where(
-              (l) => normaliserRecherche(
-                '${l.detail} ${l.valeur}',
-              ).contains(normaliserRecherche(mot)),
-            )
-            .length;
+    int compte(String mot) => lignes
+        .where(
+          (l) =>
+              normaliserRecherche('${l.detail} ${l.valeur}')
+                  .contains(normaliserRecherche(mot)),
+        )
+        .length;
     return _motif18(
       etat: etat,
       marge: marge,
@@ -2696,34 +2620,33 @@ extension _Ecrans18 on _BureauCoquilleState {
         ('Rotation', 'Rotations'),
         ('Équipe', 'Serviteurs'),
       ],
-      railActions:
-          (ligne) => [
-            (
-              'Détail équipe',
-              Icons.groups_rounded,
-              ligne == null
-                  ? null
-                  : () {
-                    for (final g in _donnees.groupes) {
-                      if (g.id == ligne.id) {
-                        _detailGroupe(etat, g);
-                        return;
-                      }
+      railActions: (ligne) => [
+        (
+          'Détail équipe',
+          Icons.groups_rounded,
+          ligne == null
+              ? null
+              : () {
+                  for (final g in _donnees.groupes) {
+                    if (g.id == ligne.id) {
+                      _detailGroupe(etat, g);
+                      return;
                     }
-                    _apercu18('Événements et équipes', ligne);
-                  },
-            ),
-            (
-              'Remplacement rotation',
-              Icons.swap_horiz_rounded,
-              () => _nouvelleRotation18(etat),
-            ),
-            (
-              'Répétition louange',
-              Icons.music_note_rounded,
-              () => _ouvrir(BureauModule.louange),
-            ),
-          ],
+                  }
+                  _apercu18('Événements et équipes', ligne);
+                },
+        ),
+        (
+          'Remplacement rotation',
+          Icons.swap_horiz_rounded,
+          () => _nouvelleRotation18(etat),
+        ),
+        (
+          'Répétition louange',
+          Icons.music_note_rounded,
+          () => _ouvrir(BureauModule.louange),
+        ),
+      ],
     );
   }
 
@@ -2734,10 +2657,9 @@ extension _Ecrans18 on _BureauCoquilleState {
   Future<void> _nouvelleRotation18(AppState etat) async {
     final membre = await _choisirMembre18('Rotation, choisir serviteur');
     if (membre == null || !mounted) return;
-    final groupes =
-        _donnees.groupes
-            .where((g) => g.type == BureauGroupeType.departement)
-            .toList();
+    final groupes = _donnees.groupes
+        .where((g) => g.type == BureauGroupeType.departement)
+        .toList();
     if (groupes.isEmpty) return;
     final date = TextEditingController(
       text: DateTime.now().toIso8601String().substring(0, 10),
