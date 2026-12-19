@@ -5,8 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:http/http.dart' as http;
 
-/// Version du logiciel ordinateur livrée par le lot 7.
-const versionBureau = '0.4.0';
+/// Version du logiciel ordinateur, installateur final unique.
+const versionBureau = '0.5.0';
 
 /// Manifeste public de mise à jour. La signature couvre [chargeUtile].
 class ManifesteMiseAJour {

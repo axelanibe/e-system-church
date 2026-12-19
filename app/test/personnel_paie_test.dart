@@ -208,6 +208,48 @@ void main() {
     );
   });
 
+  testWidgets('ajout personnel 390 étiquettes et statuts lisibles', (
+    tester,
+  ) async {
+    await _pomper(tester, const PersonnelPaieScreen(), _ApiPersonnel());
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ajouter au personnel'), findsOneWidget);
+    expect(find.text('Nom'), findsOneWidget);
+    expect(find.text('Fonction'), findsOneWidget);
+    expect(find.text('Prestataire'), findsOneWidget);
+    expect(find.text('Bénévole'), findsOneWidget);
+    final nom = tester.getRect(find.widgetWithText(TextField, 'Nom complet'));
+    final fonction = tester.getRect(find.text('Fonction'));
+    expect(fonction.top, greaterThanOrEqualTo(nom.bottom));
+    for (final statut in ['Employé', 'Prestataire', 'Bénévole']) {
+      final rect = tester.getRect(find.text(statut));
+      expect(rect.height, lessThan(30), reason: '$statut sur une ligne');
+    }
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(AlertDialog),
+      matchesGoldenFile('goldens/personnel_ajout_390.png'),
+    );
+  });
+
+  testWidgets('ajout personnel logiciel 1440 lisible', (tester) async {
+    await _pomper(
+      tester,
+      const Scaffold(body: PersonnelPaieScreen(embarque: true)),
+      _ApiPersonnel(),
+      taille: const Size(1440, 900),
+    );
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prestataire'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(AlertDialog),
+      matchesGoldenFile('goldens/personnel_ajout_logiciel_1440.png'),
+    );
+  });
+
   testWidgets('paies générer valider payer bulletin', (tester) async {
     final api = _ApiPersonnel();
     await _pomper(tester, const PersonnelPaieScreen(), api);
