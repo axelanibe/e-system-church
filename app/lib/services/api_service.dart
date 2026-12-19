@@ -126,6 +126,13 @@ abstract class ApiService {
   });
 
   Future<Map<String, dynamic>> demandePareFeu(Map<String, dynamic> payload);
+
+  /// Contrôle quota avant inscription annexe. Réponse neutre,
+  /// aucune donnée de l'église mère.
+  Future<Map<String, dynamic>> verifierQuotaAnnexe({
+    String? codeTutelle,
+    String? mereId,
+  });
   Future<List<Map<String, dynamic>>> demandesPareFeuPlateforme();
   Future<Map<String, dynamic>> demandePareFeuPlateforme(String id);
   Future<Map<String, dynamic>> deciderPareFeuPlateforme(

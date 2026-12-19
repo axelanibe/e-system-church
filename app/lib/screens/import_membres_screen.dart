@@ -11,6 +11,7 @@ import '../config/app_theme.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/quota_avertissement.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
 /// Tranche A — Import des listes de fidèles (admin de l'église seulement).
@@ -415,6 +416,10 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
+        QuotaAvertissement(
+          quota: apercu['quota_membres'] as Map<String, dynamic>?,
+          type: 'membres',
+        ),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -465,7 +470,10 @@ class _ImportMembresScreenState extends State<ImportMembresScreen> {
         }),
         const SizedBox(height: 12),
         FilledButton.icon(
-          onPressed: valides > 0 ? _confirmer : null,
+          onPressed:
+              valides > 0 && (apercu['quota_membres'] as Map?)?['plein'] != true
+                  ? _confirmer
+                  : null,
           icon: const Icon(Icons.check_outlined),
           label: const Text('Confirmer l’import'),
         ),

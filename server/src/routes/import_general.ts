@@ -4,6 +4,15 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import {
+  envoyerCourrielsQuota,
+  lireQuotaAbonnement,
+  messageQuotaMere,
+  quotaJson,
+  quotaPlein,
+  reponseQuotaActeur,
+  verifierQuotaAvantAjout,
+} from "../quota_abonnement.js";
 
 /**
  * Import général — groupes, finances, reçus, cultes, annexes.
@@ -575,7 +584,30 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
       const prep = await preparer(db, req.session.churchId, parsed.data);
       if ("erreur" in prep) return reply.code(400).send({ error: "invalid_input", message: prep.erreur });
       const r = resume(prep.lignes);
+      // Avertissement quota annexes à l'aperçu, aucune écriture,
+      // aucune notification à la lecture.
+      let quotaAnnexes = null;
+      if (parsed.data.type === "annexes") {
+        const quota = await lireQuotaAbonnement(db, req.session.churchId);
+        const demandes = prep.lignes.filter(
+          (l) => l.erreurs.length === 0 && !l.doublon,
+        ).length;
+        if (quota) {
+          const plein = quotaPlein(quota, "annexes", demandes);
+          quotaAnnexes = req.session.churchId === quota.racine_id
+            ? {
+                ...quotaJson(quota),
+                demandes,
+                plein,
+                message: plein ? messageQuotaMere(quota, "annexes") : null,
+                action: plein ? "abonnement" : null,
+                action_libelle: plein ? "Abonnement" : null,
+              }
+            : { demandes, plein, message: null, action: null };
+        }
+      }
       return reply.send({
+        quota_annexes: quotaAnnexes,
         type: parsed.data.type,
         colonnes: prep.colonnes,
         mapping: prep.mapping,
@@ -604,6 +636,16 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
       const aCreer = prep.lignes.filter((l) => l.erreurs.length === 0 && !l.doublon);
       const erreurs = prep.lignes.filter((l) => l.erreurs.length > 0)
         .map((l) => ({ ligne: l.numero, libelle: l.libelle, erreurs: l.erreurs }));
+      // Quota annexes avant import, lot entier refusé si plein.
+      if (parsed.data.type === "annexes" && aCreer.length > 0) {
+        const alerte = await verifierQuotaAvantAjout(
+          client, req.session.churchId, "annexes", aCreer.length,
+        );
+        if (alerte) {
+          await envoyerCourrielsQuota(alerte);
+          return reply.code(409).send(reponseQuotaActeur(alerte, req.session.churchId));
+        }
+      }
       await client.query("BEGIN");
       try {
         const statut = aCreer.length === 0 ? "echoue" : r.invalides > 0 || r.doublons > 0 ? "partiel" : "termine";

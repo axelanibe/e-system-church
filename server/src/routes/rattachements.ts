@@ -10,6 +10,13 @@ import {
   resoudreMereTutelle,
   verifierEgliseAutonomeSansAnnexe,
 } from "../tutelle.js";
+import {
+  envoyerCourrielsQuota,
+  lireQuotaAbonnement,
+  reponseQuotaDemandeur,
+  reponseQuotaMere,
+  verifierQuotaAvantAjout,
+} from "../quota_abonnement.js";
 
 /**
  * Tutelle après inscription unique.
@@ -107,6 +114,13 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
             error: "invalid_parent",
             message: "Une église ne peut pas passer sous sa propre tutelle.",
           });
+        }
+        // Avertissement quota avant demande, message neutre.
+        const alerte = await verifierQuotaAvantAjout(db, resolution.parent.id, "annexes") ??
+          await verifierQuotaAvantAjout(db, resolution.parent.id, "membres");
+        if (alerte) {
+          await envoyerCourrielsQuota(alerte);
+          return reply.code(409).send(reponseQuotaDemandeur());
         }
         return reply.send({
           nom: resolution.parent.name,
@@ -217,6 +231,22 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
               message: "Ce code est déjà utilisé par une demande en attente.",
             });
           }
+        }
+
+        // Quota avant demande : aucune demande inutile si mère
+        // pleine. Notification mère commitée, réponse neutre.
+        const quotaEnfant = await lireQuotaAbonnement(client, req.session.churchId);
+        const alerte = await verifierQuotaAvantAjout(client, resolution.parent.id, "annexes") ??
+          await verifierQuotaAvantAjout(
+            client,
+            resolution.parent.id,
+            "membres",
+            Math.max(quotaEnfant?.membres ?? 1, 1),
+          );
+        if (alerte) {
+          await client.query("COMMIT");
+          await envoyerCourrielsQuota(alerte);
+          return reply.code(409).send(reponseQuotaDemandeur());
         }
 
         const { rows: eglises } = await client.query<{ name: string }>(
@@ -395,6 +425,22 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
             message:
               "Acceptation impossible. Cela créerait un cycle dans l'arborescence.",
           });
+          return;
+        }
+        // Quota revérifié acceptation, annexes et membres ensemble.
+        // Plein, demande gardée en attente, mère avertie.
+        const quotaEnfant = await lireQuotaAbonnement(client, r.church_id);
+        const alerte = await verifierQuotaAvantAjout(client, r.parent_church_id, "annexes") ??
+          await verifierQuotaAvantAjout(
+            client,
+            r.parent_church_id,
+            "membres",
+            Math.max(quotaEnfant?.membres ?? 1, 1),
+          );
+        if (alerte) {
+          await client.query("COMMIT");
+          await envoyerCourrielsQuota(alerte);
+          reply.code(409).send(reponseQuotaMere(alerte));
           return;
         }
         if (r.code_tutelle_id) {

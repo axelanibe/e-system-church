@@ -110,23 +110,6 @@ async function main() {
     const jetonMere = mere.json?.token;
     const egliseMereId = mere.json?.church?.id;
 
-    const annexe = await appel('POST', '/auth/register', null, {
-      eglise: {
-        name: 'Annexe EXEMPLE',
-        city: 'Abidjan',
-        phone: '+2250504030201',
-        parent_code: mere.json?.church?.code,
-      },
-      admin: {
-        full_name: 'Admin annexe EXEMPLE',
-        email: 'admin-annexe-exemple-p3@example.com',
-        password: 'MotDePasse123!',
-        phone: '+22507000012',
-      },
-      channel: 'web',
-    });
-    verifier('inscription annexe', annexe.statut === 201, annexe.texte);
-    const jetonAnnexe = annexe.json?.token;
 
     // L'annexe ne devient annexe qu'une fois sa demande acceptée par la mère.
     // Acceptation après passage Base ci-dessous, Gratuit vaut 0 annexe.
@@ -149,6 +132,7 @@ async function main() {
         aboMere.json?.abonnement?.lecture_seule === false,
       aboMere.texte,
     );
+
     // Annexe acceptée seulement après passage Base, plafond Gratuit 0 annexe.
     const baseUpgrade = new Client({ connectionString: DATABASE_URL });
     await baseUpgrade.connect();
@@ -162,6 +146,23 @@ async function main() {
       [egliseMereId],
     );
     await baseUpgrade.end();
+    const annexe = await appel('POST', '/auth/register', null, {
+      eglise: {
+        name: 'Annexe EXEMPLE',
+        city: 'Abidjan',
+        phone: '+2250504030201',
+        parent_code: mere.json?.church?.code,
+      },
+      admin: {
+        full_name: 'Admin annexe EXEMPLE',
+        email: 'admin-annexe-exemple-p3@example.com',
+        password: 'MotDePasse123!',
+        phone: '+22507000012',
+      },
+      channel: 'web',
+    });
+    verifier('inscription annexe', annexe.statut === 201, annexe.texte);
+    const jetonAnnexe = annexe.json?.token;
     const demandesBase = await appel('GET', '/rattachements', jetonMere);
     const demandeBase = (demandesBase.json?.recues ?? []).find(
       (r) => r.eglise_id === annexe.json?.church?.id,

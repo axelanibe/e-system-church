@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auditLog, hashPassword, inscriptionMembreParCode, login } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { calculerCotisationFidele } from "../cotisation_fidele.js";
+import { reponseQuotaDemandeur } from "../quota_abonnement.js";
 
 /**
  * Modules 15-16 — accès fidèle : inscription par matricule (liaison
@@ -231,6 +232,9 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
     try {
       const result = await inscriptionMembreParCode(db, req.body);
       if (!result.ok) {
+        if (result.reason === "quota_indisponible") {
+          return reply.code(409).send(reponseQuotaDemandeur());
+        }
         const status =
           result.reason === "invalid_input"
             ? 400

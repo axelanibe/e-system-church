@@ -32,7 +32,7 @@ export interface MailConfig {
   appUrl: string;
 }
 
-function appUrlPublique(): string {
+export function appUrlPublique(): string {
   return (process.env.APP_URL ?? "http://localhost:8080").replace(/\/+$/, "");
 }
 

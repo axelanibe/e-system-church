@@ -725,6 +725,12 @@ class FauxApiService implements ApiService {
   ) async => {'demande': {'id': 'test', 'statut': 'en_attente'}};
 
   @override
+  Future<Map<String, dynamic>> verifierQuotaAnnexe({
+    String? codeTutelle,
+    String? mereId,
+  }) async => {'disponible': true};
+
+  @override
   Future<List<Map<String, dynamic>>> demandesPareFeuPlateforme() async => [];
 
   @override

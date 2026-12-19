@@ -20,6 +20,15 @@ import {
 } from "../pare_feu_ministere.js";
 import { deduirePaysFacturation } from "../pays_facturation.js";
 import { exigerDroitPlateforme } from "./plateforme.js";
+import {
+  envoyerCourrielsQuota,
+  lireQuotaAbonnement,
+  quotaJson,
+  reponseQuotaDemandeur,
+  reponseQuotaMere,
+  verifierQuotaAvantAjout,
+  type AlerteQuota,
+} from "../quota_abonnement.js";
 
 /**
  * Pare-feu intelligent ministère, demandes et décision Plateforme.
@@ -181,14 +190,20 @@ async function compteurEnsemble(
   const estimes = membresEstimes ?? 0;
   const plafond = ligne.plafond === null ? 50 : Number(ligne.plafond);
   const total = ligne.membres_actuels + estimes;
+  const quota = await lireQuotaAbonnement(db, mereId);
   return {
     mere_id: mereId,
     annexes: ligne.annexes,
+    annexes_max: quota?.annexes_max ?? null,
+    quota_annexes_plein: quota !== null && quota.annexes_max !== null &&
+      quota.annexes >= quota.annexes_max,
     membres_actuels: ligne.membres_actuels,
+    membres_max: quota?.membres_max ?? plafond,
     membres_estimes: membresEstimes,
     total_estime: total,
     plafond,
     depasse_plafond: total > plafond,
+    quota: quota ? quotaJson(quota) : null,
   };
 }
 
@@ -298,6 +313,17 @@ export function registerPareFeuMinistereRoutes(app: FastifyInstance, db: Pool) {
             message: "Une demande est déjà en attente pour cet e-mail.",
             demande_id: enAttente.rows[0].id,
           });
+        }
+
+        // Quota avant demande annexe : mère pleine, aucune demande
+        // inutile, mère avertie, demandeur message neutre.
+        if (demande.type === "annexe") {
+          const alerte = await verifierQuotaAvantAjout(db, mereId, "annexes") ??
+            await verifierQuotaAvantAjout(db, mereId, "membres");
+          if (alerte) {
+            await envoyerCourrielsQuota(alerte);
+            return reply.code(409).send(reponseQuotaDemandeur());
+          }
         }
 
         const motDePasseHash = await hashPassword(admin.password);
@@ -459,6 +485,7 @@ export function registerPareFeuMinistereRoutes(app: FastifyInstance, db: Pool) {
 
       const client = await db.connect();
       let courriel: { to: string; subject: string; text: string } | null = null;
+      let alerteQuota: AlerteQuota | null = null;
       let reponse: Record<string, unknown> | null = null;
       try {
         await client.query("BEGIN");
@@ -552,6 +579,15 @@ export function registerPareFeuMinistereRoutes(app: FastifyInstance, db: Pool) {
               });
             }
             parentId = demande.mere_id;
+            // Quota revérifié acceptation. Plein, demande gardée
+            // en attente, aucun compte, mère avertie.
+            alerteQuota = await verifierQuotaAvantAjout(client, demande.mere_id!, "annexes") ??
+              await verifierQuotaAvantAjout(client, demande.mere_id!, "membres");
+            if (alerteQuota) {
+              await client.query("COMMIT");
+              await envoyerCourrielsQuota(alerteQuota);
+              return reply.code(409).send(reponseQuotaMere(alerteQuota));
+            }
           }
 
           let code = "";
