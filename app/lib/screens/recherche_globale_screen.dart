@@ -417,12 +417,13 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'Présentation et identité de mon église',
         () => const MonEgliseIdentiteScreen(),
       ),
-      _EcranCherchable(
-        'network',
-        'Mes annexes',
-        'Réseau, transferts et rattachements',
-        () => const AnnexesScreen(),
-      ),
+      if (state.church?.peutAvoirAnnexes ?? false)
+        _EcranCherchable(
+          'network',
+          'Mes annexes',
+          'Réseau, transferts et rattachements',
+          () => const AnnexesScreen(),
+        ),
       _EcranCherchable(
         'id-card',
         'Membres',
@@ -543,12 +544,13 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'Dons en nature reçus',
         () => const DonsNatureScreen(),
       ),
-      _EcranCherchable(
-        'bell',
-        'Alertes du réseau',
-        'Alertes des annexes',
-        () => const AlertesMereScreen(),
-      ),
+      if (state.church?.peutAvoirAnnexes ?? false)
+        _EcranCherchable(
+          'bell',
+          'Alertes du réseau',
+          'Alertes des annexes',
+          () => const AlertesMereScreen(),
+        ),
       _EcranCherchable(
         'users',
         'Serviteurs',
@@ -573,8 +575,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'État et renouvellement de l’abonnement',
         () => const AbonnementScreen(),
       ),
-      if (!surMobileSansAchat &&
-          !(state.church?.isMere ?? true))
+      if (!surMobileSansAchat && !(state.church?.isMere ?? true))
         _EcranCherchable(
           'heart',
           'Offrir l’abonnement',

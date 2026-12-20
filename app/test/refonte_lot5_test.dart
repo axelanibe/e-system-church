@@ -450,7 +450,7 @@ void main() {
   });
 
   group('Menu annexe à 390 px', () {
-    testWidgets('Mes annexes comme mère, mère lecture seule, isolation', (
+    testWidgets('Tutelle sans Mes annexes, mère lecture seule, isolation', (
       tester,
     ) async {
       final api = await _apiConnectee(tester, DemoAccounts.adminEmail);
@@ -462,7 +462,7 @@ void main() {
       );
       final titres = _titresMenu(tester);
       expect(titres, contains('Mon église mère'));
-      expect(titres, contains('Mes annexes'));
+      expect(titres, isNot(contains('Mes annexes')));
       expect(find.text('Annexe'), findsNothing);
       expect(find.text('Lecture seule'), findsOneWidget);
       // Titre seul au Menu, aucun sous-titre.

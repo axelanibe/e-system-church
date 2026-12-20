@@ -154,6 +154,8 @@ export interface ChurchSummary {
    *  Charismatic OS) : « code · ville », code seul sans ville. */
   city?: string | null;
   parent_church_id: string | null;
+  /** Garde racine, vrai si au moins une annexe existe. */
+  a_des_annexes?: boolean;
   status: string;
   /** Module 13 — identité visuelle et présentation. */
   logo_url?: string | null;
@@ -251,7 +253,12 @@ export async function issueTokenForChurch(
   | { ok: false; reason: "invalid_church" }
 > {
   const { rows } = await db.query(
-    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.status,
+    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.parent_church_id,
+            EXISTS (
+              SELECT 1 FROM churches enfant
+               WHERE enfant.parent_church_id = c.id
+            ) AS a_des_annexes,
+            c.status,
             c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
             c.description, c.horaires_cultes
        FROM church_users cu
@@ -272,6 +279,7 @@ export async function issueTokenForChurch(
     code_fidele: m.code_fidele as string | null,
     name: m.name as string,
     parent_church_id: m.parent_church_id as string | null,
+    a_des_annexes: m.a_des_annexes === true,
     status: m.status as string,
     role: m.role as string,
     logo_url: m.logo_url as string | null,
@@ -1256,7 +1264,12 @@ export async function chargerEglises(
   userId: string,
 ): Promise<Membership[]> {
   const { rows: memberships } = await db.query(
-    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id, c.status,
+    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id,
+            EXISTS (
+              SELECT 1 FROM churches enfant
+               WHERE enfant.parent_church_id = c.id
+            ) AS a_des_annexes,
+            c.status,
             c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
             c.description, c.horaires_cultes, c.nom_temple, c.temple_reduit,
             c.abreviation, c.commune, c.pays, c.country, c.prefere_temple_reduit,
@@ -1277,6 +1290,7 @@ export async function chargerEglises(
       name: m.name as string,
       city: m.city as string | null,
       parent_church_id: m.parent_church_id as string | null,
+      a_des_annexes: m.a_des_annexes === true,
       status: m.status as string,
       logo_url: m.logo_url as string | null,
       couleur_principale: m.couleur_principale as string | null,

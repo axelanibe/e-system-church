@@ -37,7 +37,16 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
   }
 
   void _charger() {
-    final api = context.read<AppState>().api;
+    final state = context.read<AppState>();
+    if (state.church?.peutAvoirAnnexes != true) {
+      _annexes = Future.value(const []);
+      _demandes = Future.value(
+        const RattachementsResult(recues: [], emises: []),
+      );
+      _codesTutelle = Future.value(const []);
+      return;
+    }
+    final api = state.api;
     _annexes = api.getAnnexes();
     _demandes = api.getRattachements();
     _codesTutelle = api.getCodesTutelle();
@@ -51,6 +60,10 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
         accept: accepter,
       );
       if (!mounted) return;
+      if (accepter) {
+        await context.read<AppState>().refreshMe();
+        if (!mounted) return;
+      }
       setState(_charger);
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -61,7 +74,10 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
 
   Future<void> _creer() async {
     final creee = await demanderCreationAnnexe(context);
-    if (creee && mounted) setState(_charger);
+    if (creee && mounted) {
+      await context.read<AppState>().refreshMe();
+      if (mounted) setState(_charger);
+    }
   }
 
   Future<void> _genererCodeTutelle() async {
@@ -413,6 +429,20 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<AppState>().church?.peutAvoirAnnexes != true) {
+      return Scaffold(
+        backgroundColor: MaquetteTokens.surface,
+        body: Column(
+          children: [
+            MaquetteBarreRetour(
+              titre: 'Mes annexes',
+              onRetour: () => Navigator.of(context).pop(),
+            ),
+            const Expanded(child: Center(child: Text('Aucune annexe.'))),
+          ],
+        ),
+      );
+    }
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(

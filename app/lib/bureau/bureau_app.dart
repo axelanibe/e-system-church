@@ -728,7 +728,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   @override
   Widget build(BuildContext context) {
     final etat = context.watch<AppState>();
-    final modules = modulesPourRole(etat.role);
+    final modules = modulesPourRole(
+      etat.role,
+      estTutelle: etat.church?.isMere == false,
+    );
     const modulesHorsNavigation = {
       BureauModule.modeCulte,
       BureauModule.enfants,
@@ -1329,7 +1332,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                               ),
                             ),
                           ),
-                        for (final module in navigationBureau.where(
+                        for (final module in modules.where(
                           (m) => m.groupe == groupe,
                         ))
                           _entreeNav(
@@ -1339,7 +1342,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                             sousEntree: false,
                             repliee: repliee,
                             badge: badge(module),
-                            verrou: !accesModuleBureau(etat.role, module),
+                            verrou:
+                                !accesModuleBureau(
+                                  etat.role,
+                                  module,
+                                  estTutelle: etat.church?.isMere == false,
+                                ),
                             onTap: () => _ouvrir(module),
                           ),
                       ],
@@ -1644,7 +1652,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (_module == BureauModule.tableauBord) {
       return _tableauBord(etat, modules, marge, rail);
     }
-    if (!accesModuleBureau(etat.role, _module)) {
+    if (!accesModuleBureau(
+      etat.role,
+      _module,
+      estTutelle: etat.church?.isMere == false,
+    )) {
       return _pageVerrouille18(etat, marge, _module);
     }
     if (_module == BureauModule.centreAccueil) {
@@ -2109,12 +2121,17 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   /// Rail droit seul domicile des tâches À traiter du rôle.
   /// Centre sans aucun sujet déjà visible dans le rail.
   Widget _panneauTableauPrincipal(List<BureauModule> modules) {
-    final onglets = ['À valider', 'Prochains cultes', 'Annexes'];
+    final avecAnnexes = modules.contains(BureauModule.annexes);
+    final onglets = [
+      'À valider',
+      'Prochains cultes',
+      if (avecAnnexes) 'Annexes',
+    ];
     if (_ongletTableau == 0) {
       return _panneauCentreValidations(modules, onglets);
     }
     final (lignes, colonnes, module) = switch (_ongletTableau) {
-      2 => (
+      2 when avecAnnexes => (
         _donnees.lignes[BureauModule.annexes] ?? const <BureauLigne>[],
         const ['Annexe', 'Ville', 'Membres'],
         BureauModule.annexes,
@@ -3343,9 +3360,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           setState(() {
             _nomCentreAccueil = demande.nom;
             _afficherNomCentreAccueil = demande.afficherNomTv;
-            _momentCentreAccueil = demande.type == 'nouvelle_personne'
-                ? 'Bienvenue'
-                : 'Témoignage';
+            _momentCentreAccueil =
+                demande.type == 'nouvelle_personne'
+                    ? 'Bienvenue'
+                    : 'Témoignage';
             _module = BureauModule.projection;
           });
         },

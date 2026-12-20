@@ -13,6 +13,7 @@ import {
   reponseQuotaActeur,
   verifierQuotaAvantAjout,
 } from "../quota_abonnement.js";
+import { verifierEgliseRacine } from "../tutelle.js";
 
 /**
  * Import général — groupes, finances, reçus, cultes, annexes.
@@ -555,9 +556,14 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
   const garde = { preHandler: [requireAuth(db), requireRole(...ADMIN)] };
 
   // Définitions des types : le client construit modèles CSV et XLSX.
-  app.get("/import-general/types", garde, async (_req, reply) => {
+  app.get("/import-general/types", garde, async (req, reply) => {
+    // Garde racine lot 1A, type annexes absent pour une tutelle.
+    const racine = await verifierEgliseRacine(db, req.session.churchId);
+    const definitions = Object.entries(DEFINITIONS).filter(
+      ([type]) => type !== "annexes" || racine === null,
+    );
     return reply.send({
-      types: Object.entries(DEFINITIONS).map(([type, def]) => ({
+      types: definitions.map(([type, def]) => ({
         type, titre: def.titre,
         champs: def.champs.map((c) => ({ champ: c.champ, libelle: c.libelle, obligatoire: !!c.obligatoire, exemple: c.exemple })),
       })),
@@ -568,6 +574,12 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
     const type = (req.params as { type: string }).type as TypeImport;
     const def = DEFINITIONS[type];
     if (!def) return reply.code(404).send({ error: "not_found", message: "Type d’import inconnu." });
+    if (type === "annexes") {
+      const racine = await verifierEgliseRacine(db, req.session.churchId);
+      if (racine) {
+        return reply.code(racine.status).send({ error: racine.error, message: racine.message });
+      }
+    }
     const entetes = def.champs.map((c) => c.champ).join(";");
     const exemple = def.champs.map((c) => `"${c.exemple.replace(/"/g, '""')}"`).join(";");
     return reply
@@ -581,6 +593,10 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
     const parsed = corpsSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Données d’import invalides." });
     try {
+      if (parsed.data.type === "annexes") {
+        const racine = await verifierEgliseRacine(db, req.session.churchId);
+        if (racine) return reply.code(racine.status).send({ error: racine.error, message: racine.message });
+      }
       const prep = await preparer(db, req.session.churchId, parsed.data);
       if ("erreur" in prep) return reply.code(400).send({ error: "invalid_input", message: prep.erreur });
       const r = resume(prep.lignes);
@@ -630,6 +646,10 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Données d’import invalides." });
     const client = await db.connect();
     try {
+      if (parsed.data.type === "annexes") {
+        const racine = await verifierEgliseRacine(client, req.session.churchId);
+        if (racine) return reply.code(racine.status).send({ error: racine.error, message: racine.message });
+      }
       const prep = await preparer(client, req.session.churchId, parsed.data);
       if ("erreur" in prep) return reply.code(400).send({ error: "invalid_input", message: prep.erreur });
       const r = resume(prep.lignes);
@@ -648,6 +668,13 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
       }
       await client.query("BEGIN");
       try {
+        if (parsed.data.type === "annexes") {
+          const racine = await verifierEgliseRacine(client, req.session.churchId);
+          if (racine) {
+            await client.query("ROLLBACK");
+            return reply.code(racine.status).send({ error: racine.error, message: racine.message });
+          }
+        }
         const statut = aCreer.length === 0 ? "echoue" : r.invalides > 0 || r.doublons > 0 ? "partiel" : "termine";
         const { rows: imp } = await client.query<{ id: string }>(
           `INSERT INTO imports_generaux
@@ -797,24 +824,40 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
     if (decision !== "accepter" && decision !== "refuser") {
       return reply.code(400).send({ error: "invalid_input", message: "Décision : accepter ou refuser." });
     }
+    const client = await db.connect();
     try {
-      const { rows } = await db.query<{ id: string; name: string; status: string }>(
+      await client.query("BEGIN");
+      // Garde racine lot 1A, accepter seulement. Refuser reste
+      // possible pour nettoyer une ancienne demande en attente.
+      if (decision === "accepter") {
+        const racine = await verifierEgliseRacine(client, req.session.churchId);
+        if (racine) {
+          await client.query("ROLLBACK");
+          return reply.code(racine.status).send({ error: racine.error, message: racine.message });
+        }
+      }
+      const { rows } = await client.query<{ id: string; name: string; status: string }>(
         `UPDATE churches SET status = $3, updated_at = now()
           WHERE id = $1 AND parent_church_id = $2 AND status = 'en_attente'
           RETURNING id, name, status`,
         [id, req.session.churchId, decision === "accepter" ? "active" : "suspendue"],
       );
       if (!rows[0]) {
+        await client.query("ROLLBACK");
         return reply.code(404).send({ error: "not_found", message: "Annexe en attente introuvable sous votre église." });
       }
-      await auditLog(db, {
+      await auditLog(client, {
         churchId: req.session.churchId, userId: req.session.userId,
         action: decision === "accepter" ? "import_general.annexe_validee" : "import_general.annexe_refusee",
         details: { annexe_id: rows[0].id, nom: rows[0].name },
       });
+      await client.query("COMMIT");
       return reply.send(rows[0]);
     } catch (e) {
+      await client.query("ROLLBACK").catch(() => undefined);
       return dbError(reply, e);
+    } finally {
+      client.release();
     }
   });
 

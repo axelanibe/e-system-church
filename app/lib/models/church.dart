@@ -21,6 +21,9 @@ class Church {
 
   final String name;
   final String? parentChurchId;
+
+  /// Vrai si au moins une annexe existe. Fourni par la session.
+  final bool aDesAnnexes;
   final String? city;
 
   /// Coordonnées de l'église, renvoyées par le serveur
@@ -93,6 +96,7 @@ class Church {
     this.codeFidele,
     required this.name,
     this.parentChurchId,
+    this.aDesAnnexes = false,
     this.city,
     this.phone,
     this.email,
@@ -123,6 +127,7 @@ class Church {
     codeFidele: texteOptionnelJson(json['code_fidele']),
     name: texteJson(json['name']),
     parentChurchId: texteOptionnelJson(json['parent_church_id']),
+    aDesAnnexes: boolJson(json['a_des_annexes']),
     city: texteOptionnelJson(json['city']),
     phone: texteOptionnelJson(json['phone']),
     email: texteOptionnelJson(json['email']),
@@ -153,6 +158,12 @@ class Church {
 
   /// Une église sans mère est une église mère (racine de son réseau).
   bool get isMere => parentChurchId == null;
+
+  /// Garde racine. Seule une racine peut avoir des annexes.
+  bool get peutAvoirAnnexes => isMere;
+
+  /// Une racine ayant déjà des annexes ne peut pas passer sous tutelle.
+  bool get peutPasserSousTutelle => isMere && !aDesAnnexes;
 
   /// Code fidèle aléatoire indépendant, fourni par le serveur.
   /// Jamais dérivé du code de tutelle, lot 1 sécurité.
