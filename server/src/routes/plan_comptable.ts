@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
-import { existsInChurch, READ_ALL, WRITE_FINANCES, invalidInput } from "../crud.js";
+import { existsInChurch, READ_ALL, READ_GESTION, WRITE_FINANCES, invalidInput } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 import {
@@ -407,7 +407,7 @@ export function registerPlanComptableRoutes(app: FastifyInstance, db: Pool) {
   // -- Budgets mensuels : lecture. -------------------------------------------
   app.get(
     "/budgets-mensuels",
-    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    { preHandler: [requireAuth(db), requireRole(...READ_GESTION)] },
     async (req, reply) => {
       const parsed = budgetsMensuelsQuerySchema.safeParse(req.query);
       if (!parsed.success) {
@@ -518,7 +518,7 @@ export function registerPlanComptableRoutes(app: FastifyInstance, db: Pool) {
 
   app.get(
     "/budgets-departements",
-    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    { preHandler: [requireAuth(db), requireRole(...READ_GESTION)] },
     async (req, reply) => {
       const parsed = budgetsDepartementsQuerySchema.safeParse(req.query);
       if (!parsed.success) {
@@ -619,7 +619,7 @@ export function registerPlanComptableRoutes(app: FastifyInstance, db: Pool) {
   //    budget, le prévu vaut 0 et le département est marqué sans budget.
   app.get(
     "/plan-comptable/suivi-departements",
-    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    { preHandler: [requireAuth(db), requireRole(...READ_GESTION)] },
     async (req, reply) => {
       const parsed = anneeMoisQuerySchema.safeParse(req.query);
       if (!parsed.success) {
@@ -783,7 +783,7 @@ export function registerPlanComptableRoutes(app: FastifyInstance, db: Pool) {
   // -- Suivi mensuel : prévu contre réel, par catégorie et par poste. --------
   app.get(
     "/plan-comptable/suivi-mensuel",
-    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    { preHandler: [requireAuth(db), requireRole(...READ_GESTION)] },
     async (req, reply) => {
       const parsed = anneeMoisQuerySchema.safeParse(req.query);
       if (!parsed.success) {
@@ -812,7 +812,7 @@ export function registerPlanComptableRoutes(app: FastifyInstance, db: Pool) {
   // -- Rapport mensuel ou annuel (JSON) : mêmes chiffres que le PDF. ---------
   app.get(
     "/plan-comptable/rapport",
-    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    { preHandler: [requireAuth(db), requireRole(...READ_GESTION)] },
     async (req, reply) => {
       const parsed = anneeMoisQuerySchema.safeParse(req.query);
       if (!parsed.success) {

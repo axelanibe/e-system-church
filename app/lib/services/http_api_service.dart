@@ -5045,11 +5045,16 @@ class HttpApiService implements ApiService {
     required String checkinId,
     required String codeEnfant,
     required String codeParent,
+    required String secretSortie,
   }) async => CheckinEnfant.fromJson(
     await _call(
       'POST',
       '/checkins-enfants/$checkinId/sortie',
-      body: {'code_enfant': codeEnfant, 'code_parent': codeParent},
+      body: {
+        'code_enfant': codeEnfant,
+        'code_parent': codeParent,
+        'secret_sortie': secretSortie,
+      },
     ),
   );
 

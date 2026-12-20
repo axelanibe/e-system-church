@@ -109,6 +109,11 @@ export function registerCampagnesRoutes(app: FastifyInstance, db: Pool) {
         if (rows.length === 0) {
           return reply.code(404).send({ error: "not_found", message: "Campagne introuvable." });
         }
+        // Tranche sécurité 1 : un simple membre ne voit que les agrégats
+        // (total_collecte), jamais les donateurs nominatifs.
+        if (req.session.role === "membre") {
+          return reply.send({ campagne: avecProgression(rows[0]), contributions: [] });
+        }
         const { rows: contributions } = await db.query(
           `SELECT co.id, co.type, co.amount_fcfa, co.status, co.created_at,
                   co.member_id, m.full_name AS membre_nom

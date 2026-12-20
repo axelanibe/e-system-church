@@ -943,6 +943,9 @@ CREATE TABLE IF NOT EXISTS checkins_enfants (
     checked_in_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     checked_out_at    TIMESTAMPTZ,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    secret_sortie_hash TEXT,
+    essais_sortie     INTEGER NOT NULL DEFAULT 0,
+    verrou_sortie_jusqua TIMESTAMPTZ,
     CONSTRAINT code_enfant_format CHECK (code_enfant ~ '^KIDS-[A-Z0-9]{4}$'),
     UNIQUE (church_id, date_checkin, enfant_member_id),
     UNIQUE (church_id, date_checkin, code_enfant)

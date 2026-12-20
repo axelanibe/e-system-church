@@ -252,10 +252,12 @@ async function main() {
     });
     verifier('check-in nouveau QR parent accepté 201', r.statut === 201, r.texte);
     const checkinId = r.json?.id;
+    const secretSortie = r.json?.secret_sortie;
 
     r = await appel('POST', `/checkins-enfants/${checkinId}/sortie`, adminA.jeton, {
       code_enfant: 'KIDS-AB12',
       code_parent: `${CODE_A}:M-EX-9105`,
+      secret_sortie: secretSortie,
     });
     verifier('sortie ancien QR parent même église acceptée', r.statut === 200, r.texte);
 

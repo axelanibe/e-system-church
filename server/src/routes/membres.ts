@@ -58,6 +58,32 @@ const listQuerySchema = z.object({
 const READ_ROLES = ["admin_eglise", "tresorier", "responsable_culte", "membre"];
 const WRITE_ROLES = ["admin_eglise", "responsable_culte"];
 
+
+/**
+ * Tranche sécurité 1 (20/12) : l'annuaire lu par un simple membre ne
+ * contient ni téléphone, ni e-mail, ni dates personnelles des autres
+ * membres. Sa propre fiche reste complète ; les rôles de gestion ne
+ * sont pas masqués.
+ */
+async function masquerAnnuairePourMembre(
+  db: Pool,
+  session: { userId: string; role: string },
+  rows: Record<string, unknown>[],
+): Promise<Record<string, unknown>[]> {
+  if (session.role !== "membre") return rows;
+  const { rows: moi } = await db.query<{ member_id: string | null }>(
+    `SELECT member_id FROM users WHERE id = $1`,
+    [session.userId],
+  );
+  const monId = moi[0]?.member_id ?? null;
+  return rows.map((r) =>
+    r.id === monId
+      ? r
+      : { ...r, phone: null, email: null, birth_date: null, sexe: null,
+          date_mariage: null, date_conversion: null },
+  );
+}
+
 export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
   app.get("/membres", { preHandler: [requireAuth(db), requireRole(...READ_ROLES)] }, async (req, reply) => {
     const parsed = listQuerySchema.safeParse(req.query);
@@ -127,7 +153,7 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
           LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
         [...values, limit, offset],
       );
-      return reply.send({ total: Number(total.rows[0]?.n ?? 0), membres: rows });
+      return reply.send({ total: Number(total.rows[0]?.n ?? 0), membres: await masquerAnnuairePourMembre(db, req.session, rows) });
     } catch (e) {
       return dbError(reply, e);
     }
@@ -203,7 +229,8 @@ export function registerMembresRoutes(app: FastifyInstance, db: Pool) {
           ressource: "membre",
           ressourceId: rows[0].id as string,
         });
-        return reply.send(rows[0]);
+        const [fiche] = await masquerAnnuairePourMembre(db, req.session, rows);
+        return reply.send(fiche);
       } catch (e) {
         return dbError(reply, e);
       }

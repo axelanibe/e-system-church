@@ -23,6 +23,12 @@ import type { Session } from "./middleware.js";
 // -- Rôles standards ---------------------------------------------------------
 /** Lecture pour tous les rôles de l'église. */
 export const READ_ALL = ["admin_eglise", "tresorier", "responsable_culte", "membre"];
+/** Lecture de gestion : tous les rôles sauf le simple membre (tranche
+ *  sécurité 1 du 20/12 : gouvernance, finances détaillées, enfants). */
+export const READ_GESTION = ["admin_eglise", "tresorier", "responsable_culte"];
+/** Lecture gouvernance : admin + responsable de culte (PV, documents,
+ *  conseil) ; le trésorier garde bénéficiaires et aides via READ_GESTION. */
+export const READ_GOUVERNANCE = ["admin_eglise", "responsable_culte"];
 /** Écriture classique : admin + responsable de culte. */
 export const WRITE_STD = ["admin_eglise", "responsable_culte"];
 /** Écriture réservée à l'admin de l'église. */

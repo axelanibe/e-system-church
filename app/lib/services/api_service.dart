@@ -1817,6 +1817,7 @@ abstract class ApiService {
     required String checkinId,
     required String codeEnfant,
     required String codeParent,
+    required String secretSortie,
   });
 
   Future<CheckinEnfant> alerteCheckinEnfant({

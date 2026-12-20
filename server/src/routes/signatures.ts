@@ -326,8 +326,9 @@ export function registerSignaturesRoutes(app: FastifyInstance, db: Pool) {
   );
 
   // -- Lecture d'une signature (rôles d'église). Un membre ne lit que la
-  // signature de ses propres attestations ; les PV sont lisibles par
-  // tous les rôles de l'église, comme en GET /proces-verbaux/:id.
+  // signature de ses propres attestations ; les signatures de PV sont
+  // réservées à la gouvernance, comme GET /proces-verbaux (tranche
+  // sécurité 1 du 20/12).
   app.get(
     "/signatures/:document_type/:document_id",
     { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
@@ -353,6 +354,12 @@ export function registerSignaturesRoutes(app: FastifyInstance, db: Pool) {
         }
         if (sig.church_id !== req.session.churchId) {
           return reply.code(403).send({ error: "forbidden", message: "Signature d'une autre église." });
+        }
+        if (req.session.role === "membre" && document_type === "proces_verbal") {
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Signature de procès-verbal réservée à la gouvernance.",
+          });
         }
         if (req.session.role === "membre" && document_type === "attestation") {
           const { rows } = await db.query<{ member_id: string }>(

@@ -1,3 +1,4 @@
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -74,7 +75,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
       date_sortie: z.string().regex(dateRe, "Date au format AAAA-MM-JJ."),
       statut: z.enum(["en_attente", "autorisee", "refusee"]).default("en_attente"),
     }),
-    readRoles: READ_ALL,
+    readRoles: WRITE_STD,
     writeRoles: WRITE_STD,
     audit: "autorisation_sortie",
     filters: { enfant_member_id: "enfant_member_id", statut: "statut" },
@@ -116,7 +117,8 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
 
   // -- Enfants Écodim (migration 069) : liste simple par église,
   //    nom, classe, parent, téléphone, présence rattachée au culte.
-  //    Lecture READ_ALL, écriture WRITE_STD, isolation par église
+  //    Lecture et écriture WRITE_STD (personnel, tranche sécurité 1),
+  //    isolation par église
   //    via le CRUD générique (GET, POST, PATCH, DELETE).
   const culteEcodimValide = async (
     db2: Pool,
@@ -140,7 +142,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
       present: z.boolean().optional(),
       culte_id: uuid.nullable().optional(),
     }),
-    readRoles: READ_ALL,
+    readRoles: WRITE_STD,
     writeRoles: WRITE_STD,
     audit: "enfant_ecodim",
     filters: { culte_id: "culte_id", classe: "classe" },
@@ -157,9 +159,40 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
   // Sortie sécurisée : même code enfant, présenté par le même parent.
   // Alerte silencieuse : enregistrement en base seulement, pas de SMS ni
   // de notification push (canal SMS = Lot B).
-  const lecture = [requireAuth(db), requireRole(...READ_ALL)];
+  // Tranche sécurité 1 (20/12) : la liste du jour (code enfant, salle,
+  // allergie) est réservée au personnel enfants (admin + responsable de
+  // culte, mêmes rôles que l'écriture), jamais au simple membre.
+  const lecture = [requireAuth(db), requireRole(...WRITE_STD)];
   const ecriture = [requireAuth(db), requireRole(...WRITE_STD)];
   const codeEnfantRe = /^KIDS-[A-Z0-9]{4}$/;
+
+  // -- Secret de sortie (migration 103) ----------------------------------
+  // Le code enfant et le matricule parent sont des identifiants visibles,
+  // pas des secrets. À l'arrivée, le serveur génère un secret aléatoire
+  // remis au parent par le personnel ; seul son hachage est stocké. La
+  // sortie exige ce secret en plus des deux codes. Au 5e essai raté,
+  // sortie verrouillée 15 minutes.
+  const ALPHABET_SECRET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  function genererSecretSortie(): string {
+    let s = "";
+    for (let i = 0; i < 8; i++) s += ALPHABET_SECRET[randomInt(ALPHABET_SECRET.length)];
+    return `${s.slice(0, 4)}-${s.slice(4)}`;
+  }
+  function hacherSecret(secret: string): string {
+    return createHash("sha256")
+      .update(secret.replace(/[^A-Za-z0-9]/g, "").toUpperCase())
+      .digest("hex");
+  }
+  function secretConforme(secret: string, hash: string): boolean {
+    const a = Buffer.from(hacherSecret(secret), "hex");
+    const b = Buffer.from(hash, "hex");
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+  /** Retire le hachage du secret de toute réponse API. */
+  function sansSecret<T extends Record<string, unknown>>(row: T): T {
+    const { secret_sortie_hash: _ignore, ...reste } = row;
+    return reste as T;
+  }
 
   /**
    * Matricule parent depuis le QR de sa carte : matricule seul
@@ -216,11 +249,12 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
       if (culte_id && !(await existsInChurch(db, "cultes", churchId, culte_id))) {
         return reply.code(404).send({ error: "not_found", message: "Culte introuvable dans votre église." });
       }
+      const secretSortie = genererSecretSortie();
       const { rows } = await db.query(
         `INSERT INTO checkins_enfants
-           (church_id, enfant_member_id, parent_member_id, salle, code_enfant, allergie, culte_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-        [churchId, enfant_member_id, parent_member_id, salle ?? null, code_enfant, allergie ?? null, culte_id ?? null],
+           (church_id, enfant_member_id, parent_member_id, salle, code_enfant, allergie, culte_id, secret_sortie_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [churchId, enfant_member_id, parent_member_id, salle ?? null, code_enfant, allergie ?? null, culte_id ?? null, hacherSecret(secretSortie)],
       );
       await auditLog(db, {
         churchId,
@@ -228,7 +262,9 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
         action: "checkin_enfant.cree",
         details: { id: rows[0].id, enfant_member_id, salle: salle ?? null, culte_id: culte_id ?? null },
       });
-      return reply.code(201).send(rows[0]);
+      // Le secret n'est renvoyé qu'ici, une seule fois, au personnel qui
+      // enregistre l'arrivée : à remettre au parent pour la sortie.
+      return reply.code(201).send({ ...sansSecret(rows[0]), secret_sortie: secretSortie });
     } catch (e) {
       if (e instanceof ErreurMetier) {
         return reply.code(e.statut).send({ error: e.code, message: e.message });
@@ -240,6 +276,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
   const sortieSchema = z.object({
     code_enfant: z.string().regex(codeEnfantRe, "Code enfant au format KIDS-XXXX."),
     code_parent: z.string().min(1).max(120),
+    secret_sortie: z.string().min(4).max(40),
   });
 
   app.post("/checkins-enfants/:id/sortie", { preHandler: ecriture }, async (req, reply) => {
@@ -265,14 +302,51 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
         return reply.code(409).send({ error: "already_checked_out", message: "Cet enfant est déjà sorti." });
       }
       if (
-        checkin.code_enfant !== parsed.data.code_enfant ||
-        checkin.parent_matricule !== (await matriculeParent(churchId, parsed.data.code_parent))
+        checkin.verrou_sortie_jusqua &&
+        new Date(checkin.verrou_sortie_jusqua).getTime() > Date.now()
       ) {
-        return reply.code(403).send({ error: "forbidden", message: "Code enfant ou code parent incorrect." });
+        return reply.code(429).send({
+          error: "sortie_verrouillee",
+          message: "Sortie verrouillée après trop d'essais. Réessayez dans 15 minutes ou voyez un responsable.",
+        });
+      }
+      // Check-ins créés avant la migration 103 (sans hachage) : ancien
+      // contrôle code + matricule, mais essais comptés et verrouillés.
+      const secretOk =
+        !checkin.secret_sortie_hash ||
+        secretConforme(parsed.data.secret_sortie, checkin.secret_sortie_hash);
+      if (
+        checkin.code_enfant !== parsed.data.code_enfant ||
+        checkin.parent_matricule !== (await matriculeParent(churchId, parsed.data.code_parent)) ||
+        !secretOk
+      ) {
+        const { rows: essais } = await db.query(
+          `UPDATE checkins_enfants
+              SET essais_sortie = essais_sortie + 1,
+                  verrou_sortie_jusqua = CASE WHEN essais_sortie + 1 >= 5
+                    THEN now() + interval '15 minutes' ELSE verrou_sortie_jusqua END
+            WHERE id = $1 AND church_id = $2
+            RETURNING essais_sortie`,
+          [id, churchId],
+        );
+        await auditLog(db, {
+          churchId,
+          userId: req.session.userId,
+          action: "checkin_enfant.sortie_refusee",
+          details: { id, essais: essais[0]?.essais_sortie ?? null },
+        });
+        if ((essais[0]?.essais_sortie ?? 0) >= 5) {
+          return reply.code(429).send({
+            error: "sortie_verrouillee",
+            message: "Sortie verrouillée après trop d'essais. Réessayez dans 15 minutes ou voyez un responsable.",
+          });
+        }
+        return reply.code(403).send({ error: "forbidden", message: "Code enfant, code parent ou secret de sortie incorrect." });
       }
       const sortis = await db.query(
         `UPDATE checkins_enfants
-            SET statut = 'CHECKED_OUT', checked_out_at = now()
+            SET statut = 'CHECKED_OUT', checked_out_at = now(),
+                essais_sortie = 0, verrou_sortie_jusqua = NULL
           WHERE id = $1 AND church_id = $2 AND statut = 'IN_CLASS'
           RETURNING *`,
         [id, churchId],
@@ -286,7 +360,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
         action: "checkin_enfant.sortie",
         details: { id },
       });
-      return reply.send(sortis.rows[0]);
+      return reply.send(sansSecret(sortis.rows[0]));
     } catch (e) {
       if (e instanceof ErreurMetier) {
         return reply.code(e.statut).send({ error: e.code, message: e.message });
@@ -324,7 +398,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
         action: "checkin_enfant.alerte",
         details: { id },
       });
-      return reply.send(rows[0]);
+      return reply.send(sansSecret(rows[0]));
     } catch (e) {
       return dbError(reply, e);
     }
@@ -354,7 +428,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
           ORDER BY c.checked_in_at ASC`,
         [churchId, parsed.data.date ?? null, parsed.data.salle ?? null],
       );
-      return reply.send({ total: rows.length, items: rows });
+      return reply.send({ total: rows.length, items: rows.map(sansSecret) });
     } catch (e) {
       return dbError(reply, e);
     }

@@ -8116,6 +8116,7 @@ class FauxApiService implements ApiService {
     required String checkinId,
     required String codeEnfant,
     required String codeParent,
+    required String secretSortie,
   }) async {
     throw const ApiException('Sortie enfants non disponible en démo.');
   }
