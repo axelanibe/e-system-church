@@ -41,7 +41,11 @@ void main() {
     );
     expect(
       modulesPourRole('regie_culte'),
-      containsAll([BureauModule.projection, BureauModule.melangeurDirect]),
+      containsAll([
+        BureauModule.projection,
+        BureauModule.melangeurDirect,
+        BureauModule.projectionTablette,
+      ]),
     );
     expect(
       modulesPourRole('accueil_culte'),

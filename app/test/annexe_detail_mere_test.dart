@@ -66,6 +66,25 @@ class _ApiAnnexe extends FauxApiService {
     presences: 30,
     annonces: 1,
     modules: [],
+    projection: AnnexeProjectionActivite(
+      demandes: 4,
+      enAttente: 1,
+      projetees: 2,
+      directes: 1,
+      locales: 3,
+      sessionsActives: 1,
+      recentes: [
+        AnnexeProjectionRecente(
+          titre: 'Annonce EXEMPLE',
+          type: 'photo',
+          statut: 'projetee',
+          transport: 'local',
+          direct: true,
+          envoyeurNom: 'Régie EXEMPLE',
+          envoyeurRole: 'regie_culte',
+        ),
+      ],
+    ),
   );
 
   @override
@@ -185,6 +204,25 @@ void main() {
     expect(find.text('Modifier'), findsNothing);
     expect(find.text('Solde'), findsOneWidget);
     expect(find.text('8 000 FCFA'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Projection et Direct'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Projection et Direct'), findsOneWidget);
+    expect(
+      find.text('Supervision mère, lecture seule. Autonomie annexe intacte.'),
+      findsOneWidget,
+    );
+    expect(find.text('Demandes, 30 jours'), findsOneWidget);
+    expect(find.text('Sessions tablette actives'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Annonce EXEMPLE'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Annonce EXEMPLE'), findsOneWidget);
+    expect(find.textContaining('local · direct'), findsOneWidget);
     await tester.tap(find.text('Finances'));
     await tester.pumpAndSettle();
     expect(find.text('Dîmes'), findsOneWidget);
