@@ -13,6 +13,7 @@ class DemandeLocaleRecue {
   final String envoyeurRole;
   final String chemin;
   final int taille;
+  final String clientUuid;
   const DemandeLocaleRecue({
     required this.titre,
     required this.type,
@@ -23,6 +24,7 @@ class DemandeLocaleRecue {
     required this.envoyeurRole,
     required this.chemin,
     required this.taille,
+    this.clientUuid = '',
   });
 }
 
@@ -33,6 +35,7 @@ class ServeurProjectionLocale {
   HttpServer? _serveur;
   String _endpoint = '';
   String _jeton = '';
+  final Set<String> _clientUuidsRecus = {};
 
   String get endpoint => _endpoint;
   String get jeton => _jeton;
@@ -83,7 +86,13 @@ class ServeurProjectionLocale {
       _serveur!.listen((requete) async {
         try {
           if (requete.method == 'GET' && requete.uri.path == '/sante') {
-            requete.response.write('ok');
+            if (requete.headers.value('x-projection-jeton') != _jeton) {
+              requete.response.statusCode = 403;
+              await requete.response.close();
+              return;
+            }
+            requete.response.headers.contentType = ContentType.json;
+            requete.response.write('{"ok":true,"service":"projection-regie"}');
             await requete.response.close();
             return;
           }
@@ -99,11 +108,20 @@ class ServeurProjectionLocale {
           }
           String entete(String nom) =>
               Uri.decodeComponent(requete.headers.value(nom) ?? '');
+          final clientUuid = entete('x-projection-client-uuid');
+          if (clientUuid.isNotEmpty && _clientUuidsRecus.contains(clientUuid)) {
+            await requete.drain<void>();
+            requete.response.headers.contentType = ContentType.json;
+            requete.response.write('{"ok":true,"doublon":true}');
+            await requete.response.close();
+            return;
+          }
           final type = entete('x-projection-type');
           final nomFichier = entete('x-projection-fichier');
           final point = nomFichier.lastIndexOf('.');
-          final ext =
-              point < 0 ? '' : nomFichier.substring(point).toLowerCase();
+          final ext = point < 0
+              ? ''
+              : nomFichier.substring(point).toLowerCase();
           if (!_limites.containsKey(type) ||
               !_extensions[type]!.contains(ext)) {
             requete.response.statusCode = 400;
@@ -131,6 +149,7 @@ class ServeurProjectionLocale {
             sortie.add(morceau);
           }
           await sortie.close();
+          if (clientUuid.isNotEmpty) _clientUuidsRecus.add(clientUuid);
           surDemande(
             DemandeLocaleRecue(
               titre: entete('x-projection-titre'),
@@ -142,9 +161,11 @@ class ServeurProjectionLocale {
               envoyeurRole: entete('x-projection-role'),
               chemin: chemin,
               taille: taille,
+              clientUuid: clientUuid,
             ),
           );
-          requete.response.write('ok');
+          requete.response.headers.contentType = ContentType.json;
+          requete.response.write('{"ok":true,"doublon":false}');
           await requete.response.close();
         } catch (_) {
           try {
