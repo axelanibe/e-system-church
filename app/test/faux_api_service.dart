@@ -11575,11 +11575,12 @@ class FauxApiService implements ApiService {
     Map<String, dynamic> champs,
   ) async {
     final i = preparationsPredicationTest.indexWhere((e) => e['id'] == id);
-    if (i >= 0)
+    if (i >= 0) {
       preparationsPredicationTest[i] = {
         ...preparationsPredicationTest[i],
         ...champs,
       };
+    }
     return i >= 0 ? preparationsPredicationTest[i] : {'id': id, ...champs};
   }
 
@@ -11612,8 +11613,9 @@ class FauxApiService implements ApiService {
     Map<String, dynamic> champs,
   ) async {
     final i = programmesLouangeTest.indexWhere((e) => e['id'] == id);
-    if (i >= 0)
+    if (i >= 0) {
       programmesLouangeTest[i] = {...programmesLouangeTest[i], ...champs};
+    }
     return i >= 0 ? programmesLouangeTest[i] : {'id': id, ...champs};
   }
 
@@ -11646,11 +11648,12 @@ class FauxApiService implements ApiService {
     Map<String, dynamic> champs,
   ) async {
     final i = campagnesCommunicationTest.indexWhere((e) => e['id'] == id);
-    if (i >= 0)
+    if (i >= 0) {
       campagnesCommunicationTest[i] = {
         ...campagnesCommunicationTest[i],
         ...champs,
       };
+    }
     return i >= 0 ? campagnesCommunicationTest[i] : {'id': id, ...champs};
   }
 
@@ -11683,8 +11686,9 @@ class FauxApiService implements ApiService {
     Map<String, dynamic> champs,
   ) async {
     final i = certificatsFormationTest.indexWhere((e) => e['id'] == id);
-    if (i >= 0)
+    if (i >= 0) {
       certificatsFormationTest[i] = {...certificatsFormationTest[i], ...champs};
+    }
     return i >= 0 ? certificatsFormationTest[i] : {'id': id, ...champs};
   }
 
