@@ -152,12 +152,13 @@ class _TutelleIdentiteEscState extends State<TutelleIdentiteEsc> {
                   ],
                 );
               }
+              if (eglise?.aDesAnnexes == true) {
+                return const SizedBox.shrink();
+              }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _texte(
-'Église autonome.',
-                  ),
+                  _texte('Église autonome.'),
                   if (derniere?.status == 'refusee') ...[
                     const SizedBox(height: 8),
                     _texte(

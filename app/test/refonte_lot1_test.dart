@@ -311,7 +311,7 @@ void main() {
   });
 
   group('Coquille annexe à 390 px', () {
-    testWidgets('Mes annexes comme mère, mère en lecture seule', (
+    testWidgets('Tutelle sans Mes annexes, mère en lecture seule', (
       tester,
     ) async {
       final api = await _connecter(tester, DemoAccounts.adminEmail);
@@ -332,7 +332,7 @@ void main() {
       );
       expect(find.text('Mon église mère'), findsOneWidget);
       expect(find.text('Lecture seule'), findsOneWidget);
-      expect(find.text('Mes annexes'), findsOneWidget);
+      expect(find.text('Mes annexes'), findsNothing);
       expect(find.text('Changer d’église'), findsNothing);
       await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(seconds: 2));
