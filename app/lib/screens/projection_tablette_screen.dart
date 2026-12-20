@@ -211,7 +211,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       'video' => ['mp4', 'mov', 'webm', 'm4v'],
       'pdf' => ['pdf'],
       'presentation' => ['pptx', 'ppt', 'odp', 'key'],
-      _ => ['jpg', 'jpeg', 'png', 'webp', 'heic', 'svg'],
+      _ => ['jpg', 'jpeg', 'png', 'webp', 'heic'],
     };
     final resultat = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -471,7 +471,20 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   @override
   Widget build(BuildContext context) {
     final data = _data;
-    return Scaffold(
+    return Theme(
+      data: Theme.of(context).copyWith(
+        colorScheme: ColorScheme.fromSeed(seedColor: _bleu),
+        chipTheme: ChipThemeData(
+          selectedColor: const Color(0xFFD6E8F7),
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: _bordure),
+          labelStyle: const TextStyle(color: _texte, fontWeight: FontWeight.w600),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(backgroundColor: _bleu, foregroundColor: Colors.white),
+        ),
+      ),
+      child: Scaffold(
       backgroundColor: _fond,
       body: SafeArea(
         child: RefreshIndicator(
@@ -543,6 +556,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -611,33 +625,53 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     );
   }
 
-  Widget _reseauRole() => Wrap(
-    spacing: 18,
-    runSpacing: 10,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      const Text('Réseau', style: TextStyle(color: _doux, fontWeight: FontWeight.w700)),
-      for (final item in const [
-        ('local', 'Wi-Fi local'),
-        ('internet', 'Internet secours'),
-        ('hors_ligne', 'Hors ligne'),
-      ])
-        ChoiceChip(
-          key: ValueKey('projection-reseau-${item.$1}'),
-          label: Text(item.$2),
-          selected: _reseau == item.$1,
-          onSelected: (_) => setState(() => _reseau = item.$1),
+  Widget _reseauRole() => _carte(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const SizedBox(
+              width: 56,
+              child: Text('Réseau', style: TextStyle(color: _doux, fontWeight: FontWeight.w700)),
+            ),
+            for (final item in const [
+              ('local', 'Wi-Fi local'),
+              ('internet', 'Internet secours'),
+              ('hors_ligne', 'Hors ligne'),
+            ]) ...[
+              ChoiceChip(
+                key: ValueKey('projection-reseau-${item.$1}'),
+                label: Text(item.$2),
+                selected: _reseau == item.$1,
+                onSelected: (_) => setState(() => _reseau = item.$1),
+              ),
+            ],
+          ],
         ),
-      Text(
-        'Rôle tablette. $_roleLibelle',
-        style: const TextStyle(color: _texte, fontWeight: FontWeight.w700),
-      ),
-      Chip(
-        label: Text(
-          _sessionId.isEmpty ? 'En attente appairage' : 'Connectée à la régie',
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const SizedBox(
+              width: 56,
+              child: Text('Rôle', style: TextStyle(color: _doux, fontWeight: FontWeight.w700)),
+            ),
+            Chip(label: Text(_roleLibelle)),
+            Chip(
+              label: Text(
+                _sessionId.isEmpty ? 'En attente appairage' : 'Connectée à la régie',
+              ),
+            ),
+          ],
         ),
-      ),
-    ],
+      ],
+    ),
   );
 
   Widget _ongletsMobile() => Row(
@@ -648,7 +682,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: ChoiceChip(
               key: ValueKey('projection-onglet-${item.$1}'),
-              label: Text(item.$2),
+              label: SizedBox(width: double.infinity, child: Text(item.$2, textAlign: TextAlign.center)),
               selected: _onglet == item.$1,
               onSelected: (_) => setState(() => _onglet = item.$1),
             ),

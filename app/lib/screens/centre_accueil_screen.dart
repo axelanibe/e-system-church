@@ -208,7 +208,20 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   @override
   Widget build(BuildContext context) {
     final data = _data;
-    return Scaffold(
+    return Theme(
+      data: Theme.of(context).copyWith(
+        colorScheme: ColorScheme.fromSeed(seedColor: _bleu),
+        chipTheme: ChipThemeData(
+          selectedColor: const Color(0xFFD6E8F7),
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: _bordure),
+          labelStyle: const TextStyle(color: _texte, fontWeight: FontWeight.w600),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(backgroundColor: _bleu, foregroundColor: Colors.white),
+        ),
+      ),
+      child: Scaffold(
       backgroundColor: _fond,
       body: SafeArea(
         child: RefreshIndicator(
@@ -259,6 +272,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
           ),
         ),
       ),
+        ),
     );
   }
 
@@ -894,7 +908,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   Color _couleurType(String type) => switch (type) {
     'temoignage' => _bleu,
     'nouvelle_personne' => const Color(0xFF0E7C66),
-    'priere' => const Color(0xFF7A4FA3),
+    'priere' => const Color(0xFF0B5CAD),
     'assistance' => const Color(0xFFB7791F),
     _ => const Color(0xFFC0392B),
   };
