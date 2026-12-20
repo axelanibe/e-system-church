@@ -240,6 +240,14 @@ void main() {
       groupesAdmin.map((g) => g.titre),
       containsAll(['Gouvernance', 'Vie de l’église', 'Compte']),
     );
+    expect(find.text('Activités'), findsOneWidget);
+    await tester.tap(find.text('Activités'));
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('Activités à venir'), findsOneWidget);
+    expect(find.text('Sortie jeunesse'), findsWidgets);
+    await tester.tap(find.text('Retour'));
+    await tester.pump(const Duration(milliseconds: 500));
 
     final apiMembre = await _api(tester, DemoAccounts.membreEmail);
     await _pomper(
@@ -276,11 +284,12 @@ void main() {
     expect(find.text('La foi qui avance'), findsOneWidget);
     expect(find.text('Pasteur Test'), findsOneWidget);
     expect(find.text('Diacre Test'), findsOneWidget);
-    expect(find.text('Présences'), findsWidgets);
+    // Chiffre Présences gardé, quatre raccourcis doublons retirés.
+    expect(find.text('Présences'), findsOneWidget);
     for (final libelle in ['Scanner', 'Écodim', 'Offrande']) {
-      expect(find.text(libelle), findsOneWidget, reason: libelle);
+      expect(find.text(libelle), findsNothing, reason: libelle);
     }
-    expect(find.text('Sortie jeunesse'), findsOneWidget);
+    expect(find.text('Sortie jeunesse'), findsNothing);
     expect(find.byType(ChiffresEsc), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -306,7 +315,7 @@ void main() {
     for (final libelle in ['Nouveau membre', 'Publier', 'Radar', 'Actes']) {
       expect(find.text(libelle), findsOneWidget, reason: libelle);
     }
-    expect(find.text('Sortie jeunesse'), findsOneWidget);
+    expect(find.text('Sortie jeunesse'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
