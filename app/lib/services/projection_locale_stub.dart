@@ -10,6 +10,7 @@ class DemandeLocaleRecue {
   final String envoyeurRole;
   final String chemin;
   final int taille;
+  final String clientUuid;
   const DemandeLocaleRecue({
     required this.titre,
     required this.type,
@@ -20,6 +21,7 @@ class DemandeLocaleRecue {
     required this.envoyeurRole,
     required this.chemin,
     required this.taille,
+    this.clientUuid = '',
   });
 }
 
