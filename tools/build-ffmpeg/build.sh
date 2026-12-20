@@ -43,15 +43,30 @@ for config in CONFIG_DDAGRAB_FILTER CONFIG_GFXCAPTURE_FILTER \
 done
 make -j"$(nproc)"
 make install
-# Runtime mingw requis par gfxcapture C++.
-for dll in libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll; do
-  chemin=$(x86_64-w64-mingw32-g++ -print-file-name="$dll")
-  if [ ! -f "$chemin" ]; then
-    echo "Runtime mingw introuvable, $dll, $chemin" >&2
-    exit 1
-  fi
-  cp "$chemin" "$OUT/bin/"
-done
+# Runtime C++ requis par gfxcapture, llvm-mingw ou GCC mingw.
+CXX=$(command -v x86_64-w64-mingw32-g++)
+SYSROOT=$(CDPATH= cd -- "$(dirname -- "$CXX")/../x86_64-w64-mingw32" 2>/dev/null && pwd || echo /inexistant)
+if [ -f "$SYSROOT/bin/libc++.dll" ]; then
+  for dll in libc++.dll libunwind.dll; do
+    if [ ! -f "$SYSROOT/bin/$dll" ]; then
+      echo "Runtime llvm-mingw introuvable, $dll" >&2
+      exit 1
+    fi
+    cp "$SYSROOT/bin/$dll" "$OUT/bin/"
+  done
+  TOOLCHAIN=$(CDPATH= cd -- "$SYSROOT/.." && pwd)
+  cp "$TOOLCHAIN/LICENSE.TXT" "$OUT/LICENSE-llvm-mingw.txt"
+  cp "$SYSROOT/share/mingw32/COPYING.MinGW-w64-runtime.txt" "$OUT/"
+else
+  for dll in libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll; do
+    chemin=$("$CXX" -print-file-name="$dll")
+    if [ ! -f "$chemin" ]; then
+      echo "Runtime mingw introuvable, $dll, $chemin" >&2
+      exit 1
+    fi
+    cp "$chemin" "$OUT/bin/"
+  done
+fi
 cp COPYING.LGPLv2.1 LICENSE.md "$OUT/"
 cp "$ROOT/third_party/ffmpeg/configure-flags.txt" "$OUT/"
 cp "$ROOT/third_party/ffmpeg/lock.json" "$OUT/"
