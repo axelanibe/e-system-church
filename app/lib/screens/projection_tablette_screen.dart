@@ -33,20 +33,34 @@ class MediaProjectionTablette {
   });
 }
 
-/// Projection depuis la tablette, copie maquette validée par Axel.
-/// Appairer, choisir, envoyer, valider, projeter.
-/// Pasteur principal direct après confirmation, régie reprend.
+/// Projection smart, Menu seulement hors Cultes.
+/// Essentiel visible, détails trois points.
 class ProjectionTabletteScreen extends StatefulWidget {
   final bool bureau;
   final void Function(MediaProjectionTablette media)? onProjeter;
   final VoidCallback? onEcranNoir;
   final DateTime? heureFixe;
+  @visibleForTesting
+  final String sessionInitiale;
+  @visibleForTesting
+  final String mediaInitialNom;
+  @visibleForTesting
+  final Uint8List? mediaInitialOctets;
+  @visibleForTesting
+  final bool envoiInitial;
+  @visibleForTesting
+  final String? erreurInitiale;
   const ProjectionTabletteScreen({
     super.key,
     this.bureau = false,
     this.onProjeter,
     this.onEcranNoir,
     this.heureFixe,
+    this.sessionInitiale = '',
+    this.mediaInitialNom = '',
+    this.mediaInitialOctets,
+    this.envoiInitial = false,
+    this.erreurInitiale,
   });
 
   @override
@@ -81,6 +95,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   Uint8List? _octets;
   String _place = 'plein_ecran';
   bool _envoi = false;
+  double _progression = 0;
+  String? _erreurEnvoi;
 
   // Régie bureau.
   AppairageProjection? _appairageRegie;
@@ -94,6 +110,14 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   @override
   void initState() {
     super.initState();
+    _sessionId = widget.sessionInitiale;
+    _nomFichier = widget.mediaInitialNom;
+    _titre = widget.mediaInitialNom.replaceAll(RegExp(r'\.[^.]+$'), '');
+    _type = _typeDepuisNom(widget.mediaInitialNom);
+    _octets = widget.mediaInitialOctets;
+    _envoi = widget.envoiInitial;
+    _progression = widget.envoiInitial ? 0.62 : 0;
+    _erreurEnvoi = widget.erreurInitiale;
     _restaurerSession();
     _charger();
     if (widget.bureau) {
@@ -182,10 +206,23 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _ => 'Fidèle',
   };
 
+  bool get _directEffectif =>
+      _directAutorise && context.read<AppState>().role == 'admin_eglise';
+
+  String get _reseauLibelle => switch (_reseau) {
+    'internet' => 'Internet',
+    'hors_ligne' => 'Hors ligne',
+    _ => 'Wi-Fi',
+  };
+
+  IconData get _reseauIcone => switch (_reseau) {
+    'internet' => Icons.public_rounded,
+    'hors_ligne' => Icons.cloud_off_rounded,
+    _ => Icons.wifi_rounded,
+  };
+
   void _message(String texte) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(texte)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
   }
 
   Future<String> _lireStockage(String cle) async {
@@ -239,7 +276,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       await _ecrireStockage('projection_session_id', _sessionId);
       await _ecrireStockage('projection_endpoint', _endpointLocal);
       await _ecrireStockage('projection_jeton_local', _jetonLocal);
-      _message('Connectée à la régie. Session ce culte seulement.');
       _charger();
     } catch (e) {
       if (mounted) _message(e.toString());
@@ -265,16 +301,35 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     }
   }
 
+  String _typeDepuisNom(String nom) => switch (nom
+      .split('.')
+      .last
+      .toLowerCase()) {
+    'mp4' || 'mov' || 'webm' || 'm4v' => 'video',
+    'pdf' => 'pdf',
+    'pptx' || 'ppt' || 'odp' || 'key' => 'presentation',
+    _ => 'photo',
+  };
+
   Future<void> _choisirFichier() async {
-    final extensions = switch (_type) {
-      'video' => ['mp4', 'mov', 'webm', 'm4v'],
-      'pdf' => ['pdf'],
-      'presentation' => ['pptx', 'ppt', 'odp', 'key'],
-      _ => ['jpg', 'jpeg', 'png', 'webp', 'heic'],
-    };
     final resultat = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: extensions,
+      allowedExtensions: const [
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'heic',
+        'mp4',
+        'mov',
+        'webm',
+        'm4v',
+        'pdf',
+        'pptx',
+        'ppt',
+        'odp',
+        'key',
+      ],
       withData: true,
     );
     final fichier = resultat?.files.singleOrNull;
@@ -283,7 +338,42 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       _octets = fichier.bytes;
       _nomFichier = fichier.name;
       _titre = fichier.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+      _type = _typeDepuisNom(fichier.name);
+      _erreurEnvoi = null;
     });
+  }
+
+  void _retirerMedia() => setState(() {
+    _octets = null;
+    _nomFichier = '';
+    _titre = '';
+    _erreurEnvoi = null;
+  });
+
+  Future<void> _reprendreDemande(DemandeProjectionTablette demande) async {
+    if (!demande.aContenu) {
+      setState(() => _erreurEnvoi = 'Média indisponible');
+      return;
+    }
+    try {
+      final contenu = await context
+          .read<AppState>()
+          .api
+          .contenuDemandeProjectionTablette(demande.id);
+      final octets = base64Decode('${contenu['contenu_base64'] ?? ''}');
+      if (!mounted || octets.isEmpty) return;
+      setState(() {
+        _octets = octets;
+        _nomFichier =
+            demande.nomFichier.isEmpty ? demande.titre : demande.nomFichier;
+        _titre = demande.titre;
+        _type = demande.type == 'image' ? 'photo' : demande.type;
+        _place = demande.place;
+        _erreurEnvoi = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _erreurEnvoi = 'Média indisponible');
+    }
   }
 
   String get _mime => switch (_nomFichier.split('.').last.toLowerCase()) {
@@ -332,45 +422,48 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
 
   Future<void> _envoyer({required bool direct}) async {
     if (_sessionId.isEmpty) {
-      _message('Appairez d’abord la tablette à la régie.');
+      _message('Appairage requis');
       return;
     }
     if (_octets == null) {
-      _message('Choisissez un média.');
+      _message('Média requis');
       return;
     }
     if (direct) {
       final confirme = await showDialog<bool>(
         context: context,
-        builder: (dialogue) => AlertDialog(
-          title: const Text('Projeter maintenant'),
-          content: const Text(
-            'Cette image part directement à la télévision. '
-            'Permission pasteur principal seulement. Aucune validation régie.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogue, false),
-              child: const Text('Annuler'),
+        builder:
+            (dialogue) => AlertDialog(
+              title: const Text('Projeter'),
+              content: const Text('Télévision directe ?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogue, false),
+                  child: const Text('Annuler'),
+                ),
+                FilledButton(
+                  key: const ValueKey('projection-confirmer-direct'),
+                  onPressed: () => Navigator.pop(dialogue, true),
+                  child: const Text('Projeter'),
+                ),
+              ],
             ),
-            FilledButton(
-              key: const ValueKey('projection-confirmer-direct'),
-              onPressed: () => Navigator.pop(dialogue, true),
-              child: const Text('Confirmer projection'),
-            ),
-          ],
-        ),
       );
       if (confirme != true) return;
     }
     if (!mounted) return;
     final api = context.read<AppState>().api;
-    setState(() => _envoi = true);
+    setState(() {
+      _envoi = true;
+      _progression = 0.18;
+      _erreurEnvoi = null;
+    });
     try {
       var transport = 'internet';
       if (_reseau == 'local' && await _envoyerLocal(direct)) {
         transport = 'local';
       }
+      if (mounted) setState(() => _progression = 0.62);
       // Trace serveur, file, journal, notifications régie.
       // Local, contenu déjà au bureau, qualité originale.
       // Internet, contenu joint, limites serveur par type.
@@ -386,22 +479,17 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         'direct': direct,
         'client_uuid':
             'proj-${DateTime.now().microsecondsSinceEpoch}-${_nomFichier.hashCode}',
-        if (transport == 'internet')
-          'contenu_base64': base64Encode(_octets!),
+        if (transport == 'internet') 'contenu_base64': base64Encode(_octets!),
       });
       if (!mounted) return;
-      _message(
-        direct
-            ? 'Projection directe en cours. Journal gardé.'
-            : 'Envoyé à la régie. Validation avant télévision.',
-      );
+      setState(() => _progression = 1);
       _charger();
     } catch (e) {
       if (mounted) {
-        _message(
-          _reseau == 'hors_ligne'
-              ? 'Hors ligne. Gardez le média, renvoyez au retour du réseau.'
-              : e.toString(),
+        setState(
+          () =>
+              _erreurEnvoi =
+                  _reseau == 'hors_ligne' ? 'Hors ligne' : 'Envoi impossible',
         );
       }
     } finally {
@@ -411,13 +499,10 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
 
   Future<void> _creerSessionRegie() async {
     try {
-      final session = await context
-          .read<AppState>()
-          .api
-          .creerSessionProjectionTablette();
+      final session =
+          await context.read<AppState>().api.creerSessionProjectionTablette();
       if (!mounted) return;
       setState(() => _appairageRegie = session);
-      _message('QR appairage affiché. Code cinq minutes.');
     } catch (e) {
       if (mounted) _message(e.toString());
     }
@@ -485,14 +570,15 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   String _textePresentation(Uint8List octets) {
     try {
       final archive = ZipDecoder().decodeBytes(octets);
-      final diapos = archive.files
-          .where(
-            (f) =>
-                f.name.startsWith('ppt/slides/slide') &&
-                f.name.endsWith('.xml'),
-          )
-          .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
+      final diapos =
+          archive.files
+              .where(
+                (f) =>
+                    f.name.startsWith('ppt/slides/slide') &&
+                    f.name.endsWith('.xml'),
+              )
+              .toList()
+            ..sort((a, b) => a.name.compareTo(b.name));
       final textes = <String>[];
       for (final diapo in diapos) {
         final xml = utf8.decode(diapo.content as List<int>);
@@ -527,9 +613,40 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _charger();
   }
 
+  String _titrePropre(String brut) {
+    var titre = brut.trim().replaceAll(RegExp(r'\.[^.]+$'), '');
+    final uuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    );
+    final technique = RegExp(r'^[0-9a-fA-F_-]{16,}$');
+    if (titre.isEmpty || uuid.hasMatch(titre) || technique.hasMatch(titre)) {
+      return 'Média';
+    }
+    return titre.replaceAll('_', ' ');
+  }
+
+  String _statutCourt(String statut) => switch (statut) {
+    'en_attente' => 'En attente',
+    'plus_tard' => 'Plus tard',
+    'validee' => 'Validée',
+    'projetee' => 'Projetée',
+    'refusee' => 'Refusée',
+    'terminee' => 'Terminée',
+    _ => 'En attente',
+  };
+
+  IconData _iconeType(String type) => switch (type) {
+    'video' => Icons.videocam_rounded,
+    'pdf' => Icons.picture_as_pdf_rounded,
+    'presentation' => Icons.slideshow_rounded,
+    _ => Icons.photo_rounded,
+  };
+
   @override
   Widget build(BuildContext context) {
     final data = _data;
+    final largeur = MediaQuery.of(context).size.width;
+    final telephone = !widget.bureau && largeur < 700;
     return Theme(
       data: Theme.of(context).copyWith(
         colorScheme: ColorScheme.fromSeed(seedColor: _bleu),
@@ -537,211 +654,596 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
           selectedColor: Color(0xFFD6E8F7),
           backgroundColor: Colors.white,
           side: BorderSide(color: _bordure),
-          labelStyle: TextStyle(color: _texte, fontWeight: FontWeight.w600),
+          labelStyle: TextStyle(
+            color: _texte,
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w600,
+          ),
         ),
         filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(backgroundColor: _bleu, foregroundColor: Colors.white),
+          style: FilledButton.styleFrom(
+            backgroundColor: _bleu,
+            foregroundColor: Colors.white,
+          ),
         ),
       ),
       child: Scaffold(
-      backgroundColor: _fond,
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _charger,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              widget.bureau ? 24 : 16,
-              18,
-              widget.bureau ? 24 : 16,
-              28,
-            ),
-            children: [
-              _entete(),
-              const SizedBox(height: 14),
-              _etapes(),
-              const SizedBox(height: 12),
-              _reseauRole(),
-              const SizedBox(height: 16),
-              if (_chargement)
-                const Padding(
-                  padding: EdgeInsets.all(48),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (_erreur != null)
-                _carte(
-                  child: Column(
-                    children: [
-                      Text(_erreur!, style: const TextStyle(color: _texte)),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _charger,
-                        child: const Text('Réessayer'),
-                      ),
-                    ],
-                  ),
-                )
-              else if (data != null)
-                LayoutBuilder(
-                  builder: (context, c) {
-                    if (c.maxWidth >= 1000) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: _tablette(data)),
-                          const SizedBox(width: 16),
-                          Expanded(child: _regie(data)),
-                          const SizedBox(width: 16),
-                          Expanded(child: _television(data)),
-                        ],
-                      );
-                    }
-                    return Column(
+        backgroundColor: _fond,
+        body: SafeArea(
+          child: RefreshIndicator(
+            onRefresh: _charger,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                telephone ? 14 : 24,
+                12,
+                telephone ? 14 : 24,
+                telephone ? 112 : 28,
+              ),
+              children: [
+                _entete(data),
+                const SizedBox(height: 12),
+                if (_chargement)
+                  const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_erreur != null)
+                  _carte(
+                    child: Column(
+                      children: [
+                        const Icon(Icons.wifi_off_rounded, color: _doux),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Connexion impossible',
+                          style: TextStyle(color: _texte),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _charger,
+                          child: const Text('Réessayer'),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (data != null)
+                  if (telephone)
+                    _tablette(data)
+                  else if (largeur >= 1000)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _tablette(data)),
+                        const SizedBox(width: 16),
+                        Expanded(child: _regie(data)),
+                        const SizedBox(width: 16),
+                        Expanded(child: _television(data)),
+                      ],
+                    )
+                  else
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _ongletsMobile(),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         switch (_onglet) {
                           1 => _regie(data),
                           2 => _television(data),
                           _ => _tablette(data),
                         },
                       ],
-                    );
-                  },
-                ),
-              const SizedBox(height: 18),
-              _commentPermissions(data),
-            ],
-          ),
-        ),
-      ),
-    ),
-    );
-  }
-
-  Widget _entete() => const Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        'Projection depuis la tablette',
-        style: TextStyle(
-          color: _texte,
-          fontSize: 32,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-      SizedBox(height: 4),
-      Text(
-        'Application tablette et téléphone, même compte église. '
-        'Photo, vidéo, PDF, présentation.',
-        style: TextStyle(color: _doux, fontSize: 15),
-      ),
-    ],
-  );
-
-  Widget _etapes() {
-    const etapes = ['Appairer', 'Choisir', 'Envoyer', 'Valider', 'Projeter'];
-    final active = _sessionId.isEmpty
-        ? 0
-        : _octets == null
-        ? 1
-        : 2;
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (var i = 0; i < etapes.length; i++)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: i == active ? const Color(0xFFE3EEF9) : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: i == active ? _bleu : _bordure),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircleAvatar(
-                  radius: 12,
-                  backgroundColor: _bleu,
-                  child: Text(
-                    '${i + 1}',
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  etapes[i],
-                  style: const TextStyle(
-                    color: _texte,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                    ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _entete(ProjectionTabletteData? data) {
+    final attente =
+        data == null
+            ? 0
+            : [
+              ..._locales,
+              ...data.demandes,
+            ].where((d) => d.statut == 'en_attente').length;
+    return Row(
+      children: [
+        if (Navigator.of(context).canPop())
+          TextButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: const Text('Retour'),
+          ),
+        const Expanded(
+          child: Text(
+            'Projection',
+            maxLines: 1,
+            style: TextStyle(
+              color: _texte,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('projection-details'),
+          tooltip: 'Réglages projection',
+          onPressed: data == null ? null : () => _details(data),
+          icon: Badge(
+            isLabelVisible: attente > 0,
+            label: Text('$attente'),
+            child: const Icon(Icons.more_vert_rounded, color: _texte),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _reseauRole() => _carte(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            const SizedBox(
-              width: 56,
-              child: Text('Réseau', style: TextStyle(color: _doux, fontWeight: FontWeight.w700)),
-            ),
-            for (final item in const [
-              ('local', 'Wi-Fi local'),
-              ('internet', 'Internet secours'),
-              ('hors_ligne', 'Hors ligne'),
-            ]) ...[
-              ChoiceChip(
-                key: ValueKey('projection-reseau-${item.$1}'),
-                label: Text(item.$2),
-                selected: _reseau == item.$1,
-                onSelected: (_) => setState(() => _reseau = item.$1),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            const SizedBox(
-              width: 56,
-              child: Text('Rôle', style: TextStyle(color: _doux, fontWeight: FontWeight.w700)),
-            ),
-            Chip(label: Text(_roleLibelle)),
-            Chip(
-              label: Text(
-                _sessionId.isEmpty ? 'En attente appairage' : 'Connectée à la régie',
-              ),
-            ),
-          ],
-        ),
-      ],
+  Widget _marquePermission(bool ok) => Icon(
+    ok ? Icons.check_circle_rounded : Icons.close_rounded,
+    size: 20,
+    color: ok ? _bleu : const Color(0xFF9AA9B5),
+  );
+
+  Widget _titreSection(String titre) => Text(
+    titre,
+    style: const TextStyle(
+      color: _texte,
+      fontSize: 15,
+      fontWeight: FontWeight.w800,
     ),
   );
 
+  Future<void> _details(ProjectionTabletteData data) async {
+    var aideOuverte = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder:
+          (sheet) => StatefulBuilder(
+            builder: (sheet, setSheet) {
+              final demandes = [..._locales, ...data.demandes];
+              final attente =
+                  demandes.where((d) => d.statut == 'en_attente').length;
+              return SafeArea(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(sheet).size.height * 0.88,
+                  ),
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(18, 2, 18, 18),
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFD6E8F7),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.monitor_rounded,
+                              color: _bleu,
+                              size: 21,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'Projection',
+                              style: TextStyle(
+                                color: _texte,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(_roleLibelle),
+                          ),
+                          IconButton(
+                            tooltip: 'Fermer',
+                            onPressed: () => Navigator.of(sheet).pop(),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _titreSection('Réseau'),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0F5F9),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            for (final item in const [
+                              ('local', 'Wi-Fi', Icons.wifi_rounded),
+                              ('internet', 'Internet', Icons.public_rounded),
+                              (
+                                'hors_ligne',
+                                'Hors ligne',
+                                Icons.cloud_off_rounded,
+                              ),
+                            ])
+                              Expanded(
+                                child: InkWell(
+                                  key: ValueKey('projection-reseau-${item.$1}'),
+                                  borderRadius: BorderRadius.circular(11),
+                                  onTap: () {
+                                    setState(() => _reseau = item.$1);
+                                    setSheet(() {});
+                                  },
+                                  child: Container(
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          _reseau == item.$1
+                                              ? _bleu
+                                              : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          item.$3,
+                                          size: 17,
+                                          color:
+                                              _reseau == item.$1
+                                                  ? Colors.white
+                                                  : _doux,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Flexible(
+                                          child: Text(
+                                            item.$2,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color:
+                                                  _reseau == item.$1
+                                                      ? Colors.white
+                                                      : _texte,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4F8FB),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: _bordure),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: _titreSection('Permissions')),
+                                const SizedBox(
+                                  width: 72,
+                                  child: Text(
+                                    'Envoyer',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: _doux,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(
+                                  width: 72,
+                                  child: Text(
+                                    'Direct',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: _doux,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            for (final ligne in const [
+                              ('Pasteur', true, true),
+                              ('Régie', true, false),
+                              ('Accueil', true, false),
+                              ('Fidèle', false, false),
+                            ])
+                              SizedBox(
+                                height: 36,
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        ligne.$1,
+                                        style: TextStyle(
+                                          color: _texte,
+                                          fontWeight:
+                                              _roleLibelle.startsWith(ligne.$1)
+                                                  ? FontWeight.w800
+                                                  : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 72,
+                                      child: Center(
+                                        child: _marquePermission(ligne.$2),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 72,
+                                      child: Center(
+                                        child: _marquePermission(ligne.$3),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      InkWell(
+                        key: const ValueKey('projection-aide'),
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setSheet(() => aideOuverte = !aideOuverte),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.help_outline_rounded,
+                                color: _bleu,
+                                size: 21,
+                              ),
+                              const SizedBox(width: 10),
+                              const Expanded(
+                                child: Text(
+                                  'Aide',
+                                  style: TextStyle(
+                                    color: _texte,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                aideOuverte
+                                    ? Icons.expand_less_rounded
+                                    : Icons.expand_more_rounded,
+                                color: _doux,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (aideOuverte)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 31, bottom: 8),
+                          child: Text(
+                            'Scanner, choisir, projeter.',
+                            style: TextStyle(color: _doux),
+                          ),
+                        ),
+                      if (_directEffectif && _sessionId.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        OutlinedButton.icon(
+                          key: const ValueKey('projection-envoyer-regie'),
+                          onPressed:
+                              _envoi
+                                  ? null
+                                  : () {
+                                    Navigator.of(sheet).pop();
+                                    _envoyer(direct: false);
+                                  },
+                          icon: const Icon(Icons.send_rounded),
+                          label: const Text('Envoyer régie'),
+                        ),
+                      ],
+                      if (_peutRegie) ...[
+                        const Divider(height: 22),
+                        Row(
+                          children: [
+                            Expanded(child: _titreSection('Régie')),
+                            if (attente > 0)
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text('$attente en attente'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        if (_appairageRegie == null)
+                          FilledButton.icon(
+                            key: const ValueKey('projection-creer-qr'),
+                            onPressed: () async {
+                              await _creerSessionRegie();
+                              if (sheet.mounted) setSheet(() {});
+                            },
+                            icon: const Icon(Icons.qr_code_2_rounded),
+                            label: const Text('Afficher QR'),
+                          )
+                        else
+                          Row(
+                            children: [
+                              Container(
+                                width: 112,
+                                height: 112,
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: _bordure),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: QrImageView(
+                                  key: const ValueKey('projection-qr-regie'),
+                                  data: _qrRegie,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _appairageRegie!.code.split('').join(' '),
+                                      style: const TextStyle(
+                                        color: _texte,
+                                        fontSize: 25,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Chip(
+                                      visualDensity: VisualDensity.compact,
+                                      avatar: Icon(
+                                        Icons.timer_rounded,
+                                        size: 16,
+                                      ),
+                                      label: Text('5 min'),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    OutlinedButton(
+                                      key: const ValueKey(
+                                        'projection-creer-qr',
+                                      ),
+                                      onPressed: () async {
+                                        await _creerSessionRegie();
+                                        if (sheet.mounted) setSheet(() {});
+                                      },
+                                      child: const Text('Nouveau QR'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text('Direct pasteur'),
+                          value: data.directPasteur,
+                          onChanged: (_) async {
+                            await context
+                                .read<AppState>()
+                                .api
+                                .reglagesProjectionTablette(
+                                  !data.directPasteur,
+                                );
+                            await _charger();
+                            if (sheet.mounted) setSheet(() {});
+                          },
+                        ),
+                        ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          childrenPadding: EdgeInsets.zero,
+                          leading: const Icon(
+                            Icons.inbox_rounded,
+                            color: _bleu,
+                          ),
+                          title: Text('File · ${demandes.length}'),
+                          children: [
+                            if (demandes.isEmpty)
+                              const ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                title: Text('Aucune demande'),
+                              ),
+                            for (final demande in demandes.take(12))
+                              _demandeRegie(
+                                demande,
+                                fermer: () {
+                                  if (Navigator.of(sheet).canPop()) {
+                                    Navigator.of(sheet).pop();
+                                  }
+                                },
+                              ),
+                            for (final session in data.sessions)
+                              ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  session.revoquee
+                                      ? Icons.link_off_rounded
+                                      : Icons.link_rounded,
+                                  color: _bleu,
+                                ),
+                                title: Text(
+                                  session.nom.isEmpty
+                                      ? session.appareil
+                                      : session.nom,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing:
+                                    session.revoquee
+                                        ? const Chip(label: Text('Fermée'))
+                                        : IconButton(
+                                          tooltip: 'Révoquer',
+                                          onPressed: () async {
+                                            await context
+                                                .read<AppState>()
+                                                .api
+                                                .revoquerSessionProjectionTablette(
+                                                  session.id,
+                                                );
+                                            await _charger();
+                                            if (sheet.mounted) setSheet(() {});
+                                          },
+                                          icon: const Icon(Icons.close_rounded),
+                                        ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+    );
+  }
+
   Widget _ongletsMobile() => Row(
     children: [
-      for (final item in const [(0, 'Tablette'), (1, 'Régie'), (2, 'Télévision')])
+      for (final item in const [(0, 'Média'), (1, 'Régie'), (2, 'TV')])
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: ChoiceChip(
               key: ValueKey('projection-onglet-${item.$1}'),
-              label: SizedBox(width: double.infinity, child: Text(item.$2, textAlign: TextAlign.center)),
+              label: SizedBox(
+                width: double.infinity,
+                child: Text(item.$2, textAlign: TextAlign.center),
+              ),
               selected: _onglet == item.$1,
               onSelected: (_) => setState(() => _onglet = item.$1),
             ),
@@ -751,7 +1253,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   );
 
   Widget _carte({required Widget child}) => Container(
-    padding: const EdgeInsets.all(18),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
@@ -760,420 +1262,773 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     child: Material(type: MaterialType.transparency, child: child),
   );
 
-  Widget _titreCarte(String titre, String sous, String badge) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _titreCarte(String titre, String badge) => Row(
     children: [
       Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              titre,
-              style: const TextStyle(
-                color: _texte,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(sous, style: const TextStyle(color: _doux)),
-          ],
+        child: Text(
+          titre,
+          style: const TextStyle(
+            color: _texte,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
       Chip(label: Text(badge)),
     ],
   );
 
-  Widget _tablette(ProjectionTabletteData data) {
-    final etat = context.watch<AppState>();
-    return _carte(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _titreCarte(
-            'Tablette',
-            'Application e-System Church',
-            _sessionId.isEmpty ? 'Non appairée' : 'Appairée',
-          ),
-          const SizedBox(height: 14),
-          Text(
-            etat.user?.fullName ?? '',
-            style: const TextStyle(
-              color: _texte,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+  String get _tailleMedia {
+    final octets = _octets?.length ?? 0;
+    if (octets <= 0) return '';
+    final mo = octets / 1024 / 1024;
+    return mo >= 0.1
+        ? '${mo.toStringAsFixed(1).replaceAll('.', ',')} Mo'
+        : '${(octets / 1024).round()} Ko';
+  }
+
+  String get _typeLibelle => switch (_type) {
+    'video' => 'Vidéo',
+    'pdf' => 'PDF',
+    'presentation' => 'Présentation',
+    _ => 'Photo',
+  };
+
+  Widget _pastilleStatut(IconData icone, String texte, {bool actif = false}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(
+          color: actif ? const Color(0xFFD6E8F7) : const Color(0xFFF0F5F9),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icone, size: 15, color: actif ? _bleu : _doux),
+            const SizedBox(width: 5),
+            Text(
+              texte,
+              style: TextStyle(
+                color: actif ? _bleu : _texte,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          Text('$_roleLibelle. Salle principale', style: const TextStyle(color: _doux)),
-          const SizedBox(height: 16),
-          if (_sessionId.isEmpty) ...[
-            const Text(
-              'Appairer à la régie',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            const Text(
-              'Scannez le QR affiché sur le logiciel. '
-              'Session sécurisée, ce culte seulement.',
-              style: TextStyle(color: _doux),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              key: const ValueKey('projection-scanner-qr'),
-              onPressed: kIsWeb ? null : _scannerQr,
-              icon: const Icon(Icons.qr_code_scanner_rounded),
-              label: const Text('Scanner le QR régie'),
-              style: FilledButton.styleFrom(backgroundColor: _bleu),
-            ),
-            const SizedBox(height: 14),
-            const Text('Ou code manuel', style: TextStyle(color: _doux)),
-            Row(
+          ],
+        ),
+      );
+
+  Widget _apercu() {
+    final image = (_type == 'photo' || _type == 'image') && _octets != null;
+    final connecte = _sessionId.isNotEmpty;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('projection-apercu'),
+        borderRadius: BorderRadius.circular(20),
+        onTap: connecte && !_envoi ? _choisirFichier : null,
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('projection-code'),
-                    controller: _code,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    decoration: const InputDecoration(
-                      hintText: '482913',
-                      counterText: '',
-                      border: OutlineInputBorder(),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF0B2A4A), Color(0xFF0B5CAD)],
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                FilledButton(
-                  key: const ValueKey('projection-appairer'),
-                  onPressed: () => _appairer(),
-                  child: const Text('Appairer'),
-                ),
+                if (image) Image.memory(_octets!, fit: BoxFit.contain),
+                if (!image)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Icon(
+                              !connecte
+                                  ? Icons.qr_code_scanner_rounded
+                                  : _octets == null
+                                  ? Icons.add_rounded
+                                  : _iconeType(_type),
+                              color: Colors.white,
+                              size: 30,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            !connecte
+                                ? 'Connecter la régie'
+                                : _octets == null
+                                ? 'Choisir un média'
+                                : _titrePropre(_titre),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            !connecte
+                                ? 'QR ou code'
+                                : _octets == null
+                                ? 'Photo · Vidéo · PDF · Présentation'
+                                : '$_typeLibelle · $_tailleMedia',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (image)
+                  Positioned(
+                    left: 12,
+                    bottom: 12,
+                    child: _pastilleStatut(
+                      _iconeType(_type),
+                      '$_typeLibelle · $_tailleMedia',
+                      actif: true,
+                    ),
+                  ),
+                if (_octets != null && !_envoi)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Row(
+                      children: [
+                        IconButton.filledTonal(
+                          key: const ValueKey('projection-remplacer'),
+                          tooltip: 'Remplacer',
+                          onPressed: _choisirFichier,
+                          icon: const Icon(Icons.swap_horiz_rounded),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
+                          key: const ValueKey('projection-retirer'),
+                          tooltip: 'Retirer',
+                          onPressed: _retirerMedia,
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
-            const SizedBox(height: 10),
-            const Text(
-              'Même compte église exigé. Aucun câble, aucune clé USB.',
-              style: TextStyle(color: _doux),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniTelevision(String place, String libelle) {
+    final choisi = _place == place;
+    return Expanded(
+      child: InkWell(
+        key: ValueKey('projection-place-$place'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _place = place),
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: choisi ? const Color(0xFFD6E8F7) : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: choisi ? _bleu : _bordure,
+              width: choisi ? 1.6 : 1,
             ),
-          ] else ...[
-            const Text(
-              'Connectée à la régie',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            Text(
-              _reseau == 'local'
-                  ? 'Wi-Fi local. Qualité originale gardée.'
-                  : _reseau == 'internet'
-                  ? 'Internet secours. Limites fichiers appliquées.'
-                  : 'Hors ligne. Envoi au retour du réseau.',
-              style: const TextStyle(color: _doux),
-            ),
-            if (_directAutorise) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4E0),
-                  borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B2A4A),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Align(
+                    alignment: switch (place) {
+                      'bas_ecran' => Alignment.bottomCenter,
+                      'cote_droit' => Alignment.centerRight,
+                      _ => Alignment.center,
+                    },
+                    child: Container(
+                      width: place == 'cote_droit' ? 22 : double.infinity,
+                      height: place == 'bas_ecran' ? 12 : double.infinity,
+                      margin: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: _bleu,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
                 ),
-                child: const Text(
-                  'Accès direct télévision. Permission pasteur principal '
-                  'seulement. Aucune validation régie.',
-                  style: TextStyle(color: _texte),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                libelle,
+                style: TextStyle(
+                  color: choisi ? _bleu : _texte,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
-            const SizedBox(height: 16),
-            const Text(
-              'Choisir un média',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _recents(ProjectionTabletteData data) {
+    final demandes = [..._locales, ...data.demandes].take(6).toList();
+    if (demandes.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: _titreSection('Récents')),
+            Text(
+              '${demandes.length}',
+              style: const TextStyle(color: _doux, fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final item in const [
-                  ('photo', 'Photo', Icons.photo_rounded),
-                  ('image', 'Image', Icons.image_rounded),
-                  ('video', 'Vidéo', Icons.videocam_rounded),
-                  ('pdf', 'PDF', Icons.picture_as_pdf_rounded),
-                  ('presentation', 'Présentation', Icons.slideshow_rounded),
-                ])
-                  ChoiceChip(
-                    key: ValueKey('projection-type-${item.$1}'),
-                    avatar: Icon(item.$3, size: 17),
-                    label: Text(item.$2),
-                    selected: _type == item.$1,
-                    onSelected: (_) => setState(() {
-                      _type = item.$1;
-                      _octets = null;
-                      _nomFichier = '';
-                    }),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 76,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: demandes.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final demande = demandes[i];
+              return InkWell(
+                key: ValueKey('projection-recent-${demande.id}'),
+                borderRadius: BorderRadius.circular(16),
+                onTap:
+                    _sessionId.isEmpty
+                        ? null
+                        : () => _reprendreDemande(demande),
+                child: Container(
+                  width: 150,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _bordure),
                   ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            _iconeType(demande.type),
+                            color: _bleu,
+                            size: 19,
+                          ),
+                          const Spacer(),
+                          Text(
+                            _statutCourt(demande.statut),
+                            style: const TextStyle(
+                              color: _doux,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text(
+                        _titrePropre(demande.titre),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _texte,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        demande.tailleLisible.isEmpty
+                            ? demande.libelleType
+                            : '${demande.libelleType} · ${demande.tailleLisible}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _doux, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _activite(ProjectionTabletteData data) {
+    final demandes = [..._locales, ...data.demandes];
+    final attente = demandes.where((d) => d.statut == 'en_attente').length;
+    DemandeProjectionTablette? derniere;
+    for (final demande in demandes) {
+      if (demande.statut == 'projetee' || demande.statut == 'validee') {
+        derniere = demande;
+        break;
+      }
+    }
+    return _carte(
+      child: Column(
+        children: [
+          InkWell(
+            key: const ValueKey('projection-file'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _details(data),
+            child: Row(
+              children: [
+                const Icon(Icons.inbox_rounded, color: _bleu),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'File',
+                    style: TextStyle(
+                      color: _texte,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Badge(
+                  isLabelVisible: attente > 0,
+                  label: Text('$attente'),
+                  child: const Icon(Icons.chevron_right_rounded, color: _doux),
+                ),
               ],
             ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              key: const ValueKey('projection-choisir'),
-              onPressed: _choisirFichier,
-              icon: const Icon(Icons.folder_open_rounded),
-              label: Text(
-                _nomFichier.isEmpty
-                    ? 'Galerie tablette. Choisir le fichier'
-                    : '$_nomFichier. Aperçu télévision identique',
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Place sur l’écran',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            Wrap(
-              spacing: 8,
+          ),
+          if (derniere != null) ...[
+            const Divider(height: 22),
+            Row(
               children: [
-                for (final item in const [
-                  ('plein_ecran', 'Plein écran'),
-                  ('bas_ecran', 'Bas écran'),
-                  ('cote_droit', 'Côté droit'),
-                ])
-                  ChoiceChip(
-                    key: ValueKey('projection-place-${item.$1}'),
-                    label: Text(item.$2),
-                    selected: _place == item.$1,
-                    onSelected: (_) => setState(() => _place = item.$1),
+                const Icon(Icons.monitor_rounded, color: _bleu),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Dernière projection',
+                        style: TextStyle(
+                          color: _doux,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        _titrePropre(derniere.titre),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _texte,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(_statutCourt(derniere.statut)),
+                ),
               ],
             ),
-            const SizedBox(height: 18),
-            if (_directAutorise)
-              FilledButton.icon(
-                key: const ValueKey('projection-direct'),
-                onPressed: _envoi ? null : () => _envoyer(direct: true),
-                icon: const Icon(Icons.monitor_rounded),
-                label: const Text('Projeter maintenant'),
-                style: FilledButton.styleFrom(backgroundColor: _bleu),
-              ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              key: const ValueKey('projection-envoyer-regie'),
-              onPressed: _envoi ? null : () => _envoyer(direct: false),
-              icon: const Icon(Icons.send_rounded),
-              label: const Text('Envoyer à la régie'),
+          ],
+          if (data.journal.isNotEmpty) ...[
+            const Divider(height: 22),
+            Row(
+              children: [
+                const Icon(Icons.history_rounded, color: _bleu),
+                const SizedBox(width: 10),
+                Expanded(child: _titreSection('Activité')),
+              ],
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Rien ne passe à la télévision sans validation du responsable, '
-              'sauf pasteur principal confirmé.',
-              style: TextStyle(color: _doux),
-            ),
+            for (final ligne in data.journal.take(2))
+              Padding(
+                padding: const EdgeInsets.only(left: 34, bottom: 6),
+                child: Text(
+                  '${ligne['detail'] ?? ligne['action'] ?? ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: _doux, fontSize: 12),
+                ),
+              ),
           ],
         ],
       ),
     );
   }
 
+  Widget _actionPrincipale(ProjectionTabletteData data) {
+    if (_envoi) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LinearProgressIndicator(
+            key: const ValueKey('projection-progression'),
+            value: _progression,
+            minHeight: 7,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Envoi…',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _bleu, fontWeight: FontWeight.w800),
+          ),
+        ],
+      );
+    }
+    if (_reseau == 'hors_ligne') {
+      return FilledButton.icon(
+        key: const ValueKey('projection-choisir-reseau'),
+        onPressed: () => _details(data),
+        icon: const Icon(Icons.cloud_off_rounded),
+        label: const Text('Choisir réseau'),
+      );
+    }
+    final direct = _directEffectif;
+    return FilledButton.icon(
+      key: ValueKey(direct ? 'projection-direct' : 'projection-envoyer-regie'),
+      onPressed: () => _envoyer(direct: direct),
+      icon: Icon(direct ? Icons.monitor_rounded : Icons.send_rounded),
+      label: Text(
+        _erreurEnvoi == null
+            ? (direct ? 'Projeter' : 'Envoyer régie')
+            : 'Réessayer',
+      ),
+    );
+  }
+
+  Widget _tablette(ProjectionTabletteData data) {
+    final connecte = _sessionId.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            _pastilleStatut(
+              connecte ? Icons.link_rounded : Icons.link_off_rounded,
+              connecte ? 'Connectée' : 'À appairer',
+              actif: connecte,
+            ),
+            _pastilleStatut(Icons.person_rounded, _roleLibelle),
+            InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => _details(data),
+              child: _pastilleStatut(_reseauIcone, _reseauLibelle),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _apercu(),
+        if (!connecte) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (!kIsWeb) ...[
+                IconButton.filledTonal(
+                  key: const ValueKey('projection-scanner-qr'),
+                  tooltip: 'Scanner QR',
+                  onPressed: _scannerQr,
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('projection-code'),
+                  controller: _code,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 4,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Code régie',
+                    counterText: '',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                key: const ValueKey('projection-appairer'),
+                onPressed: () => _appairer(),
+                child: const Text('Appairer'),
+              ),
+            ],
+          ),
+        ],
+        if (_erreurEnvoi != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            key: const ValueKey('projection-erreur'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF1F1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFF0C4C4)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: Color(0xFFB3261E),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _erreurEnvoi!,
+                    style: const TextStyle(
+                      color: Color(0xFF7A1F1A),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (connecte && _octets != null) ...[
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _miniTelevision('plein_ecran', 'Plein'),
+              const SizedBox(width: 8),
+              _miniTelevision('bas_ecran', 'Bas'),
+              const SizedBox(width: 8),
+              _miniTelevision('cote_droit', 'Droit'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _actionPrincipale(data),
+        ],
+        const SizedBox(height: 16),
+        _recents(data),
+        const SizedBox(height: 12),
+        _activite(data),
+      ],
+    );
+  }
+
   Widget _regie(ProjectionTabletteData data) {
-    final demandes = [..._locales, ...data.demandes];
-    final attente = demandes.where((d) => d.statut == 'en_attente').length;
+    final attente =
+        [
+          ..._locales,
+          ...data.demandes,
+        ].where((d) => d.statut == 'en_attente').length;
     return _carte(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _titreCarte('Régie', 'Logiciel ordinateur', 'File. $attente demande'),
-          const SizedBox(height: 16),
-          if (_peutRegie) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          _titreCarte('Régie', '$attente'),
+          const SizedBox(height: 14),
+          if (_peutRegie)
+            _regieContenu(data)
+          else
+            const Row(
               children: [
-                Container(
-                  width: 132,
-                  height: 132,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: _bordure),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: _appairageRegie == null
-                      ? const Icon(Icons.qr_code_2_rounded, size: 96, color: _doux)
-                      : QrImageView(
-                          key: const ValueKey('projection-qr-regie'),
-                          data: _qrRegie,
-                        ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Appairage tablette',
-                        style: TextStyle(
-                          color: _texte,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const Text(
-                        'La tablette scanne ce QR. Le code change à chaque culte.',
-                        style: TextStyle(color: _doux),
-                      ),
-                      if (_appairageRegie != null) ...[
-                        Text(
-                          _appairageRegie!.code.split('').join(' '),
-                          style: const TextStyle(
-                            color: _texte,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                        const Text(
-                          'Expire dans 05:00',
-                          style: TextStyle(color: Color(0xFFB7791F)),
-                        ),
-                      ],
-                      const SizedBox(height: 8),
-                      FilledButton(
-                        key: const ValueKey('projection-creer-qr'),
-                        onPressed: _creerSessionRegie,
-                        style: FilledButton.styleFrom(backgroundColor: _bleu),
-                        child: Text(
-                          _appairageRegie == null
-                              ? 'Afficher le QR'
-                              : 'Nouveau QR',
-                        ),
-                      ),
-                      if (_serveurLocal.endpoint.isNotEmpty)
-                        Text(
-                          'Wi-Fi local actif. ${_serveurLocal.endpoint}',
-                          style: const TextStyle(color: _doux, fontSize: 12),
-                        ),
-                    ],
-                  ),
-                ),
+                Icon(Icons.lock_rounded, color: _doux),
+                SizedBox(width: 8),
+                Text('Régie seulement', style: TextStyle(color: _doux)),
               ],
             ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF4E0),
-                borderRadius: BorderRadius.circular(14),
+        ],
+      ),
+    );
+  }
+
+  Widget _regieContenu(
+    ProjectionTabletteData data, {
+    bool compact = false,
+    VoidCallback? fermer,
+  }) {
+    final demandes = [..._locales, ...data.demandes];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_appairageRegie != null) ...[
+              Container(
+                width: compact ? 104 : 132,
+                height: compact ? 104 : 132,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: _bordure),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: QrImageView(
+                  key: const ValueKey('projection-qr-regie'),
+                  data: _qrRegie,
+                ),
               ),
-              child: Row(
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      data.directPasteur
-                          ? 'Accès direct pasteur principal. Actif. '
-                                'Projection immédiate, journal gardé.'
-                          : 'Accès direct pasteur principal. Révoqué.',
-                      style: const TextStyle(color: _texte),
+                  const Text(
+                    'Appairage',
+                    style: TextStyle(
+                      color: _texte,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  OutlinedButton(
-                    key: const ValueKey('projection-revoquer-direct'),
-                    onPressed: () async {
-                      await context
-                          .read<AppState>()
-                          .api
-                          .reglagesProjectionTablette(!data.directPasteur);
-                      _charger();
-                    },
-                    child: Text(data.directPasteur ? 'Révoquer' : 'Réactiver'),
-                  ),
-                ],
-              ),
-            ),
-            if (_enDirect?.direct == true) ...[
-              const SizedBox(height: 12),
-              const Text(
-                'Projection directe en cours. Pasteur principal projette '
-                'sans validation. La régie peut reprendre à tout moment.',
-                style: TextStyle(color: _texte, fontWeight: FontWeight.w700),
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
+                  if (_appairageRegie != null) ...[
+                    Text(
+                      _appairageRegie!.code.split('').join(' '),
+                      style: const TextStyle(
+                        color: _texte,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2,
+                      ),
+                    ),
+                    const Chip(
+                      avatar: Icon(Icons.timer_rounded, size: 16),
+                      label: Text('5 min'),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
                   FilledButton(
-                    key: const ValueKey('projection-reprendre'),
-                    onPressed: () async {
-                      final demande = _enDirect!;
-                      setState(() => _enDirect = null);
-                      await _majDemande(demande, 'terminee');
-                      widget.onEcranNoir?.call();
-                    },
-                    child: const Text('Reprendre contrôle'),
-                  ),
-                  OutlinedButton(
-                    key: const ValueKey('projection-noir'),
-                    onPressed: widget.onEcranNoir,
-                    child: const Text('Écran noir urgence'),
+                    key: const ValueKey('projection-creer-qr'),
+                    onPressed: _creerSessionRegie,
+                    child: Text(
+                      _appairageRegie == null ? 'Afficher QR' : 'Nouveau QR',
+                    ),
                   ),
                 ],
               ),
-            ],
-            const SizedBox(height: 18),
-            const Text(
-              'File de validation',
-              style: TextStyle(
-                color: _texte,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-              ),
             ),
-            const SizedBox(height: 10),
-            if (demandes.isEmpty)
-              const Text('Aucune demande.', style: TextStyle(color: _doux)),
-            for (final demande in demandes.take(12))
-              _demandeRegie(demande),
-            const SizedBox(height: 16),
-            const Text(
-              'Mélangeur. Image en direct',
-              style: TextStyle(
-                color: _texte,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Direct pasteur'),
+          value: data.directPasteur,
+          onChanged: (_) async {
+            await context.read<AppState>().api.reglagesProjectionTablette(
+              !data.directPasteur,
+            );
+            _charger();
+          },
+        ),
+        if (_enDirect != null) ...[
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.monitor_rounded, color: _bleu),
+            title: Text(
+              _titrePropre(_enDirect!.titre),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            Text(
-              _enDirect == null
-                  ? 'Aucune image projetée. Validez une demande pour commencer.'
-                  : '${_enDirect!.titre}. ${_enDirect!.libellePlace}. '
-                        'Qualité originale, mélangeur télévision.',
-              style: const TextStyle(color: _doux),
-            ),
-            Wrap(
-              spacing: 8,
+            subtitle: Text(_enDirect!.libellePlace),
+            trailing: Wrap(
               children: [
-                OutlinedButton(
-                  onPressed: widget.onEcranNoir,
-                  child: const Text('Écran noir'),
+                IconButton(
+                  key: const ValueKey('projection-reprendre'),
+                  tooltip: 'Reprendre',
+                  onPressed: () async {
+                    final demande = _enDirect!;
+                    fermer?.call();
+                    setState(() => _enDirect = null);
+                    await _majDemande(demande, 'terminee');
+                    widget.onEcranNoir?.call();
+                  },
+                  icon: const Icon(Icons.stop_circle_rounded),
                 ),
-                OutlinedButton(
-                  onPressed: () => setState(() => _enDirect = null),
-                  child: const Text('Arrêter projection'),
+                IconButton(
+                  key: const ValueKey('projection-noir'),
+                  tooltip: 'Écran noir',
+                  onPressed: widget.onEcranNoir,
+                  icon: const Icon(Icons.dark_mode_rounded),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Sessions appairées',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            for (final session in data.sessions)
-              ListTile(
-                dense: true,
-                title: Text(
-                  session.nom.isEmpty ? session.appareil : session.nom,
-                ),
-                subtitle: Text(
+          ),
+        ],
+        const SizedBox(height: 8),
+        const Text(
+          'File',
+          style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        if (demandes.isEmpty)
+          const Text('Aucune demande', style: TextStyle(color: _doux)),
+        for (final demande in demandes.take(12))
+          _demandeRegie(demande, fermer: fermer),
+        if (data.sessions.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          const Text(
+            'Sessions',
+            style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
+          ),
+          for (final session in data.sessions)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                session.revoquee ? Icons.link_off_rounded : Icons.link_rounded,
+                color: _bleu,
+              ),
+              title: Text(
+                session.nom.isEmpty ? session.appareil : session.nom,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing:
                   session.revoquee
-                      ? 'Session révoquée'
-                      : 'Session sécurisée. Fin du culte, session fermée.',
-                ),
-                trailing: session.revoquee
-                    ? null
-                    : TextButton(
+                      ? const Chip(label: Text('Fermée'))
+                      : IconButton(
+                        tooltip: 'Révoquer',
                         onPressed: () async {
                           await context
                               .read<AppState>()
@@ -1181,34 +2036,18 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                               .revoquerSessionProjectionTablette(session.id);
                           _charger();
                         },
-                        child: const Text('Révoquer'),
+                        icon: const Icon(Icons.close_rounded),
                       ),
-              ),
-            const SizedBox(height: 12),
-            const Text(
-              'Journal des envois',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            for (final ligne in data.journal.take(8))
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  '${ligne['detail'] ?? ligne['action'] ?? ''}',
-                  style: const TextStyle(color: _doux),
-                ),
-              ),
-          ] else
-            const Text(
-              'File régie réservée aux responsables. '
-              'Votre envoi attend validation.',
-              style: TextStyle(color: _doux),
             ),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _demandeRegie(DemandeProjectionTablette demande) => Container(
+  Widget _demandeRegie(
+    DemandeProjectionTablette demande, {
+    VoidCallback? fermer,
+  }) => Container(
     margin: const EdgeInsets.only(bottom: 10),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
@@ -1219,46 +2058,64 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          demande.titre,
-          style: const TextStyle(color: _texte, fontWeight: FontWeight.w800),
-        ),
-        Text(
-          '${demande.libelleType}. Envoyé par ${demande.envoyeurNom}. '
-          'Place demandée. ${demande.libellePlace}. '
-          '${demande.transport == 'local' ? 'Wi-Fi local' : 'Internet secours'}'
-          '${demande.tailleLisible.isEmpty ? '' : '. ${demande.tailleLisible}'}',
-          style: const TextStyle(color: _doux),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        Row(
           children: [
-            if (demande.statut == 'en_attente' ||
-                demande.statut == 'plus_tard')
-              FilledButton(
-                key: ValueKey('projection-valider-${demande.id}'),
-                onPressed: () => _projeterDemande(demande),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0E7C66),
+            Icon(_iconeType(demande.type), color: _bleu),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _titrePropre(demande.titre),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _texte,
+                  fontWeight: FontWeight.w800,
                 ),
-                child: const Text('Valider et projeter'),
               ),
-            if (demande.statut == 'en_attente')
-              OutlinedButton(
-                onPressed: () => _majDemande(demande, 'plus_tard'),
-                child: const Text('Plus tard'),
-              ),
-            if (demande.statut == 'en_attente' ||
-                demande.statut == 'plus_tard')
-              TextButton(
-                onPressed: () => _majDemande(demande, 'refusee'),
-                child: const Text('Refuser'),
-              ),
-            Chip(label: Text(demande.statut)),
+            ),
+            Chip(label: Text(_statutCourt(demande.statut))),
           ],
         ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            if (demande.envoyeurNom.isNotEmpty)
+              Chip(
+                avatar: const Icon(Icons.person_rounded, size: 16),
+                label: Text(demande.envoyeurNom),
+              ),
+            Chip(label: Text(demande.libellePlace)),
+            if (demande.tailleLisible.isNotEmpty)
+              Chip(label: Text(demande.tailleLisible)),
+          ],
+        ),
+        if (demande.statut == 'en_attente' || demande.statut == 'plus_tard')
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: 'Refuser',
+                onPressed: () => _majDemande(demande, 'refusee'),
+                icon: const Icon(Icons.close_rounded),
+              ),
+              IconButton(
+                tooltip: 'Plus tard',
+                onPressed: () => _majDemande(demande, 'plus_tard'),
+                icon: const Icon(Icons.schedule_rounded),
+              ),
+              FilledButton.icon(
+                key: ValueKey('projection-valider-${demande.id}'),
+                onPressed: () {
+                  fermer?.call();
+                  _projeterDemande(demande);
+                },
+                icon: const Icon(Icons.monitor_rounded),
+                label: const Text('Projeter'),
+              ),
+            ],
+          ),
       ],
     ),
   );
@@ -1267,8 +2124,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _titreCarte('Télévision', 'Salle principale', 'En direct'),
-        const SizedBox(height: 16),
+        _titreCarte('TV', _enDirect == null ? 'Prête' : 'En direct'),
+        const SizedBox(height: 14),
         AspectRatio(
           aspectRatio: 16 / 9,
           child: Container(
@@ -1283,101 +2140,35 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(
-                  Icons.volunteer_activism_rounded,
+                  Icons.monitor_rounded,
                   color: Colors.white70,
-                  size: 42,
+                  size: 40,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
-                  _enDirect?.titre ?? 'Bienvenue au culte',
+                  _enDirect == null
+                      ? 'Bienvenue'
+                      : _titrePropre(_enDirect!.titre),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 28,
+                    fontSize: 26,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                Text(
-                  _enDirect == null
-                      ? 'Que Dieu vous bénisse abondamment'
-                      : '${_enDirect!.libelleType}. ${_enDirect!.libellePlace}',
-                  style: const TextStyle(color: Colors.white70),
-                ),
+                if (_enDirect != null)
+                  Text(
+                    _enDirect!.libellePlace,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 10),
-        const Text(
-          'Culte en direct. Source. Logiciel régie. '
-          'L’image validée prendra cette place.',
-          style: TextStyle(color: _doux),
-        ),
       ],
     ),
-  );
-
-  Widget _commentPermissions(ProjectionTabletteData? data) => Wrap(
-    spacing: 16,
-    runSpacing: 16,
-    children: [
-      SizedBox(
-        width: 520,
-        child: _carte(
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Comment cela marche',
-                style: TextStyle(
-                  color: _texte,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(height: 10),
-              Text(
-                '1. Appairage QR. Le logiciel affiche un QR. '
-                'La tablette scanne, session sécurisée.\n'
-                '2. Envoi local. Photo, vidéo, PDF, présentation. '
-                'Même Wi-Fi, qualité originale.\n'
-                '3. Validation. Le responsable valide chaque envoi. '
-                'Pasteur principal seul projette direct, après confirmation.\n'
-                '4. Projection. Le mélangeur place l’image. '
-                'Plein écran, bas, côté droit.',
-                style: TextStyle(color: _doux, height: 1.45),
-              ),
-            ],
-          ),
-        ),
-      ),
-      SizedBox(
-        width: 520,
-        child: _carte(
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Permissions par rôle',
-                style: TextStyle(
-                  color: _texte,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(height: 10),
-              Text(
-                'Pasteur principal. Envoyer oui. Valider oui. Projeter direct oui.\n'
-                'Régie. Envoyer oui. Valider oui. Projeter direct non.\n'
-                'Accueil. Envoyer oui. Valider non. Projeter direct non.\n'
-                'Fidèle. Envoyer non. Valider non. Projeter direct non.',
-                style: TextStyle(color: _doux, height: 1.45),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ],
   );
 }
 
