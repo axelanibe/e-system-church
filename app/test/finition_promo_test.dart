@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
@@ -16,6 +18,9 @@ class _EtatFaux extends AppState {
 }
 
 void main() {
+  // Achat site, Android simulé avec achat pour ces tests.
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   testWidgets('promo créée, appliquée, réduction et retrait à 390px', (
     tester,
   ) async {

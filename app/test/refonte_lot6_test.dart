@@ -35,6 +35,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
@@ -334,6 +336,8 @@ void _sansFlottant(WidgetTester tester) {
 }
 
 void main() {
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   const canal = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
   late _StockageFaux stockage;
 

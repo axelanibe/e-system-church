@@ -8,6 +8,7 @@ import 'package:esystem_church/screens/lecteur_enseignement_screen.dart';
 import 'package:esystem_church/screens/register_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/state/app_state.dart';
+import 'package:esystem_church/utils/plateforme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -105,6 +106,10 @@ Future<void> _fermerFeuille(WidgetTester tester) async {
 }
 
 void main() {
+  // Achat site seulement, Android simulé avec achat.
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
+
   test('modèle, durée et taille lisibles', () {
     expect(_publie.dureeLisible, '42 min');
     expect(

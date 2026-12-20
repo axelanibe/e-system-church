@@ -666,7 +666,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       : (_deuxFaActif! ? 'Activée' : 'Désactivée'),
               ecran: const DeuxFaScreen(),
             ),
-            if (!surIosNatif)
+            if (!surMobileSansAchat)
               _ligneConfiance(
                 context: context,
                 icone: 'id-card',

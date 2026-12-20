@@ -14,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
@@ -84,6 +86,8 @@ void _sansFlottant(WidgetTester tester) {
 }
 
 void main() {
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   group('Compte fidèle à 390 px', () {
     testWidgets('paramètres six entrées, aucun profil', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);

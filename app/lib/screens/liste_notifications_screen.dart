@@ -104,7 +104,7 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
         return [
           for (final n in notifications)
             if ((n.envoyerLe == null || !n.envoyerLe!.isAfter(maintenant)) &&
-                !(surIosNatif && n.type == 'offrir_abonnement'))
+                !(surMobileSansAchat && n.type == 'offrir_abonnement'))
               ElementNotification(
                 icone: n.type == 'chaine_priere'
                     ? 'flame'
@@ -147,14 +147,15 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
   final sources = <Future<List<ElementNotification>>>[];
 
   if (state.isAdmin) {
-    if (!surIosNatif) {
+    {
       sources.add(
         source(() async {
           final notifications = await api.getMesNotifications();
           final maintenant = DateTime.now();
           return [
             for (final n in notifications)
-              if ((n.type == 'offrir_abonnement' ||
+              if (((n.type == 'offrir_abonnement' &&
+                          !surMobileSansAchat) ||
                       n.type == 'quota_abonnement') &&
                   (n.envoyerLe == null ||
                       !n.envoyerLe!.isAfter(maintenant)))
@@ -162,8 +163,12 @@ Future<List<ElementNotification>> chargerNotifications(AppState state) async {
                   icone: n.type == 'quota_abonnement'
                       ? 'credit-card'
                       : 'heart',
-                  titre: n.titre,
-                  sousTitre: n.message,
+                  titre: surMobileSansAchat && n.type == 'quota_abonnement'
+                      ? 'Quota atteint'
+                      : n.titre,
+                  sousTitre: surMobileSansAchat && n.type == 'quota_abonnement'
+                      ? 'Plafond atteint, ajouts verrouillés.'
+                      : n.message,
                   poids: n.lue ? 0 : 1,
                   notificationId: n.lue ? null : n.id,
                   actionLibelle: n.type == 'quota_abonnement'

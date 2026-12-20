@@ -1,3 +1,5 @@
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/models/church.dart';
@@ -62,6 +64,8 @@ Future<void> _pomper(WidgetTester tester, Widget ecran) async {
 }
 
 void main() {
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   group('Paramètres maquette, six entrées', () {
     testWidgets('Six entrées, aucun onglet', (tester) async {
       await _pomper(tester, const SettingsScreen());

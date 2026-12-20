@@ -20,6 +20,7 @@ import type { Pool } from "pg";
 import { getDb } from "./db.js";
 import { getJwtSecret } from "./auth.js";
 import { requireEcritureAutorisee } from "./lecture_seule.js";
+import { refuserAchatsAndroid } from "./achats_android.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerMotDePasseRoutes } from "./routes/mot_de_passe.js";
 import { registerFideleRoutes } from "./routes/fidele.js";
@@ -199,6 +200,8 @@ export function buildApp(db: Pool) {
   // Les lectures restent libres. Le secret JWT est lu à chaque requête
   // par `getJwtSecret`, pour ne pas le résoudre au démarrage.
   app.addHook("preHandler", requireEcritureAutorisee(db, getJwtSecret));
+  // Android natif sans achat, décision Axel Play Store.
+  app.addHook("preHandler", refuserAchatsAndroid);
 
   registerAuthRoutes(app, db);
   registerMotDePasseRoutes(app, db);

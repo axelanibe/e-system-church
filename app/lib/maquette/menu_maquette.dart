@@ -512,7 +512,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               route: 'abonnement',
               badgeTexte: estMere && jours != null ? '$jours j' : null,
             ),
-            if (!estMere && !surIosNatif)
+            if (!estMere && !surMobileSansAchat)
               _ligne(
                 context,
                 'heart',

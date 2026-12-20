@@ -65,7 +65,8 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
   Map<String, dynamic>? _demandeReprise;
   int _rafraichissementStockage = 0;
 
-  bool get _surIos => surIosNatif;
+  /// Mobile natif sans achat, iOS et Android, statut seulement.
+  bool get _sansAchat => surMobileSansAchat;
 
   @override
   void initState() {
@@ -175,13 +176,13 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
 
   bool _paiementEnCours = false;
 
-  /// Paiement carte PayPal, Android et site seulement.
+  /// Paiement carte PayPal, site seulement.
   /// Aperçu serveur d'abord, feuille carte ensuite, demande
   /// créée seulement à la commande quand la carte part.
   /// Pack inclus dans la même facture, aucun paiement séparé.
   /// Reprise pending, même facture, état restauré avant.
   Future<void> _renouveler({Map<String, dynamic>? demande}) async {
-    if (_surIos || _paiementEnCours) return;
+    if (_sansAchat || _paiementEnCours) return;
     final reprise = demande ?? _demandeReprise;
     final dureeFigee =
         (reprise?['duree_annees'] as num?)?.toInt() ?? _dureeAnnees;
@@ -377,7 +378,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
         appBar: AppBarMaquette(
           title: const Text('Abonnement'),
           actions: [
-            if (!_surIos && _segment == 1)
+            if (!_sansAchat && _segment == 1)
               BoutonImprimer(
                 onPressed: () => _feuilleImprimerFactures(context),
               ),
@@ -386,7 +387,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!_surIos)
+            if (!_sansAchat)
               Container(
                 color: PaletteEsc.surface,
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -403,7 +404,7 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
               ),
             Expanded(
               child:
-                  !_surIos && _segment == 1
+                  !_sansAchat && _segment == 1
                       ? _FacturesAbonnement(
                         key: ValueKey(_facturesFuture),
                         future: _facturesFuture,
@@ -445,8 +446,12 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                   maxWidth: 560,
                                 ),
                                 child:
-                                    _surIos
+                                    surIosNatif
                                         ? _VueIosStatut(abonnement: abonnement)
+                                        : _sansAchat
+                                        ? _VueAndroidStatut(
+                                          abonnement: abonnement,
+                                        )
                                         : vueAnnexe
                                         ? _VueAnnexe(
                                           egliseMereNom:
@@ -1910,6 +1915,73 @@ class _VueIosStatut extends StatelessWidget {
   }
 }
 
+/// Android natif, statut seulement, décision Axel Play Store.
+/// Plan réel, usage, échéance, support et annulation.
+/// Aucun prix, aucun bouton achat, aucune promotion.
+class _VueAndroidStatut extends StatelessWidget {
+  final Abonnement abonnement;
+  const _VueAndroidStatut({required this.abonnement});
+  @override
+  Widget build(BuildContext context) {
+    final plan = abonnement.planActuel;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (abonnement.estAnnexe) ...[
+          _HeroAbonnement(
+            pastilles: const ['Couverte', 'Église mère'],
+            titre: 'Annexe couverte',
+            sousTitre:
+                abonnement.egliseMereNom == null
+                    ? 'Annexes incluses'
+                    : 'Couverte par ${abonnement.egliseMereNom}',
+          ),
+          const SizedBox(height: 12),
+        ],
+        PlanAbonnementSmart(
+          actuel: plan,
+          usage: abonnement.usage,
+          afficherPrix: false,
+        ),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: PaletteEsc.blanc,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Statut, ${abonnement.statutLibelle}',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                abonnement.dateExpiration == null
+                    ? 'Échéance, à compléter'
+                    : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: PaletteEsc.texteSecondaire,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _AnnulationSupportSection(abonnement: abonnement),
+      ],
+    );
+  }
+}
+
 /// Stockage partagé et packs espace, Abonnement seulement.
 /// Pool actif, plan actif plus packs actifs. Sélection pack
 /// unique sans paiement séparé, facture abonnement ensuite.
@@ -2717,7 +2789,7 @@ class _VueAnnexe extends StatelessWidget {
         ),
         const _PacksEspaceSection(),
         _avantages(),
-        if (!surIosNatif) ...[
+        if (!surMobileSansAchat) ...[
           const SizedBox(height: 14),
           FilledButton(
             onPressed:
