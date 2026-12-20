@@ -728,7 +728,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   @override
   Widget build(BuildContext context) {
     final etat = context.watch<AppState>();
-    final modules = modulesPourRole(etat.role);
+    final modules = modulesPourRole(
+      etat.role,
+      estMere: etat.church?.isMere ?? true,
+    );
     const modulesHorsNavigation = {
       BureauModule.modeCulte,
       BureauModule.enfants,
@@ -1328,7 +1331,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                               ),
                             ),
                           ),
-                        for (final module in navigationBureau.where(
+                        for (final module in modules.where(
                           (m) => m.groupe == groupe,
                         ))
                           _entreeNav(
@@ -1338,7 +1341,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                             sousEntree: false,
                             repliee: repliee,
                             badge: badge(module),
-                            verrou: !accesModuleBureau(etat.role, module),
+                            verrou:
+                                !accesModuleBureau(
+                                  etat.role,
+                                  module,
+                                  estMere: etat.church?.isMere ?? true,
+                                ),
                             onTap: () => _ouvrir(module),
                           ),
                       ],
@@ -1643,7 +1651,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (_module == BureauModule.tableauBord) {
       return _tableauBord(etat, modules, marge, rail);
     }
-    if (!accesModuleBureau(etat.role, _module)) {
+    if (!accesModuleBureau(
+      etat.role,
+      _module,
+      estMere: etat.church?.isMere ?? true,
+    )) {
       return _pageVerrouille18(etat, marge, _module);
     }
     if (_module == BureauModule.centreAccueil) {

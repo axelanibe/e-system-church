@@ -22,6 +22,7 @@ import {
 import {
   envoyerCourrielsQuota,
   verifierQuotaAvantAjout,
+  type AlerteQuota,
 } from "./quota_abonnement.js";
 
 // ---------------------------------------------------------------------------
@@ -704,22 +705,25 @@ export async function registerChurch(
       adresse: eglise.adresse ?? eglise.address ?? null,
       ville: eglise.city,
     });
-    if (blocage && blocage.ministere.id !== parent?.id) {
+    // Affiliation annexe déclarée, mère absente ou attente seulement.
+    // Compte autonome complet, isolé, aucune restriction fonction.
+    // Rattachement réel seulement après acceptation mère.
+    if (
+      blocage &&
+      blocage.ministere.id !== parent?.id &&
+      eglise.affiliation !== "annexe"
+    ) {
       await client.query("ROLLBACK");
       return { ok: false, reason: "pare_feu_ministere", pare_feu: blocage };
     }
 
-    // Quota avant demande tutelle : mère pleine, aucun compte ni
-    // demande inutile. Mère avertie, demandeur message neutre.
+    // Quota mère plein, affiliation en attente seulement.
+    // Compte autonome créé, demande différée, fonctions complètes.
+    let alerteQuotaTutelle: AlerteQuota | null = null;
     if (parent) {
-      const alerteAnnexes = await verifierQuotaAvantAjout(client, parent.id, "annexes");
-      const alerte = alerteAnnexes ??
-        await verifierQuotaAvantAjout(client, parent.id, "membres");
-      if (alerte) {
-        await client.query("COMMIT");
-        await envoyerCourrielsQuota(alerte);
-        return { ok: false, reason: "quota_indisponible" };
-      }
+      alerteQuotaTutelle =
+        (await verifierQuotaAvantAjout(client, parent.id, "annexes")) ??
+        (await verifierQuotaAvantAjout(client, parent.id, "membres"));
     }
 
     // Deux codes uniques (réessai en cas de collision) : le code de
@@ -832,7 +836,7 @@ export async function registerChurch(
       parent_nom: string;
       origine: string;
     } | null = null;
-    if (resolutionTutelle) {
+    if (resolutionTutelle && !alerteQuotaTutelle) {
       const demande = await creerDemandeTutelle(client, {
         churchId: church.id,
         churchName: church.name,
@@ -852,7 +856,7 @@ export async function registerChurch(
     // attente de paiement, total figé au paiement seulement.
     // Table absente avant la migration 065, inscription inchangée.
     let packCapacite: { taille_go: number; statut: string } | null = null;
-    if (eglise.pack_capacite_go && !parent) {
+    if (eglise.pack_capacite_go) {
       const { rows: tableRows } = await client.query<{ existe: boolean }>(
         `SELECT to_regclass('enseignements_audio_packs') IS NOT NULL AS existe`,
       );
@@ -879,6 +883,7 @@ export async function registerChurch(
     });
 
     await client.query("COMMIT");
+    if (alerteQuotaTutelle) await envoyerCourrielsQuota(alerteQuotaTutelle);
 
     const token = signToken(
       { sub: user.id, churchId: church.id, role: "admin_eglise", v: 0 },

@@ -69,7 +69,6 @@ class RouteFragment {
     'conseil',
     'mes-annexes',
     'passer-sous-tutelle',
-    'mon-eglise-mere',
     'patrimoine',
     'priere',
     'temoignages',

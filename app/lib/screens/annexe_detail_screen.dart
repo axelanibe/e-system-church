@@ -12,7 +12,8 @@ import '../widgets/common_widgets.dart';
 
 /// Annexe ouverte, composant neuf depuis la maquette.
 /// Trois colonnes rangées, Tableau de bord, Finances, Membres.
-/// Lecture seule. Aucune section hors maquette.
+/// Supervision mère, révocation fonctions seulement.
+/// Aucune nomination, quotidien tutelle autonome.
 class AnnexeDetailScreen extends StatefulWidget {
   final String annexeId;
 
@@ -26,6 +27,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
   late Future<AnnexeDetail> _detail;
   late Future<AnnexeFinances> _finances;
   late Future<AnnexeMembresPage> _membres;
+  late Future<List<Map<String, dynamic>>> _revocations;
   int _entree = 0;
 
   @override
@@ -39,6 +41,216 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
     _detail = api.getAnnexeDetail(widget.annexeId);
     _finances = api.getAnnexeFinances(widget.annexeId);
     _membres = api.getAnnexeMembres(widget.annexeId);
+    _revocations = api.getRevocationsFonctionsAnnexe(widget.annexeId);
+  }
+
+  Future<void> _releverFonctions(AnnexeMembre membre) async {
+    final motif = TextEditingController();
+    final confirmation = TextEditingController();
+    var urgence = false;
+    final valide = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => StatefulBuilder(
+            builder:
+                (context, setDialogState) => AlertDialog(
+                  title: const Text('Relever de ses fonctions'),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(membre.fullName),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Effet immédiat. Notification, audit, contestation possibles.',
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Suspension urgence'),
+                          value: urgence,
+                          onChanged: (v) => setDialogState(() => urgence = v),
+                        ),
+                        TextField(
+                          controller: motif,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText: 'Motif obligatoire',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: confirmation,
+                          decoration: InputDecoration(
+                            labelText:
+                                urgence ? 'Saisir URGENCE' : 'Saisir RELEVER',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Retour'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Confirmer'),
+                    ),
+                  ],
+                ),
+          ),
+    );
+    if (valide != true || !mounted) return;
+    try {
+      await context.read<AppState>().api.releverFonctionsTutelle(
+        widget.annexeId,
+        membre.id,
+        motif: motif.text.trim(),
+        mode: urgence ? 'urgence' : 'definitive',
+        confirmation: confirmation.text.trim(),
+      );
+      if (!mounted) return;
+      setState(_charger);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fonctions relevées, effet immédiat.')),
+      );
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Future<void> _deciderContestation(
+    Map<String, dynamic> revocation,
+    String decision,
+  ) async {
+    final motif = TextEditingController();
+    final confirmation = TextEditingController();
+    final valide = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(
+              decision == 'annuler'
+                  ? 'Annuler la révocation'
+                  : 'Maintenir la révocation',
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: motif,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Motif obligatoire',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: confirmation,
+                  decoration: const InputDecoration(
+                    labelText: 'Saisir DECIDER',
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Retour'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Confirmer'),
+              ),
+            ],
+          ),
+    );
+    if (valide != true || !mounted) return;
+    try {
+      await context.read<AppState>().api.deciderContestationRevocation(
+        widget.annexeId,
+        '${revocation['id']}',
+        decision: decision,
+        motif: motif.text.trim(),
+        confirmation: confirmation.text.trim(),
+      );
+      if (!mounted) return;
+      setState(_charger);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Décision enregistrée et notifiée.')),
+      );
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Widget _historiqueRevocations() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _revocations,
+      builder: (context, snapshot) {
+        final lignes = snapshot.data ?? const [];
+        if (lignes.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 12),
+            MaquetteCarte(
+              enfant: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Historique révocations',
+                    style: MaquetteTokens.texte(
+                      taille: 15,
+                      poids: FontWeight.w700,
+                    ),
+                  ),
+                  for (final r in lignes) ...[
+                    const Divider(height: 18, color: MaquetteTokens.ligne),
+                    Text(
+                      '${r['membre_nom'] ?? ''} · ${r['statut'] ?? ''}',
+                      style: MaquetteTokens.texte(
+                        taille: 14,
+                        poids: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${r['mode'] ?? ''} · ${r['motif'] ?? ''}',
+                      style: MaquetteTokens.texte(
+                        taille: 13,
+                        couleur: MaquetteTokens.gris,
+                      ),
+                    ),
+                    if (r['statut'] == 'contestee')
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed:
+                                  () => _deciderContestation(r, 'maintenir'),
+                              child: const Text('Maintenir'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed:
+                                  () => _deciderContestation(r, 'annuler'),
+                              child: const Text('Annuler'),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Widget _kv(String libelle, String valeur) {
@@ -162,7 +374,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
               const Divider(height: 1, color: MaquetteTokens.ligne),
               _kv('Présences', '${d.presences}'),
               const Divider(height: 1, color: MaquetteTokens.ligne),
-              _kv('Accès', 'Lecture seule'),
+              _kv('Accès', 'Supervision, révocation seulement'),
             ],
           ),
         ),
@@ -173,10 +385,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
             children: [
               Text(
                 'Projection et Direct',
-                style: MaquetteTokens.texte(
-                  taille: 16,
-                  poids: FontWeight.w800,
-                ),
+                style: MaquetteTokens.texte(taille: 16, poids: FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(
@@ -290,7 +499,7 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
             children: [
               _kv('Total', '${d.membresActifs} membres'),
               const Divider(height: 1, color: MaquetteTokens.ligne),
-              _kv('Accès', 'Lecture seule'),
+              _kv('Accès', 'Supervision, révocation seulement'),
             ],
           ),
         ),
@@ -331,11 +540,27 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
                                 couleur: MaquetteTokens.gris,
                               ),
                             ),
+                    trailing:
+                        ((page.membres[i].fonction ?? '').isNotEmpty ||
+                                (page.membres[i].roleAcces != null &&
+                                    page.membres[i].roleAcces != 'membre'))
+                            ? IconButton(
+                              tooltip: 'Relever de ses fonctions',
+                              icon: const IconeLucide(
+                                nom: 'x',
+                                taille: 21,
+                                couleur: PaletteEsc.rouge,
+                              ),
+                              onPressed:
+                                  () => _releverFonctions(page.membres[i]),
+                            )
+                            : null,
                   ),
                 ],
               ],
             ),
           ),
+        _historiqueRevocations(),
       ],
     );
   }

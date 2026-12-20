@@ -60,6 +60,22 @@ void main() {
       accesModuleBureau('regie_culte', BureauModule.melangeurDirect),
       isTrue,
     );
+    expect(
+      modulesPourRole('admin_eglise', estMere: true),
+      contains(BureauModule.annexes),
+    );
+    expect(
+      modulesPourRole('admin_eglise', estMere: false),
+      isNot(contains(BureauModule.annexes)),
+    );
+    expect(
+      modulesPourRole('admin_eglise', estMere: false),
+      containsAll([BureauModule.projection, BureauModule.melangeurDirect]),
+    );
+    expect(
+      accesModuleBureau('admin_eglise', BureauModule.annexes, estMere: false),
+      isFalse,
+    );
   });
 
   test('nom média technique jamais affiché', () {

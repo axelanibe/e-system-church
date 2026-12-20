@@ -130,11 +130,11 @@ export async function resoudreMereTutelle(
     }
   }
 
-  if (!parent || parent.status !== "active") {
+  if (!parent || parent.status !== "active" || parent.parent_church_id !== null) {
     return erreur(
       400,
       "invalid_parent",
-      "Église mère introuvable ou inactive.",
+      "Église mère introuvable, inactive ou déjà sous tutelle.",
     );
   }
   return { ok: true, parent, codeTutelleId, origine };

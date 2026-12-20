@@ -660,6 +660,33 @@ abstract class ApiService {
     int depensesOffset = 0,
   });
 
+  Future<Map<String, dynamic>> releverFonctionsTutelle(
+    String annexeId,
+    String memberId, {
+    required String motif,
+    required String mode,
+    required String confirmation,
+  });
+
+  Future<List<Map<String, dynamic>>> getRevocationsFonctionsAnnexe(
+    String annexeId,
+  );
+
+  Future<List<Map<String, dynamic>>> getMesRevocationsFonctions();
+
+  Future<void> contesterRevocationFonctions(
+    String revocationId, {
+    required String motif,
+  });
+
+  Future<void> deciderContestationRevocation(
+    String annexeId,
+    String revocationId, {
+    required String decision,
+    required String motif,
+    required String confirmation,
+  });
+
   Future<List<CodeTutelle>> getCodesTutelle();
 
   Future<CodeTutelle> createCodeTutelle();

@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
-import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { dbError, refuserSiTutelle, requireAuth, requireRole } from "../middleware.js";
 import {
   envoyerCourrielsQuota,
   lireQuotaAbonnement,
@@ -581,6 +581,10 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
     const parsed = corpsSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Données d’import invalides." });
     try {
+      if (
+        parsed.data.type === "annexes" &&
+        (await refuserSiTutelle(db, req.session.churchId, reply))
+      ) return reply;
       const prep = await preparer(db, req.session.churchId, parsed.data);
       if ("erreur" in prep) return reply.code(400).send({ error: "invalid_input", message: prep.erreur });
       const r = resume(prep.lignes);
@@ -630,6 +634,10 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Données d’import invalides." });
     const client = await db.connect();
     try {
+      if (
+        parsed.data.type === "annexes" &&
+        (await refuserSiTutelle(client, req.session.churchId, reply))
+      ) return reply;
       const prep = await preparer(client, req.session.churchId, parsed.data);
       if ("erreur" in prep) return reply.code(400).send({ error: "invalid_input", message: prep.erreur });
       const r = resume(prep.lignes);
@@ -779,6 +787,7 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
   // Annexes importées en attente de validation par la mère.
   app.get("/import-general/annexes/en-attente", garde, async (req, reply) => {
     try {
+      if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
       const { rows } = await db.query(
         `SELECT id, name, city, country, address, phone, email, status, created_at
            FROM churches WHERE parent_church_id = $1 AND status = 'en_attente'
@@ -798,6 +807,7 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
       return reply.code(400).send({ error: "invalid_input", message: "Décision : accepter ou refuser." });
     }
     try {
+      if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
       const { rows } = await db.query<{ id: string; name: string; status: string }>(
         `UPDATE churches SET status = $3, updated_at = now()
           WHERE id = $1 AND parent_church_id = $2 AND status = 'en_attente'

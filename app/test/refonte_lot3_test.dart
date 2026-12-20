@@ -662,7 +662,8 @@ void main() {
       eglise: _annexe,
     );
     expect(find.text('Menu'), findsOneWidget);
-    expect(find.text('Mon église mère'), findsOneWidget);
+    expect(find.text('Mon église mère'), findsNothing);
+    expect(find.text('Mes annexes'), findsNothing);
     expect(find.text('Membres'), findsNothing);
     expect(find.text('Départements'), findsNothing);
     _controle(tester);

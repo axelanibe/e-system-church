@@ -26,7 +26,11 @@ extension _Ecrans18 on _BureauCoquilleState {
   }.contains(_module);
 
   Widget _page18(AppState etat, double marge) {
-    if (!accesModuleBureau(etat.role, _module)) {
+    if (!accesModuleBureau(
+      etat.role,
+      _module,
+      estMere: etat.church?.isMere ?? true,
+    )) {
       return _pageVerrouille18(etat, marge, _module);
     }
     return switch (_module) {
@@ -940,7 +944,12 @@ extension _Ecrans18 on _BureauCoquilleState {
               itemCount: visibles.length,
               itemBuilder: (_, i) {
                 final f = visibles[i];
-                final verrou = !accesModuleBureau(etat.role, f.module);
+                final verrou =
+                    !accesModuleBureau(
+                      etat.role,
+                      f.module,
+                      estMere: etat.church?.isMere ?? true,
+                    );
                 return Container(
                   decoration: _decorationPanneau(),
                   padding: const EdgeInsets.all(14),
@@ -1176,88 +1185,94 @@ extension _Ecrans18 on _BureauCoquilleState {
                     padding: const EdgeInsets.all(14),
                     child: SingleChildScrollView(
                       child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'Dimanche en un écran',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Dimanche en un écran',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          cultes.isEmpty
-                              ? 'Aucun culte chargé. Créez le culte du dimanche.'
-                              : '${cultes.first.titre} · ${cultes.first.valeur}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: BureauCouleurs.attenue,
+                          const SizedBox(height: 8),
+                          Text(
+                            cultes.isEmpty
+                                ? 'Aucun culte chargé. Créez le culte du dimanche.'
+                                : '${cultes.first.titre} · ${cultes.first.valeur}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: BureauCouleurs.attenue,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          onPressed: () => _ouvrir(BureauModule.cultes),
-                          icon: const Icon(Icons.qr_code_2_rounded, size: 17),
-                          label: const Text('QR Pointer'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: BureauCouleurs.bleu,
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: () => _ouvrir(BureauModule.cultes),
+                            icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+                            label: const Text('QR Pointer'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: BureauCouleurs.bleu,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => _ouvrir(BureauModule.enfants),
-                          icon: const Icon(Icons.child_care_rounded, size: 17),
-                          label: const Text('Enfants'),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => _ouvrir(BureauModule.projection),
-                          icon: const Icon(Icons.monitor_rounded, size: 17),
-                          label: const Text('Projection'),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              _ouvrir(BureauModule.centreAccueil),
-                          icon: const Icon(
-                            Icons.volunteer_activism_rounded,
-                            size: 17,
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => _ouvrir(BureauModule.enfants),
+                            icon: const Icon(
+                              Icons.child_care_rounded,
+                              size: 17,
+                            ),
+                            label: const Text('Enfants'),
                           ),
-                          label: const Text('Centre Accueil'),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              _ouvrir(BureauModule.projectionTablette),
-                          icon: const Icon(Icons.tablet_rounded, size: 17),
-                          label: const Text('Projection tablette'),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => _ouvrir(BureauModule.comptabilite),
-                          icon: const Icon(
-                            Icons.account_balance_wallet_rounded,
-                            size: 17,
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => _ouvrir(BureauModule.projection),
+                            icon: const Icon(Icons.monitor_rounded, size: 17),
+                            label: const Text('Projection'),
                           ),
-                          label: const Text('Offrande'),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => _ouvrir(BureauModule.rapports),
-                          icon: const Icon(Icons.assessment_rounded, size: 17),
-                          label: const Text('Générer rapport'),
-                        ),
-                        const SizedBox(height: 18),
-                        OutlinedButton.icon(
-                          onPressed:
-                              _source2 == null
-                                  ? null
-                                  : () => _nouveauLot2(BureauModule.cultes),
-                          icon: const Icon(Icons.add_rounded, size: 17),
-                          label: const Text('Nouveau culte'),
-                        ),
-                      ],
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed:
+                                () => _ouvrir(BureauModule.centreAccueil),
+                            icon: const Icon(
+                              Icons.volunteer_activism_rounded,
+                              size: 17,
+                            ),
+                            label: const Text('Centre Accueil'),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed:
+                                () => _ouvrir(BureauModule.projectionTablette),
+                            icon: const Icon(Icons.tablet_rounded, size: 17),
+                            label: const Text('Projection tablette'),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => _ouvrir(BureauModule.comptabilite),
+                            icon: const Icon(
+                              Icons.account_balance_wallet_rounded,
+                              size: 17,
+                            ),
+                            label: const Text('Offrande'),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => _ouvrir(BureauModule.rapports),
+                            icon: const Icon(
+                              Icons.assessment_rounded,
+                              size: 17,
+                            ),
+                            label: const Text('Générer rapport'),
+                          ),
+                          const SizedBox(height: 18),
+                          OutlinedButton.icon(
+                            onPressed:
+                                _source2 == null
+                                    ? null
+                                    : () => _nouveauLot2(BureauModule.cultes),
+                            icon: const Icon(Icons.add_rounded, size: 17),
+                            label: const Text('Nouveau culte'),
+                          ),
+                        ],
                       ),
                     ),
                   ),

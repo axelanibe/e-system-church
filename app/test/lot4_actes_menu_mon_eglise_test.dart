@@ -434,16 +434,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Menu tutelle garde mère et ajoute église mère', (tester) async {
+  testWidgets('Menu tutelle autonome, aucune porte hiérarchie', (tester) async {
     await _pomper(
       tester,
       const Scaffold(body: MaquetteMenu()),
       eglise: _annexe,
     );
-    expect(find.text('Mes annexes'), findsOneWidget);
-    expect(find.text('Passer sous tutelle'), findsOneWidget);
-    expect(find.text('Mon église mère'), findsOneWidget);
-    expect(find.text('Lecture seule'), findsOneWidget);
+    expect(find.text('Mes annexes'), findsNothing);
+    expect(find.text('Passer sous tutelle'), findsNothing);
+    expect(find.text('Mon église mère'), findsNothing);
     expect(find.text('42 j'), findsNothing);
     expect(tester.takeException(), isNull);
   });

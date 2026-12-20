@@ -107,10 +107,11 @@ class BureauSourceApi
     final api = etat.api;
     // Navigation visible pour tous les rôles autorisés, données
     // chargées selon verrous maquette et droits serveur.
-    bool voit(BureauModule m) =>
-        m == BureauModule.evenements
-            ? accesModuleBureau(etat.role, BureauModule.departements)
-            : accesModuleBureau(etat.role, m);
+    bool voit(BureauModule m) => accesModuleBureau(
+      etat.role,
+      m == BureauModule.evenements ? BureauModule.departements : m,
+      estMere: etat.church?.isMere ?? true,
+    );
 
     final stats = await _lire(api.getStatsGlobales);
     if (stats == null) {
@@ -610,7 +611,10 @@ class BureauSourceApi
   Future<List<BureauResultat>> rechercher(AppState etat, String requete) async {
     final q = requete.trim();
     if (q.isEmpty) return const [];
-    final modules = modulesPourRole(etat.role);
+    final modules = modulesPourRole(
+      etat.role,
+      estMere: etat.church?.isMere ?? true,
+    );
     final normalise = normaliserRecherche(q);
     final resultats = <BureauResultat>[
       for (final m in modules)
@@ -687,7 +691,11 @@ class BureauSourceApi
         );
       }
     }
-    if (accesModuleBureau(etat.role, BureauModule.annexes)) {
+    if (accesModuleBureau(
+      etat.role,
+      BureauModule.annexes,
+      estMere: etat.church?.isMere ?? true,
+    )) {
       final annexes = await _lire(() => api.getAnnexes(q: q));
       if (annexes != null) {
         resultats.addAll(

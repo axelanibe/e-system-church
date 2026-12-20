@@ -36,8 +36,17 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
     _charger();
   }
 
+  bool get _estTutelle =>
+      context.read<AppState>().church?.parentChurchId != null;
+
   void _charger() {
     final api = context.read<AppState>().api;
+    if (_estTutelle) {
+      _annexes = Future.value(const []);
+      _demandes = api.getRattachements();
+      _codesTutelle = Future.value(const []);
+      return;
+    }
     _annexes = api.getAnnexes();
     _demandes = api.getRattachements();
     _codesTutelle = api.getCodesTutelle();
@@ -413,6 +422,33 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_estTutelle) {
+      return Theme(
+        data: AppTheme.themeAdmin(Theme.of(context)),
+        child: Scaffold(
+          backgroundColor: MaquetteTokens.surface,
+          body: Column(
+            children: [
+              MaquetteBarreRetour(
+                titre: 'Mes annexes',
+                onRetour: () => Navigator.of(context).pop(),
+              ),
+              const Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Église sous tutelle autonome. Aucune annexe sous elle.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(

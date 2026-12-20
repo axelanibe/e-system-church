@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { randomBytes } from "node:crypto";
 import { auditLog } from "../auth.js";
-import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { dbError, refuserSiTutelle, requireAuth, requireRole } from "../middleware.js";
 
 /**
  * Codes de tutelle à usage unique (migration 009).
@@ -38,6 +38,7 @@ export function registerCodesTutelleRoutes(app: FastifyInstance, db: Pool) {
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
     async (req, reply) => {
       try {
+        if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
         let code = "";
         for (let attempt = 0; attempt < 5; attempt++) {
           code = generateTutelleCode();
@@ -69,6 +70,7 @@ export function registerCodesTutelleRoutes(app: FastifyInstance, db: Pool) {
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
     async (req, reply) => {
       try {
+        if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
         const { rows } = await db.query(
           `SELECT ct.id, ct.code, ct.status, ct.used_at, ct.created_at,
                   c.name AS utilisee_par_nom, c.code AS utilisee_par_code
@@ -90,6 +92,7 @@ export function registerCodesTutelleRoutes(app: FastifyInstance, db: Pool) {
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
     async (req, reply) => {
       try {
+        if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
         const { rows } = await db.query(
           `SELECT id, church_id, code, status FROM codes_tutelle WHERE id = $1`,
           [(req.params as { id: string }).id],

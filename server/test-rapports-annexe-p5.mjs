@@ -161,10 +161,9 @@ async function main() {
 
     const mereAnnexe = await appel('GET', '/moi/eglise-mere', jetonAnnexe);
     verifier(
-      'annexe : mère nommée, e-mail nul (À compléter)',
-      mereAnnexe.statut === 200 &&
-        mereAnnexe.json?.nom === 'Église mère EXEMPLE' &&
-        mereAnnexe.json?.email === null,
+      'annexe : aucun regard sur la mère = 403',
+      mereAnnexe.statut === 403 &&
+        mereAnnexe.json?.error === 'tutelle_sans_annexe',
       mereAnnexe.texte,
     );
 

@@ -110,7 +110,7 @@ class AnnexeDetail {
 }
 
 /// Membre d'une annexe vu par sa mère (`GET /annexes/:id/membres`),
-/// en lecture seule : nom, matricule, fonction, département, contact.
+/// nom, matricule, fonction, département, contact, rôle accès.
 class AnnexeMembre {
   final String id;
   final String fullName;
@@ -120,6 +120,7 @@ class AnnexeMembre {
   final String? phone;
   final String? email;
   final String status;
+  final String? roleAcces;
 
   const AnnexeMembre({
     required this.id,
@@ -130,6 +131,7 @@ class AnnexeMembre {
     this.phone,
     this.email,
     this.status = 'actif',
+    this.roleAcces,
   });
 
   factory AnnexeMembre.fromJson(Map<String, dynamic> json) => AnnexeMembre(
@@ -141,6 +143,7 @@ class AnnexeMembre {
     phone: json['phone'] as String?,
     email: json['email'] as String?,
     status: json['status'] as String? ?? 'actif',
+    roleAcces: json['role_acces'] as String?,
   );
 
   /// Contact affiché : téléphone d'abord, sinon e-mail, sinon rien.
