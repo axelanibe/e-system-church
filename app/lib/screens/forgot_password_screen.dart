@@ -6,6 +6,7 @@ import '../config/icones_lucide.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import 'login_plateforme_screen.dart';
+import 'reset_password_screen.dart';
 
 /// Mot de passe oublié, modèle Connexion maquette.
 /// Fond blanc pur, Retour en mot, logo, carte en haut,
@@ -115,7 +116,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(2, 0, 2, 10),
                   child: Text(
-                    'Lien valable 1 heure.',
+                    'Lien et code valables 1 heure.',
                     style: TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 12.5,
@@ -162,7 +163,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
               ),
               const Text(
-                'Si le compte existe, le lien est envoyé.',
+                'Si le compte existe, lien et code envoyés.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
@@ -175,7 +176,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               const Padding(
                 padding: EdgeInsets.only(bottom: 12),
                 child: Text(
-                  'Vérifie ton courriel. Lien valable 1 heure.',
+                  'Vérifie ton courriel. Code visible, lien inclus.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Inter',
@@ -187,6 +188,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ),
             ],
           ),
+        ),
+        BoutonConnexionMaquette(
+          libelle: 'Saisir le code',
+          onPressed:
+              () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder:
+                      (_) => ResetPasswordScreen(
+                        emailInitial: _emailController.text.trim(),
+                      ),
+                ),
+              ),
         ),
         BoutonConnexionMaquette(
           libelle: 'Retour à la connexion',

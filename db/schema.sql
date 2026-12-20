@@ -178,6 +178,8 @@ CREATE TABLE auth_tokens (
     type       TEXT NOT NULL CHECK (type IN ('invitation', 'reinitialisation')),
     expires_at TIMESTAMPTZ NOT NULL,
     used_at    TIMESTAMPTZ,
+    code_hash  TEXT,                                -- SHA-256 salé du code 6 chiffres
+    code_attempts INT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_auth_tokens_user ON auth_tokens (user_id);

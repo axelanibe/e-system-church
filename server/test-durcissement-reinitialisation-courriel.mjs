@@ -12,6 +12,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { Client } from 'pg';
 import nodemailer from 'nodemailer';
+import { createHash } from 'node:crypto';
 import {
   EXPEDITEUR_E_SYSTEM,
   REPONSE_E_SYSTEM,
@@ -255,11 +256,48 @@ async function main() {
       JSON.stringify(jetons),
     );
 
-    const reset = await appel('POST', '/auth/reinitialiser-mot-de-passe', null, {
-      token: jetonBrut,
-      mot_de_passe: 'NouveauMot123!',
-    });
-    verifier('réinitialisation réussie', reset.statut === 200, reset.texte);
+    const { rows: codeRows } = await pool.query(
+      `SELECT user_id, code_hash FROM auth_tokens
+        WHERE type = 'reinitialisation' AND code_hash IS NOT NULL
+        ORDER BY created_at DESC LIMIT 1`,
+    );
+    verifier(
+      'code courriel hashé seulement en base',
+      /^[0-9a-f]{64}$/.test(codeRows[0]?.code_hash ?? ''),
+      JSON.stringify(codeRows),
+    );
+    const codeConnu = '123456';
+    await pool.query(
+      `UPDATE auth_tokens SET code_hash = $1, code_attempts = 0
+        WHERE user_id = $2 AND type = 'reinitialisation' AND used_at IS NULL`,
+      [
+        createHash('sha256')
+          .update(`reset-code:${codeRows[0].user_id}:${codeConnu}`)
+          .digest('hex'),
+        codeRows[0].user_id,
+      ],
+    );
+    const codeFaux = await appel(
+      'POST',
+      '/auth/reinitialiser-mot-de-passe-code',
+      null,
+      { email: COURRIEL, code: '000000', mot_de_passe: 'NouveauMot123!' },
+    );
+    verifier('code faux refusé', codeFaux.statut === 400, codeFaux.texte);
+    const reset = await appel(
+      'POST',
+      '/auth/reinitialiser-mot-de-passe-code',
+      null,
+      { email: COURRIEL, code: codeConnu, mot_de_passe: 'NouveauMot123!' },
+    );
+    verifier('réinitialisation par code réussie', reset.statut === 200, reset.texte);
+    const codeReutilise = await appel(
+      'POST',
+      '/auth/reinitialiser-mot-de-passe-code',
+      null,
+      { email: COURRIEL, code: codeConnu, mot_de_passe: 'AutreMot123!' },
+    );
+    verifier('code réutilisé refusé', codeReutilise.statut === 400, codeReutilise.texte);
     const { rows: apresReset } = await pool.query(
       `SELECT count(*) FILTER (WHERE used_at IS NULL)::int AS actifs
          FROM auth_tokens WHERE type = 'reinitialisation'`,
