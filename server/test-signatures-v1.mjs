@@ -208,9 +208,11 @@ try {
   check("PDF PV signé 200, %PDF", p.r.status === 200 && p.buf.subarray(0, 5).toString().startsWith("%PDF"), String(p.r.status));
   check("PDF PV : contenu, réunion, bloc signature, tracé", txtPv1.includes("Le conseil a adopté le budget 2026.") && txtPv1.includes("Conseil de janvier") && txtPv1.includes("Signature électronique") && txtPv1.includes("responsable-a@test.ci") && TRACE_RE.test(txtPv1), txtPv1.slice(0, 300));
   p = await pdfDe(tokM1, `/proces-verbaux/${pv1.id}/pdf`);
-  check("membre lit le PDF du PV", p.r.status === 200, String(p.r.status));
+  check("membre : PDF du PV refusé (gouvernance) 403", p.r.status === 403, String(p.r.status));
+  p = await pdfDe(tokTres, `/proces-verbaux/${pv1.id}/pdf`);
+  check("trésorier : PDF du PV refusé (gouvernance) 403", p.r.status === 403, String(p.r.status));
   r = await fetch(`${BASE}/signatures/proces_verbal/${pv1.id}`, { headers: H(tokM1) });
-  check("membre lit la signature du PV", r.status === 200, String(r.status));
+  check("membre : signature du PV refusée (gouvernance) 403", r.status === 403, String(r.status));
   r = await fetch(`${BASE}/proces-verbaux/${pv1.id}/pdf`, { headers: H(tokB) });
   check("autre église : PDF PV 403", r.status === 403, String(r.status));
 
