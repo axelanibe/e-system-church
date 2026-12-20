@@ -1745,6 +1745,13 @@ extension _Ecrans18 on _BureauCoquilleState {
               Icons.key_rounded,
               ligne == null ? null : () => _apercu18('Annexes', ligne),
             ),
+            (
+              'Activité projection',
+              Icons.connected_tv_rounded,
+              ligne == null || ligne.id.isEmpty
+                  ? null
+                  : () => _activiteProjectionAnnexe18(etat, ligne),
+            ),
           ],
     );
   }
@@ -1765,6 +1772,103 @@ extension _Ecrans18 on _BureauCoquilleState {
       ),
       'Alerte annexe enregistrée',
     );
+  }
+
+  Future<void> _activiteProjectionAnnexe18(
+    AppState etat,
+    BureauLigne ligne,
+  ) async {
+    try {
+      final detail = await etat.api.getAnnexeDetail(ligne.id);
+      if (!mounted) return;
+      final projection = detail.projection;
+      await showDialog<void>(
+        context: context,
+        builder:
+            (dialog) => AlertDialog(
+              title: Text('Projection · ${ligne.titre}'),
+              content: SizedBox(
+                width: 560,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Supervision mère, lecture seule. '
+                        'Autonomie annexe intacte.',
+                      ),
+                      const SizedBox(height: 12),
+                      ListTile(
+                        dense: true,
+                        title: const Text('Demandes, 30 jours'),
+                        trailing: Text('${projection.demandes}'),
+                      ),
+                      ListTile(
+                        dense: true,
+                        title: const Text('En attente'),
+                        trailing: Text('${projection.enAttente}'),
+                      ),
+                      ListTile(
+                        dense: true,
+                        title: const Text('Projetées'),
+                        trailing: Text('${projection.projetees}'),
+                      ),
+                      ListTile(
+                        dense: true,
+                        title: const Text('Directes'),
+                        trailing: Text('${projection.directes}'),
+                      ),
+                      ListTile(
+                        dense: true,
+                        title: const Text('Locales'),
+                        trailing: Text('${projection.locales}'),
+                      ),
+                      ListTile(
+                        dense: true,
+                        title: const Text('Sessions tablette actives'),
+                        trailing: Text('${projection.sessionsActives}'),
+                      ),
+                      if (projection.recentes.isNotEmpty) ...[
+                        const Divider(),
+                        const Text(
+                          'Récentes',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        for (final recente in projection.recentes.take(10))
+                          ListTile(
+                            dense: true,
+                            title: Text(recente.titre),
+                            subtitle: Text(
+                              [
+                                recente.type,
+                                recente.statut,
+                                recente.transport,
+                                if (recente.direct) 'direct',
+                                if (recente.envoyeurNom.isNotEmpty)
+                                  recente.envoyeurNom,
+                              ].join(' · '),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialog),
+                  child: const Text('Fermer'),
+                ),
+              ],
+            ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Activité projection indisponible. $e')),
+      );
+    }
   }
 
   Widget _pageBudgets18(AppState etat, double marge) {

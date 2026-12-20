@@ -127,6 +127,7 @@ List<BureauModule> modulesPourRole(String? role) {
       BureauModule.centreAccueil,
       BureauModule.projection,
       BureauModule.melangeurDirect,
+      BureauModule.projectionTablette,
     ];
   }
   return roleBureauAutorise(role)
