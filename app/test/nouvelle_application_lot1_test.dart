@@ -169,11 +169,11 @@ void main() {
     expect(find.text('Présences'), findsWidgets);
     expect(
       find.text('Scanner').evaluate().isNotEmpty ||
-          find.text('Aucun culte aujourd’hui.').evaluate().isNotEmpty ||
+          find.text('Choisissez le culte à pointer.').evaluate().isNotEmpty ||
           find.text('Scanner une carte').evaluate().isNotEmpty,
       isTrue,
     );
-    if (find.text('Aucun culte aujourd’hui.').evaluate().isNotEmpty) {
+    if (find.text('Choisissez le culte à pointer.').evaluate().isNotEmpty) {
       await tester.tapAt(const Offset(20, 20));
       await tester.pump(const Duration(milliseconds: 500));
     }

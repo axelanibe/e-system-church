@@ -146,6 +146,42 @@ class _QrScanScreenState extends State<QrScanScreen> {
     });
   }
 
+  Future<void> _saisieManuelle() async {
+    final controleur = TextEditingController();
+    final matricule = await showDialog<String>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Saisir le matricule'),
+            content: TextField(
+              controller: controleur,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(labelText: 'Matricule'),
+              onSubmitted: (v) => Navigator.of(dialogContext).pop(v.trim()),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed:
+                    () => Navigator.of(dialogContext).pop(
+                      controleur.text.trim(),
+                    ),
+                child: const Text('Pointer'),
+              ),
+            ],
+          ),
+    );
+    controleur.dispose();
+    if (matricule != null && matricule.isNotEmpty && mounted) {
+      _dernierCode = null;
+      await _traiterCode(matricule);
+    }
+  }
+
   void _basculerTorche() {
     setState(() => _torche = !_torche);
     _controller.toggleTorch();
@@ -187,7 +223,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                         MobileScannerErrorCode.permissionDenied;
                     return _ErreurCamera(
                       refuse: refuse,
-                      onManuel: () => Navigator.of(context).pop(),
+                      onManuel: _saisieManuelle,
                     );
                   },
                 ),
@@ -234,7 +270,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                   ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _saisieManuelle,
                   icon: const Icon(Icons.keyboard_outlined),
                   label: const Text('Saisir le matricule à la main'),
                   style: OutlinedButton.styleFrom(

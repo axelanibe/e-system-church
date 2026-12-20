@@ -160,6 +160,12 @@ class _ContenuPresencesState extends State<ContenuPresences> {
     final serie = widget.demandeScanner?.value ?? 0;
     if (serie == 0 || serie == _scannerTraite || !mounted) return;
     _scannerTraite = serie;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Ouverture du scanner…'),
+        duration: Duration(seconds: 2),
+      ),
+    );
     if (_chargement) {
       _scannerEnAttente = true;
       return;
@@ -198,7 +204,7 @@ class _ContenuPresencesState extends State<ContenuPresences> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const EtatVideMaquette(
-                message: 'Aucun culte aujourd’hui.',
+                message: 'Choisissez le culte à pointer.',
                 compact: true,
               ),
               const SizedBox(height: 12),
