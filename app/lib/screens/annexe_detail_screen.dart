@@ -166,6 +166,84 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        MaquetteCarte(
+          enfant: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Projection et Direct',
+                style: MaquetteTokens.texte(
+                  taille: 16,
+                  poids: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Supervision mère, lecture seule. Autonomie annexe intacte.',
+                style: MaquetteTokens.texte(
+                  taille: 13,
+                  couleur: MaquetteTokens.gris,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _kv('Demandes, 30 jours', '${d.projection.demandes}'),
+              const Divider(height: 1, color: MaquetteTokens.ligne),
+              _kv('En attente', '${d.projection.enAttente}'),
+              const Divider(height: 1, color: MaquetteTokens.ligne),
+              _kv('Projetées', '${d.projection.projetees}'),
+              const Divider(height: 1, color: MaquetteTokens.ligne),
+              _kv('Directes', '${d.projection.directes}'),
+              const Divider(height: 1, color: MaquetteTokens.ligne),
+              _kv('Locales', '${d.projection.locales}'),
+              const Divider(height: 1, color: MaquetteTokens.ligne),
+              _kv(
+                'Sessions tablette actives',
+                '${d.projection.sessionsActives}',
+              ),
+              if (d.projection.recentes.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Récentes',
+                  style: MaquetteTokens.texte(
+                    taille: 14,
+                    poids: FontWeight.w700,
+                  ),
+                ),
+                for (final recente in d.projection.recentes.take(5))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          recente.titre,
+                          style: MaquetteTokens.texte(
+                            taille: 14,
+                            poids: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          [
+                            recente.type,
+                            recente.statut,
+                            recente.transport,
+                            if (recente.direct) 'direct',
+                            if (recente.envoyeurNom.isNotEmpty)
+                              recente.envoyeurNom,
+                          ].join(' · '),
+                          style: MaquetteTokens.texte(
+                            taille: 12.5,
+                            couleur: MaquetteTokens.gris,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
         CodeCopiableEsc(
           libelle: 'Code de l’annexe',
           code: d.code,
