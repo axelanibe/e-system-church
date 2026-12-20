@@ -36,13 +36,18 @@ jobs:
       - name: Outils compilation croisée
         run: |
           sudo apt-get update
-          sudo apt-get install -y mingw-w64 nasm pkg-config curl gnupg xz-utils
+          sudo apt-get install -y nasm pkg-config curl gnupg xz-utils
+          curl -fsSL -o /tmp/llvm-mingw.tar.xz https://github.com/mstorsjo/llvm-mingw/releases/download/20250402/llvm-mingw-20250402-ucrt-ubuntu-20.04-x86_64.tar.xz
+          echo "a23248baa1447df94ed14dce07997ab01da45bda74ac5370bbd098ed1c56a362  /tmp/llvm-mingw.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/llvm-mingw.tar.xz -C /tmp
+          echo "/tmp/llvm-mingw-20250402-ucrt-ubuntu-20.04-x86_64/bin" >> "$GITHUB_PATH"
+          /tmp/llvm-mingw-20250402-ucrt-ubuntu-20.04-x86_64/bin/x86_64-w64-mingw32-gcc --version
       - name: Cache FFmpeg épinglé
         id: cache
         uses: actions/cache@v4
         with:
           path: packaging/ffmpeg-windows
-          key: ffmpeg-${{ hashFiles('third_party/ffmpeg/lock.json', 'third_party/ffmpeg/configure-flags.txt', 'tools/build-ffmpeg/build.sh') }}
+          key: ffmpeg-llvm20250402-${{ hashFiles('third_party/ffmpeg/lock.json', 'third_party/ffmpeg/configure-flags.txt', 'tools/build-ffmpeg/build.sh', 'tools/build-ffmpeg/include/windows.graphics.capture.interop.h', 'tools/build-ffmpeg/include/windows.graphics.capture.h') }}
       - name: Construire FFmpeg LGPL minimal
         if: steps.cache.outputs.cache-hit != 'true'
         run: sh tools/build-ffmpeg/build.sh
