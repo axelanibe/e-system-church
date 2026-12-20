@@ -474,7 +474,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     return Theme(
       data: Theme.of(context).copyWith(
         colorScheme: ColorScheme.fromSeed(seedColor: _bleu),
-        chipTheme: ChipThemeData(
+        chipTheme: const ChipThemeData(
           selectedColor: const Color(0xFFD6E8F7),
           backgroundColor: Colors.white,
           side: const BorderSide(color: _bordure),
