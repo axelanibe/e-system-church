@@ -14,6 +14,7 @@ import '../models/anniversaire.dart';
 import '../models/announcement.dart';
 import '../models/auth.dart';
 import '../models/biens.dart';
+import '../models/bienvenue_adresse.dart';
 import '../models/bible.dart';
 import '../models/campagne.dart';
 import '../models/church.dart';
@@ -3730,6 +3731,48 @@ class HttpApiService implements ApiService {
           if (baliseSeuilRssi != null) 'balise_seuil_rssi': baliseSeuilRssi,
         }),
       );
+
+  @override
+  Future<ReglageBienvenueAdresse> reglageBienvenueAdresse() async =>
+      ReglageBienvenueAdresse.fromJson(
+        await _call('GET', '/bienvenue-adresse'),
+      );
+
+  @override
+  Future<ReglageBienvenueAdresse> enregistrerBienvenueAdresse(
+    Map<String, dynamic> corps,
+  ) async => ReglageBienvenueAdresse.fromJson(
+    await _call('PATCH', '/bienvenue-adresse', body: corps),
+  );
+
+  @override
+  Future<ApercuImportAdresse> apercuImportAdresse(String lienMap) async =>
+      ApercuImportAdresse.fromJson(
+        await _call(
+          'POST',
+          '/bienvenue-adresse/import-apercu',
+          body: {'lien_map': lienMap},
+        ),
+      );
+
+  @override
+  Future<ReglageBienvenueAdresse> revendiquerFicheAdresse({
+    required String lienMap,
+    required bool attestationPropriete,
+    String? adresse,
+    String? ville,
+  }) async => ReglageBienvenueAdresse.fromJson(
+    await _call(
+      'POST',
+      '/bienvenue-adresse/revendiquer',
+      body: {
+        'lien_map': lienMap,
+        'attestation_propriete': attestationPropriete,
+        'adresse': adresse,
+        'ville': ville,
+      },
+    ),
+  );
 
   @override
   Future<InvitationPresence> invitationPresence(String culteId) async =>
