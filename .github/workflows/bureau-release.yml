@@ -21,12 +21,38 @@ on:
       - 'app/linux/**'
       - 'app/pubspec.yaml'
       - 'app/pubspec.lock'
+      - 'third_party/ffmpeg/**'
+      - 'tools/build-ffmpeg/**'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  ffmpeg-windows:
+    name: FFmpeg Windows LGPL
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils compilation croisée
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nasm pkg-config curl gnupg xz-utils
+      - name: Cache FFmpeg épinglé
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: packaging/ffmpeg-windows
+          key: ffmpeg-${{ hashFiles('third_party/ffmpeg/lock.json', 'third_party/ffmpeg/configure-flags.txt', 'tools/build-ffmpeg/build.sh') }}
+      - name: Construire FFmpeg LGPL minimal
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: sh tools/build-ffmpeg/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-windows-lgpl
+          path: packaging/ffmpeg-windows
+          if-no-files-found: error
   build:
+    needs: ffmpeg-windows
     name: ${{ matrix.nom }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -62,7 +88,17 @@ jobs:
         run: |
           flutter pub get
           flutter analyze
-          flutter test test/bureau_lot1_test.dart test/bureau_lot2_test.dart test/bureau_lot3_test.dart test/bureau_lot4_test.dart test/bureau_lot5_test.dart test/bureau_lot6_test.dart test/bureau_lot7_test.dart
+          flutter test test/bureau_lot1_test.dart test/bureau_lot2_test.dart test/bureau_lot3_test.dart test/bureau_lot4_test.dart test/bureau_lot5_test.dart test/bureau_lot6_test.dart test/bureau_lot7_test.dart test/bureau_projection_melangeur_separes_test.dart test/bureau_direct_local_test.dart
+      - name: Télécharger FFmpeg Windows
+        if: matrix.cible == 'windows'
+        uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-windows-lgpl
+          path: packaging/ffmpeg-windows
+      - name: Vérifier FFmpeg Windows
+        if: matrix.cible == 'windows'
+        shell: pwsh
+        run: tools/build-ffmpeg/verify.ps1
       - name: Build natif
         working-directory: app
         shell: bash
@@ -74,8 +110,8 @@ jobs:
         if: matrix.cible == 'windows'
         shell: pwsh
         env:
-          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_CERTIFICATE_BASE64: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERTIFICATE_BASE64 || '' }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
         run: |
           $iscc = @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe","C:\Program Files\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) {
@@ -98,12 +134,12 @@ jobs:
       - name: Signature notarisation macOS
         if: matrix.cible == 'macos'
         env:
-          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MACOS_CERTIFICATE_BASE64: ${{ github.event_name != 'pull_request' && secrets.MACOS_CERTIFICATE_BASE64 || '' }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
+          MACOS_SIGNING_IDENTITY: ${{ github.event_name != 'pull_request' && secrets.MACOS_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_ID || '' }}
+          APPLE_APP_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.APPLE_APP_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_TEAM_ID || '' }}
         run: |
           APP="app/build/macos/Build/Products/Release/esystem_church.app"
           if [ -n "$MACOS_CERTIFICATE_BASE64" ]; then
@@ -129,7 +165,7 @@ jobs:
       - name: Paquets Linux
         if: matrix.cible == 'linux'
         env:
-          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          LINUX_GPG_PRIVATE_KEY: ${{ github.event_name != 'pull_request' && secrets.LINUX_GPG_PRIVATE_KEY || '' }}
         run: |
           sh packaging/linux/build-deb.sh "$VERSION"
           if [ -n "$LINUX_GPG_PRIVATE_KEY" ]; then
@@ -234,11 +270,14 @@ jobs:
           if-no-files-found: warn
 
   release:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       VERSION: ${{ inputs.version || '0.7.0' }}
-      ESC_UPDATE_PRIVATE_KEY: ${{ secrets.ESC_UPDATE_PRIVATE_KEY }}
+      ESC_UPDATE_PRIVATE_KEY: ${{ github.event_name != 'pull_request' && secrets.ESC_UPDATE_PRIVATE_KEY || '' }}
     steps:
       - uses: actions/download-artifact@v4
         with:

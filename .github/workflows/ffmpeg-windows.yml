@@ -1,0 +1,50 @@
+name: FFmpeg Windows LGPL
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/ffmpeg-windows.yml'
+      - 'third_party/ffmpeg/**'
+      - 'tools/build-ffmpeg/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils compilation croisée
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nasm pkg-config curl gnupg xz-utils
+          x86_64-w64-mingw32-gcc --version
+      - name: Cache FFmpeg épinglé
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: packaging/ffmpeg-windows
+          key: ffmpeg-${{ hashFiles('third_party/ffmpeg/lock.json', 'third_party/ffmpeg/configure-flags.txt', 'tools/build-ffmpeg/build.sh') }}
+      - name: Construire FFmpeg LGPL minimal
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: sh tools/build-ffmpeg/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-windows-lgpl
+          path: packaging/ffmpeg-windows
+          if-no-files-found: error
+  verify:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-windows-lgpl
+          path: packaging/ffmpeg-windows
+      - name: Vérifier licence capacités encodeur
+        shell: pwsh
+        run: tools/build-ffmpeg/verify.ps1
