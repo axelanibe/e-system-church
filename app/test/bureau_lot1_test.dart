@@ -141,6 +141,16 @@ void main() {
     expect(roleBureauAutorise('membre'), isFalse);
     expect(roleBureauAutorise('super_admin'), isTrue);
     expect(modulesPourRole('super_admin'), hasLength(21));
+    expect(
+      modulesPourRole('admin_eglise', estTutelle: true),
+      isNot(contains(BureauModule.annexes)),
+    );
+    expect(modulesPourRole('admin_eglise', estTutelle: true), hasLength(20));
+    expect(
+      accesModuleBureau('admin_eglise', BureauModule.annexes, estTutelle: true),
+      isFalse,
+    );
+    expect(accesModuleBureau('admin_eglise', BureauModule.annexes), isTrue);
   });
 
   test('conflit hors ligne jamais écrasé', () {

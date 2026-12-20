@@ -69,6 +69,12 @@ const _annexe = Church(
   status: 'active',
 );
 
+class _ApiSansDemande extends _ApiLot4 {
+  @override
+  Future<RattachementsResult> getRattachements() async =>
+      const RattachementsResult(recues: [], emises: []);
+}
+
 class _ApiLot4 extends FauxApiService {
   TransfertMembre? transfert;
 
@@ -439,11 +445,41 @@ void main() {
       tester,
       const Scaffold(body: MaquetteMenu()),
       eglise: _annexe,
+      api: _ApiSansDemande(),
     );
     expect(find.text('Mes annexes'), findsNothing);
     expect(find.text('Passer sous tutelle'), findsNothing);
     expect(find.text('Mon église mère'), findsNothing);
     expect(find.text('42 j'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Menu racine avec annexes sans Passer sous tutelle', (
+    tester,
+  ) async {
+    const racineAvecAnnexes = Church(
+      id: 'mere-exemple',
+      code: 'ESC-0001',
+      codeFidele: 'ESC-F-EXEMPLE',
+      name: 'Ministère Exemple Complet',
+      nomTemple: 'Temple Exemple',
+      commune: 'Cocody',
+      city: 'Cocody',
+      paysIso: 'CI',
+      country: 'Côte d’Ivoire',
+      devise: 'FCFA',
+      aDesAnnexes: true,
+      status: 'active',
+    );
+    await _pomper(
+      tester,
+      const Scaffold(body: MaquetteMenu()),
+      eglise: racineAvecAnnexes,
+      api: _ApiSansDemande(),
+    );
+    expect(find.text('Mes annexes'), findsOneWidget);
+    expect(find.text('Passer sous tutelle'), findsNothing);
+    expect(find.text('Mon église mère'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

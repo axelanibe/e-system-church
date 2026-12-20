@@ -61,19 +61,19 @@ void main() {
       isTrue,
     );
     expect(
-      modulesPourRole('admin_eglise', estMere: true),
+      modulesPourRole('admin_eglise', estTutelle: false),
       contains(BureauModule.annexes),
     );
     expect(
-      modulesPourRole('admin_eglise', estMere: false),
+      modulesPourRole('admin_eglise', estTutelle: true),
       isNot(contains(BureauModule.annexes)),
     );
     expect(
-      modulesPourRole('admin_eglise', estMere: false),
+      modulesPourRole('admin_eglise', estTutelle: true),
       containsAll([BureauModule.projection, BureauModule.melangeurDirect]),
     );
     expect(
-      accesModuleBureau('admin_eglise', BureauModule.annexes, estMere: false),
+      accesModuleBureau('admin_eglise', BureauModule.annexes, estTutelle: true),
       isFalse,
     );
   });
