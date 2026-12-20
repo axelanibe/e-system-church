@@ -81,37 +81,37 @@ try {
   r = await fetch(`${BASE}/modules/cultes`, { method: "PATCH", headers: H(tokB), body: JSON.stringify({ actif: false }) });
   check("PATCH /modules/cultes : 404, route supprimée", r.status === 404, String(r.status));
 
-  console.log("Même accès : une annexe crée sa sous-église :");
+  console.log("Tutelle autonome, aucune sous-église :");
   r = await fetch(`${BASE}/eglises`, { method: "POST", headers: H(tokA), body: JSON.stringify({ name: "Sous-annexe Test", city: "Abidjan" }) });
   let d = await j(r);
-  check("POST /eglises par l'annexe : 201 comme mère", r.status === 201, `${r.status} ${JSON.stringify(d)}`);
+  check("POST /eglises par l'annexe : 403 tutelle_sans_annexe", r.status === 403 && d.error === "tutelle_sans_annexe", `${r.status} ${JSON.stringify(d)}`);
   r = await fetch(`${BASE}/eglises`, { method: "POST", headers: H(tokM), body: JSON.stringify({ name: "Sous-église Test", city: "Abidjan" }) });
   d = await j(r);
   check("POST /eglises par la mère : 201", r.status === 201, `${r.status} ${JSON.stringify(d)}`);
   const sousEgliseM = d.id;
 
-  console.log("Même accès : une annexe génère un code de tutelle :");
+  console.log("Tutelle autonome, aucun code tutelle :");
   r = await fetch(`${BASE}/codes-tutelle`, { method: "POST", headers: H(tokA), body: JSON.stringify({}) });
   d = await j(r);
-  check("POST /codes-tutelle par l'annexe : 201 comme mère", r.status === 201, `${r.status} ${JSON.stringify(d)}`);
+  check("POST /codes-tutelle par l'annexe : 403 tutelle_sans_annexe", r.status === 403 && d.error === "tutelle_sans_annexe", `${r.status} ${JSON.stringify(d)}`);
   r = await fetch(`${BASE}/codes-tutelle`, { method: "POST", headers: H(tokM), body: JSON.stringify({}) });
   d = await j(r);
   check("POST /codes-tutelle par la mère : 201", r.status === 201, `${r.status} ${JSON.stringify(d)}`);
 
-  console.log("Même accès : on se rattache à une annexe :");
+  console.log("Aucun rattachement sous une tutelle :");
   r = await fetch(`${BASE}/rattachements`, { method: "POST", headers: H(tokB), body: JSON.stringify({ parent_code: "ESC-ANNX01" }) });
   d = await j(r);
-  check("demande vers l'annexe A : 201 en_attente", r.status === 201 && d.status === "en_attente", `${r.status} ${JSON.stringify(d)}`);
+  check("demande vers l'annexe A : 400 invalid_parent", r.status === 400 && d.error === "invalid_parent", `${r.status} ${JSON.stringify(d)}`);
   const demandeVersA = d.id;
   r = await fetch(`${BASE}/rattachements`, { method: "POST", headers: H(tokC), body: JSON.stringify({ parent_code: "ESC-MERE01" }) });
   d = await j(r);
   check("demande vers la mère : 201 en_attente", r.status === 201 && d.status === "en_attente", `${r.status} ${JSON.stringify(d)}`);
   const demandeB = d.id;
 
-  console.log("Même accès : une annexe accepte un rattachement :");
+  console.log("Tutelle n'accepte aucun rattachement :");
   r = await fetch(`${BASE}/rattachements/${demandeVersA}/accepter`, { method: "POST", headers: H(tokA), body: JSON.stringify({}) });
   d = await j(r);
-  check("acceptation par l'annexe : 200 acceptee comme mère", r.status === 200 && d.status === "acceptee", `${r.status} ${JSON.stringify(d)}`);
+  check("acceptation par l'annexe : refusée", r.status === 400 || r.status === 403 || r.status === 404, `${r.status} ${JSON.stringify(d)}`);
   r = await fetch(`${BASE}/rattachements/${demandeB}/accepter`, { method: "POST", headers: H(tokM), body: JSON.stringify({}) });
   d = await j(r);
   check("acceptation par la mère : 200 acceptee", r.status === 200 && d.status === "acceptee", `${r.status} ${JSON.stringify(d)}`);
@@ -126,12 +126,12 @@ try {
   d = await j(r);
   check("GET /cellules de l'annexe : 1 cellule", d.total === 1, JSON.stringify(d).slice(0, 200));
 
-  console.log("Arbre : sous-églises mère et annexe présentes :");
+  console.log("Arbre mère : tutelle visible, aucune sous-annexe :");
   r = await fetch(`${BASE}/eglises/arbre`, { headers: H(tokM) });
   d = await j(r);
   const noms = JSON.stringify(d.arbre);
   check("arbre mère : sous-église créée présente", noms.includes("Sous-église Test"), noms.slice(0, 200));
-  check("arbre mère : sous-annexe présente", noms.includes("Sous-annexe Test"), noms.slice(0, 200));
+  check("arbre mère : aucune sous-annexe", !noms.includes("Sous-annexe Test"), noms.slice(0, 200));
 
   console.log(`\n${ok} OK, ${ko} KO`);
   process.exitCode = ko === 0 ? 0 : 1;

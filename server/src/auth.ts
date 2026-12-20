@@ -717,13 +717,17 @@ export async function registerChurch(
       return { ok: false, reason: "pare_feu_ministere", pare_feu: blocage };
     }
 
-    // Quota mère plein, affiliation en attente seulement.
-    // Compte autonome créé, demande différée, fonctions complètes.
+    // Code tutelle valide mais quota mère plein, refus neutre avant
+    // création. Sans code, mère absente, compte autonome complet.
     let alerteQuotaTutelle: AlerteQuota | null = null;
     if (parent) {
       alerteQuotaTutelle =
         (await verifierQuotaAvantAjout(client, parent.id, "annexes")) ??
         (await verifierQuotaAvantAjout(client, parent.id, "membres"));
+      if (alerteQuotaTutelle) {
+        await client.query("ROLLBACK");
+        return { ok: false, reason: "quota_indisponible" };
+      }
     }
 
     // Deux codes uniques (réessai en cas de collision) : le code de
