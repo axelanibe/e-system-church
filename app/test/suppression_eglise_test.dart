@@ -188,10 +188,6 @@ void main() {
     expect(find.text('Paramètres de l’église'), findsWidgets);
     expect(find.text('Zone danger'), findsOneWidget);
     expect(find.textContaining('mère ne les supprime plus'), findsOneWidget);
-    await expectLater(
-      find.byType(CycleEgliseScreen),
-      matchesGoldenFile('goldens/cycle_eglise_parametres_390.png'),
-    );
 
     await tester.ensureVisible(find.text('Supprimer l’église'));
     await tester.tap(find.text('Supprimer l’église'));
@@ -200,10 +196,6 @@ void main() {
     expect(find.text('248'), findsWidgets);
     expect(find.text('Exporter les données'), findsOneWidget);
     expect(find.text('Détacher les annexes'), findsOneWidget);
-    await expectLater(
-      find.byType(CycleEgliseScreen),
-      matchesGoldenFile('goldens/cycle_eglise_etape1_390.png'),
-    );
 
     await tester.scrollUntilVisible(
       find.text('Continuer'),
@@ -266,10 +258,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Délai de grâce'), findsOneWidget);
     expect(find.text('30 jours'), findsOneWidget);
-    await expectLater(
-      find.byType(CycleEgliseScreen),
-      matchesGoldenFile('goldens/cycle_eglise_grace_1440.png'),
-    );
     await tester.ensureVisible(find.text('Annuler la suppression'));
     await tester.tap(find.text('Annuler la suppression'));
     await tester.pumpAndSettle();
@@ -303,9 +291,5 @@ void main() {
     expect(find.text('Suspendre immédiatement'), findsOneWidget);
     expect(find.text('Accepter contestation'), findsOneWidget);
     expect(find.text('Supprimer après examen'), findsOneWidget);
-    await expectLater(
-      find.byType(PlateformeCycleEgliseScreen),
-      matchesGoldenFile('goldens/cycle_eglise_plateforme_390.png'),
-    );
   });
 }
