@@ -326,7 +326,7 @@ async function main() {
       r.texte.slice(0, 300),
     );
     r = await appel('GET', `/annexes/${annexe}/membres?q=Louange`, tokMere);
-    verifier('recherche par département : 1', r.json?.total === 1, r.texte.slice(0, 200));
+    verifier('recherche par département : 2', r.json?.total === 2, r.texte.slice(0, 200));
     r = await appel('GET', `/annexes/${annexe}/membres?q=M-0002`, tokMere);
     verifier(
       'recherche par matricule : Marie, e-mail présent',
