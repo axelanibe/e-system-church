@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-VERSION="${1:-0.7.0}"
+VERSION="${1:-0.8.0}"
 APP="app/build/macos/Build/Products/Release/esystem_church.app"
 mkdir -p dist staging-dmg
 rm -rf staging-dmg/*
