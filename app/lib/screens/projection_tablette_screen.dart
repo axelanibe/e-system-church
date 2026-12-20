@@ -475,10 +475,10 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       data: Theme.of(context).copyWith(
         colorScheme: ColorScheme.fromSeed(seedColor: _bleu),
         chipTheme: const ChipThemeData(
-          selectedColor: const Color(0xFFD6E8F7),
+          selectedColor: Color(0xFFD6E8F7),
           backgroundColor: Colors.white,
-          side: const BorderSide(color: _bordure),
-          labelStyle: const TextStyle(color: _texte, fontWeight: FontWeight.w600),
+          side: BorderSide(color: _bordure),
+          labelStyle: TextStyle(color: _texte, fontWeight: FontWeight.w600),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(backgroundColor: _bleu, foregroundColor: Colors.white),
