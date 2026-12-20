@@ -55,7 +55,9 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   bool get _peutPointer {
     final state = context.read<AppState>();
     return !state.lectureSeule &&
-        (state.isAdmin || state.role == 'responsable_culte');
+        (state.isAdmin ||
+            state.role == 'responsable_culte' ||
+            state.role == 'accueil_culte');
   }
 
   @override
@@ -244,7 +246,10 @@ class _ContenuPresencesState extends State<ContenuPresences> {
   }
 
   Future<void> _scanner() async {
-    if (!_peutPointer) return;
+    if (!_peutPointer) {
+      showApiError(context, 'Scan réservé accueil et responsables.');
+      return;
+    }
     if (_culteId == null) {
       await _feuilleSansCulte();
       return;

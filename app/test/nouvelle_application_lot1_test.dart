@@ -163,6 +163,24 @@ void main() {
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.text('Chiffres de mon église'), findsNothing);
     expect(find.text('Scanner les présences'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Scanner les présences'));
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('Présences'), findsWidgets);
+    expect(
+      find.text('Scanner').evaluate().isNotEmpty ||
+          find.text('Aucun culte aujourd’hui.').evaluate().isNotEmpty ||
+          find.text('Scanner une carte').evaluate().isNotEmpty,
+      isTrue,
+    );
+    if (find.text('Aucun culte aujourd’hui.').evaluate().isNotEmpty) {
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    if (find.text('Scanner une carte').evaluate().isNotEmpty) {
+      await tester.pageBack();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
     await tester.tap(_onglet('Menu'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));

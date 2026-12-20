@@ -314,11 +314,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     nom: church?.nomAffiche ?? 'e-System Church',
                     sousTitre: sousTitre,
                     actions: [
-                      MaquetteActionEntete(
-                        icone: 'scan-line',
-                        libelle: 'Scanner les présences',
-                        onTap: () => _allerCultes(1, scanner: true),
-                      ),
+                      if (!state.lectureSeule &&
+                          (state.isAdmin ||
+                              state.role == 'responsable_culte' ||
+                              state.role == 'accueil_culte'))
+                        MaquetteActionEntete(
+                          icone: 'scan-line',
+                          libelle: 'Scanner les présences',
+                          onTap: () => _allerCultes(1, scanner: true),
+                        ),
                       MaquetteActionEntete(
                         icone: 'message-circle',
                         libelle: 'Messagerie',
