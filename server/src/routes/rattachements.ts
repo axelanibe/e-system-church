@@ -410,7 +410,13 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
           `SELECT parent_church_id, status FROM churches WHERE id = $1 FOR UPDATE`,
           [r.parent_church_id],
         );
-        if (!meres[0] || meres[0].status !== "active") {
+        // Garde racine lot 1A revérifiée à l'acceptation, même si la
+        // demande précède le rattachement de la mère visée.
+        if (
+          !meres[0] ||
+          meres[0].status !== "active" ||
+          meres[0].parent_church_id !== null
+        ) {
           await client.query("ROLLBACK");
           reply.code(400).send({
             error: "invalid_parent",

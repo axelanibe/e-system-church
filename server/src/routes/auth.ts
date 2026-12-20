@@ -220,7 +220,12 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
   app.get("/moi/eglise", { preHandler: [requireAuth(db)] }, async (req, reply) => {
     try {
       const { rows: churchRows } = await db.query(
-        `SELECT id, code, code_fidele, name, parent_church_id, city, country, phone, email, status,
+        `SELECT id, code, code_fidele, name, parent_church_id,
+                EXISTS (
+                  SELECT 1 FROM churches enfant
+                   WHERE enfant.parent_church_id = churches.id
+                ) AS a_des_annexes,
+                city, country, phone, email, status,
                 logo_url, couleur_principale, devise, fuseau_horaire,
                 description, horaires_cultes
            FROM churches WHERE id = $1`,
@@ -236,7 +241,12 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
 
       // Toutes les églises de l'utilisateur (pour changer d'église active).
       const { rows: memberships } = await db.query(
-        `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id, c.status,
+        `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id,
+                EXISTS (
+                  SELECT 1 FROM churches enfant
+                   WHERE enfant.parent_church_id = c.id
+                ) AS a_des_annexes,
+                c.status,
                 c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
                 c.description, c.horaires_cultes
            FROM church_users cu
@@ -259,6 +269,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
             name: m.name,
             city: m.city,
             parent_church_id: m.parent_church_id,
+            a_des_annexes: m.a_des_annexes === true,
             status: m.status,
             logo_url: m.logo_url,
             couleur_principale: m.couleur_principale,

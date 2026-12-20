@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { randomBytes } from "node:crypto";
 import { auditLog } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { verifierEgliseRacine } from "../tutelle.js";
 
 /**
  * Codes de tutelle à usage unique (migration 009).
@@ -37,29 +38,44 @@ export function registerCodesTutelleRoutes(app: FastifyInstance, db: Pool) {
     "/codes-tutelle",
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
     async (req, reply) => {
+      const client = await db.connect();
       try {
+        await client.query("BEGIN");
+        // Garde racine lot 1A, ligne église verrouillée.
+        const racine = await verifierEgliseRacine(client, req.session.churchId);
+        if (racine) {
+          await client.query("ROLLBACK");
+          return reply.code(racine.status).send({
+            error: racine.error,
+            message: racine.message,
+          });
+        }
         let code = "";
         for (let attempt = 0; attempt < 5; attempt++) {
           code = generateTutelleCode();
-          const clash = await db.query(`SELECT 1 FROM codes_tutelle WHERE code = $1`, [code]);
+          const clash = await client.query(`SELECT 1 FROM codes_tutelle WHERE code = $1`, [code]);
           if (clash.rowCount === 0) break;
           if (attempt === 4) throw new Error("Impossible de générer un code de tutelle unique.");
         }
-        const { rows } = await db.query(
+        const { rows } = await client.query(
           `INSERT INTO codes_tutelle (church_id, code, created_by)
            VALUES ($1, $2, $3)
            RETURNING id, church_id, code, status, created_at`,
           [req.session.churchId, code, req.session.userId],
         );
-        await auditLog(db, {
+        await auditLog(client, {
           churchId: req.session.churchId,
           userId: req.session.userId,
           action: "codes_tutelle.cree",
           details: { code },
         });
+        await client.query("COMMIT");
         return reply.code(201).send(rows[0]);
       } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
         return dbError(reply, e);
+      } finally {
+        client.release();
       }
     },
   );

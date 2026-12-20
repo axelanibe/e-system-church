@@ -569,21 +569,27 @@ class _ListeNotificationsScreenState extends State<ListeNotificationsScreen> {
                                             child: const Text('Refuser'),
                                           ),
                                         ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: FilledButton(
-                                            onPressed:
-                                                _decisionsEnCours.contains(
-                                                  element.rattachementId,
-                                                )
-                                                ? null
-                                                : () => _deciderTutelle(
-                                                    element,
-                                                    true,
-                                                  ),
-                                            child: const Text('Accepter'),
+                                        if (context
+                                                .read<AppState>()
+                                                .church
+                                                ?.peutAvoirAnnexes ??
+                                            false) ...[
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: FilledButton(
+                                              onPressed:
+                                                  _decisionsEnCours.contains(
+                                                    element.rattachementId,
+                                                  )
+                                                  ? null
+                                                  : () => _deciderTutelle(
+                                                      element,
+                                                      true,
+                                                    ),
+                                              child: const Text('Accepter'),
+                                            ),
                                           ),
-                                        ),
+                                        ],
                                       ],
                                     ),
                                   ],

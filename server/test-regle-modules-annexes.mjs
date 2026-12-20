@@ -9,10 +9,9 @@
  * Règle 1 : tous les modules sont affichés pour toutes les églises, plus
  * de choix d'activation US1, plus de garde 403 `module_desactive`, les
  * routes GET /modules et PATCH /modules/:code n'existent plus.
- * Règle 2 : une annexe ne peut pas avoir d'annexe. Seule une église mère
- * crée une sous-église, génère un code de tutelle ou accepte un
- * rattachement (403 `annexe_sans_annexe`). Les cellules restent possibles
- * pour une annexe.
+ * Règle 2, lot 1A : une tutelle ne peut pas avoir d'annexe. Seule une
+ * racine crée une sous-église, génère un code ESC-T ou accepte un
+ * rattachement. Les cellules restent possibles pour une tutelle.
  */
 import { spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
@@ -81,37 +80,40 @@ try {
   r = await fetch(`${BASE}/modules/cultes`, { method: "PATCH", headers: H(tokB), body: JSON.stringify({ actif: false }) });
   check("PATCH /modules/cultes : 404, route supprimée", r.status === 404, String(r.status));
 
-  console.log("Même accès : une annexe crée sa sous-église :");
+  console.log("Garde racine : une tutelle ne crée pas de sous-église :");
   r = await fetch(`${BASE}/eglises`, { method: "POST", headers: H(tokA), body: JSON.stringify({ name: "Sous-annexe Test", city: "Abidjan" }) });
   let d = await j(r);
-  check("POST /eglises par l'annexe : 201 comme mère", r.status === 201, `${r.status} ${JSON.stringify(d)}`);
+  check("POST /eglises par la tutelle : 403", r.status === 403 && d.error === "sous_tutelle_sans_annexe", `${r.status} ${JSON.stringify(d)}`);
   r = await fetch(`${BASE}/eglises`, { method: "POST", headers: H(tokM), body: JSON.stringify({ name: "Sous-église Test", city: "Abidjan" }) });
   d = await j(r);
   check("POST /eglises par la mère : 201", r.status === 201, `${r.status} ${JSON.stringify(d)}`);
   const sousEgliseM = d.id;
 
-  console.log("Même accès : une annexe génère un code de tutelle :");
+  console.log("Garde racine : une tutelle ne génère pas de code ESC-T :");
   r = await fetch(`${BASE}/codes-tutelle`, { method: "POST", headers: H(tokA), body: JSON.stringify({}) });
   d = await j(r);
-  check("POST /codes-tutelle par l'annexe : 201 comme mère", r.status === 201, `${r.status} ${JSON.stringify(d)}`);
+  check("POST /codes-tutelle par la tutelle : 403", r.status === 403 && d.error === "sous_tutelle_sans_annexe", `${r.status} ${JSON.stringify(d)}`);
   r = await fetch(`${BASE}/codes-tutelle`, { method: "POST", headers: H(tokM), body: JSON.stringify({}) });
   d = await j(r);
   check("POST /codes-tutelle par la mère : 201", r.status === 201, `${r.status} ${JSON.stringify(d)}`);
 
-  console.log("Même accès : on se rattache à une annexe :");
+  console.log("Garde racine : aucun rattachement vers une tutelle :");
   r = await fetch(`${BASE}/rattachements`, { method: "POST", headers: H(tokB), body: JSON.stringify({ parent_code: "ESC-ANNX01" }) });
   d = await j(r);
-  check("demande vers l'annexe A : 201 en_attente", r.status === 201 && d.status === "en_attente", `${r.status} ${JSON.stringify(d)}`);
-  const demandeVersA = d.id;
+  check("demande vers la tutelle A : 400 neutre", r.status === 400 && d.error === "invalid_parent", `${r.status} ${JSON.stringify(d)}`);
+  r = await fetch(`${BASE}/rattachements`, { method: "POST", headers: H(tokB), body: JSON.stringify({ parent_code: "ESC-MERE01" }) });
+  d = await j(r);
+  check("demande B vers la racine : 201 en_attente", r.status === 201 && d.status === "en_attente", `${r.status} ${JSON.stringify(d)}`);
+  const demandeVersMereB = d.id;
   r = await fetch(`${BASE}/rattachements`, { method: "POST", headers: H(tokC), body: JSON.stringify({ parent_code: "ESC-MERE01" }) });
   d = await j(r);
   check("demande vers la mère : 201 en_attente", r.status === 201 && d.status === "en_attente", `${r.status} ${JSON.stringify(d)}`);
   const demandeB = d.id;
 
-  console.log("Même accès : une annexe accepte un rattachement :");
-  r = await fetch(`${BASE}/rattachements/${demandeVersA}/accepter`, { method: "POST", headers: H(tokA), body: JSON.stringify({}) });
+  console.log("Racine accepte les rattachements :");
+  r = await fetch(`${BASE}/rattachements/${demandeVersMereB}/accepter`, { method: "POST", headers: H(tokM), body: JSON.stringify({}) });
   d = await j(r);
-  check("acceptation par l'annexe : 200 acceptee comme mère", r.status === 200 && d.status === "acceptee", `${r.status} ${JSON.stringify(d)}`);
+  check("acceptation B par la racine : 200 acceptee", r.status === 200 && d.status === "acceptee", `${r.status} ${JSON.stringify(d)}`);
   r = await fetch(`${BASE}/rattachements/${demandeB}/accepter`, { method: "POST", headers: H(tokM), body: JSON.stringify({}) });
   d = await j(r);
   check("acceptation par la mère : 200 acceptee", r.status === 200 && d.status === "acceptee", `${r.status} ${JSON.stringify(d)}`);
@@ -126,12 +128,12 @@ try {
   d = await j(r);
   check("GET /cellules de l'annexe : 1 cellule", d.total === 1, JSON.stringify(d).slice(0, 200));
 
-  console.log("Arbre : sous-églises mère et annexe présentes :");
+  console.log("Arbre : sous-église racine présente, sous-annexe absente :");
   r = await fetch(`${BASE}/eglises/arbre`, { headers: H(tokM) });
   d = await j(r);
   const noms = JSON.stringify(d.arbre);
   check("arbre mère : sous-église créée présente", noms.includes("Sous-église Test"), noms.slice(0, 200));
-  check("arbre mère : sous-annexe présente", noms.includes("Sous-annexe Test"), noms.slice(0, 200));
+  check("arbre mère : sous-annexe absente", !noms.includes("Sous-annexe Test"), noms.slice(0, 200));
 
   console.log(`\n${ok} OK, ${ko} KO`);
   process.exitCode = ko === 0 ? 0 : 1;

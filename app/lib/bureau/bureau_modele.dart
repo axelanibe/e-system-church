@@ -82,8 +82,13 @@ bool _pasteur(String? role) => role == 'admin_eglise' || role == 'super_admin';
 /// Rapports Pasteur Trésorier, Paramètres Pasteur.
 /// Comptabilité garde son accès existant selon droits serveur.
 /// Le serveur reste juge, ce verrou ne fait que l'affichage.
-bool accesModuleBureau(String? role, BureauModule module) {
+bool accesModuleBureau(
+  String? role,
+  BureauModule module, {
+  bool estTutelle = false,
+}) {
   if (!roleBureauAutorise(role)) return false;
+  if (estTutelle && module == BureauModule.annexes) return false;
   if (role == 'accueil_culte') {
     return module == BureauModule.centreAccueil ||
         module == BureauModule.projectionTablette;
@@ -113,13 +118,18 @@ String verrouModule(BureauModule module) => switch (module) {
 
 /// Navigation visible par rôle autorisé, dix-neuf entrées.
 /// Les écrans verrouillés restent visibles, accès refusé net.
-List<BureauModule> modulesPourRole(String? role) {
+List<BureauModule> modulesPourRole(String? role, {bool estTutelle = false}) {
   if (role == 'accueil_culte' || role == 'regie_culte') {
     return const [BureauModule.centreAccueil];
   }
-  return roleBureauAutorise(role)
+  if (!roleBureauAutorise(role)) {
+    return const [BureauModule.tableauBord];
+  }
+  return estTutelle
       ? navigationBureau
-      : const [BureauModule.tableauBord];
+          .where((m) => m != BureauModule.annexes)
+          .toList(growable: false)
+      : navigationBureau;
 }
 
 bool roleBureauAutorise(String? role) =>

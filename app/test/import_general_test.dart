@@ -86,17 +86,19 @@ class _ApiImportGeneral extends FauxApiService {
 }
 
 class _Etat extends AppState {
-  _Etat(this._api);
+  _Etat(this._api, {this.tutelle = false});
   final ApiService _api;
+  final bool tutelle;
 
   @override
   ApiService get api => _api;
 
   @override
-  Church? get church => const Church(
+  Church? get church => Church(
     id: 'eglise-test',
     code: 'ESC-0001',
     name: 'Église Test',
+    parentChurchId: tutelle ? 'mere-test' : null,
     status: 'active',
   );
 
@@ -123,6 +125,7 @@ Future<void> _pomper(
   Widget ecran,
   _ApiImportGeneral api, {
   Size taille = const Size(390, 844),
+  bool tutelle = false,
 }) async {
   tester.view.physicalSize = taille;
   tester.view.devicePixelRatio = 1;
@@ -131,7 +134,9 @@ Future<void> _pomper(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AppState>.value(value: _Etat(api)),
+        ChangeNotifierProvider<AppState>.value(
+          value: _Etat(api, tutelle: tutelle),
+        ),
         ChangeNotifierProvider<PreferencesLocales>.value(
           value: PreferencesLocales(),
         ),
@@ -166,6 +171,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('hub import tutelle sans annexes', (tester) async {
+    await _pomper(
+      tester,
+      const ImportGeneralScreen(),
+      _ApiImportGeneral(),
+      tutelle: true,
+    );
+    expect(find.text('Annexes'), findsNothing);
+    expect(find.text('Annexes en attente'), findsNothing);
+    expect(find.text('Membres'), findsWidgets);
+    expect(find.text('Finances'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('hub import général logiciel 1440', (tester) async {
     await _pomper(
       tester,
@@ -197,9 +216,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('reçu image OCR local, champs relus, rien écrit', (
-    tester,
-  ) async {
+  testWidgets('reçu image OCR local, champs relus, rien écrit', (tester) async {
     final api = _ApiImportGeneral();
     FilePicker.platform = _FauxFilePicker();
     executeurCommandeOcrPourTest = (exe, args) async {
