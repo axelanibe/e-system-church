@@ -38,7 +38,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
 
   void _charger() {
     final state = context.read<AppState>();
-    if (state.church?.peutAvoirAnnexes != true) {
+    if (state.church?.peutAvoirAnnexes == false) {
       _annexes = Future.value(const []);
       _demandes = Future.value(
         const RattachementsResult(recues: [], emises: []),
@@ -61,7 +61,9 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
       );
       if (!mounted) return;
       if (accepter) {
-        await context.read<AppState>().refreshMe();
+        try {
+          await context.read<AppState>().refreshMe();
+        } catch (_) {}
         if (!mounted) return;
       }
       setState(_charger);
@@ -75,7 +77,9 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
   Future<void> _creer() async {
     final creee = await demanderCreationAnnexe(context);
     if (creee && mounted) {
-      await context.read<AppState>().refreshMe();
+      try {
+        await context.read<AppState>().refreshMe();
+      } catch (_) {}
       if (mounted) setState(_charger);
     }
   }
@@ -429,7 +433,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (context.watch<AppState>().church?.peutAvoirAnnexes != true) {
+    if (context.watch<AppState>().church?.peutAvoirAnnexes == false) {
       return Scaffold(
         backgroundColor: MaquetteTokens.surface,
         body: Column(

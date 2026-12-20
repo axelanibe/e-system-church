@@ -435,7 +435,7 @@ class AppState extends ChangeNotifier {
 
   /// Recharge mon église et mon rôle depuis l'API.
   Future<void> refreshMe() async {
-    final me = await _api.me();
+    final me = await api.me();
     _applyMe(me);
     await _chargerAbonnement();
     notifyListeners();

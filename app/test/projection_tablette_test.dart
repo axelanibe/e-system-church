@@ -66,7 +66,7 @@ class _ApiProjectionControle extends FauxApiService {
           expireLe:
               sessionExpiree
                   ? DateTime(2026, 12, 20, 9)
-                  : DateTime(2026, 12, 20, 18),
+                  : DateTime(2099, 1, 1),
         ),
       ],
       directPasteur: direct,
