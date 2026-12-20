@@ -253,7 +253,7 @@ try {
   const ancienne = (
     await q(
       `INSERT INTO rattachements (church_id, parent_church_id, status, origine)
-       VALUES ($1, $2, 'en_attente', 'code_permanent') RETURNING id`,
+       VALUES ($1, $2, 'en_attente', 'code_eglise') RETURNING id`,
       [autonomeId, tutelleId],
     )
   )[0];
@@ -300,7 +300,7 @@ try {
   const ancienneMere = (
     await q(
       `INSERT INTO rattachements (church_id, parent_church_id, status, origine)
-       VALUES ($1, $2, 'en_attente', 'code_permanent') RETURNING id`,
+       VALUES ($1, $2, 'en_attente', 'code_eglise') RETURNING id`,
       [mereId, autreRacineId],
     )
   )[0];
@@ -503,7 +503,7 @@ try {
   await refusBase(
     "trigger rattachement parent tutelle refusé",
     `INSERT INTO rattachements (church_id, parent_church_id, status, origine)
-     VALUES ($1, $2, 'en_attente', 'code_permanent')`,
+     VALUES ($1, $2, 'en_attente', 'code_eglise')`,
     [autonomeId, tutelleId],
   );
   await refusBase(
