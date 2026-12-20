@@ -5,6 +5,7 @@ import '../config/icones_lucide.dart';
 import '../models/church.dart';
 import '../models/rapport_annexe.dart';
 import '../screens/abonnement_screen.dart';
+import '../screens/activites_screen.dart';
 import '../screens/annexes_screen.dart';
 import '../screens/assistant_fidele_screen.dart';
 import '../screens/calendrier_annuel_screen.dart';
@@ -88,6 +89,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
       'personnel-paie' => const PersonnelPaieScreen(),
       'priere' => const PrieresScreen(),
       'temoignages' => const TemoignagesScreen(),
+      'activites' => const ActivitesScreen(),
       'calendrier' => const CalendrierAnnuelScreen(),
       'enseignements' => const EnseignementsAudioScreen(),
       'abonnement' => const AbonnementScreen(),
@@ -273,11 +275,12 @@ class MaquetteMenuState extends State<MaquetteMenu> {
       child: Material(
         color: MaquetteTokens.blanc,
         child: InkWell(
-          onTap: () => _ouvrir(
-            context,
-            ModifierProfilScreen(user: user),
-            route: 'profil',
-          ),
+          onTap:
+              () => _ouvrir(
+                context,
+                ModifierProfilScreen(user: user),
+                route: 'profil',
+              ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
@@ -342,11 +345,12 @@ class MaquetteMenuState extends State<MaquetteMenu> {
       child: Material(
         color: MaquetteTokens.blanc,
         child: InkWell(
-          onTap: () => _ouvrir(
-            context,
-            const RechercheGlobaleScreen(),
-            route: 'recherche',
-          ),
+          onTap:
+              () => _ouvrir(
+                context,
+                const RechercheGlobaleScreen(),
+                route: 'recherche',
+              ),
           child: Container(
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -469,9 +473,10 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               'Prière',
               const PrieresScreen(),
               route: 'priere',
-              badgeTexte: _heuresLibres == null || _heuresLibres == 0
-                  ? null
-                  : '$_heuresLibres',
+              badgeTexte:
+                  _heuresLibres == null || _heuresLibres == 0
+                      ? null
+                      : '$_heuresLibres',
             ),
             _ligne(
               context,
@@ -481,8 +486,15 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               route: 'temoignages',
               badgeTexte:
                   _demandesTemoignages == null || _demandesTemoignages == 0
-                  ? null
-                  : '$_demandesTemoignages',
+                      ? null
+                      : '$_demandesTemoignages',
+            ),
+            _ligne(
+              context,
+              'calendar',
+              'Activités',
+              const ActivitesScreen(),
+              route: 'activites',
             ),
             _ligne(
               context,

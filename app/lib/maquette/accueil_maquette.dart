@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/icones_lucide.dart';
-import '../models/activites.dart';
 import '../models/cultes.dart';
 import '../models/stats.dart';
-import '../screens/activites_screen.dart';
 import '../screens/attestations_screen.dart';
 import '../screens/cultes_direct_screen.dart';
 import '../screens/cultes_screen.dart';
@@ -23,7 +21,6 @@ import 'tokens.dart';
 class _DonneesAccueil {
   const _DonneesAccueil({
     required this.cultes,
-    required this.activites,
     required this.stats,
     required this.compteReseau,
     required this.cellules,
@@ -33,7 +30,6 @@ class _DonneesAccueil {
   });
 
   final List<Culte> cultes;
-  final List<Activite> activites;
   final StatsGlobales? stats;
 
   /// Annexes pour une mère. Départements pour une annexe.
@@ -49,7 +45,7 @@ class _DonneesAccueil {
 /// Accueil mère et annexe, maquette exacte.
 /// Fond surface. Carte culte bleue, cartes chiffres compactes.
 /// Tuiles verticales, trois colonnes, ordre maquette.
-/// Activités horizontales dessous, sans titre. Données réelles.
+/// Activités dans Menu seulement, aucun doublon accueil.
 class MaquetteAccueil extends StatefulWidget {
   const MaquetteAccueil({
     super.key,
@@ -92,12 +88,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
       cultes = await api.getCultes();
     } catch (_) {
       cultes = <Culte>[];
-    }
-    var activites = <Activite>[];
-    try {
-      activites = await api.getActivites();
-    } catch (_) {
-      activites = <Activite>[];
     }
     StatsGlobales? stats;
     try {
@@ -155,7 +145,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     }
     return _DonneesAccueil(
       cultes: cultes,
-      activites: activites,
       stats: stats,
       compteReseau: compteReseau,
       cellules: cellules,
@@ -187,26 +176,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     return d.year == _maintenant.year &&
         d.month == _maintenant.month &&
         d.day == _maintenant.day;
-  }
-
-  List<Activite> _activitesAVenir(List<Activite> activites) {
-    final jour = DateTime(_maintenant.year, _maintenant.month, _maintenant.day);
-    final liste =
-        activites.where((a) {
-            if (!a.publiee) return false;
-            final d = a.date;
-            return d == null ||
-                !DateTime(d.year, d.month, d.day).isBefore(jour);
-          }).toList()
-          ..sort((a, b) {
-            final da = a.date;
-            final db = b.date;
-            if (da == null && db == null) return 0;
-            if (da == null) return 1;
-            if (db == null) return -1;
-            return da.compareTo(db);
-          });
-    return liste.take(6).toList();
   }
 
   void _ouvrir(Widget ecran) {
@@ -399,7 +368,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
               snapshot.data ??
               const _DonneesAccueil(
                 cultes: [],
-                activites: [],
                 stats: null,
                 compteReseau: null,
                 cellules: null,
@@ -407,7 +375,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 radar: 0,
                 actes: 0,
               );
-          final activites = _activitesAVenir(donnees.activites);
           final bas = MediaQuery.of(context).padding.bottom;
           return ColoredBox(
             color: MaquetteTokens.surface,
@@ -457,13 +424,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       onTap: () => widget.onAller(1),
                     ),
                   ],
-                ),
-                const SizedBox(height: 14),
-                _ActivitesAccueil(
-                  activites: activites,
-                  onTap:
-                      (activite) =>
-                          _ouvrir(ActiviteDetailScreen(activite: activite)),
                 ),
               ],
             ),
@@ -595,165 +555,6 @@ class _GrilleActionsAccueil extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Activités horizontales, carte 82 pour cent, points dessous.
-/// Carte blanche sur surface, texte entier dans la carte.
-class _ActivitesAccueil extends StatefulWidget {
-  const _ActivitesAccueil({required this.activites, required this.onTap});
-
-  final List<Activite> activites;
-  final ValueChanged<Activite> onTap;
-
-  @override
-  State<_ActivitesAccueil> createState() => _ActivitesAccueilState();
-}
-
-class _ActivitesAccueilState extends State<_ActivitesAccueil> {
-  int _page = 0;
-  PageController? _controleur;
-  double _fraction = 0;
-
-  @override
-  void dispose() {
-    _controleur?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.activites.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(
-          'Aucune activité à venir.',
-          style: MaquetteTokens.texte(taille: 14, couleur: MaquetteTokens.gris),
-        ),
-      );
-    }
-    return Column(
-      children: [
-        SizedBox(
-          height:
-              156 *
-              (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6),
-          child: LayoutBuilder(
-            builder: (context, contraintes) {
-              final largeur = contraintes.maxWidth;
-              final fraction =
-                  largeur > 0
-                      ? ((largeur * 0.82 + 12) / largeur).clamp(0.5, 1.0)
-                      : 0.82;
-              if (_controleur == null || (_fraction - fraction).abs() > 0.001) {
-                _controleur?.dispose();
-                _fraction = fraction;
-                _controleur = PageController(
-                  viewportFraction: fraction,
-                  initialPage: _page,
-                );
-              }
-              return PageView.builder(
-                controller: _controleur,
-                padEnds: false,
-                itemCount: widget.activites.length,
-                onPageChanged: (page) => setState(() => _page = page),
-                itemBuilder: (context, index) {
-                  final activite = widget.activites[index];
-                  final lieu = (activite.lieu ?? '').trim();
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 12, bottom: 8),
-                    child: Material(
-                      color: MaquetteTokens.blanc,
-                      borderRadius: BorderRadius.circular(18),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => widget.onTap(activite),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: const BoxDecoration(
-                                  color: MaquetteTokens.surface,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Center(
-                                  child: IconeLucide(
-                                    nom: 'calendar',
-                                    taille: 22,
-                                    couleur: MaquetteTokens.bleu,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                activite.titre,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: MaquetteTokens.texte(
-                                  taille: 16.5,
-                                  poids: FontWeight.w700,
-                                  hauteur: 1.25,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                formatDateTimeSansDecalage(activite.date),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: MaquetteTokens.texte(
-                                  taille: 13.5,
-                                  couleur: MaquetteTokens.gris,
-                                  hauteur: 1.4,
-                                ),
-                              ),
-                              if (lieu.isNotEmpty)
-                                Text(
-                                  lieu,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: MaquetteTokens.texte(
-                                    taille: 13.5,
-                                    couleur: MaquetteTokens.gris,
-                                    hauteur: 1.4,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 2),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < widget.activites.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: i == _page ? 20 : 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color:
-                      i == _page ? MaquetteTokens.bleu : MaquetteTokens.ligne,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 4),
-      ],
     );
   }
 }
