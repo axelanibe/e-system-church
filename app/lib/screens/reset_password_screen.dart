@@ -17,11 +17,13 @@ enum ResetMode { reinitialisation, initialisation }
 /// Jeton du lien jamais affiché en clair. Lien collé masqué.
 class ResetPasswordScreen extends StatefulWidget {
   final String initialToken;
+  final String emailInitial;
   final ResetMode mode;
 
   const ResetPasswordScreen({
     super.key,
     this.initialToken = '',
+    this.emailInitial = '',
     this.mode = ResetMode.reinitialisation,
   });
 
@@ -32,6 +34,8 @@ class ResetPasswordScreen extends StatefulWidget {
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _tokenController;
+  late final TextEditingController _emailController;
+  final _codeController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   bool _loading = false;
@@ -47,11 +51,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   void initState() {
     super.initState();
     _tokenController = TextEditingController(text: widget.initialToken);
+    _emailController = TextEditingController(text: widget.emailInitial);
   }
 
   @override
   void dispose() {
     _tokenController.dispose();
+    _emailController.dispose();
+    _codeController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -75,6 +82,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       if (_isInitialisation) {
         await api.initPassword(
           token: token,
+          password: _passwordController.text,
+        );
+      } else if (!_lienReconnu && _codeController.text.trim().isNotEmpty) {
+        await api.resetPasswordCode(
+          email: _emailController.text.trim(),
+          code: _codeController.text.trim(),
           password: _passwordController.text,
         );
       } else {
@@ -152,20 +165,64 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       ),
                     ),
                   )
-                else
+                else ...[
+                  if (!_isInitialisation) ...[
+                    ChampTexteConnexion(
+                      controller: _emailController,
+                      libelle: 'Courriel',
+                      aide: 'courriel@exemple.ci',
+                      clavier: TextInputType.emailAddress,
+                      action: TextInputAction.next,
+                      autofill: const [AutofillHints.email],
+                      validateur: (v) {
+                        if (_codeController.text.trim().isEmpty) return null;
+                        final texte = (v ?? '').trim();
+                        if (!RegExp(
+                          r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                        ).hasMatch(texte)) {
+                          return 'Vérifie ton courriel.';
+                        }
+                        return null;
+                      },
+                    ),
+                    ChampTexteConnexion(
+                      controller: _codeController,
+                      libelle: 'Code reçu par courriel',
+                      aide: 'Code 6 chiffres',
+                      clavier: TextInputType.number,
+                      action: TextInputAction.next,
+                      autofill: const [AutofillHints.oneTimeCode],
+                      validateur: (v) {
+                        final texte = (v ?? '').trim();
+                        if (texte.isEmpty &&
+                            _tokenController.text.trim().isNotEmpty) {
+                          return null;
+                        }
+                        if (!RegExp(r'^\d{6}$').hasMatch(texte)) {
+                          return 'Code 6 chiffres requis.';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
                   ChampTexteConnexion(
                     controller: _tokenController,
-                    libelle: 'Lien reçu',
+                    libelle: 'Ou colle le lien reçu',
                     aide: 'Lien reçu par courriel',
                     masque: true,
                     action: TextInputAction.next,
                     validateur: (v) {
+                      if (!_isInitialisation &&
+                          _codeController.text.trim().isNotEmpty) {
+                        return null;
+                      }
                       if (v == null || v.trim().isEmpty) {
                         return 'Colle le lien reçu.';
                       }
                       return null;
                     },
                   ),
+                ],
                 ChampTexteConnexion(
                   controller: _passwordController,
                   libelle: 'Nouveau mot de passe',

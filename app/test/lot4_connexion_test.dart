@@ -226,9 +226,16 @@ void main() {
     await _pomper(tester, const ForgotPasswordScreen());
     expect(find.text('Mot de passe oublié'), findsOneWidget);
     expect(find.text('Courriel'), findsOneWidget);
-    expect(find.text('Lien valable 1 heure.'), findsOneWidget);
+    expect(find.text('Lien et code valables 1 heure.'), findsOneWidget);
     expect(find.text('Envoyer le lien'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await _pomper(
+      tester,
+      const ResetPasswordScreen(emailInitial: 'membre@example.com'),
+    );
+    expect(find.text('Code reçu par courriel'), findsOneWidget);
+    expect(find.text('Ou colle le lien reçu'), findsOneWidget);
 
     await _pomper(
       tester,

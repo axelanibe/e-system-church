@@ -778,6 +778,19 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<void> resetPasswordCode({
+    required String email,
+    required String code,
+    required String password,
+  }) async {
+    await _latence();
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      throw const ApiException('Code invalide ou expiré.');
+    }
+    _adminPassword = password;
+  }
+
+  @override
   Future<void> initPassword({
     required String token,
     required String password,

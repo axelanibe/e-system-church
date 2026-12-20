@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import {
   auditLog,
   checkAuthToken,
   createAuthToken,
+  hashAuthToken,
   invalidateAuthTokens,
   recordFailedAttempt,
   setPassword,
@@ -41,6 +42,18 @@ const MAX_DEMANDES_IP_HEURE = 20;
 
 function empreinteDemande(valeur: string): string {
   return createHash("sha256").update(valeur).digest("hex");
+}
+
+const MAX_TENTATIVES_CODE = 5;
+
+function empreinteCode(userId: string, code: string): string {
+  return createHash("sha256").update(`reset-code:${userId}:${code}`).digest("hex");
+}
+
+function codeEgal(a: string, b: string): boolean {
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
 }
 
 /**
@@ -127,13 +140,21 @@ async function envoyerLienReinitialisation(
     if (!user) return;
 
     const { token } = await createAuthToken(db, user.id, "reinitialisation");
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    await db.query(
+      `UPDATE auth_tokens SET code_hash = $1, code_attempts = 0
+        WHERE token_hash = $2 AND type = 'reinitialisation'`,
+      [empreinteCode(user.id, code), hashAuthToken(token)],
+    );
     const lien = resetLink(token);
     const lienHtml = echapperHtml(lien);
     const envoye = await sendMail(
       email,
       "e-System Church, réinitialisation de votre mot de passe",
       `Bonjour,\n\nVous avez demandé la réinitialisation de votre mot de passe e-System Church.\n` +
-        `Ouvrez ce lien, valable 1 heure : ${lien}\n\n` +
+        `Votre code de réinitialisation : ${code}\n` +
+        `Code valable 1 heure, usage unique. Saisissez-le dans l'application si le lien ne fonctionne pas.\n\n` +
+        `Ou ouvrez ce lien, valable 1 heure : ${lien}\n\n` +
         `Si vous n'avez rien demandé, ignorez ce courriel.`,
       [],
       {
@@ -142,6 +163,9 @@ async function envoyerLienReinitialisation(
         html:
           `<p>Bonjour,</p>` +
           `<p>Vous avez demandé la réinitialisation de votre mot de passe e-System Church.</p>` +
+          `<p>Votre code de réinitialisation :</p>` +
+          `<p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:12px 0">${code}</p>` +
+          `<p>Code valable 1 heure, usage unique. Saisissez-le dans l'application si le lien ne fonctionne pas.</p>` +
           `<p><a href="${lienHtml}">Réinitialiser mon mot de passe</a></p>` +
           `<p>Ce lien est valable 1 heure. Si vous n'avez rien demandé, ignorez ce courriel.</p>`,
       },
@@ -167,6 +191,11 @@ const inviterSchema = z.object({
   role: z.enum(["admin_eglise", "tresorier", "responsable_culte", "membre"]),
   member_id: z.string().uuid().optional(),
   full_name: z.string().min(2).max(200).optional(),
+});
+const codePasswordSchema = z.object({
+  email: z.string().email().max(254),
+  code: z.string().regex(/^\d{6}$/),
+  mot_de_passe: z.string().min(8).max(256),
 });
 const changerSchema = z.object({
   ancien: z.string().min(1).max(256),
@@ -250,6 +279,71 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
         userId: check.userId,
         action: "auth.mot_de_passe_reinitialise",
         details: {},
+      });
+      return reply.send({
+        message: "Mot de passe réinitialisé. Vous pouvez vous connecter.",
+      });
+    } catch (e) {
+      return dbError(reply, e);
+    }
+  });
+
+  // -- Réinitialisation par code visible courriel, saisie manuelle.
+  // Code 6 chiffres hashé, 1 heure, usage unique, 5 tentatives.
+  app.post("/auth/reinitialiser-mot-de-passe-code", async (req, reply) => {
+    const parsed = codePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "invalid_input",
+        message: "Code ou mot de passe invalide (8 caractères minimum).",
+      });
+    }
+    const email = parsed.data.email.toLowerCase();
+    try {
+      const { rows } = await db.query<{
+        id: string;
+        user_id: string;
+        code_hash: string | null;
+        code_attempts: number;
+      }>(
+        `SELECT t.id, t.user_id, t.code_hash, t.code_attempts
+           FROM auth_tokens t JOIN users u ON u.id = t.user_id
+          WHERE lower(u.email) = $1 AND t.type = 'reinitialisation'
+            AND t.used_at IS NULL AND t.expires_at > now()
+            AND t.code_hash IS NOT NULL
+          ORDER BY t.created_at DESC LIMIT 1`,
+        [email],
+      );
+      const ligne = rows[0];
+      const invalide = () =>
+        reply.code(400).send({
+          error: "invalid_token",
+          message: "Code invalide ou expiré.",
+        });
+      if (!ligne || !ligne.code_hash) return invalide();
+      if (ligne.code_attempts >= MAX_TENTATIVES_CODE) {
+        await invalidateAuthTokens(db, ligne.user_id, "reinitialisation");
+        return invalide();
+      }
+      if (!codeEgal(ligne.code_hash, empreinteCode(ligne.user_id, parsed.data.code))) {
+        const { rows: maj } = await db.query<{ code_attempts: number }>(
+          `UPDATE auth_tokens SET code_attempts = code_attempts + 1
+            WHERE id = $1 RETURNING code_attempts`,
+          [ligne.id],
+        );
+        if ((maj[0]?.code_attempts ?? MAX_TENTATIVES_CODE) >= MAX_TENTATIVES_CODE) {
+          await invalidateAuthTokens(db, ligne.user_id, "reinitialisation");
+        }
+        if (await echecJeton(db, reply, ligne.user_id)) return;
+        return invalide();
+      }
+      await setPassword(db, ligne.user_id, parsed.data.mot_de_passe);
+      await invalidateAuthTokens(db, ligne.user_id, "reinitialisation");
+      await auditLog(db, {
+        churchId: null,
+        userId: ligne.user_id,
+        action: "auth.mot_de_passe_reinitialise",
+        details: { par_code: true },
       });
       return reply.send({
         message: "Mot de passe réinitialisé. Vous pouvez vous connecter.",

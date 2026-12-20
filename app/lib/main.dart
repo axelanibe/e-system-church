@@ -95,27 +95,24 @@ class EsystemApp extends StatelessWidget {
           // administration. Sur le web, un lien `?token=` (réinitialisation
           // ou invitation) ouvre directement l'écran de mot de passe.
           Widget home;
-          final accueilQr = kIsWeb
-              ? Uri.base.queryParameters['accueil']
-              : null;
+          final accueilQr = kIsWeb ? Uri.base.queryParameters['accueil'] : null;
+          final tokenLien = kIsWeb ? Uri.base.queryParameters['token'] : null;
+          final segmentsLien =
+              kIsWeb ? Uri.base.pathSegments : const <String>[];
           if (accueilQr != null && accueilQr.isNotEmpty) {
             home = CentreAccueilPublicScreen(jeton: accueilQr);
+          } else if (segmentsLien.length >= 2 && segmentsLien.first == 'i') {
+            home = RegisterFideleScreen(
+              invitationCode: segmentsLien[1].toUpperCase(),
+            );
+          } else if (tokenLien != null && tokenLien.isNotEmpty) {
+            final mode =
+                Uri.base.path.contains('initialiser')
+                    ? ResetMode.initialisation
+                    : ResetMode.reinitialisation;
+            home = ResetPasswordScreen(initialToken: tokenLien, mode: mode);
           } else if (!state.isLoggedIn) {
-            final token = kIsWeb ? Uri.base.queryParameters['token'] : null;
-            final segments = kIsWeb ? Uri.base.pathSegments : const <String>[];
-            if (segments.length >= 2 && segments.first == 'i') {
-              home = RegisterFideleScreen(
-                invitationCode: segments[1].toUpperCase(),
-              );
-            } else if (token != null && token.isNotEmpty) {
-              final mode =
-                  Uri.base.path.contains('initialiser')
-                      ? ResetMode.initialisation
-                      : ResetMode.reinitialisation;
-              home = ResetPasswordScreen(initialToken: token, mode: mode);
-            } else {
-              home = const LoginScreen();
-            }
+            home = const LoginScreen();
           } else {
             // Connexion Plateforme (admin ou aide) : l'écran Plateforme
             // directement, jamais une église. Coquille fidèle (tranche

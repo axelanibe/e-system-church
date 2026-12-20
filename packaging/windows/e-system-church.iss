@@ -1,6 +1,6 @@
 #define MyAppName "e-System Church"
 #ifndef MyAppVersion
-#define MyAppVersion "0.7.0"
+#define MyAppVersion "0.8.0"
 #endif
 #define MyAppPublisher "e-System Church"
 #define MyAppExeName "e_system_church_bureau.exe"

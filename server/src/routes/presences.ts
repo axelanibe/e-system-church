@@ -169,7 +169,7 @@ export function registerPresencesRoutes(app: FastifyInstance, db: Pool) {
   //    en 409 sans écraser le premier pointage. --
   app.post(
     "/presences/pointer",
-    { preHandler: [requireAuth(db), requireRole(...WRITE_STD)] },
+    { preHandler: [requireAuth(db), requireRole(...WRITE_STD, "accueil_culte")] },
     async (req, reply) => {
       const parsed = pointerSchema.safeParse(req.body);
       if (!parsed.success) {

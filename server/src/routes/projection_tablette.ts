@@ -113,6 +113,26 @@ async function directAutorise(db: Pool, churchId: string, role: string) {
   return rows[0]?.direct_pasteur !== false;
 }
 
+function mimeDepuisNom(nomFichier: string, mime = "") {
+  if (mime) return mime;
+  return {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".heic": "image/heic",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+    ".m4v": "video/x-m4v",
+    ".pdf": "application/pdf",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".odp": "application/vnd.oasis.opendocument.presentation",
+    ".key": "application/vnd.apple.keynote",
+  }[extname(nomFichier).toLowerCase()] ?? "application/octet-stream";
+}
+
 function formaterDemande(d: Record<string, any>) {
   return {
     id: d.id,
@@ -122,13 +142,13 @@ function formaterDemande(d: Record<string, any>) {
     type: d.type,
     titre: d.titre,
     nom_fichier: d.nom_fichier,
-    mime: d.mime,
+    mime: mimeDepuisNom(d.nom_fichier ?? "", d.mime ?? ""),
     taille: Number(d.taille),
     place: d.place,
     statut: d.statut,
     direct: d.direct === true,
     transport: d.transport,
-    a_contenu: Boolean(d.chemin_stockage),
+    a_contenu: Boolean(d.chemin_stockage || d.contenu),
     cree_le: d.cree_le,
     maj_le: d.maj_le,
   };
@@ -361,6 +381,7 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
         return reply.code(400).send({ error: "invalid", message: "Format non accepté pour ce type." });
       }
       let chemin: string | null = null;
+      let contenuDurable: Buffer | null = null;
       let tailleReelle = data.taille;
       try {
         const { churchId, userId, role } = req.session;
@@ -401,6 +422,7 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
             return reply.code(400).send({ error: "invalid", message: "Contenu incohérent avec le format annoncé." });
           }
           tailleReelle = contenu.length;
+          contenuDurable = contenu;
           const dossier = join(
             dirname(fileURLToPath(import.meta.url)), "..", "uploads",
             "projection-tablette", churchId,
@@ -415,16 +437,17 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
           `INSERT INTO projection_tablette_demandes
              (church_id, session_id, envoyeur, envoyeur_nom, envoyeur_role,
               type, titre, nom_fichier, mime, taille, place, statut, direct,
-              transport, client_uuid, chemin_stockage)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+              transport, client_uuid, chemin_stockage, contenu)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
            ON CONFLICT (church_id, client_uuid) WHERE client_uuid IS NOT NULL
            DO NOTHING
            RETURNING *`,
           [
             churchId, data.session_id, userId, nom.rows[0]?.full_name ?? "", role,
-            data.type, data.titre, data.nom_fichier, data.mime, tailleReelle,
-            data.place, direct ? "projetee" : "en_attente", direct,
-            data.transport, data.client_uuid || null, chemin,
+            data.type, data.titre, data.nom_fichier,
+            mimeDepuisNom(data.nom_fichier, data.mime), tailleReelle,
+            data.place, direct ? "validee" : "en_attente", direct,
+            data.transport, data.client_uuid || null, chemin, contenuDurable,
           ],
         );
         if (!rows[0]) {
@@ -494,25 +517,25 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
           return reply.code(404).send({ error: "not_found", message: "Contenu introuvable." });
         }
         const { rows } = await db.query(
-          `SELECT chemin_stockage, mime, nom_fichier, statut
+          `SELECT chemin_stockage, contenu, mime, nom_fichier, statut
              FROM projection_tablette_demandes
             WHERE id = $1 AND church_id = $2`,
           [id, churchId],
         );
-        if (!rows[0]?.chemin_stockage ||
+        if ((!rows[0]?.chemin_stockage && !rows[0]?.contenu) ||
             ["refusee", "terminee"].includes(rows[0].statut)) {
           return reply.code(404).send({ error: "not_found", message: "Contenu local bureau ou absent." });
         }
         let contenu: Buffer;
         try {
-          contenu = await readFile(rows[0].chemin_stockage);
+          contenu = rows[0].contenu ?? (await readFile(rows[0].chemin_stockage));
         } catch {
           return reply.code(404).send({ error: "not_found", message: "Contenu absent du stockage." });
         }
         await auditLog(db, { churchId, userId, action: "projection_tablette.contenu_lu", details: { demande_id: id } });
         return {
           nom_fichier: rows[0].nom_fichier,
-          mime: rows[0].mime,
+          mime: mimeDepuisNom(rows[0].nom_fichier ?? "", rows[0].mime ?? ""),
           contenu_base64: contenu.toString("base64"),
         };
       } catch (e) {

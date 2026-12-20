@@ -154,6 +154,13 @@ abstract class ApiService {
   /// Réinitialisation par jeton (lien reçu par e-mail ou de l'admin).
   Future<void> resetPassword({required String token, required String password});
 
+  /// Réinitialisation par code visible courriel, saisie manuelle.
+  Future<void> resetPasswordCode({
+    required String email,
+    required String code,
+    required String password,
+  });
+
   /// Initialisation du mot de passe par jeton d'invitation.
   Future<void> initPassword({required String token, required String password});
 

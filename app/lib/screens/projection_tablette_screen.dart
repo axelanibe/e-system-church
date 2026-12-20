@@ -1,13 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/projection_tablette.dart';
@@ -84,17 +87,28 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   final _serveurLocal = ServeurProjectionLocale();
   final List<DemandeProjectionTablette> _locales = [];
   DemandeProjectionTablette? _enDirect;
+  Timer? _sondage;
+  final Set<String> _directsTraites = {};
+  static const _stockage = FlutterSecureStorage();
 
   @override
   void initState() {
     super.initState();
+    _restaurerSession();
     _charger();
-    if (widget.bureau) _demarrerLocal();
+    if (widget.bureau) {
+      _demarrerLocal();
+      _sondage = Timer.periodic(
+        const Duration(seconds: 3),
+        (_) => _charger(silencieux: true),
+      );
+    }
   }
 
   @override
   void dispose() {
     _code.dispose();
+    _sondage?.cancel();
     _serveurLocal.arreter();
     super.dispose();
   }
@@ -125,7 +139,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _charger() async {
+  Future<void> _charger({bool silencieux = false}) async {
     try {
       final data = await context.read<AppState>().api.getProjectionTablette();
       if (!mounted) return;
@@ -135,8 +149,17 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _chargement = false;
         _erreur = null;
       });
+      if (widget.bureau && widget.onProjeter != null) {
+        for (final demande in data.demandes) {
+          if (demande.direct &&
+              demande.statut == 'validee' &&
+              _directsTraites.add(demande.id)) {
+            await _projeterDemande(demande);
+          }
+        }
+      }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || silencieux) return;
       setState(() {
         _chargement = false;
         _erreur = e.toString();
@@ -165,6 +188,39 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     ).showSnackBar(SnackBar(content: Text(texte)));
   }
 
+  Future<String> _lireStockage(String cle) async {
+    try {
+      return await _stockage.read(key: cle) ?? '';
+    } on MissingPluginException {
+      return '';
+    } on PlatformException {
+      return '';
+    }
+  }
+
+  Future<void> _ecrireStockage(String cle, String valeur) async {
+    try {
+      await _stockage.write(key: cle, value: valeur);
+    } on MissingPluginException {
+      // Session mémoire gardée, appairage à refaire au prochain lancement.
+    } on PlatformException {
+      // Session mémoire gardée, appairage à refaire au prochain lancement.
+    }
+  }
+
+  Future<void> _restaurerSession() async {
+    final session = await _lireStockage('projection_session_id');
+    if (!mounted || session.isEmpty) return;
+    final endpoint = await _lireStockage('projection_endpoint');
+    final jetonLocal = await _lireStockage('projection_jeton_local');
+    if (!mounted) return;
+    setState(() {
+      _sessionId = session;
+      _endpointLocal = endpoint;
+      _jetonLocal = jetonLocal;
+    });
+  }
+
   Future<void> _appairer({String? jeton}) async {
     try {
       final resultat = await context
@@ -180,6 +236,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _sessionId = resultat.sessionId;
         _directAutorise = resultat.directAutorise;
       });
+      await _ecrireStockage('projection_session_id', _sessionId);
+      await _ecrireStockage('projection_endpoint', _endpointLocal);
+      await _ecrireStockage('projection_jeton_local', _jetonLocal);
       _message('Connectée à la régie. Session ce culte seulement.');
       _charger();
     } catch (e) {
@@ -264,7 +323,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
             },
             body: _octets,
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 6));
       return reponse.statusCode == 200;
     } catch (_) {
       return false;

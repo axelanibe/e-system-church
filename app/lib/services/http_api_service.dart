@@ -612,6 +612,19 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<void> resetPasswordCode({
+    required String email,
+    required String code,
+    required String password,
+  }) async {
+    await _call(
+      'POST',
+      '/auth/reinitialiser-mot-de-passe-code',
+      body: {'email': email, 'code': code, 'mot_de_passe': password},
+    );
+  }
+
+  @override
   Future<void> initPassword({
     required String token,
     required String password,
