@@ -17,6 +17,7 @@ import 'package:esystem_church/models/anniversaire.dart';
 import 'package:esystem_church/models/announcement.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/biens.dart';
+import 'package:esystem_church/models/bienvenue_adresse.dart';
 import 'package:esystem_church/models/bible.dart';
 import 'package:esystem_church/models/gouvernance.dart';
 import 'package:esystem_church/models/identite.dart';
@@ -6607,13 +6608,47 @@ class FauxApiService implements ApiService {
     int? baliseSeuilRssi,
     bool effacerCoordonnees = false,
     bool effacerBalise = false,
-  }) async => ReglagesPresenceInvitation(
-    latitude: effacerCoordonnees ? null : latitude,
-    longitude: effacerCoordonnees ? null : longitude,
-    baliseUuid: effacerBalise ? null : baliseUuid,
-    baliseMajeur: effacerBalise ? null : baliseMajeur,
-    baliseSeuilRssi: baliseSeuilRssi ?? -75,
-  );
+  }) async =>
+      ReglagesPresenceInvitation(
+        latitude: effacerCoordonnees ? null : latitude,
+        longitude: effacerCoordonnees ? null : longitude,
+        baliseUuid: effacerBalise ? null : baliseUuid,
+        baliseMajeur: effacerBalise ? null : baliseMajeur,
+        baliseSeuilRssi: baliseSeuilRssi ?? -75,
+      );
+  ReglageBienvenueAdresse reglageBienvenuePourTest =
+      const ReglageBienvenueAdresse(egliseNom: 'Église Exemple');
+  Map<String, dynamic>? dernierEnregistrementBienvenue;
+
+  @override
+  Future<ReglageBienvenueAdresse> reglageBienvenueAdresse() async =>
+      reglageBienvenuePourTest;
+
+  @override
+  Future<ReglageBienvenueAdresse> enregistrerBienvenueAdresse(
+    Map<String, dynamic> corps,
+  ) async {
+    dernierEnregistrementBienvenue = corps;
+    return reglageBienvenuePourTest;
+  }
+
+  @override
+  Future<ApercuImportAdresse> apercuImportAdresse(String lienMap) async =>
+      const ApercuImportAdresse(
+        latitude: 5.355,
+        longitude: -3.889,
+        coordonneesLisibles: true,
+        message: 'Aperçu prêt, rien publié.',
+      );
+
+  @override
+  Future<ReglageBienvenueAdresse> revendiquerFicheAdresse({
+    required String lienMap,
+    required bool attestationPropriete,
+    String? adresse,
+    String? ville,
+  }) async => reglageBienvenuePourTest;
+
   @override
   Future<InvitationPresence> invitationPresence(String culteId) async =>
       InvitationPresence(

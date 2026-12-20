@@ -581,6 +581,80 @@ async function appliquerDecisionsAnnexes(
   return resultat;
 }
 
+async function rattacherAnnexesApresAnnulation(
+  client: PoolClient,
+  eglise: Eglise,
+  demande: Demande,
+  acteurId: string,
+): Promise<string[]> {
+  if (eglise.parent_church_id) return [];
+  const decisions = Array.isArray(demande.decisions_annexes)
+    ? demande.decisions_annexes
+    : [];
+  const rattachees: string[] = [];
+  for (const brute of decisions) {
+    if (!brute || typeof brute !== "object") continue;
+    const decision = brute as Record<string, unknown>;
+    const annexeId = typeof decision.id === "string" ? decision.id : null;
+    if (!annexeId) continue;
+    const annexe = await lireEglise(client, annexeId, true);
+    if (!annexe || annexe.parent_church_id !== null) continue;
+    const enfants = await client.query(
+      `SELECT 1 FROM churches WHERE parent_church_id = $1 LIMIT 1`,
+      [annexe.id],
+    );
+    if (enfants.rows.length > 0) continue;
+    const propre = await demandeActive(client, annexe.id);
+    if (propre && propre.statut !== "proposee") continue;
+    if (propre?.statut === "proposee") {
+      await client.query(
+        `UPDATE demandes_suppression_eglise SET statut = 'refusee'
+          WHERE id = $1 AND parent_church_id = $2`,
+        [propre.id, eglise.id],
+      );
+    }
+    await client.query(
+      `UPDATE demandes_transfert_annexe
+          SET statut = 'annulee', decidee_par = $3, decidee_le = now()
+        WHERE annexe_id = $1 AND ancienne_mere_id = $2
+          AND statut = 'en_attente'`,
+      [annexe.id, eglise.id, acteurId],
+    );
+    const maj = await client.query(
+      `UPDATE churches SET parent_church_id = $2, updated_at = now()
+        WHERE id = $1 AND parent_church_id IS NULL`,
+      [annexe.id, eglise.id],
+    );
+    if (maj.rowCount !== 1) continue;
+    rattachees.push(annexe.id);
+    await notifier(client, {
+      churchId: annexe.id,
+      type: "annexe_rattachee_annulation",
+      referenceId: demande.id,
+      titre: "Rattachement restauré",
+      message: `${eglise.name} a annulé sa suppression. Votre rattachement est restauré.`,
+      adminsSeulement: true,
+    });
+  }
+  return rattachees;
+}
+
+async function restaurerAbonnementApresAnnulation(
+  client: PoolClient,
+  churchId: string,
+): Promise<void> {
+  await client.query(
+    `UPDATE abonnements
+        SET statut = 'actif', annulation_demandee_at = NULL,
+            annulation_motif = NULL, updated_at = now()
+      WHERE church_id = $1 AND statut = 'annule'
+        AND annulation_motif =
+          'Suppression église, annulé fin de période, aucun remboursement promis.'
+        AND (date_expiration IS NULL OR date_expiration >= CURRENT_DATE)`,
+    [churchId],
+  ).catch(() => undefined);
+}
+
 async function creerDemandeSuppression(
   client: PoolClient,
   entree: {
@@ -880,6 +954,19 @@ function demarrerPlanificateur(db: Pool): void {
 async function exportEglise(db: Pool, eglise: Eglise) {
   const tables: Record<string, unknown[]> = {};
   const tronquees: string[] = [];
+  const documentsReferences: Array<Record<string, unknown>> = [];
+  const colonneReference =
+    /(url|chemin|fichier|photo|logo|image|audio|video|document|piece_jointe)/i;
+  const nettoyerReference = (valeur: string): string => {
+    try {
+      const url = new URL(valeur);
+      url.search = "";
+      url.hash = "";
+      return url.toString();
+    } catch {
+      return valeur.split(/[?#]/, 1)[0];
+    }
+  };
   for (const table of await tablesEglise(db)) {
     if (TABLES_SECRETES.has(table) || !/^[a-z0-9_]+$/.test(table)) continue;
     const colonnes = await db.query<{ column_name: string }>(
@@ -898,7 +985,26 @@ async function exportEglise(db: Pool, eglise: Eglise) {
       [eglise.id],
     );
     if (rows.length > 100000) tronquees.push(table);
-    tables[table] = rows.slice(0, 100000);
+    const lignes = rows.slice(0, 100000) as Array<Record<string, unknown>>;
+    for (const ligne of lignes) {
+      for (const [colonne, valeur] of Object.entries(ligne)) {
+        if (typeof valeur !== "string" || !colonneReference.test(colonne)) {
+          continue;
+        }
+        const reference = nettoyerReference(valeur);
+        ligne[colonne] = reference;
+        documentsReferences.push({
+          table,
+          colonne,
+          ligne_id: typeof ligne.id === "string" ? ligne.id : null,
+          reference,
+          empreinte_reference: createHash("sha256")
+            .update(valeur)
+            .digest("hex"),
+        });
+      }
+    }
+    tables[table] = lignes;
   }
   const comptes = await db.query(
     `SELECT cu.role, u.id, u.full_name, u.email, u.phone, cu.created_at
@@ -915,6 +1021,8 @@ async function exportEglise(db: Pool, eglise: Eglise) {
     format: "e-system-church-export-eglise-v1",
     exporte_le: new Date().toISOString(),
     secrets_exclus: true,
+    binaires_non_inclus: true,
+    documents_references: documentsReferences,
     tables_tronquees: tronquees,
     eglise: {
       id: eglise.id,
@@ -1190,6 +1298,13 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
           [demande.id, req.session.userId],
         );
         await restaurerEglise(client, eglise, req.session.userId);
+          const annexesRattachees = await rattacherAnnexesApresAnnulation(
+            client,
+            eglise,
+            demande,
+            req.session.userId,
+          );
+        await restaurerAbonnementApresAnnulation(client, eglise.id);
         await notifier(client, {
           churchId: eglise.id,
           type: "suppression_eglise_annulee",
@@ -1211,10 +1326,17 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
           churchId: eglise.id,
           userId: req.session.userId,
           action: "suppression_eglise.annulee",
-          details: { demande_id: demande.id },
+          details: {
+            demande_id: demande.id,
+            annexes_rattachees: annexesRattachees,
+          },
         });
         await client.query("COMMIT");
-        return reply.send({ ok: true, cycle_etat: "active" });
+        return reply.send({
+          ok: true,
+          cycle_etat: "active",
+          annexes_rattachees: annexesRattachees,
+        });
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         return dbError(reply, e);
@@ -1593,6 +1715,13 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
             [demande.id, req.session.userId],
           );
           await restaurerEglise(client, eglise, req.session.userId);
+        const annexesRattachees = await rattacherAnnexesApresAnnulation(
+          client,
+          eglise,
+          demande,
+          req.session.userId,
+        );
+        await restaurerAbonnementApresAnnulation(client, eglise.id);
         } else {
           await client.query(
             `UPDATE demandes_suppression_eglise
@@ -1683,6 +1812,15 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
           );
         }
         await restaurerEglise(client, eglise, req.session.userId);
+        const annexesRattachees = demande
+          ? await rattacherAnnexesApresAnnulation(
+              client,
+              eglise,
+              demande,
+              req.session.userId,
+            )
+          : [];
+        await restaurerAbonnementApresAnnulation(client, eglise.id);
         await auditLog(client, {
           churchId: eglise.id,
           userId: req.session.userId,

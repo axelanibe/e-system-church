@@ -66,6 +66,8 @@ const annexeSeparee = await church("ESC-ANN003", "Annexe Séparée", mere);
 const destination = await church("ESC-DEST01", "Église Source de Vie");
 const fraude = await church("ESC-FRA001", "Église Fraude Fictive");
 const danger = await church("ESC-DAN001", "Église Danger Fictif");
+const mereAnnul = await church("ESC-ANNUL1", "Église Annulation Fictive");
+const annexeAnnul = await church("ESC-ANNUL2", "Annexe Annulation Fictive", mereAnnul);
 const adminMere = await user("admin-mere@cycle.test", "Admin Mère", mere, "admin_eglise");
 await user("membre@cycle.test", "Membre Simple", mere, "membre");
 const adminTutelle = await user("admin-tutelle@cycle.test", "Admin Tutelle", tutelle, "admin_eglise");
@@ -75,6 +77,7 @@ await user("admin-separee@cycle.test", "Admin Séparée", annexeSeparee, "admin_
 await user("admin-destination@cycle.test", "Admin Destination", destination, "admin_eglise");
 await user("admin-fraude@cycle.test", "Admin Fraude", fraude, "admin_eglise");
 await user("admin-danger@cycle.test", "Admin Danger", danger, "admin_eglise");
+await user("admin-annul@cycle.test", "Admin Annulation", mereAnnul, "admin_eglise");
 await user("super@cycle.test", "Super Admin", mere, "super_admin");
 
 for (const [ch, nom] of [
@@ -113,6 +116,19 @@ await q(
      (church_id,numero,montant_fcfa,duree_annees,statut,payee_at)
    VALUES ($1,'FAC-CYCLE-DANGER',60000,1,'payee',now())`,
   [danger],
+);
+
+await q(
+  `INSERT INTO abonnements
+     (church_id,plan,plan_code,duree_annees,montant_fcfa,statut,date_debut,date_expiration)
+   VALUES ($1,'annuel','mission',1,60000,'actif',CURRENT_DATE,CURRENT_DATE+365)`,
+  [mereAnnul],
+);
+await q(
+  `INSERT INTO documents (church_id,titre,categorie,reference,fichier_url)
+   VALUES ($1,'Statuts fictifs','statuts','DOC-ANNUL-1',
+           'https://fichiers.example.test/statuts.pdf?signature=NE-PAS-EXPORTER')`,
+  [mere],
 );
 
 // 2FA admin mère, secret fictif chiffré par helper serveur.
@@ -192,6 +208,7 @@ try {
   const tokSeparee = await login("admin-separee@cycle.test", annexeSeparee);
   const tokDestination = await login("admin-destination@cycle.test", destination);
   const tokFraude = await login("admin-fraude@cycle.test", fraude);
+  const tokAnnul = await login("admin-annul@cycle.test", mereAnnul);
   const tokSuper = await login("super@cycle.test", mere);
   const H = (t) => ({
     "Content-Type": "application/json",
@@ -245,7 +262,20 @@ try {
     "export sans secrets",
     !exportTexte.includes("password_hash") &&
       !exportTexte.includes("secret_chiffre") &&
-      !exportTexte.includes("JBSWY3DPEHPK3PXP"),
+      !exportTexte.includes("JBSWY3DPEHPK3PXP") &&
+      !exportTexte.includes("NE-PAS-EXPORTER"),
+  );
+  const exportJson = JSON.parse(exportTexte);
+  check(
+    "export manifeste documents références expurgées",
+    exportJson.binaires_non_inclus === true &&
+      exportJson.documents_references?.some(
+        (x) =>
+          x.table === "documents" &&
+          x.reference === "https://fichiers.example.test/statuts.pdf" &&
+          /^[0-9a-f]{64}$/.test(x.empreinte_reference),
+      ),
+    JSON.stringify(exportJson.documents_references),
   );
 
   console.log("Désactivation tutelle :");
@@ -307,6 +337,38 @@ try {
     "tutelle restaurée active",
     (await q(`SELECT cycle_etat,status::text AS status FROM churches WHERE id=$1`, [tutelle]))[0]
       .cycle_etat === "active",
+  );
+
+  console.log("Annulation mère, annexe et abonnement restaurés :");
+  r = await post(tokAnnul, "/eglise/cycle/suppression", {
+    confirmation: true,
+    mot_de_passe: "Test1234!",
+    nom_exact: "Église Annulation Fictive",
+    export_fait: true,
+    annexes: [{ id: annexeAnnul, action: "detacher" }],
+  });
+  check("suppression mère annulation grâce 200", r.status === 200, `${r.status}`);
+  check(
+    "annexe détachée pendant grâce",
+    (await q(`SELECT parent_church_id FROM churches WHERE id=$1`, [annexeAnnul]))[0]
+      .parent_church_id === null,
+  );
+  r = await post(tokAnnul, "/eglise/cycle/suppression/annuler", {
+    mot_de_passe: "Test1234!",
+  });
+  d = await j(r);
+  check(
+    "annulation rattache annexe",
+    r.status === 200 &&
+      d.annexes_rattachees?.includes(annexeAnnul) &&
+      (await q(`SELECT parent_church_id FROM churches WHERE id=$1`, [annexeAnnul]))[0]
+        .parent_church_id === mereAnnul,
+    `${r.status} ${JSON.stringify(d)}`,
+  );
+  check(
+    "abonnement restauré après annulation",
+    (await q(`SELECT statut FROM abonnements WHERE church_id=$1`, [mereAnnul]))[0]
+      .statut === "actif",
   );
 
   console.log("Mère, annexes détacher transférer séparément :");

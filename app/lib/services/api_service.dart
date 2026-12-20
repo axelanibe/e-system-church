@@ -10,6 +10,7 @@ import '../models/anniversaire.dart';
 import '../models/announcement.dart';
 import '../models/auth.dart';
 import '../models/biens.dart';
+import '../models/bienvenue_adresse.dart';
 import '../models/bible.dart';
 import '../models/campagne.dart';
 import '../models/church.dart';
@@ -1396,6 +1397,17 @@ abstract class ApiService {
     int? baliseSeuilRssi,
     bool effacerCoordonnees = false,
     bool effacerBalise = false,
+  });
+  Future<ReglageBienvenueAdresse> reglageBienvenueAdresse();
+  Future<ReglageBienvenueAdresse> enregistrerBienvenueAdresse(
+    Map<String, dynamic> corps,
+  );
+  Future<ApercuImportAdresse> apercuImportAdresse(String lienMap);
+  Future<ReglageBienvenueAdresse> revendiquerFicheAdresse({
+    required String lienMap,
+    required bool attestationPropriete,
+    String? adresse,
+    String? ville,
   });
   Future<InvitationPresence> invitationPresence(String culteId);
   Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId);
