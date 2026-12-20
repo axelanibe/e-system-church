@@ -84,7 +84,8 @@ class _EnvoiProjectionFile {
     'direct': direct,
     'contenu_base64': contenuBase64,
     'endpoint_local': endpointLocal,
-    'jeton_local': jetonLocal,
+    // Jeton QR éphémère jamais persisté, champ gardé vide compatibilité.
+    'jeton_local': '',
     'local_recu': localRecu,
     'erreur': erreur,
     'cree_le': creeLe.toIso8601String(),
@@ -102,7 +103,8 @@ class _EnvoiProjectionFile {
         direct: j['direct'] == true,
         contenuBase64: '${j['contenu_base64'] ?? ''}',
         endpointLocal: '${j['endpoint_local'] ?? ''}',
-        jetonLocal: '${j['jeton_local'] ?? ''}',
+        // Ancien jeton local ignoré, purgé à la prochaine sauvegarde.
+        jetonLocal: '',
         localRecu: j['local_recu'] == true,
         erreur: j['erreur']?.toString(),
         creeLe: DateTime.tryParse('${j['cree_le'] ?? ''}') ?? DateTime.now(),
@@ -425,7 +427,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   Future<void> _restaurerSessionEtFile() async {
     final session = await _lireStockage('projection_session_id');
     final endpoint = await _lireStockage('projection_endpoint');
-    final jetonLocal = await _lireStockage('projection_jeton_local');
+    // Ancien jeton QR durable purgé, appairage chiffré seul fait foi.
+    await _supprimerStockage('projection_jeton_local');
     final sessionLocale = await _lireStockage('projection_session_locale');
     final cleLocale = await _lireStockage('projection_cle_locale');
     final expireLocale = await _lireStockage('projection_expire_locale');
@@ -474,7 +477,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       if (_sessionId.isEmpty && session.isNotEmpty) {
         _sessionId = session;
         _endpointLocal = endpoint;
-        _jetonLocal = jetonLocal;
+        _jetonLocal = '';
         _sessionVerifiee = false;
       }
       _file
@@ -624,7 +627,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   Future<void> _appairer({
     String? jeton,
     String endpointLocal = '',
-    String jetonLocal = '',
     AppairageLocalQr? qrLocal,
   }) async {
     if (_appairageEnCours) return;
@@ -682,12 +684,12 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _sessionVerifiee = true;
         _directAutorise = resultat.directAutorise;
         if (endpointLocal.isNotEmpty) _endpointLocal = endpointLocal;
-        _jetonLocal = jetonLocal;
+        _jetonLocal = '';
         _code.clear();
       });
       await _ecrireStockage('projection_session_id', _sessionId);
       await _ecrireStockage('projection_endpoint', _endpointLocal);
-      await _ecrireStockage('projection_jeton_local', _jetonLocal);
+      await _supprimerStockage('projection_jeton_local');
       _message('Régie connectée');
       await _testerReseau(silencieux: true);
     } catch (e) {
@@ -750,7 +752,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       _appairer(
         jeton: '${json['jeton'] ?? ''}',
         endpointLocal: '${json['local'] ?? ''}',
-        jetonLocal: '${json['jeton_local'] ?? ''}',
         qrLocal: AppairageLocalQr.fromJson(json),
       );
     } catch (_) {
@@ -1341,7 +1342,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     'jeton': _appairageRegie?.jeton ?? '',
     'code': _appairageRegie?.code ?? '',
     'local': _serveurLocal.endpoint,
-    'jeton_local': _serveurLocal.jeton,
     ...?_serveurLocal.appairage?.toJson(),
   });
 

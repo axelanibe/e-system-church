@@ -417,7 +417,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'Présentation et identité de mon église',
         () => const MonEgliseIdentiteScreen(),
       ),
-      if (state.church?.isMere ?? true)
+      if (state.church?.peutAvoirAnnexes ?? false)
         _EcranCherchable(
           'network',
           'Mes annexes',
@@ -544,7 +544,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         'Dons en nature reçus',
         () => const DonsNatureScreen(),
       ),
-      if (state.church?.isMere ?? true)
+      if (state.church?.peutAvoirAnnexes ?? false)
         _EcranCherchable(
           'bell',
           'Alertes du réseau',

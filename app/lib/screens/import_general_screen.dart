@@ -60,7 +60,9 @@ class ImportGeneralScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final estMere = context.watch<AppState>().church?.isMere ?? true;
+    final peutAvoirAnnexes =
+        context.watch<AppState>().church?.peutAvoirAnnexes ?? false;
+    final types = _types.where((t) => peutAvoirAnnexes || t.$1 != 'annexes');
     final large = MediaQuery.sizeOf(context).width >= 900;
     final contenu = ListView(
       padding: const EdgeInsets.all(16),
@@ -85,7 +87,7 @@ class ImportGeneralScreen extends StatelessWidget {
           crossAxisSpacing: 10,
           childAspectRatio: large ? 3.6 : 1.32,
           children: [
-            for (final t in _types.where((t) => estMere || t.$1 != 'annexes'))
+            for (final t in types)
               Card(
                 margin: EdgeInsets.zero,
                 child: InkWell(
@@ -138,7 +140,7 @@ class ImportGeneralScreen extends StatelessWidget {
               icon: const Icon(Icons.history_outlined, size: 18),
               label: const Text('Historique'),
             ),
-            if (estMere)
+            if (peutAvoirAnnexes)
               OutlinedButton.icon(
                 onPressed:
                     () => Navigator.of(context).push(
