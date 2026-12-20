@@ -21,10 +21,9 @@ import 'presences_screen.dart';
 import 'rapports_culte_activite_screen.dart';
 import 'visiteurs_screen.dart';
 import 'centre_accueil_screen.dart';
-import 'projection_tablette_screen.dart';
 
 /// Demande de segment pour CultesScreen, segment cible et numéro
-/// de série. 0 Culte, 1 Présences, 2 Visiteurs.
+/// de série. 0 Culte, 1 Présences, 2 Visiteurs, 3 Centre Accueil.
 typedef DemandeSegmentCultes = ({int segment, int serie, bool scanner});
 
 /// Types de culte du formulaire, maquette exacte.
@@ -86,7 +85,7 @@ class _CultesScreenState extends State<CultesScreen> {
   @override
   void initState() {
     super.initState();
-    _segment = widget.segmentInitial.clamp(0, 4);
+    _segment = widget.segmentInitial.clamp(0, 3);
     widget.demandeSegment?.addListener(_appliquerDemande);
     _appliquerDemande();
     _charger();
@@ -96,7 +95,7 @@ class _CultesScreenState extends State<CultesScreen> {
   void didUpdateWidget(covariant CultesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.segmentInitial != widget.segmentInitial) {
-      _segment = widget.segmentInitial.clamp(0, 4);
+      _segment = widget.segmentInitial.clamp(0, 3);
     }
   }
 
@@ -111,7 +110,7 @@ class _CultesScreenState extends State<CultesScreen> {
   void _appliquerDemande() {
     final demande = widget.demandeSegment?.value;
     if (demande == null) return;
-    final segment = demande.segment.clamp(0, 4);
+    final segment = demande.segment.clamp(0, 3);
     if (segment != _segment && mounted) {
       setState(() => _segment = segment);
     } else {
@@ -339,7 +338,7 @@ class _CultesScreenState extends State<CultesScreen> {
         state.role == 'responsable_culte' ||
         state.role == 'accueil_culte' ||
         state.role == 'regie_culte';
-    final segment = (_segment == 2 && !admin) || (_segment >= 3 && !centre)
+    final segment = (_segment == 2 && !admin) || (_segment == 3 && !centre)
         ? 1
         : _segment;
     const titre = 'Cultes';
@@ -370,7 +369,7 @@ class _CultesScreenState extends State<CultesScreen> {
                     BoutonSurplusCompact(
                       onTap: () => _surplusEntete(_peutGererCultes(state)),
                     ),
-                    if (_peutGererCultes(state)) ...[
+                    if (segment == 0 && _peutGererCultes(state)) ...[
                       const SizedBox(width: 8),
                       BoutonSmartCompact(
                         libelle: 'Culte',
@@ -389,18 +388,12 @@ class _CultesScreenState extends State<CultesScreen> {
                                 'Présences',
                                 'Visiteurs',
                                 'Centre Accueil',
-                                'Projection tablette',
                               ]
-                            : const [
-                                'Culte',
-                                'Présences',
-                                'Centre Accueil',
-                                'Projection tablette',
-                              ]
+                            : const ['Culte', 'Présences', 'Centre Accueil']
                       : const ['Culte', 'Présences'],
-                  index: centre && !admin && segment >= 3 ? segment - 1 : segment,
+                  index: centre && !admin && segment == 3 ? 2 : segment,
                   onChanged: (i) {
-                    final interne = centre && !admin && i >= 2 ? i + 1 : i;
+                    final interne = centre && !admin && i == 2 ? 3 : i;
                     setState(() => _segment = interne);
                     widget.onSegmentChanged?.call(interne);
                   },
@@ -413,7 +406,6 @@ class _CultesScreenState extends State<CultesScreen> {
               1 => ContenuPresences(demandeScanner: _demandeScanner),
               2 => const ContenuVisiteursMaquette(),
               3 => const CentreAccueilScreen(),
-              4 => const ProjectionTabletteScreen(),
               _ => _segmentCulte(state),
             },
           ),
