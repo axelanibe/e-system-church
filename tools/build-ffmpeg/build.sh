@@ -25,14 +25,32 @@ grep -q "VALIDSIG $FPR" gpg-status.txt
 tar -xJf ffmpeg.tar.xz
 cd "ffmpeg-$VERSION"
 export SOURCE_DATE_EPOCH=1763596800
+# mingw-w64 11, Ubuntu 24.04, sans windows.graphics.capture.interop.h.
+# Sans cet en-tête, configure désactive gfxcapture en silence.
+INCLUDE="$ROOT/tools/build-ffmpeg/include"
 # shellcheck disable=SC2046
-./configure --prefix="$OUT" $(cat "$ROOT/third_party/ffmpeg/configure-flags.txt")
+./configure --prefix="$OUT" \
+  --extra-cflags="-I$INCLUDE" --extra-cxxflags="-I$INCLUDE" \
+  $(cat "$ROOT/third_party/ffmpeg/configure-flags.txt")
+# Un composant demandé mais désactivé doit échouer ici, pas sur Windows.
+for config in CONFIG_DDAGRAB_FILTER CONFIG_GFXCAPTURE_FILTER \
+    CONFIG_OVERLAY_FILTER CONFIG_H264_MF_ENCODER CONFIG_RTMPS_PROTOCOL; do
+  if ! grep -q "^$config=yes" ffbuild/config.mak; then
+    echo "Composant FFmpeg absent après configure, $config" >&2
+    grep -E "^(CONFIG_.*_(FILTER|ENCODER|PROTOCOL))=" ffbuild/config.mak >&2 || true
+    exit 1
+  fi
+done
 make -j"$(nproc)"
 make install
 # Runtime mingw requis par gfxcapture C++.
 for dll in libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll; do
   chemin=$(x86_64-w64-mingw32-g++ -print-file-name="$dll")
-  if [ -f "$chemin" ]; then cp "$chemin" "$OUT/bin/"; fi
+  if [ ! -f "$chemin" ]; then
+    echo "Runtime mingw introuvable, $dll, $chemin" >&2
+    exit 1
+  fi
+  cp "$chemin" "$OUT/bin/"
 done
 cp COPYING.LGPLv2.1 LICENSE.md "$OUT/"
 cp "$ROOT/third_party/ffmpeg/configure-flags.txt" "$OUT/"
