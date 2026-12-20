@@ -276,9 +276,10 @@ void main() {
     expect(find.text('La foi qui avance'), findsOneWidget);
     expect(find.text('Pasteur Test'), findsOneWidget);
     expect(find.text('Diacre Test'), findsOneWidget);
-    expect(find.text('Présences'), findsWidgets);
+    // Chiffre Présences gardé, quatre raccourcis doublons retirés.
+    expect(find.text('Présences'), findsOneWidget);
     for (final libelle in ['Scanner', 'Écodim', 'Offrande']) {
-      expect(find.text(libelle), findsOneWidget, reason: libelle);
+      expect(find.text(libelle), findsNothing, reason: libelle);
     }
     expect(find.text('Sortie jeunesse'), findsOneWidget);
     expect(find.byType(ChiffresEsc), findsNothing);

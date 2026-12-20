@@ -242,7 +242,6 @@ class _HomeScreenState extends State<HomeScreen> {
           maintenant: widget.maintenant,
           onAller: _aller,
           onAllerCultes: _allerCultes,
-          onScanner: () => _allerCultes(1, scanner: true),
         );
     }
   }

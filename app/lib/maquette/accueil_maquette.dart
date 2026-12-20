@@ -10,8 +10,6 @@ import '../screens/attestations_screen.dart';
 import '../screens/cultes_direct_screen.dart';
 import '../screens/cultes_screen.dart';
 import '../screens/diffuser_annonce_dialog.dart';
-import '../screens/contribution_form_screen.dart';
-import '../screens/enfants_screen.dart';
 import '../screens/member_form_screen.dart';
 import '../screens/pastoral_screen.dart';
 import '../screens/rendez_vous_admin_screen.dart';
@@ -31,9 +29,6 @@ class _DonneesAccueil {
     required this.cellules,
     required this.rendezVous,
     required this.radar,
-    required this.scanner,
-    required this.presencesCulte,
-    required this.ecodim,
     required this.actes,
   });
 
@@ -47,22 +42,12 @@ class _DonneesAccueil {
   final int rendezVous;
   final int radar;
 
-  /// Pointages en attente de synchronisation, badge Scanner.
-  final int scanner;
-
-  /// Présents au culte affiché, badge Présences du dimanche.
-  final int presencesCulte;
-
-  /// Enfants présents à l'Écodim, badge Écodim du dimanche.
-  final int ecodim;
-
   /// Actes d'événement émis de l'année, badge Actes.
   final int actes;
 }
 
 /// Accueil mère et annexe, maquette exacte.
 /// Fond surface. Carte culte bleue, cartes chiffres compactes.
-/// Dimanche, quatre actions du culte en deux colonnes.
 /// Tuiles verticales, trois colonnes, ordre maquette.
 /// Activités horizontales dessous, sans titre. Données réelles.
 class MaquetteAccueil extends StatefulWidget {
@@ -70,7 +55,6 @@ class MaquetteAccueil extends StatefulWidget {
     super.key,
     required this.onAller,
     required this.onAllerCultes,
-    this.onScanner,
     this.maintenant,
   });
 
@@ -79,9 +63,6 @@ class MaquetteAccueil extends StatefulWidget {
 
   /// Ouverture de l'onglet Cultes sur un segment donné.
   final ValueChanged<int> onAllerCultes;
-
-  /// Scanner dimanche, culte du jour puis caméra.
-  final VoidCallback? onScanner;
 
   /// Jour de référence, réel par défaut, injecté en test.
   final DateTime? maintenant;
@@ -172,42 +153,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     } catch (_) {
       actes = 0;
     }
-    var scanner = 0;
-    var presencesCulte = 0;
-    var ecodim = 0;
-    if (_dimanche) {
-      final culte = _culteAffiche(cultes);
-      try {
-        scanner =
-            (await api.getActionsHorsLigne(
-              statut: 'en_attente',
-            )).where((a) => a.typeAction == 'presence.pointer').length;
-      } catch (_) {
-        scanner = 0;
-      }
-      if (culte != null) {
-        try {
-          presencesCulte =
-              (await api.getPresences(
-                culteId: culte.id,
-              )).where((p) => p.statut == 'present').length;
-        } catch (_) {
-          presencesCulte = 0;
-        }
-      }
-      try {
-        ecodim =
-            (await api.getEnfantsEcodim())
-                .where(
-                  (e) =>
-                      e.present &&
-                      (e.culteId == null || e.culteId == culte?.id),
-                )
-                .length;
-      } catch (_) {
-        ecodim = 0;
-      }
-    }
     return _DonneesAccueil(
       cultes: cultes,
       activites: activites,
@@ -216,9 +161,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
       cellules: cellules,
       rendezVous: rendezVous,
       radar: radar,
-      scanner: scanner,
-      presencesCulte: presencesCulte,
-      ecodim: ecodim,
       actes: actes,
     );
   }
@@ -463,9 +405,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 cellules: null,
                 rendezVous: 0,
                 radar: 0,
-                scanner: 0,
-                presencesCulte: 0,
-                ecodim: 0,
                 actes: 0,
               );
           final activites = _activitesAVenir(donnees.activites);
@@ -478,45 +417,6 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
               children: [
                 _carteCulte(donnees, state),
                 _cartesChiffres(donnees),
-                if (_dimanche) ...[
-                  const SizedBox(height: 14),
-                  _GrilleActionsAccueil(
-                    colonnes: 2,
-                    hauteur: 96,
-                    tailleLibelle: 14.5,
-                    actions: [
-                      _ActionAccueil(
-                        icone: 'scan',
-                        libelle: 'Scanner',
-                        badge: donnees.scanner,
-                        onTap:
-                            widget.onScanner ?? () => widget.onAllerCultes(1),
-                      ),
-                      _ActionAccueil(
-                        icone: 'users',
-                        libelle: 'Présences',
-                        badge: donnees.presencesCulte,
-                        onTap: () => widget.onAllerCultes(1),
-                      ),
-                      _ActionAccueil(
-                        icone: 'baby',
-                        libelle: 'Écodim',
-                        badge: donnees.ecodim,
-                        onTap: () => _ouvrir(const EnfantsScreen()),
-                      ),
-                      _ActionAccueil(
-                        icone: 'hand',
-                        libelle: 'Offrande',
-                        onTap:
-                            () => _ouvrir(
-                              const ContributionFormScreen(
-                                initialType: 'offrande',
-                              ),
-                            ),
-                      ),
-                    ],
-                  ),
-                ],
                 const SizedBox(height: 14),
                 _GrilleActionsAccueil(
                   colonnes: 3,
