@@ -644,6 +644,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('intervalle fermé 1 Jean 1:1-2, aucun verset 3', (tester) async {
+    await _taille(tester, const Size(1536, 864));
+    await tester.pumpWidget(_app());
+    await _ouvrirRegie(tester);
+    await tester.enterText(find.byType(TextField).first, '1 Jean 1:1-2');
+    await _stabiliser(tester);
+    await tester.tap(find.text('Chercher'));
+    await _attendre(tester);
+    expect(find.textContaining('1 Jean 1:1'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:2'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:3'), findsNothing);
+    await tester.tap(find.text('Envoyer en direct'));
+    await _stabiliser(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _stabiliser(tester);
+    expect(find.textContaining('1 Jean 1:2'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _attendre(tester);
+    expect(find.text('Fin de l’intervalle choisi.'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:2'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:3'), findsNothing);
+    expect(find.textContaining('1 Jean 2:1'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await _stabiliser(tester);
+    expect(find.textContaining('1 Jean 1:1'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await _attendre(tester);
+    expect(find.text('Début de l’intervalle choisi.'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:1'), findsWidgets);
+    // Borne chapitre, fin chapitre 1 sans passage chapitre 2.
+    await tester.enterText(find.byType(TextField).first, '1 Jean 1:9-10');
+    await _stabiliser(tester);
+    await tester.tap(find.text('Chercher'));
+    await _attendre(tester);
+    await tester.tap(find.text('Envoyer en direct'));
+    await _stabiliser(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _stabiliser(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _attendre(tester);
+    expect(find.textContaining('1 Jean 1:10'), findsWidgets);
+    expect(find.textContaining('1 Jean 2:1'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('sortie texte long ajusté 1536x864 et télévision', (
     tester,
   ) async {

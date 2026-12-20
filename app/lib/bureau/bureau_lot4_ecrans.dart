@@ -1453,6 +1453,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   List<BureauDiapo> _pagesDirect = const [];
   int _pageDirect = 0;
   bool _navigationVersets = true;
+  // Plage explicite fermée, navigation bornée début et fin.
+  bool _intervalleVersetsFerme = false;
   String _livreActuelCode = 'GEN';
   String _livreActuelNom = 'Genèse';
   int _chapitreActuel = 1;
@@ -2411,6 +2413,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           _programme = [BureauDiapo.logo, verset];
         }
         _apercu = verset;
+        _intervalleVersetsFerme = false;
         _chargementBible = false;
       });
     } catch (_) {
@@ -2490,6 +2493,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           _resultats = resultats;
           _apercu = _resultats.first;
           _navigationVersets = true;
+          _intervalleVersetsFerme =
+              reference.verset != null && reference.versetFin != null;
           _livreActuelCode = livre.code;
           _livreActuelNom = livre.nomCourt;
           _chapitreActuel = reference.chapitre;
@@ -2515,6 +2520,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       if (!mounted) return;
       setState(() {
         _resultats = resultats;
+        _intervalleVersetsFerme = false;
         if (_resultats.isNotEmpty) _apercu = _resultats.first;
         _message =
             _resultats.isEmpty
@@ -2919,6 +2925,19 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           _mettreDirect(_resultats[cible]);
           return;
         }
+        if (_intervalleVersetsFerme) {
+          setState(
+            () => _message =
+                pas > 0
+                    ? (_anglaisBible
+                        ? 'End of selected range.'
+                        : 'Fin de l’intervalle choisi.')
+                    : (_anglaisBible
+                        ? 'Start of selected range.'
+                        : 'Début de l’intervalle choisi.'),
+          );
+          return;
+        }
         unawaited(_chapitreSuivant(pas));
         return;
       }
@@ -2953,6 +2972,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       if (!mounted) return;
       setState(() {
         _chapitreActuel = chapitre;
+        _intervalleVersetsFerme = false;
         _resultats = resultats;
       });
       _mettreDirect(pas > 0 ? _resultats.first : _resultats.last);
