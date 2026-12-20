@@ -192,13 +192,28 @@ try {
     } catch {}
     await sleep(500);
   }
-  async function login(email, churchId) {
+  async function login(email, churchId, plateforme = false) {
     const r = await fetch(`${BASE}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password: "Test1234!", church_id: churchId }),
+      body: JSON.stringify({ email, password: "Test1234!", church_id: churchId, plateforme }),
     });
-    const j = await r.json();
+    let j = await r.json();
+    if (!r.ok && j.error === "code_2fa_requis") {
+      const r2 = await fetch(`${BASE}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password: "Test1234!",
+          church_id: churchId,
+          code_2fa: codeTotp(),
+        }),
+      });
+      j = await r2.json();
+      if (!r2.ok) throw new Error(`login ${email}: ${JSON.stringify(j)}`);
+      return j.token;
+    }
     if (!r.ok) throw new Error(`login ${email}: ${JSON.stringify(j)}`);
     return j.token;
   }
@@ -209,7 +224,7 @@ try {
   const tokDestination = await login("admin-destination@cycle.test", destination);
   const tokFraude = await login("admin-fraude@cycle.test", fraude);
   const tokAnnul = await login("admin-annul@cycle.test", mereAnnul);
-  const tokSuper = await login("super@cycle.test", mere);
+  let tokSuper = await login("super@cycle.test", mere, true);
   const H = (t) => ({
     "Content-Type": "application/json",
     Authorization: `Bearer ${t}`,
@@ -426,6 +441,12 @@ try {
     (await q(`SELECT statut FROM abonnements WHERE church_id=$1`, [mere]))[0].statut === "annule",
   );
 
+  // Compte Plateforme déplacé avant purge, accès jamais perdu.
+  await q(
+    `UPDATE church_users SET church_id=$1
+      WHERE role='super_admin' AND church_id=$2`,
+    [fraude, mere],
+  );
   console.log("Expiration jour 31, purge idempotente, factures audit :");
   await q(
     `UPDATE demandes_suppression_eglise
@@ -438,7 +459,7 @@ try {
     [
       "tsx",
       "-e",
-      `import pg from 'pg'; import {traiterSuppressionsEchues} from './src/routes/suppression_eglise.ts'; const db=new pg.Pool({connectionString:process.env.DATABASE_URL}); console.log(await traiterSuppressionsEchues(db)); await db.end();`,
+      `import pg from 'pg'; import {traiterSuppressionsEchues} from './src/routes/suppression_eglise.ts'; const db=new pg.Pool({connectionString:process.env.DATABASE_URL}); (async()=>{console.log(await traiterSuppressionsEchues(db)); await db.end();})();`,
     ],
     {
       cwd: process.cwd(),
@@ -472,7 +493,7 @@ try {
     [
       "tsx",
       "-e",
-      `import pg from 'pg'; import {purgerDemandeSuppression} from './src/routes/suppression_eglise.ts'; const db=new pg.Pool({connectionString:process.env.DATABASE_URL}); console.log(JSON.stringify(await purgerDemandeSuppression(db,'${demandeMere}'))); await db.end();`,
+      `import pg from 'pg'; import {purgerDemandeSuppression} from './src/routes/suppression_eglise.ts'; const db=new pg.Pool({connectionString:process.env.DATABASE_URL}); (async()=>{console.log(JSON.stringify(await purgerDemandeSuppression(db,'${demandeMere}'))); await db.end();})();`,
     ],
     {
       cwd: process.cwd(),
@@ -482,6 +503,8 @@ try {
   );
   check("purge idempotente", purge2.status === 0 && purge2.stdout.includes("deja_executee"), purge2.stderr);
 
+  // Session super attachée mère purgée, reconnexion Plateforme requise.
+  tokSuper = await login("super@cycle.test", fraude, true);
   console.log("Plateforme fraude, suspension, contestation :");
   r = await post(tokSuper, `/plateforme/eglises/${fraude}/cycle/suspendre`, {
     mot_de_passe: "Test1234!",

@@ -91,3 +91,19 @@ CREATE TABLE IF NOT EXISTS demandes_transfert_annexe (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_transfert_annexe_attente_unique
   ON demandes_transfert_annexe (annexe_id) WHERE statut='en_attente';
+
+-- Audit survit purge, seule référence église passe à NULL.
+CREATE OR REPLACE FUNCTION audit_logs_immutable() RETURNS trigger AS $$
+BEGIN
+  -- Seule exception, purge définitive église : FK passe church_id
+  -- à NULL, ligne audit survit, aucun autre champ ne change.
+  IF TG_OP = 'UPDATE'
+     AND OLD.church_id IS NOT NULL
+     AND NEW.church_id IS NULL
+     AND NOT EXISTS (SELECT 1 FROM churches WHERE id = OLD.church_id)
+     AND (to_jsonb(NEW) - 'church_id') = (to_jsonb(OLD) - 'church_id') THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'audit_immutable : le journal d''audit ne se modifie pas.';
+END;
+$$ LANGUAGE plpgsql;

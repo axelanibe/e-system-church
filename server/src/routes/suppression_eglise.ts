@@ -859,6 +859,16 @@ export async function purgerDemandeSuppression(
       await client.query("COMMIT");
       return { executee: true, raison: "eglise_deja_absente" };
     }
+    const plateformeAttachee = await client.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM church_users
+        WHERE church_id = $1
+          AND role IN ('super_admin', 'aide_plateforme')`,
+      [eglise.id],
+    );
+    if ((plateformeAttachee.rows[0]?.n ?? 0) > 0) {
+      await client.query("ROLLBACK");
+      return { executee: false, raison: "compte_plateforme_attache" };
+    }
     // Dernière garde, annexes restantes détachées, jamais cascade.
     await appliquerDecisionsAnnexes(client, eglise, [], acteurId ?? demande.demande_par ?? eglise.id, demande.id);
     const facturesArchivees = await archiverFactures(client, eglise);

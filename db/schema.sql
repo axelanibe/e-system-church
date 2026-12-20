@@ -352,6 +352,15 @@ CREATE INDEX IF NOT EXISTS idx_audit_hash ON audit_logs (church_id, created_at, 
 -- suppression). Les lignes créées avant T11 ont un hash NULL.
 CREATE OR REPLACE FUNCTION audit_logs_immutable() RETURNS trigger AS $$
 BEGIN
+  -- Seule exception, purge définitive église : FK passe church_id
+  -- à NULL, ligne audit survit, aucun autre champ ne change.
+  IF TG_OP = 'UPDATE'
+     AND OLD.church_id IS NOT NULL
+     AND NEW.church_id IS NULL
+     AND NOT EXISTS (SELECT 1 FROM churches WHERE id = OLD.church_id)
+     AND (to_jsonb(NEW) - 'church_id') = (to_jsonb(OLD) - 'church_id') THEN
+    RETURN NEW;
+  END IF;
   RAISE EXCEPTION 'audit_immutable : le journal d''audit ne se modifie pas.';
 END;
 $$ LANGUAGE plpgsql;
