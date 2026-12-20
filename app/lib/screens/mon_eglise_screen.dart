@@ -29,6 +29,7 @@ import '../widgets/selecteur_indicatif_pays.dart';
 import 'identite_institutionnelle_screen.dart';
 import 'identite_temple_screen.dart';
 import 'ma_cellule_transfert_screen.dart';
+import 'reglage_bienvenue_adresse_screen.dart';
 import 'settings_screen.dart';
 
 /// Mon église, maquette exacte. Fidèle en lecture seule avec
@@ -488,14 +489,10 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           )
           .join('\n'),
     );
-    final addressController = TextEditingController(
-      text: parametres.adresse ?? '',
-    );
     final phoneController = TextEditingController(
       text: parametres.telephone ?? '',
     );
     final emailController = TextEditingController(text: parametres.email ?? '');
-    final cityController = TextEditingController(text: eglise.city ?? '');
     final logoUrlController = TextEditingController(
       text: parametres.logoUrl ?? eglise.logoUrl ?? '',
     );
@@ -545,11 +542,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           maxLines: 4,
         ),
         dialogTextField(
-          controller: addressController,
-          label: 'Adresse',
-          aide: 'Ex. Cocody, rue des Jardins',
-        ),
-        dialogTextField(
           controller: phoneController,
           label: 'Téléphone',
           keyboardType: TextInputType.phone,
@@ -560,11 +552,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           label: 'E-mail',
           keyboardType: TextInputType.emailAddress,
           aide: 'Ex. contact@eglise.ci',
-        ),
-        dialogTextField(
-          controller: cityController,
-          label: 'Ville',
-          aide: 'Ex. Abidjan',
         ),
       ],
       isValid: () => nomController.text.trim().length >= 2,
@@ -610,10 +597,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 fuseauController.text.trim().isEmpty
                     ? null
                     : fuseauController.text.trim(),
-            address:
-                addressController.text.trim().isEmpty
-                    ? null
-                    : addressController.text.trim(),
             phone:
                 phoneController.text.trim().isEmpty
                     ? null
@@ -622,10 +605,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 emailController.text.trim().isEmpty
                     ? null
                     : emailController.text.trim(),
-            city:
-                cityController.text.trim().isEmpty
-                    ? null
-                    : cityController.text.trim(),
           );
           // L'URL du logo n'entre pas dans updateProfil : elle est
           // enregistrée dans les paramètres de l'église.
@@ -1537,6 +1516,19 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 separateur: state.isAdmin,
                 onTap: () => _feuilleContacts(state, profil, parametres),
               ),
+              if (state.isAdmin)
+                LigneMaquette(
+                  icone: 'map-pin',
+                  titre: 'Réglage Bienvenue',
+                  onTap:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) =>
+                                  const ReglageBienvenueAdresseScreen(),
+                        ),
+                      ),
+                ),
               if (state.isAdmin)
                 LigneMaquette(
                   icone: 'file-text',
