@@ -94,8 +94,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
       await _refresh();
       if (!mounted) return;
       final emises = (await _future).emises;
-      final mere =
-          emises.isEmpty ? 'l’église mère' : emises.first.egliseNom;
+      final mere = emises.isEmpty ? 'l’église mère' : emises.first.egliseNom;
       if (mounted) await montrerDemandeEnvoyee(context, mere);
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -175,13 +174,16 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
                     child: const Text('Refuser'),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => _decide(r.id, true),
-                    child: const Text('Accepter'),
+                if (context.read<AppState>().church?.peutAvoirAnnexes ??
+                    false) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => _decide(r.id, true),
+                      child: const Text('Accepter'),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ],
@@ -228,7 +230,7 @@ class _RattachementsScreenState extends State<RattachementsScreen> {
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
               children: [
                 if (state.isAdmin &&
-                    (state.church?.parentChurchId == null) &&
+                    (state.church?.peutPasserSousTutelle ?? false) &&
                     !result.emises.any((r) => r.status == 'en_attente')) ...[
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -9,6 +9,7 @@ import {
   reponseQuotaActeur,
   verifierQuotaAvantAjout,
 } from "../quota_abonnement.js";
+import { verifierEgliseRacine } from "../tutelle.js";
 
 /**
  * Églises : création de sous-églises et arborescence.
@@ -84,6 +85,16 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
         if (await refuserSiTutelle(client, req.session.churchId, reply)) {
           await client.query("ROLLBACK");
           return reply;
+        }
+
+        // Garde racine lot 1A, avant quota et toute création.
+        const racine = await verifierEgliseRacine(client, req.session.churchId);
+        if (racine) {
+          await client.query("ROLLBACK");
+          return reply.code(racine.status).send({
+            error: racine.error,
+            message: racine.message,
+          });
         }
 
         // Quota avant création annexe, avertissement mère.

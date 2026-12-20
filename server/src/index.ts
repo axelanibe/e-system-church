@@ -93,6 +93,7 @@ import { registerPareFeuMinistereRoutes } from "./routes/pare_feu_ministere.js";
 import { registerCertificatsRoutes } from "./routes/certificats.js";
 import { registerCentreAccueilRoutes } from "./routes/centre_accueil.js";
 import { registerProjectionTabletteRoutes } from "./routes/projection_tablette.js";
+import { registerBienvenueAdresseRoutes } from "./routes/bienvenue_adresse.js";
 
 export function buildApp(db: Pool) {
   // Render termine les requêtes publiques avant l'API. Faire confiance
@@ -274,6 +275,7 @@ export function buildApp(db: Pool) {
   registerCertificatsRoutes(app, db);
   registerCentreAccueilRoutes(app, db);
   registerProjectionTabletteRoutes(app, db);
+  registerBienvenueAdresseRoutes(app, db);
 
   app.setNotFoundHandler((_req, reply) => {
     reply.code(404).send({ error: "not_found", message: "Route inconnue." });

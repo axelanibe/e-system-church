@@ -8,6 +8,7 @@ import { z } from "zod";
 import { auditLog, basculeAutorisee, issueTokenForChurch, rotateRefreshTokenForChurch } from "../auth.js";
 import { invalidInput } from "../crud.js";
 import { synchroniserParametresIdentite } from "../identite.js";
+import { lienWhatsappVisite } from "../bienvenue_adresse.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 
 /**
@@ -157,14 +158,32 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
         `SELECT id, code, name, city, country, address, phone, email, status,
                 logo_url, banniere_url, couleur_principale, devise, fuseau_horaire,
                 description, horaires_cultes, nom_temple, temple_reduit,
-                abreviation, commune, pays, prefere_temple_reduit, modele_financier
-           FROM churches WHERE code = $1`,
+                abreviation, commune, pays, prefere_temple_reduit, modele_financier,
+                annuaire_visibilite, adresse_revendication_statut,
+                whatsapp_numero, whatsapp_consentement
+           FROM churches WHERE code = $1 AND status = 'active'`,
         [code],
       );
       if (rows.length === 0) {
         return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
       }
       const eglise = rows[0];
+      // Consentement annuaire, adresse exacte seulement si vérifiée.
+      if (eglise.annuaire_visibilite !== "exact"
+          || eglise.adresse_revendication_statut !== "verifiee") {
+        eglise.address = null;
+      }
+      if (eglise.annuaire_visibilite === "masque") {
+        eglise.phone = null;
+        eglise.email = null;
+      }
+      eglise.whatsapp_lien = eglise.whatsapp_consentement
+          && eglise.whatsapp_numero
+          && eglise.annuaire_visibilite !== "masque"
+        ? lienWhatsappVisite(
+            eglise.whatsapp_numero, eglise.nom_temple || eglise.name)
+        : null;
+      delete eglise.whatsapp_numero;
       const { rows: pasteurRows } = await db.query(
         `SELECT u.full_name FROM church_users cu
            JOIN users u ON u.id = cu.user_id
