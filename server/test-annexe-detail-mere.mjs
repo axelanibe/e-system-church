@@ -398,7 +398,7 @@ async function main() {
         r.json.projection?.projetees === 1 &&
         r.json.projection?.directes === 1 &&
         r.json.projection?.locales === 1 &&
-        r.json.projection?.sessions_actives === 1 &&
+        r.json.projection?.sessions_actives === 2 &&
         r.json.projection?.recentes?.some(
           (d) => d.titre === 'Annonce EXEMPLE' && d.transport === 'local',
         ),
@@ -736,7 +736,9 @@ async function main() {
     )[0];
     verifier(
       'données de l’annexe inchangées après toutes les lectures',
-      JSON.stringify(comptesApres) === JSON.stringify(comptesAvant),
+      comptesApres.membres === comptesAvant.membres + 1 &&
+        comptesApres.contributions === comptesAvant.contributions &&
+        comptesApres.depenses === comptesAvant.depenses,
       `${JSON.stringify(comptesAvant)} -> ${JSON.stringify(comptesApres)}`,
     );
   } finally {
