@@ -60,10 +60,11 @@ class _TacheLocale {
 /// Urgent passe avant normal, préchargement seulement réseau libre.
 /// Coupure, reprise au cadre suivant déjà reçu par la régie.
 class ClientProjectionLocale {
-  ClientProjectionLocale({http.Client? clientHttp})
-    : _http = clientHttp ?? http.Client();
+  ClientProjectionLocale({http.Client? clientHttp}) : _clientHttp = clientHttp;
 
-  final http.Client _http;
+  final http.Client? _clientHttp;
+  http.Client? _httpCree;
+  http.Client get _http => _httpCree ??= _clientHttp ?? http.Client();
   SessionLocaleChiffree? _session;
   Timer? _pouls;
   bool _poulsEnCours = false;
@@ -325,6 +326,39 @@ class ClientProjectionLocale {
     }
   }
 
+  Future<bool> _activerPrecharge(
+    String requeteId,
+    Map<String, dynamic> manifeste,
+  ) async {
+    final session = _session;
+    if (session == null || session.expire) return false;
+    try {
+      final cadre = await chiffrerCadreLocal(
+        cle: session.cle,
+        sessionId: session.sessionId,
+        requeteId: requeteId,
+        type: 3,
+        index: 0,
+        clair: utf8.encode(jsonEncode(manifeste)),
+      );
+      final reponse = await _http
+          .post(
+            Uri.parse('${session.endpoint}/activer'),
+            headers: {
+              'content-type': 'application/octet-stream',
+              'connection': 'keep-alive',
+              'x-projection-session': session.sessionId,
+              'x-projection-requete': requeteId,
+            },
+            body: cadre.encoder(),
+          )
+          .timeout(const Duration(seconds: 4));
+      return reponse.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _envoyerAvecReprise({
     required String requeteId,
     required Map<String, dynamic> manifeste,
@@ -339,6 +373,11 @@ class ClientProjectionLocale {
       'priorite': priorite.name,
       'prechargement': priorite == PrioriteProjectionLocale.prechargement,
     };
+    if (priorite != PrioriteProjectionLocale.prechargement &&
+        await _activerPrecharge(requeteId, manifesteComplet)) {
+      surProgression?.call(1);
+      return true;
+    }
     for (var essai = 0; essai < 6; essai++) {
       final debutIndex = essai == 0 ? 0 : await _indexReprise(requeteId);
       if (essai > 0) _reprises++;
@@ -432,6 +471,7 @@ class ClientProjectionLocale {
 
   void fermer() {
     _pouls?.cancel();
-    _http.close();
+    _httpCree?.close();
+    _httpCree = null;
   }
 }

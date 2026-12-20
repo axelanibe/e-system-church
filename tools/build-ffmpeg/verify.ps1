@@ -2,7 +2,12 @@ $ErrorActionPreference = 'Stop'
 $ffmpeg = Join-Path $PWD 'packaging\ffmpeg-windows\bin\ffmpeg.exe'
 if (-not (Test-Path $ffmpeg)) { throw 'ffmpeg.exe absent' }
 $licence = & $ffmpeg -hide_banner -L 2>&1 | Out-String
-if ($licence -notmatch 'LGPL') { throw 'Licence LGPL absente' }
+# FFmpeg affiche le nom complet, pas toujours l'acronyme LGPL.
+if ($licence -notmatch 'LGPL|Lesser General Public License') {
+  throw 'Licence LGPL absente'
+}
+$licenceFichier = Join-Path $PWD 'packaging\ffmpeg-windows\COPYING.LGPLv2.1'
+if (-not (Test-Path $licenceFichier)) { throw 'Fichier licence LGPL absent' }
 $conf = & $ffmpeg -hide_banner -buildconf 2>&1 | Out-String
 foreach ($interdit in @('--enable-gpl','--enable-nonfree','libx264','libx265','fdk-aac')) {
   if ($conf -match [regex]::Escape($interdit)) { throw "Composant interdit $interdit" }

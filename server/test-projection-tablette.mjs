@@ -42,6 +42,7 @@ async function compte(email, nom, churchId, role) {
 await compte("admin@proj.example.ci", "Admin", e1, "admin_eglise");
 await compte("resp@proj.example.ci", "Responsable", e1, "responsable_culte");
 await compte("accueil@proj.example.ci", "Accueil", e1, "accueil_culte");
+await compte("accueil2@proj.example.ci", "Accueil Deux", e1, "accueil_culte");
 await compte("regie@proj.example.ci", "Régie", e1, "regie_culte");
 await compte("membre@proj.example.ci", "Membre", e1, "membre");
 await compte("admin2@proj.example.ci", "Admin Deux", e2, "admin_eglise");
@@ -75,6 +76,7 @@ try {
   }
   const admin = await login("admin@proj.example.ci");
   const accueil = await login("accueil@proj.example.ci");
+  const accueil2 = await login("accueil2@proj.example.ci");
   const regie = await login("regie@proj.example.ci");
   const membre = await login("membre@proj.example.ci");
   const autre = await login("admin2@proj.example.ci");
@@ -123,6 +125,14 @@ try {
   check("autre église isolée", r.json.demandes.length === 0, r.texte);
   r = await appel("PATCH", `/projection-tablette/demandes/${annonce}`, accueil, { statut: "projetee" });
   check("accueil ne valide pas", r.status === 403, r.texte);
+  r = await appel("GET", `/projection-tablette/demandes/${annonce}/contenu`, accueil);
+  check("contenu envoyeur propriétaire reprise", r.status === 200 && !!r.json.contenu_base64, r.texte);
+  r = await appel("GET", `/projection-tablette/demandes/${annonce}/contenu`, accueil2);
+  check("contenu autre envoyeur isolé", r.status === 404, r.texte);
+  r = await appel("GET", `/projection-tablette/demandes/${annonce}/contenu`, membre);
+  check("contenu fidèle refusé", r.status === 403, r.texte);
+  r = await appel("GET", `/projection-tablette/demandes/${annonce}/contenu`, autre);
+  check("contenu autre église isolé", r.status === 404, r.texte);
   r = await appel("GET", `/projection-tablette/demandes/${annonce}/contenu`, regie);
   check("contenu régie internet secours", r.status === 200 && !!r.json.contenu_base64, r.texte);
   r = await appel("PATCH", `/projection-tablette/demandes/${annonce}`, regie, { statut: "projetee" });

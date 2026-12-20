@@ -207,7 +207,21 @@ void main() {
       ]);
       debut.stop();
       expect(resultats, everyElement(isTrue));
+      expect(recues.map((d) => d.titre), ['urgent', 'normal']);
+      expect(
+        await client.envoyer(
+          requeteId: 'bench-precharge',
+          manifeste: {
+            ...manifeste('precharge'),
+            'client_uuid': 'bench-precharge',
+          },
+          octets: octets,
+          priorite: PrioriteProjectionLocale.urgente,
+        ),
+        isTrue,
+      );
       expect(recues.map((d) => d.titre), ['urgent', 'normal', 'precharge']);
+      expect(recues.last.clientUuid, 'bench-precharge');
       expect(client.mesures.enCours, 0);
       expect(client.mesures.echecs, 0);
       // Rapport test, boucle locale seulement.

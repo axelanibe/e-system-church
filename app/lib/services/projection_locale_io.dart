@@ -19,6 +19,7 @@ class DemandeLocaleRecue {
   final int taille;
   final String priorite;
   final bool prechargement;
+  final String clientUuid;
   const DemandeLocaleRecue({
     required this.titre,
     required this.type,
@@ -31,6 +32,7 @@ class DemandeLocaleRecue {
     required this.taille,
     this.priorite = 'normale',
     this.prechargement = false,
+    this.clientUuid = '',
   });
 }
 
@@ -41,6 +43,7 @@ class _TransfertPartiel {
   int prochainIndex = 0;
   int taille = 0;
   bool termine = false;
+  bool active = false;
   DateTime toucheLe = DateTime.now();
 }
 
@@ -235,6 +238,10 @@ class ServeurProjectionLocale {
         await _recevoir(requete, ip, surDemande);
         return;
       }
+      if (requete.method == 'POST' && requete.uri.path == '/activer') {
+        await _activer(requete, surDemande);
+        return;
+      }
       await _repondreJson(requete, 404, {'erreur': 'introuvable'});
     } catch (_) {
       try {
@@ -344,6 +351,83 @@ class ServeurProjectionLocale {
       'taille_recue': partiel?.taille ?? 0,
       'termine': partiel?.termine ?? false,
     });
+  }
+
+  Future<void> _activer(
+    HttpRequest requete,
+    void Function(DemandeLocaleRecue demande) surDemande,
+  ) async {
+    final session = _session;
+    final sessionId = requete.headers.value('x-projection-session') ?? '';
+    final requeteId = requete.headers.value('x-projection-requete') ?? '';
+    final partiel = _partiels[requeteId];
+    if (session == null ||
+        session.expire ||
+        sessionId != session.sessionId ||
+        partiel == null ||
+        !partiel.termine) {
+      await requete.drain<void>();
+      await _repondreJson(requete, 409, {'erreur': 'non_precharge'});
+      return;
+    }
+    if (partiel.active) {
+      await requete.drain<void>();
+      await _repondreJson(requete, 200, {'ok': true, 'doublon': true});
+      return;
+    }
+    final octets = await requete.fold<BytesBuilder>(BytesBuilder(copy: false), (
+      b,
+      morceau,
+    ) {
+      b.add(morceau);
+      if (b.length > 65536) throw const FormatException('Trop grand.');
+      return b;
+    });
+    final decodeur = DecodeurCadresLocaux();
+    final cadres = decodeur.ajouter(octets.takeBytes());
+    if (cadres.length != 1 || cadres.single.type != 3 || decodeur.incomplet) {
+      await _repondreJson(requete, 400, {'erreur': 'activation_invalide'});
+      return;
+    }
+    final clair = await dechiffrerCadreLocal(
+      cle: session.cle,
+      sessionId: sessionId,
+      requeteId: requeteId,
+      cadre: cadres.single,
+    );
+    final manifeste = jsonDecode(utf8.decode(clair)) as Map<String, dynamic>;
+    if ('${manifeste['client_uuid'] ?? requeteId}' != requeteId) {
+      await _repondreJson(requete, 400, {'erreur': 'activation_invalide'});
+      return;
+    }
+    partiel.manifeste = manifeste;
+    partiel.active = true;
+    _emettreDemande(partiel, requeteId, surDemande);
+    await _repondreJson(requete, 200, {'ok': true, 'doublon': false});
+  }
+
+  void _emettreDemande(
+    _TransfertPartiel partiel,
+    String requeteId,
+    void Function(DemandeLocaleRecue demande) surDemande,
+  ) {
+    final manifeste = partiel.manifeste;
+    surDemande(
+      DemandeLocaleRecue(
+        titre: '${manifeste['titre'] ?? ''}',
+        type: '${manifeste['type'] ?? ''}',
+        nomFichier: '${manifeste['nom_fichier'] ?? ''}',
+        place: '${manifeste['place'] ?? 'plein_ecran'}',
+        direct: false,
+        envoyeurNom: '${manifeste['nom'] ?? ''}',
+        envoyeurRole: '${manifeste['role'] ?? ''}',
+        chemin: partiel.fichier.path,
+        taille: partiel.taille,
+        priorite: '${manifeste['priorite'] ?? 'normale'}',
+        prechargement: manifeste['prechargement'] == true,
+        clientUuid: '${manifeste['client_uuid'] ?? requeteId}',
+      ),
+    );
   }
 
   Future<void> _recevoir(
@@ -467,22 +551,10 @@ class ServeurProjectionLocale {
         return;
       }
       partiel.termine = true;
-      final manifeste = partiel.manifeste;
-      surDemande(
-        DemandeLocaleRecue(
-          titre: '${manifeste['titre'] ?? ''}',
-          type: '${manifeste['type'] ?? ''}',
-          nomFichier: '${manifeste['nom_fichier'] ?? ''}',
-          place: '${manifeste['place'] ?? 'plein_ecran'}',
-          direct: false,
-          envoyeurNom: '${manifeste['nom'] ?? ''}',
-          envoyeurRole: '${manifeste['role'] ?? ''}',
-          chemin: partiel.fichier.path,
-          taille: partiel.taille,
-          priorite: '${manifeste['priorite'] ?? 'normale'}',
-          prechargement: manifeste['prechargement'] == true,
-        ),
-      );
+      if (partiel.manifeste['prechargement'] != true && !partiel.active) {
+        partiel.active = true;
+        _emettreDemande(partiel, requeteId, surDemande);
+      }
       await _repondreJson(requete, 200, {'ok': true});
     } catch (_) {
       try {

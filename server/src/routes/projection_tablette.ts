@@ -505,23 +505,26 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
     },
   );
 
-  // Contenu internet secours, régie seulement, périmètre église.
+  // Contenu internet secours, régie ou envoyeur, périmètre église.
   app.get(
     "/projection-tablette/demandes/:id/contenu",
-    { preHandler: [auth, requireRole(...ROLES_REGIE)] },
+    { preHandler: [auth, requireRole(...ROLES_PROJECTION_ENVOI)] },
     async (req, reply) => {
       try {
-        const { churchId, userId } = req.session;
+        const { churchId, userId, role } = req.session;
         const { id } = req.params as { id: string };
         if (!uuid.safeParse(id).success) {
           return reply.code(404).send({ error: "not_found", message: "Contenu introuvable." });
         }
         const { rows } = await db.query(
-          `SELECT chemin_stockage, contenu, mime, nom_fichier, statut
+          `SELECT chemin_stockage, contenu, mime, nom_fichier, statut, envoyeur
              FROM projection_tablette_demandes
             WHERE id = $1 AND church_id = $2`,
           [id, churchId],
         );
+        if (rows[0] && !ROLES_REGIE.includes(role) && rows[0].envoyeur !== userId) {
+          return reply.code(404).send({ error: "not_found", message: "Contenu introuvable." });
+        }
         if ((!rows[0]?.chemin_stockage && !rows[0]?.contenu) ||
             ["refusee", "terminee"].includes(rows[0].statut)) {
           return reply.code(404).send({ error: "not_found", message: "Contenu local bureau ou absent." });

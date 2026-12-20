@@ -103,13 +103,19 @@ class SessionProjectionTablette {
   final String nom;
   final String role;
   final bool revoquee;
+  final DateTime? expireLe;
   const SessionProjectionTablette({
     required this.id,
     this.appareil = '',
     this.nom = '',
     this.role = '',
     this.revoquee = false,
+    this.expireLe,
   });
+
+  bool activeA(DateTime maintenant) =>
+      !revoquee && (expireLe == null || expireLe!.isAfter(maintenant));
+
   factory SessionProjectionTablette.fromJson(Map<String, dynamic> j) =>
       SessionProjectionTablette(
         id: '${j['id'] ?? ''}',
@@ -117,6 +123,7 @@ class SessionProjectionTablette {
         nom: '${j['nom'] ?? ''}',
         role: '${j['appaire_role'] ?? ''}',
         revoquee: j['revoquee'] == true,
+        expireLe: DateTime.tryParse('${j['session_expire_le'] ?? ''}'),
       );
 }
 
@@ -135,28 +142,25 @@ class ProjectionTabletteData {
     this.directAutorise = false,
     this.role = '',
   });
-  factory ProjectionTabletteData.fromJson(Map<String, dynamic> j) =>
-      ProjectionTabletteData(
-        demandes: [
-          for (final e in (j['demandes'] as List? ?? const []))
-            DemandeProjectionTablette.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
-        ],
-        sessions: [
-          for (final e in (j['sessions'] as List? ?? const []))
-            SessionProjectionTablette.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
-        ],
-        journal: [
-          for (final e in (j['journal'] as List? ?? const []))
-            Map<String, dynamic>.from(e as Map),
-        ],
-        directPasteur: j['direct_pasteur'] != false,
-        directAutorise: j['direct_autorise'] == true,
-        role: '${j['role'] ?? ''}',
-      );
+  factory ProjectionTabletteData.fromJson(
+    Map<String, dynamic> j,
+  ) => ProjectionTabletteData(
+    demandes: [
+      for (final e in (j['demandes'] as List? ?? const []))
+        DemandeProjectionTablette.fromJson(Map<String, dynamic>.from(e as Map)),
+    ],
+    sessions: [
+      for (final e in (j['sessions'] as List? ?? const []))
+        SessionProjectionTablette.fromJson(Map<String, dynamic>.from(e as Map)),
+    ],
+    journal: [
+      for (final e in (j['journal'] as List? ?? const []))
+        Map<String, dynamic>.from(e as Map),
+    ],
+    directPasteur: j['direct_pasteur'] != false,
+    directAutorise: j['direct_autorise'] == true,
+    role: '${j['role'] ?? ''}',
+  );
 }
 
 class AppairageProjection {

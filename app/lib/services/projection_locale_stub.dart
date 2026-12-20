@@ -14,6 +14,7 @@ class DemandeLocaleRecue {
   final int taille;
   final String priorite;
   final bool prechargement;
+  final String clientUuid;
   const DemandeLocaleRecue({
     required this.titre,
     required this.type,
@@ -26,6 +27,7 @@ class DemandeLocaleRecue {
     required this.taille,
     this.priorite = 'normale',
     this.prechargement = false,
+    this.clientUuid = '',
   });
 }
 
