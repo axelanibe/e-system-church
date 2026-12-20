@@ -205,6 +205,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   // File persistante, reprise automatique, client_uuid stable.
   final List<_EnvoiProjectionFile> _file = [];
   bool _fileEnCours = false;
+  bool _ajoutFileEnCours = false;
   String? _messageFile;
 
   // Actions régie, retour visible immédiat.
@@ -922,6 +923,94 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _message('Envoi retiré de la file');
   }
 
+  _EnvoiProjectionFile _entreeCourante({required bool direct}) {
+    if (_clientUuidCourant.isEmpty) {
+      _clientUuidCourant = _nouveauClientUuid();
+    }
+    return _EnvoiProjectionFile(
+      clientUuid: _clientUuidCourant,
+      sessionId: _sessionId,
+      type: _type,
+      titre: _titre.isEmpty ? 'Média' : _titre,
+      nomFichier: _nomFichier,
+      mime: _mime,
+      place: _place,
+      direct: direct,
+      contenuBase64: base64Encode(_octets!),
+      endpointLocal: _endpointLocal,
+      jetonLocal: _jetonLocal,
+      localRecu: false,
+      creeLe: DateTime.now(),
+    );
+  }
+
+  Future<void> _ajouterAFile() async {
+    if (_ajoutFileEnCours || _envoi) {
+      _message(_envoi ? _phaseEnvoi : 'Ajout file en cours…');
+      return;
+    }
+    if (_sessionId.isEmpty) {
+      setState(() => _erreurAppairage = 'Appairage requis avant file.');
+      _codeFocus.requestFocus();
+      _message('Appairage requis');
+      return;
+    }
+    if (_octets == null) {
+      setState(() => _erreurEnvoi = 'Média requis avant file.');
+      _message('Média requis');
+      return;
+    }
+    final deja = _file.indexWhere(
+      (e) =>
+          e.clientUuid == _clientUuidCourant && _clientUuidCourant.isNotEmpty,
+    );
+    if (deja >= 0) {
+      _message('Déjà en file · position ${deja + 1}');
+      return;
+    }
+    setState(() {
+      _ajoutFileEnCours = true;
+      _erreurEnvoi = null;
+    });
+    try {
+      final entree = _entreeCourante(direct: _directEffectif);
+      final ok = await _mettreEnFile(entree);
+      if (!mounted) return;
+      if (!ok) return;
+      final position =
+          _file.indexWhere((e) => e.clientUuid == entree.clientUuid) + 1;
+      setState(() {
+        _octets = null;
+        _nomFichier = '';
+        _titre = '';
+        _clientUuidCourant = '';
+        _messageFile = '${_file.length} en file, reprise automatique';
+      });
+      _message('Ajouté à la file · position $position');
+      if (_internetOk == true || _localOk == true) {
+        unawaited(_rejouerFile());
+      }
+    } finally {
+      if (mounted) setState(() => _ajoutFileEnCours = false);
+    }
+  }
+
+  Future<void> _deplacerFile(String clientUuid, int delta) async {
+    final i = _file.indexWhere((e) => e.clientUuid == clientUuid);
+    final j = i + delta;
+    if (i < 0 || j < 0 || j >= _file.length) {
+      _message(i == 0 ? 'Déjà en premier' : 'Déjà en dernier');
+      return;
+    }
+    setState(() {
+      final entree = _file.removeAt(i);
+      _file.insert(j, entree);
+      _messageFile = '${_file.length} en file, reprise automatique';
+    });
+    await _sauverFile();
+    _message('File · position ${j + 1}');
+  }
+
   Future<void> _rejouerFile({bool manuel = false}) async {
     if (_fileEnCours || _file.isEmpty || !mounted) {
       if (manuel && _file.isEmpty) _message('File vide');
@@ -1052,24 +1141,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       }
     }
     if (!mounted) return;
-    if (_clientUuidCourant.isEmpty) {
-      _clientUuidCourant = _nouveauClientUuid();
-    }
-    var entree = _EnvoiProjectionFile(
-      clientUuid: _clientUuidCourant,
-      sessionId: _sessionId,
-      type: _type,
-      titre: _titre.isEmpty ? 'Média' : _titre,
-      nomFichier: _nomFichier,
-      mime: _mime,
-      place: _place,
-      direct: direct,
-      contenuBase64: base64Encode(_octets!),
-      endpointLocal: _endpointLocal,
-      jetonLocal: _jetonLocal,
-      localRecu: false,
-      creeLe: DateTime.now(),
-    );
+    var entree = _entreeCourante(direct: direct);
     setState(() {
       _envoi = true;
       _progression = 0.12;
@@ -1663,7 +1735,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   }
 
   Future<void> _details(ProjectionTabletteData dataInitiale) async {
-    var aideOuverte = false;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1855,7 +1926,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                                   ),
                                 ],
                               ),
-                              for (final entree in _file)
+                              for (final (indexFile, entree) in _file.indexed)
                                 ListTile(
                                   dense: true,
                                   contentPadding: EdgeInsets.zero,
@@ -1864,7 +1935,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                                     color: _bleu,
                                   ),
                                   title: Text(
-                                    _titrePropre(entree.titre),
+                                    '${indexFile + 1}. ${_titrePropre(entree.titre)}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -1979,47 +2050,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      InkWell(
-                        key: const ValueKey('projection-aide'),
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => setSheet(() => aideOuverte = !aideOuverte),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.help_outline_rounded,
-                                color: _bleu,
-                                size: 21,
-                              ),
-                              const SizedBox(width: 10),
-                              const Expanded(
-                                child: Text(
-                                  'Aide',
-                                  style: TextStyle(
-                                    color: _texte,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              Icon(
-                                aideOuverte
-                                    ? Icons.expand_less_rounded
-                                    : Icons.expand_more_rounded,
-                                color: _doux,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (aideOuverte)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 31, bottom: 8),
-                          child: Text(
-                            'Local direct, sinon Internet. Hors ligne, file automatique.',
-                            style: TextStyle(color: _doux),
-                          ),
-                        ),
                       if (_directEffectif && _sessionId.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         OutlinedButton.icon(
@@ -2705,113 +2735,111 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     );
   }
 
-  Widget _activite(ProjectionTabletteData data) {
-    final demandes = [..._locales, ...data.demandes];
-    final attente =
-        demandes.where((d) => d.statut == 'en_attente').length + _file.length;
-    DemandeProjectionTablette? derniere;
-    for (final demande in demandes) {
-      if (demande.statut == 'projetee' || demande.statut == 'validee') {
-        derniere = demande;
-        break;
-      }
-    }
+  Widget _fileSection(ProjectionTabletteData data) {
+    if (_file.isEmpty) return const SizedBox.shrink();
     return _carte(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            key: const ValueKey('projection-file'),
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => _details(data),
-            child: Row(
-              children: [
-                const Icon(Icons.inbox_rounded, color: _bleu),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _file.isEmpty ? 'File' : 'File hors ligne',
-                    style: const TextStyle(
-                      color: _texte,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Badge(
-                  isLabelVisible: attente > 0,
-                  label: Text('$attente'),
-                  child: const Icon(Icons.chevron_right_rounded, color: _doux),
-                ),
-              ],
-            ),
-          ),
-          if (_messageFile != null) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                _messageFile!,
-                style: const TextStyle(color: _doux, fontSize: 12),
-              ),
-            ),
-          ],
-          if (derniere != null) ...[
-            const Divider(height: 22),
-            Row(
-              children: [
-                const Icon(Icons.monitor_rounded, color: _bleu),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Dernière projection',
-                        style: TextStyle(
-                          color: _doux,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        _titrePropre(derniere.titre),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _texte,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Chip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text(_statutCourt(derniere.statut)),
-                ),
-              ],
-            ),
-          ],
-          if (data.journal.isNotEmpty) ...[
-            const Divider(height: 22),
-            Row(
-              children: [
-                const Icon(Icons.history_rounded, color: _bleu),
-                const SizedBox(width: 10),
-                Expanded(child: _titreSection('Activité')),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (final ligne in data.journal.take(2))
-              Padding(
-                padding: const EdgeInsets.only(left: 34, bottom: 6),
+          Row(
+            children: [
+              const Icon(Icons.playlist_play_rounded, color: _bleu),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Text(
-                  '${ligne['detail'] ?? ligne['action'] ?? ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _doux, fontSize: 12),
+                  'File · ${_file.length}',
+                  style: const TextStyle(
+                    color: _texte,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-          ],
+              TextButton.icon(
+                key: const ValueKey('projection-envoyer-file-principal'),
+                onPressed:
+                    _fileEnCours ? null : () => _rejouerFile(manuel: true),
+                icon:
+                    _fileEnCours
+                        ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                        : const Icon(Icons.cloud_upload_rounded, size: 18),
+                label: Text(_fileEnCours ? 'Envoi…' : 'Envoyer'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final (indexFile, entree) in _file.indexed)
+            ListTile(
+              key: ValueKey('projection-file-entree-${entree.clientUuid}'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                radius: 15,
+                backgroundColor: const Color(0xFFD6E8F7),
+                child: Text(
+                  '${indexFile + 1}',
+                  style: const TextStyle(
+                    color: _bleu,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              title: Text(
+                _titrePropre(entree.titre),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _texte,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                entree.erreur ??
+                    (entree.localRecu
+                        ? 'Local reçu'
+                        : _fileEnCours && indexFile == 0
+                        ? 'Envoi…'
+                        : 'En attente'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: ValueKey(
+                      'projection-file-monter-${entree.clientUuid}',
+                    ),
+                    tooltip: 'Monter',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _deplacerFile(entree.clientUuid, -1),
+                    icon: const Icon(Icons.arrow_upward_rounded, size: 19),
+                  ),
+                  IconButton(
+                    key: ValueKey(
+                      'projection-file-descendre-${entree.clientUuid}',
+                    ),
+                    tooltip: 'Descendre',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _deplacerFile(entree.clientUuid, 1),
+                    icon: const Icon(Icons.arrow_downward_rounded, size: 19),
+                  ),
+                  IconButton(
+                    key: ValueKey(
+                      'projection-file-retirer-${entree.clientUuid}',
+                    ),
+                    tooltip: 'Retirer',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _retirerFile(entree.clientUuid),
+                    icon: const Icon(Icons.close_rounded, size: 19),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -2871,30 +2899,63 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     final dejaEnFile =
         _clientUuidCourant.isNotEmpty &&
         _file.any((e) => e.clientUuid == _clientUuidCourant);
-    return FilledButton.icon(
-      key: ValueKey(direct ? 'projection-direct' : 'projection-envoyer-regie'),
-      onPressed:
-          dejaEnFile ? () => _details(data) : () => _envoyer(direct: direct),
-      icon: Icon(
-        dejaEnFile
-            ? Icons.inbox_rounded
-            : horsLigne
-            ? Icons.cloud_off_rounded
-            : direct
-            ? Icons.monitor_rounded
-            : Icons.send_rounded,
-      ),
-      label: Text(
-        dejaEnFile
-            ? 'En file · voir'
-            : _erreurEnvoi != null
-            ? 'Réessayer'
-            : horsLigne
-            ? 'Mettre en file'
-            : direct
-            ? 'Projeter'
-            : 'Envoyer régie',
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          key: ValueKey(
+            direct ? 'projection-direct' : 'projection-envoyer-regie',
+          ),
+          onPressed:
+              dejaEnFile
+                  ? () => _details(data)
+                  : () => _envoyer(direct: direct),
+          icon: Icon(
+            dejaEnFile
+                ? Icons.inbox_rounded
+                : horsLigne
+                ? Icons.cloud_off_rounded
+                : direct
+                ? Icons.monitor_rounded
+                : Icons.send_rounded,
+          ),
+          label: Text(
+            dejaEnFile
+                ? 'En file · voir'
+                : _erreurEnvoi != null
+                ? 'Réessayer'
+                : horsLigne
+                ? 'Mettre en file'
+                : direct
+                ? 'Projeter'
+                : 'Envoyer régie',
+          ),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('projection-ajouter-file'),
+          onPressed: _ajoutFileEnCours ? null : _ajouterAFile,
+          icon:
+              _ajoutFileEnCours
+                  ? const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                  : Icon(
+                    dejaEnFile
+                        ? Icons.check_rounded
+                        : Icons.playlist_add_rounded,
+                  ),
+          label: Text(
+            _ajoutFileEnCours
+                ? 'Ajout file…'
+                : dejaEnFile
+                ? 'Ajouté à la file'
+                : 'Ajouter à la file',
+          ),
+        ),
+      ],
     );
   }
 
@@ -3076,10 +3137,12 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
           const SizedBox(height: 12),
           _actionPrincipale(data),
         ],
+        if (_file.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _fileSection(data),
+        ],
         const SizedBox(height: 16),
         _recents(data),
-        const SizedBox(height: 12),
-        _activite(data),
       ],
     );
   }

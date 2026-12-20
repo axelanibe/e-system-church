@@ -382,7 +382,8 @@ void main() {
     expect(find.text('Choisir un média'), findsOneWidget);
     expect(find.byKey(const ValueKey('projection-apercu')), findsOneWidget);
     expect(find.text('Récents'), findsOneWidget);
-    expect(find.text('File'), findsOneWidget);
+    expect(find.text('Activité'), findsNothing);
+    expect(find.textContaining('Demande reçue'), findsNothing);
     expect(find.text('Place'), findsNothing);
     expect(find.byKey(const ValueKey('projection-direct')), findsNothing);
     expect(find.text('Connectée'), findsOneWidget);
@@ -414,9 +415,8 @@ void main() {
       find.byType(BottomSheet),
       matchesGoldenFile('goldens/projection_telephone_regie_tiroir_390.png'),
     );
-    await testeur.tap(find.byKey(const ValueKey('projection-aide')));
-    await testeur.pumpAndSettle();
-    expect(find.textContaining('Local direct'), findsWidgets);
+    expect(find.text('Aide'), findsNothing);
+    expect(find.textContaining('Local direct, sinon'), findsNothing);
     await testeur.tap(find.byKey(const ValueKey('projection-creer-qr')));
     await testeur.pumpAndSettle();
     expect(find.byKey(const ValueKey('projection-qr-regie')), findsOneWidget);
@@ -627,15 +627,95 @@ void main() {
     api.horsLigne = false;
     await testeur.tap(find.byKey(const ValueKey('projection-details')));
     await testeur.pumpAndSettle();
-    expect(find.text('File hors ligne · 1'), findsOneWidget);
+    expect(find.text('File · 1'), findsWidgets);
     await testeur.tap(find.byKey(const ValueKey('projection-tester-regie')));
     await testeur.pumpAndSettle();
     expect(api.creations, hasLength(2));
     expect(api.creations.last['client_uuid'], uuid);
-    expect(find.text('File hors ligne · 1'), findsNothing);
+    expect(find.text('File · 1'), findsNothing);
     expect(
       stockageTest.keys.where((k) => k.startsWith('projection_file_')),
       isEmpty,
+    );
+    expect(testeur.takeException(), isNull);
+  });
+
+  testWidgets('ajouter à la file, ordre retirer reprise automatique', (
+    testeur,
+  ) async {
+    await _taille(testeur, const Size(390, 844));
+    final octets = await testeur.runAsync(
+      () => File('assets/logo-e-system-pro.png').readAsBytes(),
+    );
+    stockageTest['projection_file_u-test_eglise-test'] = jsonEncode([
+      {
+        'client_uuid': 'proj-file-1',
+        'session_id': 'pt-session',
+        'type': 'photo',
+        'titre': 'Premier média',
+        'nom_fichier': 'premier.png',
+        'mime': 'image/png',
+        'place': 'plein_ecran',
+        'direct': false,
+        'contenu_base64': base64Encode([1, 2, 3]),
+        'endpoint_local': '',
+        'jeton_local': '',
+        'local_recu': false,
+        'cree_le': '2026-12-20T11:00:00',
+      },
+    ]);
+    final api = _ApiProjectionControle()..horsLigne = true;
+    await testeur.pumpWidget(
+      _app(
+        ProjectionTabletteScreen(
+          sessionInitiale: 'pt-session',
+          mediaInitialNom: 'Deuxième média.png',
+          mediaInitialOctets: octets!,
+          heureFixe: DateTime(2026, 12, 20, 12),
+        ),
+        api: api,
+        role: 'accueil_culte',
+      ),
+    );
+    await testeur.pumpAndSettle();
+    expect(find.text('File · 1'), findsOneWidget);
+    await _voir(testeur, find.byKey(const ValueKey('projection-ajouter-file')));
+    await testeur.tap(find.byKey(const ValueKey('projection-ajouter-file')));
+    await testeur.pumpAndSettle();
+    expect(find.text('Ajouté à la file · position 2'), findsWidgets);
+    expect(find.text('File · 2'), findsOneWidget);
+    expect(find.text('Premier média'), findsOneWidget);
+    expect(find.text('Deuxième média'), findsOneWidget);
+    final fileSauvee =
+        jsonDecode(stockageTest['projection_file_u-test_eglise-test']!) as List;
+    expect(fileSauvee, hasLength(2));
+    final uuidDeuxieme = fileSauvee.last['client_uuid'] as String;
+    await _voir(
+      testeur,
+      find.byKey(ValueKey('projection-file-monter-$uuidDeuxieme')),
+    );
+    await testeur.tap(
+      find.byKey(ValueKey('projection-file-monter-$uuidDeuxieme')),
+    );
+    await testeur.pumpAndSettle();
+    expect(find.text('File · position 1'), findsWidgets);
+    final fileReordonnee =
+        jsonDecode(stockageTest['projection_file_u-test_eglise-test']!) as List;
+    expect(fileReordonnee.first['client_uuid'], uuidDeuxieme);
+    await testeur.tap(
+      find.byKey(const ValueKey('projection-file-retirer-proj-file-1')),
+    );
+    await testeur.pumpAndSettle();
+    expect(find.text('File · 1'), findsOneWidget);
+    expect(find.text('Premier média'), findsNothing);
+    api.horsLigne = false;
+    await testeur.tap(find.byKey(const ValueKey('projection-reseau-chip')));
+    await testeur.pumpAndSettle();
+    expect(api.creations.single['client_uuid'], uuidDeuxieme);
+    expect(find.text('File · 1'), findsNothing);
+    expect(
+      stockageTest.containsKey('projection_file_u-test_eglise-test'),
+      isFalse,
     );
     expect(testeur.takeException(), isNull);
   });
