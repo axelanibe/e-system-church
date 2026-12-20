@@ -29,7 +29,7 @@ extension _Ecrans18 on _BureauCoquilleState {
     if (!accesModuleBureau(
       etat.role,
       _module,
-      estMere: etat.church?.isMere ?? true,
+      estTutelle: etat.church?.isMere == false,
     )) {
       return _pageVerrouille18(etat, marge, _module);
     }
@@ -898,10 +898,12 @@ extension _Ecrans18 on _BureauCoquilleState {
         inventaire18
             .where(
               (f) =>
-                  _filtreModule.isEmpty ||
-                  normaliserRecherche(
-                    '${f.titre} ${f.detail}',
-                  ).contains(normaliserRecherche(_filtreModule)),
+                  (etat.church?.isMere != false ||
+                      f.module != BureauModule.annexes) &&
+                  (_filtreModule.isEmpty ||
+                      normaliserRecherche(
+                        '${f.titre} ${f.detail}',
+                      ).contains(normaliserRecherche(_filtreModule))),
             )
             .toList();
     return Padding(
@@ -944,12 +946,11 @@ extension _Ecrans18 on _BureauCoquilleState {
               itemCount: visibles.length,
               itemBuilder: (_, i) {
                 final f = visibles[i];
-                final verrou =
-                    !accesModuleBureau(
-                      etat.role,
-                      f.module,
-                      estMere: etat.church?.isMere ?? true,
-                    );
+                final verrou = !accesModuleBureau(
+                  etat.role,
+                  f.module,
+                  estTutelle: etat.church?.isMere == false,
+                );
                 return Container(
                   decoration: _decorationPanneau(),
                   padding: const EdgeInsets.all(14),

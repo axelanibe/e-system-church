@@ -730,7 +730,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     final etat = context.watch<AppState>();
     final modules = modulesPourRole(
       etat.role,
-      estMere: etat.church?.isMere ?? true,
+      estTutelle: etat.church?.isMere == false,
     );
     const modulesHorsNavigation = {
       BureauModule.modeCulte,
@@ -1345,7 +1345,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                                 !accesModuleBureau(
                                   etat.role,
                                   module,
-                                  estMere: etat.church?.isMere ?? true,
+                                  estTutelle: etat.church?.isMere == false,
                                 ),
                             onTap: () => _ouvrir(module),
                           ),
@@ -1654,7 +1654,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (!accesModuleBureau(
       etat.role,
       _module,
-      estMere: etat.church?.isMere ?? true,
+      estTutelle: etat.church?.isMere == false,
     )) {
       return _pageVerrouille18(etat, marge, _module);
     }
@@ -2123,12 +2123,17 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   /// Rail droit seul domicile des tâches À traiter du rôle.
   /// Centre sans aucun sujet déjà visible dans le rail.
   Widget _panneauTableauPrincipal(List<BureauModule> modules) {
-    final onglets = ['À valider', 'Prochains cultes', 'Annexes'];
+    final avecAnnexes = modules.contains(BureauModule.annexes);
+    final onglets = [
+      'À valider',
+      'Prochains cultes',
+      if (avecAnnexes) 'Annexes',
+    ];
     if (_ongletTableau == 0) {
       return _panneauCentreValidations(modules, onglets);
     }
     final (lignes, colonnes, module) = switch (_ongletTableau) {
-      2 => (
+      2 when avecAnnexes => (
         _donnees.lignes[BureauModule.annexes] ?? const <BureauLigne>[],
         const ['Annexe', 'Ville', 'Membres'],
         BureauModule.annexes,

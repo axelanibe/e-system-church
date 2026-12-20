@@ -88,10 +88,10 @@ bool _pasteur(String? role) => role == 'admin_eglise' || role == 'super_admin';
 bool accesModuleBureau(
   String? role,
   BureauModule module, {
-  bool estMere = true,
+  bool estTutelle = false,
 }) {
   if (!roleBureauAutorise(role)) return false;
-  if (module == BureauModule.annexes && !estMere) return false;
+  if (estTutelle && module == BureauModule.annexes) return false;
   if (role == 'accueil_culte') {
     return module == BureauModule.centreAccueil ||
         module == BureauModule.projectionTablette;
@@ -122,8 +122,10 @@ String verrouModule(BureauModule module) => switch (module) {
 
 /// Navigation visible par rôle autorisé.
 /// Accueil, Centre et tablette visibles. Régie, Centre,
-/// Projection culte et Mélangeur direct visibles.
-List<BureauModule> modulesPourRole(String? role, {bool estMere = true}) {
+/// Projection culte, Mélangeur direct et tablette visibles.
+/// Garde racine, tutelle sans Annexes, aucune sous-tutelle.
+/// Les écrans verrouillés restent visibles, accès refusé net.
+List<BureauModule> modulesPourRole(String? role, {bool estTutelle = false}) {
   if (role == 'accueil_culte') {
     return const [BureauModule.centreAccueil, BureauModule.projectionTablette];
   }
@@ -135,10 +137,14 @@ List<BureauModule> modulesPourRole(String? role, {bool estMere = true}) {
       BureauModule.projectionTablette,
     ];
   }
-  if (!roleBureauAutorise(role)) return const [BureauModule.tableauBord];
-  return navigationBureau
-      .where((m) => estMere || m != BureauModule.annexes)
-      .toList();
+  if (!roleBureauAutorise(role)) {
+    return const [BureauModule.tableauBord];
+  }
+  return estTutelle
+      ? navigationBureau
+          .where((m) => m != BureauModule.annexes)
+          .toList(growable: false)
+      : navigationBureau;
 }
 
 bool roleBureauAutorise(String? role) =>
