@@ -129,6 +129,12 @@ class AppState extends ChangeNotifier {
   /// les écrans d'administration.
   bool get isMembre => _role == 'membre';
 
+  bool get peutCentreAccueil =>
+      _role == 'admin_eglise' ||
+      _role == 'responsable_culte' ||
+      _role == 'accueil_culte' ||
+      _role == 'regie_culte';
+
   /// L'utilisateur est admin de son église.
   bool get isAdmin => _role == 'admin_eglise' || _role == 'super_admin';
 
@@ -150,6 +156,10 @@ class AppState extends ChangeNotifier {
         return 'Trésorier';
       case 'responsable_culte':
         return 'Responsable de culte';
+      case 'accueil_culte':
+        return 'Accueil du culte';
+      case 'regie_culte':
+        return 'Régie du culte';
       case 'membre':
         return 'Membre';
       case 'super_admin':

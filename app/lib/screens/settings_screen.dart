@@ -486,6 +486,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 libelle: 'Responsable de culte',
               ),
               OptionFiltreMaquette<String?>(
+                valeur: 'accueil_culte',
+                libelle: 'Accueil du culte',
+              ),
+              OptionFiltreMaquette<String?>(
+                valeur: 'regie_culte',
+                libelle: 'Régie du culte',
+              ),
+              OptionFiltreMaquette<String?>(
                 valeur: 'membre',
                 libelle: 'Membre',
               ),
@@ -522,6 +530,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'admin_eglise' => 'Admin d’église',
               'tresorier' => 'Trésorier',
               'responsable_culte' => 'Responsable de culte',
+              'accueil_culte' => 'Accueil du culte',
+              'regie_culte' => 'Régie du culte',
               _ => 'Membre',
             };
             Future<void> changerRole(RoleEglise r, String value) async {
@@ -551,6 +561,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ('admin_eglise', 'Admin d’église'),
                         ('tresorier', 'Trésorier'),
                         ('responsable_culte', 'Responsable de culte'),
+                        ('accueil_culte', 'Accueil du culte'),
+                        ('regie_culte', 'Régie du culte'),
                         ('membre', 'Membre'),
                       ],
                       onChoix: (choix) => changerRole(items[i], choix),

@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../services/bible_hors_ligne_service.dart';
+import '../screens/projection_tablette_screen.dart'
+    show MediaProjectionTablette;
 import 'package:desktop_drop/desktop_drop.dart';
 
 import 'bureau_animations_culte.dart';
@@ -228,7 +230,7 @@ class BureauRenduDiapo extends StatelessWidget {
                             ? margeV
                             : contraintes.maxHeight *
                                   (compact &&
-                                          reglages.moment == 'Témoignage' &&
+                                          (reglages.moment == 'Témoignage' || reglages.moment == 'Bienvenue') &&
                                           reglages.afficherNomTemoignage &&
                                           reglages.nomTemoignage
                                               .trim()
@@ -325,7 +327,7 @@ class BureauRenduDiapo extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (reglages.moment == 'Témoignage' &&
+                            if ((reglages.moment == 'Témoignage' || reglages.moment == 'Bienvenue') &&
                                 reglages.afficherNomTemoignage &&
                                 reglages.nomTemoignage.trim().isNotEmpty) ...[
                               SizedBox(
@@ -1389,6 +1391,10 @@ class BureauRegieProjection extends StatefulWidget {
     this.importerBible,
     this.chargerChants,
     this.nomsMembres = const [],
+    this.nomInitial = '',
+    this.afficherNomInitial = false,
+    this.momentInitial = '',
+    this.mediaTablette,
   });
 
   final String eglise;
@@ -1405,6 +1411,12 @@ class BureauRegieProjection extends StatefulWidget {
 
   /// Noms seulement, aucun contact exposé régie.
   final List<String> nomsMembres;
+
+  /// Nom validé Centre Accueil, aucun contact ni motif.
+  final String nomInitial;
+  final bool afficherNomInitial;
+  final String momentInitial;
+  final MediaProjectionTablette? mediaTablette;
 
   @override
   State<BureauRegieProjection> createState() => _BureauRegieProjectionState();
@@ -1493,7 +1505,24 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_clavierGlobal);
+    _appliquerNomInitial();
+    _appliquerMediaTablette();
     _demarrer();
+  }
+
+  void _appliquerNomInitial() {
+    if (widget.nomInitial.trim().isEmpty && widget.momentInitial.isEmpty) {
+      return;
+    }
+    _reglages = _reglages.copie(
+      moment: widget.momentInitial.isEmpty
+          ? _reglages.moment
+          : widget.momentInitial,
+      nomTemoignage: widget.nomInitial.trim(),
+      afficherNomTemoignage: widget.afficherNomInitial,
+    );
+    _groupeAnimation = _groupePourMoment(_reglages.moment);
+    _synchroniserNomTemoignage();
   }
 
   @override
@@ -1514,6 +1543,50 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _defilementBibliotheque.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _appliquerMediaTablette() {
+    final media = widget.mediaTablette;
+    if (media == null) return;
+    final diapo = switch (media.type) {
+      'noir' => BureauDiapo.noir,
+      'video' => BureauDiapo(
+        type: BureauDiapoType.video,
+        titre: media.titre,
+        cheminMedia: media.chemin,
+      ),
+      'presentation' => BureauDiapo(
+        type: BureauDiapoType.annonce,
+        titre: media.titre,
+        texte: media.texte.isEmpty ? media.titre : media.texte,
+      ),
+      _ => BureauDiapo(
+        type: BureauDiapoType.photo,
+        titre: media.titre,
+        cheminMedia: media.chemin,
+        dureeSecondes: 0,
+      ),
+    };
+    _apercu = diapo;
+    _direct = diapo;
+    // Place mélangeur, plein écran, bas écran, côté droit.
+    final (x, y, largeur, hauteur) = switch (media.place) {
+      'bas_ecran' => (0.08, 0.62, 0.84, 0.32),
+      'cote_droit' => (0.58, 0.08, 0.38, 0.84),
+      _ => (0.0, 0.0, 1.0, 1.0),
+    };
+    final calque = BureauCalqueMelangeur(
+      id: 'tablette-${media.titre.hashCode}',
+      diapo: diapo,
+      nom: media.titre,
+      x: x,
+      y: y,
+      largeur: largeur,
+      hauteur: hauteur,
+    );
+    _calquesApercu = [calque];
+    _calquesDirect = [calque];
+    _calqueChoisi = calque.id;
   }
 
   Future<void> _demarrer() async {
@@ -1584,10 +1657,12 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         };
         _groupeAnimation = _groupePourMoment(_reglages.moment);
         _synchroniserNomTemoignage();
+        _appliquerNomInitial();
         _versionChoisie = json['version_choisie']?.toString() ?? 'lsg1910';
         _versionParallele = json['version_parallele']?.toString() ?? '';
         _apercu = _programme.first;
         _direct = _programme.first;
+        _appliquerMediaTablette();
       });
       if (_versionChoisie != versionAvant) {
         await _changerVersionBible(_versionChoisie);
@@ -4809,7 +4884,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ],
           ),
         ),
-        if (_reglages.moment == 'Témoignage') ...[
+        if ((_reglages.moment == 'Témoignage' || _reglages.moment == 'Bienvenue')) ...[
           const SizedBox(height: 8),
           _champNomTemoignage(),
         ],

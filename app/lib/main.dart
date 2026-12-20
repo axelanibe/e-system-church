@@ -15,6 +15,7 @@ import 'screens/messagerie_liste_screen.dart';
 import 'screens/activites_screen.dart';
 import 'screens/plateforme_screen.dart';
 import 'screens/reset_password_screen.dart';
+import 'screens/centre_accueil_screen.dart';
 import 'services/api_service.dart';
 import 'services/notifications_push_service.dart';
 import 'services/preferences_locales.dart';
@@ -94,7 +95,12 @@ class EsystemApp extends StatelessWidget {
           // administration. Sur le web, un lien `?token=` (réinitialisation
           // ou invitation) ouvre directement l'écran de mot de passe.
           Widget home;
-          if (!state.isLoggedIn) {
+          final accueilQr = kIsWeb
+              ? Uri.base.queryParameters['accueil']
+              : null;
+          if (accueilQr != null && accueilQr.isNotEmpty) {
+            home = CentreAccueilPublicScreen(jeton: accueilQr);
+          } else if (!state.isLoggedIn) {
             final token = kIsWeb ? Uri.base.queryParameters['token'] : null;
             final segments = kIsWeb ? Uri.base.pathSegments : const <String>[];
             if (segments.length >= 2 && segments.first == 'i') {

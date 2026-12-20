@@ -1443,7 +1443,14 @@ export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
   // (super_admin d'abord), la connexion normale que parmi les églises.
   const estPlateforme = (role: string) =>
     (ROLES_PLATEFORME as readonly string[]).includes(role);
-  const rolesBureau = ["admin_eglise", "super_admin", "tresorier", "responsable_culte"];
+  const rolesBureau = [
+    "admin_eglise",
+    "super_admin",
+    "tresorier",
+    "responsable_culte",
+    "accueil_culte",
+    "regie_culte",
+  ];
   const candidates = bureau === true
     ? eglises.filter((e) => rolesBureau.includes(e.role))
     : plateforme === true

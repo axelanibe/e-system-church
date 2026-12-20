@@ -10,6 +10,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../screens/import_general_screen.dart';
 import '../screens/personnel_paie_screen.dart';
+import '../screens/centre_accueil_screen.dart';
+import '../screens/projection_tablette_screen.dart';
 import '../models/sycebnl.dart';
 import '../models/cultes.dart';
 import '../models/qr_presence.dart';
@@ -557,6 +559,10 @@ class BureauCoquille extends StatefulWidget {
 
 class _BureauCoquilleState extends State<BureauCoquille> {
   late BureauModule _module = widget.moduleInitial;
+  String _nomCentreAccueil = '';
+  bool _afficherNomCentreAccueil = false;
+  String _momentCentreAccueil = '';
+  MediaProjectionTablette? _mediaTablette;
   bool _importGeneral = false;
   bool _groupesComplet = false;
   bool _navRepliee = false;
@@ -727,6 +733,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       BureauModule.modeCulte,
       BureauModule.enfants,
       BureauModule.projection,
+      BureauModule.centreAccueil,
+      BureauModule.projectionTablette,
     };
     if (!modules.contains(_module) &&
         !modulesHorsNavigation.contains(_module)) {
@@ -1638,6 +1646,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     }
     if (!accesModuleBureau(etat.role, _module)) {
       return _pageVerrouille18(etat, marge, _module);
+    }
+    if (_module == BureauModule.centreAccueil) {
+      return _pageCentreAccueil(marge);
+    }
+    if (_module == BureauModule.projectionTablette) {
+      return _pageProjectionTablette(marge);
     }
     if (_module == BureauModule.projection) return _pageProjection(marge);
     if (_module == BureauModule.parametres) {
@@ -3320,6 +3334,49 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   }
 
   /// Régie projection bureau, module secondaire lot 4.
+  Widget _pageCentreAccueil(double marge) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
+      child: CentreAccueilScreen(
+        bureau: true,
+        onEnvoyerRegie: (demande) {
+          setState(() {
+            _nomCentreAccueil = demande.nom;
+            _afficherNomCentreAccueil = demande.afficherNomTv;
+            _momentCentreAccueil = demande.type == 'nouvelle_personne'
+                ? 'Bienvenue'
+                : 'Témoignage';
+            _module = BureauModule.projection;
+          });
+        },
+      ),
+    );
+  }
+
+  Widget _pageProjectionTablette(double marge) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
+      child: ProjectionTabletteScreen(
+        bureau: true,
+        onProjeter: (media) {
+          setState(() {
+            _mediaTablette = media;
+            _module = BureauModule.projection;
+          });
+        },
+        onEcranNoir: () {
+          setState(() {
+            _mediaTablette = const MediaProjectionTablette(
+              titre: 'Écran noir',
+              type: 'noir',
+            );
+            _module = BureauModule.projection;
+          });
+        },
+      ),
+    );
+  }
+
   Widget _pageProjection(double marge) {
     final etat = context.read<AppState>();
     final eglise = etat.church;
@@ -3338,6 +3395,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               importerChants: etat.api.importerChantsProjection,
               importerBible: etat.api.importerBibleProjection,
               chargerChants: etat.api.getChantsProjection,
+              nomInitial: _nomCentreAccueil,
+              afficherNomInitial: _afficherNomCentreAccueil,
+              momentInitial: _momentCentreAccueil,
+              mediaTablette: _mediaTablette,
               nomsMembres: [
                 for (final nom
                     in _donnees.membresLot2
