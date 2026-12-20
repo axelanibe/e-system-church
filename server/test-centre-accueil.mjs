@@ -45,6 +45,8 @@ await compte("accueil@acc.example.ci", "Accueil", e1, "accueil_culte");
 await compte("regie@acc.example.ci", "Régie", e1, "regie_culte");
 await compte("membre@acc.example.ci", "Membre", e1, "membre");
 await compte("admin2@acc.example.ci", "Admin Deux", e2, "admin_eglise");
+await compte("super@acc.example.ci", "Super Admin", e1, "super_admin");
+await q(`UPDATE churches SET parent_church_id=$1 WHERE id=$2`, [e1, e2]);
 
 const server = spawn("npx", ["tsx", "src/index.ts"], {
   cwd: process.cwd(),
@@ -186,6 +188,55 @@ try {
   check("hors ligne création", [200, 201].includes(r.status), r.texte);
   const sarah = (await q(`SELECT * FROM centre_accueil_demandes WHERE nom='Sarah Exemple'`))[0];
   check("hors ligne assistance jamais TV", !!sarah && sarah.afficher_nom_tv === false);
+
+  const superAdmin = await login("super@acc.example.ci");
+  r = await appel("GET", "/centre-accueil", superAdmin);
+  check("super_admin lit la file", r.status === 200 && r.json.role === "super_admin", r.texte);
+  r = await appel("POST", "/centre-accueil/demandes", superAdmin, {
+    type: "temoignage", nom: "Nadia Exemple", source: "accueil",
+    partager_contact: true, telephone: "0700000009",
+    client_uuid: "centre-super-nadia",
+  });
+  check("super_admin ajoute à la file", r.status === 201 && r.json.telephone === "0700000009", r.texte);
+  const nadia = r.json.id;
+  r = await appel("PATCH", `/centre-accueil/demandes/${nadia}`, superAdmin, {
+    statut: "validee", afficher_nom_tv: true,
+  });
+  check("super_admin valide", r.status === 200 && r.json.afficher_nom_tv, r.texte);
+  r = await appel("PATCH", `/centre-accueil/demandes/${nadia}`, regie, {
+    afficher_nom_tv: false,
+  });
+  check("régie masque le nom", r.status === 200 && r.json.afficher_nom_tv === false, r.texte);
+  r = await appel("PATCH", `/centre-accueil/demandes/${nadia}`, regie, {
+    afficher_nom_tv: true,
+  });
+  check("régie afficher refusé", r.status === 403, r.texte);
+  r = await appel("POST", "/centre-accueil/session-qr", superAdmin, {});
+  check("super_admin crée le QR", r.status === 201, r.texte);
+  const jeton2 = r.json.jeton;
+
+  r = await appel("POST", `/public/centre-accueil/${jeton2}/demandes`, null, {
+    type: "urgence_discrete", nom: "Urgence Publique",
+    client_uuid: "centre-public-urgence-1",
+  });
+  check("public urgence discrète acceptée", r.status === 201, r.texte);
+  const urgencePublique = r.json.id;
+  r = await appel("POST", `/public/centre-accueil/${jeton2}/demandes`, null, {
+    type: "urgence_discrete", nom: "Urgence Publique",
+    client_uuid: "centre-public-urgence-1",
+  });
+  check("public client_uuid idempotent", r.json.id === urgencePublique, r.texte);
+
+  r = await appel("POST", "/centre-accueil/demandes", autre, {
+    type: "temoignage", nom: "Tutelle Exemple", source: "accueil",
+  });
+  check("tutelle file autonome", r.status === 201, r.texte);
+  r = await appel("GET", "/centre-accueil", admin);
+  check("mère ne voit pas file tutelle",
+    !r.json.demandes.some((d) => d.nom === "Tutelle Exemple"), r.texte);
+  r = await appel("GET", "/centre-accueil", autre);
+  check("tutelle ne voit pas file mère",
+    r.json.demandes.length === 1 && r.json.demandes[0].nom === "Tutelle Exemple", r.texte);
 
   const notifs = await q(
     `SELECT user_id,type FROM notifications WHERE church_id=$1 AND type='centre_accueil'`, [e1],
