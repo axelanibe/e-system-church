@@ -6,15 +6,18 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/projection_tablette.dart';
+import '../services/projection_file_attente.dart';
 import '../services/projection_locale.dart';
+import '../services/projection_locale_client.dart';
+import '../services/projection_locale_crypto.dart';
 import '../state/app_state.dart';
 
 /// Média prêt à projeter, transmis à la régie mélangeur.
@@ -79,13 +82,17 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   bool _chargement = true;
   String? _erreur;
   int _onglet = 0;
-  String _reseau = 'local';
 
   // Tablette appairée.
   String _sessionId = '';
   bool _directAutorise = false;
-  String _endpointLocal = '';
-  String _jetonLocal = '';
+  final _clientLocal = ClientProjectionLocale();
+  final _fileAttente = FileAttenteProjection();
+  int _enAttenteHorsLigne = 0;
+  Timer? _repriseFile;
+  String _requeteMediaId = '';
+  String _signaturePrecharge = '';
+  String _groupeWifiDirect = '';
   final _code = TextEditingController();
 
   // Média choisi.
@@ -120,6 +127,11 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _erreurEnvoi = widget.erreurInitiale;
     _restaurerSession();
     _charger();
+    unawaited(_rejouerFileAttente());
+    _repriseFile = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => unawaited(_rejouerFileAttente()),
+    );
     if (widget.bureau) {
       _demarrerLocal();
       _sondage = Timer.periodic(
@@ -133,6 +145,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   void dispose() {
     _code.dispose();
     _sondage?.cancel();
+    _repriseFile?.cancel();
+    _clientLocal.fermer();
     _serveurLocal.arreter();
     super.dispose();
   }
@@ -209,17 +223,16 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   bool get _directEffectif =>
       _directAutorise && context.read<AppState>().role == 'admin_eglise';
 
-  String get _reseauLibelle => switch (_reseau) {
-    'internet' => 'Internet',
-    'hors_ligne' => 'Hors ligne',
-    _ => 'Wi-Fi',
-  };
+  String get _reseauLibelle {
+    if (_clientLocal.appaire) return _clientLocal.mesures.libelle;
+    if (_enAttenteHorsLigne > 0) {
+      return 'File hors ligne · $_enAttenteHorsLigne';
+    }
+    return 'Automatique';
+  }
 
-  IconData get _reseauIcone => switch (_reseau) {
-    'internet' => Icons.public_rounded,
-    'hors_ligne' => Icons.cloud_off_rounded,
-    _ => Icons.wifi_rounded,
-  };
+  IconData get _reseauIcone =>
+      _clientLocal.appaire ? Icons.wifi_rounded : Icons.sync_rounded;
 
   void _message(String texte) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
@@ -249,36 +262,73 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     final session = await _lireStockage('projection_session_id');
     if (!mounted || session.isEmpty) return;
     final endpoint = await _lireStockage('projection_endpoint');
-    final jetonLocal = await _lireStockage('projection_jeton_local');
+    final sessionLocale = await _lireStockage('projection_session_locale');
+    final cleLocale = await _lireStockage('projection_cle_locale');
+    final expireLocale = await _lireStockage('projection_expire_locale');
     if (!mounted) return;
+    if (endpoint.isNotEmpty &&
+        sessionLocale.isNotEmpty &&
+        cleLocale.isNotEmpty) {
+      try {
+        var propre = cleLocale.replaceAll('-', '+').replaceAll('_', '/');
+        while (propre.length % 4 != 0) {
+          propre += '=';
+        }
+        _clientLocal.restaurer(
+          SessionLocaleChiffree(
+            endpoint: endpoint,
+            sessionId: sessionLocale,
+            cle: base64Decode(propre),
+            expireLe:
+                DateTime.tryParse(expireLocale) ??
+                DateTime.fromMillisecondsSinceEpoch(0),
+          ),
+        );
+      } catch (_) {}
+    }
     setState(() {
       _sessionId = session;
-      _endpointLocal = endpoint;
-      _jetonLocal = jetonLocal;
     });
   }
 
-  Future<void> _appairer({String? jeton}) async {
+  Future<void> _appairer({String? jeton, AppairageLocalQr? qrLocal}) async {
+    var localOk = false;
+    if (qrLocal != null) {
+      localOk = await _clientLocal.appairer(qrLocal);
+      if (localOk && mounted) {
+        final session = _clientLocal.session!;
+        await _ecrireStockage('projection_endpoint', session.endpoint);
+        await _ecrireStockage('projection_session_locale', session.sessionId);
+        await _ecrireStockage(
+          'projection_cle_locale',
+          base64UrlEncode(session.cle).replaceAll('=', ''),
+        );
+        await _ecrireStockage(
+          'projection_expire_locale',
+          session.expireLe.toUtc().toIso8601String(),
+        );
+        if (mounted) setState(() {});
+        _message('Régie locale connectée');
+        unawaited(_rejouerFileAttente());
+      }
+    }
+    final api = context.read<AppState>().api;
     try {
-      final resultat = await context
-          .read<AppState>()
-          .api
-          .appairerProjectionTablette({
-            if (jeton != null) 'jeton': jeton,
-            if (jeton == null) 'code': _code.text.trim(),
-            'appareil': widget.bureau ? 'Logiciel bureau' : 'Tablette',
-          });
+      final resultat = await api.appairerProjectionTablette({
+        if (jeton != null && jeton.isNotEmpty) 'jeton': jeton,
+        if (jeton == null || jeton.isEmpty) 'code': _code.text.trim(),
+        'appareil': widget.bureau ? 'Logiciel bureau' : 'Tablette',
+      });
       if (!mounted) return;
       setState(() {
         _sessionId = resultat.sessionId;
         _directAutorise = resultat.directAutorise;
       });
       await _ecrireStockage('projection_session_id', _sessionId);
-      await _ecrireStockage('projection_endpoint', _endpointLocal);
-      await _ecrireStockage('projection_jeton_local', _jetonLocal);
       _charger();
     } catch (e) {
-      if (mounted) _message(e.toString());
+      // Local seul suffit projeter, trace serveur reprise plus tard.
+      if (!localOk && mounted) _message(e.toString());
     }
   }
 
@@ -293,9 +343,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   void _lireQr(String valeur) {
     try {
       final json = jsonDecode(valeur) as Map<String, dynamic>;
-      _endpointLocal = '${json['local'] ?? ''}';
-      _jetonLocal = '${json['jeton_local'] ?? ''}';
-      _appairer(jeton: '${json['jeton'] ?? ''}');
+      final qrLocal = AppairageLocalQr.fromJson(json);
+      _appairer(jeton: '${json['jeton'] ?? ''}', qrLocal: qrLocal);
     } catch (_) {
       _appairer(jeton: valeur);
     }
@@ -340,7 +389,10 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       _titre = fichier.name.replaceAll(RegExp(r'\.[^.]+$'), '');
       _type = _typeDepuisNom(fichier.name);
       _erreurEnvoi = null;
+      _requeteMediaId = 'proj-${identifiantAleatoireLocal()}';
+      _signaturePrecharge = '';
     });
+    unawaited(_prechargerMedia());
   }
 
   void _retirerMedia() => setState(() {
@@ -348,7 +400,40 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _nomFichier = '';
     _titre = '';
     _erreurEnvoi = null;
+    _requeteMediaId = '';
+    _signaturePrecharge = '';
   });
+
+  Map<String, dynamic> _manifesteLocal(bool direct) {
+    final etat = context.read<AppState>();
+    return {
+      'type': _type,
+      'titre': _titre,
+      'nom_fichier': _nomFichier,
+      'place': _place,
+      'direct': direct,
+      'nom': etat.user?.fullName ?? '',
+      'role': etat.role ?? '',
+      'mime': _mime,
+      'taille': _octets?.length ?? 0,
+    };
+  }
+
+  Future<void> _prechargerMedia() async {
+    if (!_clientLocal.appaire || _octets == null || _requeteMediaId.isEmpty) {
+      return;
+    }
+    final signature = '$_requeteMediaId|$_titre|$_place|${_octets!.length}';
+    if (_signaturePrecharge == signature) return;
+    _signaturePrecharge = signature;
+    await _clientLocal.envoyer(
+      requeteId: _requeteMediaId,
+      manifeste: _manifesteLocal(false),
+      octets: _octets!,
+      priorite: PrioriteProjectionLocale.prechargement,
+    );
+    if (mounted) setState(() {});
+  }
 
   Future<void> _reprendreDemande(DemandeProjectionTablette demande) async {
     if (!demande.aContenu) {
@@ -389,39 +474,74 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _ => 'application/octet-stream',
   };
 
-  Future<bool> _envoyerLocal(bool direct) async {
-    if (_endpointLocal.isEmpty || _jetonLocal.isEmpty || _octets == null) {
-      return false;
+  Future<bool> _envoyerLocal(
+    bool direct, {
+    required String requeteId,
+    required Map<String, dynamic> manifeste,
+    required Uint8List octets,
+    void Function(double progression)? surProgression,
+  }) {
+    return _clientLocal.envoyer(
+      requeteId: requeteId,
+      manifeste: manifeste,
+      octets: octets,
+      priorite:
+          direct
+              ? PrioriteProjectionLocale.urgente
+              : PrioriteProjectionLocale.normale,
+      surProgression: surProgression,
+    );
+  }
+
+  Future<void> _rejouerFileAttente() async {
+    final demandes = await _fileAttente.lire();
+    if (mounted) setState(() => _enAttenteHorsLigne = demandes.length);
+    final maintenant = DateTime.now();
+    for (final demande in demandes) {
+      if (demande.prochainEssai.isAfter(maintenant)) continue;
+      final manifeste = demande.manifeste;
+      var localLivre = demande.localLivre;
+      if (!localLivre && _clientLocal.appaire) {
+        localLivre = await _envoyerLocal(
+          manifeste['direct'] == true,
+          requeteId: demande.id,
+          manifeste: manifeste,
+          octets: demande.octets,
+        );
+      }
+      var traceOk = false;
+      final api = context.read<AppState>().api;
+      final sessionId = '${manifeste['session_id'] ?? _sessionId}';
+      if (sessionId.isNotEmpty) {
+        try {
+          await api.creerDemandeProjectionTablette({
+            'session_id': sessionId,
+            'type': manifeste['type'],
+            'titre': manifeste['titre'],
+            'nom_fichier': manifeste['nom_fichier'],
+            'mime': manifeste['mime'],
+            'taille': demande.octets.length,
+            'place': manifeste['place'],
+            'transport': localLivre ? 'local' : 'internet',
+            'direct': manifeste['direct'] == true,
+            'client_uuid': demande.id,
+            if (!localLivre) 'contenu_base64': base64Encode(demande.octets),
+          });
+          traceOk = true;
+        } catch (_) {}
+      }
+      if (traceOk) {
+        await _fileAttente.retirer(demande.id);
+      } else {
+        await _fileAttente.marquerEchec(demande.id);
+      }
     }
-    try {
-      final etat = context.read<AppState>();
-      final reponse = await http
-          .post(
-            Uri.parse('$_endpointLocal/demande'),
-            headers: {
-              'x-projection-jeton': _jetonLocal,
-              'x-projection-type': _type,
-              'x-projection-titre': Uri.encodeComponent(_titre),
-              'x-projection-fichier': Uri.encodeComponent(_nomFichier),
-              'x-projection-place': _place,
-              'x-projection-direct': direct ? '1' : '0',
-              'x-projection-nom': Uri.encodeComponent(
-                etat.user?.fullName ?? '',
-              ),
-              'x-projection-role': etat.role ?? '',
-              'content-type': _mime,
-            },
-            body: _octets,
-          )
-          .timeout(const Duration(seconds: 6));
-      return reponse.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
+    final restantes = await _fileAttente.lire();
+    if (mounted) setState(() => _enAttenteHorsLigne = restantes.length);
   }
 
   Future<void> _envoyer({required bool direct}) async {
-    if (_sessionId.isEmpty) {
+    if (_sessionId.isEmpty && !_clientLocal.appaire) {
       _message('Appairage requis');
       return;
     }
@@ -453,20 +573,34 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     }
     if (!mounted) return;
     final api = context.read<AppState>().api;
+    final requeteId =
+        _requeteMediaId.isEmpty
+            ? 'proj-${identifiantAleatoireLocal()}'
+            : _requeteMediaId;
+    final manifeste = {..._manifesteLocal(direct), 'session_id': _sessionId};
     setState(() {
       _envoi = true;
-      _progression = 0.18;
+      _progression = 0.08;
       _erreurEnvoi = null;
     });
+    var localLivre = false;
     try {
-      var transport = 'internet';
-      if (_reseau == 'local' && await _envoyerLocal(direct)) {
-        transport = 'local';
+      // Ordre automatique, local permanent, Internet, file durable.
+      if (_clientLocal.appaire) {
+        localLivre = await _envoyerLocal(
+          direct,
+          requeteId: requeteId,
+          manifeste: manifeste,
+          octets: _octets!,
+          surProgression: (p) {
+            if (mounted) setState(() => _progression = 0.08 + p * 0.72);
+          },
+        );
       }
-      if (mounted) setState(() => _progression = 0.62);
-      // Trace serveur, file, journal, notifications régie.
-      // Local, contenu déjà au bureau, qualité originale.
-      // Internet, contenu joint, limites serveur par type.
+      if (mounted) setState(() => _progression = 0.86);
+      if (_sessionId.isEmpty) {
+        throw StateError('Trace serveur en attente');
+      }
       await api.creerDemandeProjectionTablette({
         'session_id': _sessionId,
         'type': _type,
@@ -475,22 +609,30 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         'mime': _mime,
         'taille': _octets!.length,
         'place': _place,
-        'transport': transport,
+        'transport': localLivre ? 'local' : 'internet',
         'direct': direct,
-        'client_uuid':
-            'proj-${DateTime.now().microsecondsSinceEpoch}-${_nomFichier.hashCode}',
-        if (transport == 'internet') 'contenu_base64': base64Encode(_octets!),
+        'client_uuid': requeteId,
+        if (!localLivre) 'contenu_base64': base64Encode(_octets!),
       });
       if (!mounted) return;
       setState(() => _progression = 1);
       _charger();
-    } catch (e) {
+    } catch (_) {
+      await _fileAttente.ajouter(
+        id: requeteId,
+        manifeste: manifeste,
+        octets: _octets!,
+        localLivre: localLivre,
+      );
+      final restantes = await _fileAttente.lire();
       if (mounted) {
-        setState(
-          () =>
-              _erreurEnvoi =
-                  _reseau == 'hors_ligne' ? 'Hors ligne' : 'Envoi impossible',
-        );
+        setState(() {
+          _enAttenteHorsLigne = restantes.length;
+          _erreurEnvoi =
+              localLivre
+                  ? 'Reçu régie, trace en reprise'
+                  : 'Gardé hors ligne, reprise automatique';
+        });
       }
     } finally {
       if (mounted) setState(() => _envoi = false);
@@ -498,13 +640,18 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   }
 
   Future<void> _creerSessionRegie() async {
+    final api = context.read<AppState>().api;
+    await _serveurLocal.renouvelerAppairage();
     try {
-      final session =
-          await context.read<AppState>().api.creerSessionProjectionTablette();
+      final session = await api.creerSessionProjectionTablette();
       if (!mounted) return;
       setState(() => _appairageRegie = session);
     } catch (e) {
-      if (mounted) _message(e.toString());
+      // QR local seul, projection sans Internet possible.
+      if (mounted) {
+        setState(() {});
+        if (_serveurLocal.appairage == null) _message(e.toString());
+      }
     }
   }
 
@@ -512,8 +659,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     'type': 'esystem-projection-tablette',
     'jeton': _appairageRegie?.jeton ?? '',
     'code': _appairageRegie?.code ?? '',
-    'local': _serveurLocal.endpoint,
-    'jeton_local': _serveurLocal.jeton,
+    ...?_serveurLocal.appairage?.toJson(),
   });
 
   Future<void> _projeterDemande(DemandeProjectionTablette demande) async {
@@ -858,75 +1004,149 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      _titreSection('Réseau'),
+                      _titreSection('Réseau automatique'),
                       const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF0F5F9),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final item in const [
-                              ('local', 'Wi-Fi', Icons.wifi_rounded),
-                              ('internet', 'Internet', Icons.public_rounded),
-                              (
-                                'hors_ligne',
-                                'Hors ligne',
-                                Icons.cloud_off_rounded,
-                              ),
-                            ])
-                              Expanded(
-                                child: InkWell(
-                                  key: ValueKey('projection-reseau-${item.$1}'),
-                                  borderRadius: BorderRadius.circular(11),
-                                  onTap: () {
-                                    setState(() => _reseau = item.$1);
-                                    setSheet(() {});
-                                  },
-                                  child: Container(
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          _reseau == item.$1
-                                              ? _bleu
-                                              : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(11),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          item.$3,
-                                          size: 17,
-                                          color:
-                                              _reseau == item.$1
-                                                  ? Colors.white
-                                                  : _doux,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Flexible(
-                                          child: Text(
-                                            item.$2,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color:
-                                                  _reseau == item.$1
-                                                      ? Colors.white
-                                                      : _texte,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                            Row(
+                              children: [
+                                Icon(_reseauIcone, color: _bleu, size: 19),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _reseauLibelle,
+                                    style: const TextStyle(
+                                      color: _texte,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
+                                if (_enAttenteHorsLigne > 0)
+                                  Chip(
+                                    visualDensity: VisualDensity.compact,
+                                    label: Text(
+                                      '$_enAttenteHorsLigne en reprise',
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Local chiffré, Wi-Fi église, Internet, file hors ligne.',
+                              style: TextStyle(color: _doux, fontSize: 12),
+                            ),
+                            if (widget.bureau) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  OutlinedButton.icon(
+                                    key: const ValueKey(
+                                      'projection-point-acces-windows',
+                                    ),
+                                    onPressed: () async {
+                                      await launchUrl(
+                                        Uri.parse(
+                                          'ms-settings:network-mobilehotspot',
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.wifi_tethering),
+                                    label: const Text('Point d’accès régie'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    key: const ValueKey(
+                                      'projection-renouveler-qr-local',
+                                    ),
+                                    onPressed: () async {
+                                      await _serveurLocal.renouvelerAppairage();
+                                      if (mounted) setState(() {});
+                                      setSheet(() {});
+                                    },
+                                    icon: const Icon(Icons.qr_code_2_rounded),
+                                    label: const Text('Nouveau QR local'),
+                                  ),
+                                ],
                               ),
+                              if (_serveurLocal.interfaces.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                for (final interface
+                                    in _serveurLocal.interfaces)
+                                  ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      interface.pointAcces
+                                          ? Icons.wifi_tethering
+                                          : Icons.wifi_rounded,
+                                      color: _bleu,
+                                    ),
+                                    title: Text(interface.libelle),
+                                    trailing:
+                                        _serveurLocal.endpoint.contains(
+                                              interface.adresse,
+                                            )
+                                            ? const Icon(
+                                              Icons.check_circle_rounded,
+                                              color: _bleu,
+                                            )
+                                            : null,
+                                    onTap: () async {
+                                      await _serveurLocal.renouvelerAppairage(
+                                        adresse: interface.adresse,
+                                      );
+                                      if (mounted) setState(() {});
+                                      setSheet(() {});
+                                    },
+                                  ),
+                              ],
+                            ] else ...[
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                key: const ValueKey(
+                                  'projection-wifi-direct-android',
+                                ),
+                                onPressed: () async {
+                                  try {
+                                    final resultat = await const MethodChannel(
+                                      'ci.esystemchurch/wifi_direct',
+                                    ).invokeMapMethod<String, dynamic>(
+                                      'creerGroupe',
+                                    );
+                                    if (!mounted) return;
+                                    setState(
+                                      () =>
+                                          _groupeWifiDirect =
+                                              '${resultat?['nom'] ?? ''}',
+                                    );
+                                    setSheet(() {});
+                                  } on PlatformException catch (e) {
+                                    _message(
+                                      e.message ?? 'Wi-Fi Direct indisponible',
+                                    );
+                                  } on MissingPluginException {
+                                    _message(
+                                      'Wi-Fi Direct Android seulement. '
+                                      'Rejoindre le point d’accès régie.',
+                                    );
+                                  }
+                                },
+                                icon: const Icon(Icons.wifi_tethering),
+                                label: Text(
+                                  _groupeWifiDirect.isEmpty
+                                      ? 'Wi-Fi Direct'
+                                      : 'Groupe $_groupeWifiDirect',
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1715,14 +1935,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
             style: TextStyle(color: _bleu, fontWeight: FontWeight.w800),
           ),
         ],
-      );
-    }
-    if (_reseau == 'hors_ligne') {
-      return FilledButton.icon(
-        key: const ValueKey('projection-choisir-reseau'),
-        onPressed: () => _details(data),
-        icon: const Icon(Icons.cloud_off_rounded),
-        label: const Text('Choisir réseau'),
       );
     }
     final direct = _directEffectif;

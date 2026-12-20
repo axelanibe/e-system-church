@@ -63,6 +63,22 @@ class BureauMediaLocal {
       );
 }
 
+/// Image suivante décodée avant son tour, transition sans attente.
+/// Vidéo non préchargée, mémoire et stabilité d'abord.
+Future<void> preparerImageProjection(
+  BuildContext context,
+  BureauDiapo diapo,
+) async {
+  if (kIsWeb ||
+      diapo.type != BureauDiapoType.photo ||
+      diapo.cheminMedia.isEmpty) {
+    return;
+  }
+  try {
+    await precacheImage(FileImage(File(diapo.cheminMedia)), context);
+  } catch (_) {}
+}
+
 /// Rendu plein écran photo ou vidéo, aperçu et télévision.
 class BureauRenduMedia extends StatelessWidget {
   const BureauRenduMedia({

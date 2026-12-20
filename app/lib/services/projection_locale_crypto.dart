@@ -1,0 +1,385 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+
+/// Protocole local projection, QR éphémère puis session chiffrée.
+/// HTTP transporte seulement des cadres ChaCha20-Poly1305.
+/// Métadonnées, nom, rôle et média restent dans le chiffrement.
+class AppairageLocalQr {
+  const AppairageLocalQr({
+    required this.endpoint,
+    required this.sessionId,
+    required this.secret,
+    required this.expireLe,
+  });
+
+  final String endpoint;
+  final String sessionId;
+
+  /// Secret QR, cinq minutes, un seul appairage accepté.
+  final String secret;
+  final DateTime expireLe;
+
+  bool get expire => !DateTime.now().isBefore(expireLe);
+
+  Map<String, dynamic> toJson() => {
+    'v': 2,
+    'local': endpoint,
+    'session_locale': sessionId,
+    'secret_local': secret,
+    'expire_local': expireLe.toUtc().toIso8601String(),
+  };
+
+  factory AppairageLocalQr.fromJson(Map<String, dynamic> json) =>
+      AppairageLocalQr(
+        endpoint: '${json['local'] ?? ''}',
+        sessionId: '${json['session_locale'] ?? ''}',
+        secret: '${json['secret_local'] ?? ''}',
+        expireLe:
+            DateTime.tryParse('${json['expire_local'] ?? ''}') ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+      );
+}
+
+class SessionLocaleChiffree {
+  const SessionLocaleChiffree({
+    required this.endpoint,
+    required this.sessionId,
+    required this.cle,
+    required this.expireLe,
+  });
+
+  final String endpoint;
+  final String sessionId;
+  final List<int> cle;
+  final DateTime expireLe;
+
+  bool get expire => !DateTime.now().isBefore(expireLe);
+}
+
+class CadreLocalChiffre {
+  const CadreLocalChiffre({
+    required this.type,
+    required this.index,
+    required this.nonce,
+    required this.chiffre,
+    required this.mac,
+  });
+
+  /// 0 manifeste, 1 morceau média, 2 fin avec empreinte.
+  final int type;
+  final int index;
+  final List<int> nonce;
+  final List<int> chiffre;
+  final List<int> mac;
+
+  Uint8List encoder() {
+    final sortie = BytesBuilder(copy: false);
+    sortie.add([0x45, 0x53, 0x50, 0x32, type]);
+    sortie.add(_uint32(index));
+    sortie.addByte(nonce.length);
+    sortie.add(nonce);
+    sortie.addByte(mac.length);
+    sortie.add(mac);
+    sortie.add(_uint32(chiffre.length));
+    sortie.add(chiffre);
+    return sortie.takeBytes();
+  }
+}
+
+List<int> _uint32(int valeur) => [
+  (valeur >> 24) & 0xff,
+  (valeur >> 16) & 0xff,
+  (valeur >> 8) & 0xff,
+  valeur & 0xff,
+];
+
+int _lireUint32(List<int> octets, int debut) =>
+    (octets[debut] << 24) |
+    (octets[debut + 1] << 16) |
+    (octets[debut + 2] << 8) |
+    octets[debut + 3];
+
+String secretAleatoireLocal([int octets = 32]) {
+  final hasard = Random.secure();
+  return base64UrlEncode(
+    List<int>.generate(octets, (_) => hasard.nextInt(256)),
+  ).replaceAll('=', '');
+}
+
+String identifiantAleatoireLocal() {
+  final hasard = Random.secure();
+  final octets = List<int>.generate(16, (_) => hasard.nextInt(256));
+  octets[6] = (octets[6] & 0x0f) | 0x40;
+  octets[8] = (octets[8] & 0x3f) | 0x80;
+  String hex(int debut, int fin) =>
+      octets
+          .sublist(debut, fin)
+          .map((o) => o.toRadixString(16).padLeft(2, '0'))
+          .join();
+  return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
+}
+
+List<int> _decoderBase64Url(String valeur) {
+  var propre = valeur.trim().replaceAll('-', '+').replaceAll('_', '/');
+  while (propre.length % 4 != 0) {
+    propre += '=';
+  }
+  return base64Decode(propre);
+}
+
+bool egaliteConstante(List<int> a, List<int> b) {
+  var ecart = a.length ^ b.length;
+  final longueur = max(a.length, b.length);
+  for (var i = 0; i < longueur; i++) {
+    final x = i < a.length ? a[i] : 0;
+    final y = i < b.length ? b[i] : 0;
+    ecart |= x ^ y;
+  }
+  return ecart == 0;
+}
+
+Future<String> preuveAppairageLocal({
+  required String secret,
+  required String sessionId,
+  required String clePubliqueClient,
+  required String clePubliqueServeur,
+  required String role,
+}) async {
+  final mac = await Hmac.sha256().calculateMac(
+    utf8.encode(
+      'esystem-projection-v2|$role|$sessionId|'
+      '$clePubliqueClient|$clePubliqueServeur',
+    ),
+    secretKey: SecretKey(_decoderBase64Url(secret)),
+  );
+  return base64UrlEncode(mac.bytes).replaceAll('=', '');
+}
+
+Future<bool> verifierPreuveAppairageLocal({
+  required String preuve,
+  required String secret,
+  required String sessionId,
+  required String clePubliqueClient,
+  required String clePubliqueServeur,
+  required String role,
+}) async {
+  try {
+    final attendue = await preuveAppairageLocal(
+      secret: secret,
+      sessionId: sessionId,
+      clePubliqueClient: clePubliqueClient,
+      clePubliqueServeur: clePubliqueServeur,
+      role: role,
+    );
+    return egaliteConstante(
+      _decoderBase64Url(preuve),
+      _decoderBase64Url(attendue),
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+class PaireLocaleEphemere {
+  PaireLocaleEphemere._(this._paire, this.clePublique);
+
+  final SimpleKeyPair _paire;
+  final String clePublique;
+
+  static Future<PaireLocaleEphemere> creer() async {
+    final paire = await X25519().newKeyPair();
+    final publique = await paire.extractPublicKey();
+    return PaireLocaleEphemere._(
+      paire,
+      base64UrlEncode(publique.bytes).replaceAll('=', ''),
+    );
+  }
+
+  Future<List<int>> deriverCleSession({
+    required String clePubliqueDistante,
+    required String sessionId,
+    required String secretQr,
+  }) async {
+    final partage = await X25519().sharedSecretKey(
+      keyPair: _paire,
+      remotePublicKey: SimplePublicKey(
+        _decoderBase64Url(clePubliqueDistante),
+        type: KeyPairType.x25519,
+      ),
+    );
+    final derivee = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+      secretKey: partage,
+      nonce: _decoderBase64Url(secretQr),
+      info: utf8.encode('esystem-projection-session-v2|$sessionId'),
+    );
+    return derivee.extractBytes();
+  }
+}
+
+List<int> _aadCadre({
+  required String sessionId,
+  required String requeteId,
+  required int type,
+  required int index,
+}) => utf8.encode('esystem-projection-v2|$sessionId|$requeteId|$type|$index');
+
+Future<CadreLocalChiffre> chiffrerCadreLocal({
+  required List<int> cle,
+  required String sessionId,
+  required String requeteId,
+  required int type,
+  required int index,
+  required List<int> clair,
+}) async {
+  final hasard = Random.secure();
+  final nonce = List<int>.generate(12, (_) => hasard.nextInt(256));
+  final boite = await Chacha20.poly1305Aead().encrypt(
+    clair,
+    secretKey: SecretKey(cle),
+    nonce: nonce,
+    aad: _aadCadre(
+      sessionId: sessionId,
+      requeteId: requeteId,
+      type: type,
+      index: index,
+    ),
+  );
+  return CadreLocalChiffre(
+    type: type,
+    index: index,
+    nonce: boite.nonce,
+    chiffre: boite.cipherText,
+    mac: boite.mac.bytes,
+  );
+}
+
+Future<List<int>> dechiffrerCadreLocal({
+  required List<int> cle,
+  required String sessionId,
+  required String requeteId,
+  required CadreLocalChiffre cadre,
+}) {
+  return Chacha20.poly1305Aead().decrypt(
+    SecretBox(cadre.chiffre, nonce: cadre.nonce, mac: Mac(cadre.mac)),
+    secretKey: SecretKey(cle),
+    aad: _aadCadre(
+      sessionId: sessionId,
+      requeteId: requeteId,
+      type: cadre.type,
+      index: cadre.index,
+    ),
+  );
+}
+
+/// Décodeur flux, borné, aucun cadre géant accepté.
+class DecodeurCadresLocaux {
+  DecodeurCadresLocaux({this.tailleMaxCadre = 2 * 1024 * 1024});
+
+  final int tailleMaxCadre;
+  final BytesBuilder _tampon = BytesBuilder(copy: false);
+  int _longueur = 0;
+
+  List<CadreLocalChiffre> ajouter(List<int> morceau) {
+    _tampon.add(morceau);
+    _longueur += morceau.length;
+    if (_longueur > tailleMaxCadre + 64) {
+      throw const FormatException('Cadre local trop grand.');
+    }
+    final octets = _tampon.toBytes();
+    final cadres = <CadreLocalChiffre>[];
+    var debut = 0;
+    while (true) {
+      final reste = octets.length - debut;
+      if (reste < 11) break;
+      if (octets[debut] != 0x45 ||
+          octets[debut + 1] != 0x53 ||
+          octets[debut + 2] != 0x50 ||
+          octets[debut + 3] != 0x32) {
+        throw const FormatException('Cadre local illisible.');
+      }
+      final type = octets[debut + 4];
+      final index = _lireUint32(octets, debut + 5);
+      final tailleNonce = octets[debut + 9];
+      if (tailleNonce < 8 || tailleNonce > 32) {
+        throw const FormatException('Nonce local invalide.');
+      }
+      final debutMacTaille = debut + 10 + tailleNonce;
+      if (octets.length <= debutMacTaille) break;
+      final tailleMac = octets[debutMacTaille];
+      if (tailleMac < 8 || tailleMac > 32) {
+        throw const FormatException('Mac local invalide.');
+      }
+      final debutLongueur = debutMacTaille + 1 + tailleMac;
+      if (octets.length < debutLongueur + 4) break;
+      final tailleChiffre = _lireUint32(octets, debutLongueur);
+      if (tailleChiffre > tailleMaxCadre) {
+        throw const FormatException('Cadre local trop grand.');
+      }
+      final debutChiffre = debutLongueur + 4;
+      final fin = debutChiffre + tailleChiffre;
+      if (octets.length < fin) break;
+      cadres.add(
+        CadreLocalChiffre(
+          type: type,
+          index: index,
+          nonce: octets.sublist(debut + 10, debut + 10 + tailleNonce),
+          mac: octets.sublist(debutMacTaille + 1, debutLongueur),
+          chiffre: octets.sublist(debutChiffre, fin),
+        ),
+      );
+      debut = fin;
+    }
+    _tampon.clear();
+    if (debut < octets.length) {
+      final reste = octets.sublist(debut);
+      _tampon.add(reste);
+      _longueur = reste.length;
+    } else {
+      _longueur = 0;
+    }
+    return cadres;
+  }
+
+  bool get incomplet => _longueur > 0;
+}
+
+Future<String> empreinteSha256(List<int> octets) async {
+  final hash = await Sha256().hash(octets);
+  return hash.bytes.map((o) => o.toRadixString(16).padLeft(2, '0')).join();
+}
+
+Future<String> preuveRepriseLocale({
+  required List<int> cle,
+  required String sessionId,
+  required String requeteId,
+}) async {
+  final mac = await Hmac.sha256().calculateMac(
+    utf8.encode('esystem-projection-reprise-v2|$sessionId|$requeteId'),
+    secretKey: SecretKey(cle),
+  );
+  return base64UrlEncode(mac.bytes).replaceAll('=', '');
+}
+
+Future<bool> verifierPreuveRepriseLocale({
+  required String preuve,
+  required List<int> cle,
+  required String sessionId,
+  required String requeteId,
+}) async {
+  try {
+    final attendue = await preuveRepriseLocale(
+      cle: cle,
+      sessionId: sessionId,
+      requeteId: requeteId,
+    );
+    return egaliteConstante(
+      _decoderBase64Url(preuve),
+      _decoderBase64Url(attendue),
+    );
+  } catch (_) {
+    return false;
+  }
+}

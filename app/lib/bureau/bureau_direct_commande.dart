@@ -1,0 +1,308 @@
+/// Commande FFmpeg direct, pure et testable.
+/// Aucune clé dans les journaux, expurgation obligatoire.
+enum BureauSourceDirect { programme, camera, ecran }
+
+enum BureauQualiteDirect {
+  hd720(1280, 720, 4000, '720p'),
+  hd1080(1920, 1080, 6000, '1080p');
+
+  const BureauQualiteDirect(
+    this.largeur,
+    this.hauteur,
+    this.debitKbps,
+    this.libelle,
+  );
+  final int largeur;
+  final int hauteur;
+  final int debitKbps;
+  final String libelle;
+}
+
+class BureauDestinationDirect {
+  const BureauDestinationDirect({
+    required this.plateforme,
+    required this.serveur,
+    required this.cle,
+  });
+
+  final String plateforme;
+  final String serveur;
+  final String cle;
+
+  String get url {
+    final base = serveur.trim();
+    final separateur = base.endsWith('/') ? '' : '/';
+    return '$base$separateur${cle.trim()}';
+  }
+
+  bool get valide {
+    final uri = Uri.tryParse(serveur.trim());
+    return uri != null &&
+        uri.scheme == 'rtmps' &&
+        uri.host.isNotEmpty &&
+        cle.trim().isNotEmpty &&
+        !cle.contains(RegExp(r'\s'));
+  }
+}
+
+class BureauConfigDirect {
+  const BureauConfigDirect({
+    required this.source,
+    required this.qualite,
+    required this.destinations,
+    this.camera = '',
+    this.micro = '',
+    this.titreProgramme = 'e-System Church · Programme direct',
+    this.encodeur = 'h264_mf',
+    this.captureProgramme = 'gfxcapture',
+  });
+
+  final BureauSourceDirect source;
+  final BureauQualiteDirect qualite;
+  final List<BureauDestinationDirect> destinations;
+  final String camera;
+  final String micro;
+  final String titreProgramme;
+  final String encodeur;
+  final String captureProgramme;
+}
+
+String _echapperFiltre(String valeur) => valeur
+    .replaceAll('\\', '\\\\')
+    .replaceAll(':', '\\:')
+    .replaceAll("'", "\\'")
+    .replaceAll('[', '\\[')
+    .replaceAll(']', '\\]')
+    .replaceAll(',', '\\,');
+
+String _echapperTee(String valeur) =>
+    valeur.replaceAll('\\', '\\\\').replaceAll('|', '\\|');
+
+List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
+  final destinations = config.destinations.where((d) => d.valide).toList();
+  if (destinations.isEmpty) {
+    throw ArgumentError('Destination RTMPS valide requise.');
+  }
+  final args = <String>[
+    '-hide_banner',
+    '-loglevel',
+    'info',
+    '-stats_period',
+    '1',
+  ];
+  switch (config.source) {
+    case BureauSourceDirect.programme:
+      if (config.captureProgramme == 'gdigrab') {
+        args.addAll([
+          '-f',
+          'gdigrab',
+          '-framerate',
+          '30',
+          '-draw_mouse',
+          '0',
+          '-i',
+          'title=${config.titreProgramme}',
+        ]);
+      } else {
+        args.addAll([
+          '-f',
+          'lavfi',
+          '-i',
+          'gfxcapture=window_title=${_echapperFiltre(config.titreProgramme)}'
+              ':max_framerate=30:capture_cursor=0',
+        ]);
+      }
+    case BureauSourceDirect.camera:
+      if (config.camera.trim().isEmpty) {
+        throw ArgumentError('Caméra requise.');
+      }
+      args.addAll([
+        '-f',
+        'dshow',
+        '-rtbufsize',
+        '100M',
+        '-framerate',
+        '30',
+        '-video_size',
+        '${config.qualite.largeur}x${config.qualite.hauteur}',
+        '-i',
+        'video=${config.camera.trim()}',
+      ]);
+    case BureauSourceDirect.ecran:
+      args.addAll([
+        '-f',
+        'lavfi',
+        '-i',
+        'ddagrab=output_idx=0:framerate=30:draw_mouse=0',
+      ]);
+  }
+  if (config.micro.trim().isNotEmpty) {
+    args.addAll(['-f', 'dshow', '-i', 'audio=${config.micro.trim()}']);
+  } else {
+    args.addAll([
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=channel_layout=stereo:sample_rate=44100',
+    ]);
+  }
+  final largeur = config.qualite.largeur;
+  final hauteur = config.qualite.hauteur;
+  final filtreVideo =
+      '[0:v]fps=30,'
+      'scale=$largeur:$hauteur:force_original_aspect_ratio=decrease,'
+      'pad=$largeur:$hauteur:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v]';
+  const filtreAudio =
+      '[1:a]aresample=44100:async=1:first_pts=0,'
+      'aformat=sample_fmts=fltp:channel_layouts=stereo[a]';
+  args.addAll([
+    '-filter_complex',
+    '$filtreVideo;$filtreAudio',
+    '-map',
+    '[v]',
+    '-map',
+    '[a]',
+    '-r',
+    '30',
+    '-c:v',
+    config.encodeur,
+    '-b:v',
+    '${config.qualite.debitKbps}k',
+    '-minrate',
+    '${config.qualite.debitKbps}k',
+    '-maxrate',
+    '${config.qualite.debitKbps}k',
+    '-bufsize',
+    '${config.qualite.debitKbps * 2}k',
+    '-g',
+    '60',
+    '-keyint_min',
+    '60',
+    '-sc_threshold',
+    '0',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '128k',
+    '-ar',
+    '44100',
+    '-ac',
+    '2',
+  ]);
+  if (destinations.length == 1) {
+    args.addAll([
+      '-f',
+      'flv',
+      '-flvflags',
+      'no_duration_filesize',
+      destinations.single.url,
+    ]);
+  } else {
+    final tee = destinations
+        .map(
+          (d) =>
+              '[f=flv:flvflags=no_duration_filesize:onfail=ignore:'
+              'use_fifo=1:fifo_options=queue_size=600'
+              '\\:drop_pkts_on_overflow=1]${_echapperTee(d.url)}',
+        )
+        .join('|');
+    args.addAll(['-f', 'tee', tee]);
+  }
+  return args;
+}
+
+String expurgerJournalDirect(String texte, Iterable<String> secrets) {
+  var propre = texte;
+  for (final secret in secrets) {
+    if (secret.trim().isEmpty) continue;
+    propre = propre.replaceAll(secret.trim(), '•••');
+    propre = propre.replaceAll(Uri.encodeComponent(secret.trim()), '•••');
+  }
+  propre = propre.replaceAllMapped(
+    RegExp(r'rtmps?://[^\s\]]+', caseSensitive: false),
+    (m) {
+      final uri = Uri.tryParse(m.group(0)!);
+      if (uri == null) return 'rtmps://•••';
+      return '${uri.scheme}://${uri.host}/•••';
+    },
+  );
+  return propre;
+}
+
+class BureauProgressionDirect {
+  const BureauProgressionDirect({
+    this.images = 0,
+    this.fps = 0,
+    this.debitKbps = 0,
+    this.duree = Duration.zero,
+    this.perdues = 0,
+  });
+
+  final int images;
+  final double fps;
+  final double debitKbps;
+  final Duration duree;
+  final int perdues;
+
+  static BureauProgressionDirect? depuisLigne(String ligne) {
+    if (!ligne.contains('frame=')) return null;
+    double nombre(String cle) {
+      final m = RegExp('$cle=\\s*([0-9.]+)').firstMatch(ligne);
+      return double.tryParse(m?.group(1) ?? '') ?? 0;
+    }
+
+    final temps = RegExp(r'time=(\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(ligne);
+    final duree =
+        temps == null
+            ? Duration.zero
+            : Duration(
+              hours: int.parse(temps.group(1)!),
+              minutes: int.parse(temps.group(2)!),
+              milliseconds: (double.parse(temps.group(3)!) * 1000).round(),
+            );
+    return BureauProgressionDirect(
+      images: nombre('frame').round(),
+      fps: nombre('fps'),
+      debitKbps: nombre('bitrate'),
+      duree: duree,
+      perdues: nombre('drop').round(),
+    );
+  }
+}
+
+class BureauAppareilsDirect {
+  const BureauAppareilsDirect({
+    this.cameras = const [],
+    this.micros = const [],
+  });
+
+  final List<String> cameras;
+  final List<String> micros;
+
+  static BureauAppareilsDirect depuisSortieDshow(String sortie) {
+    final cameras = <String>[];
+    final micros = <String>[];
+    var video = false;
+    var audio = false;
+    for (final ligne in sortie.split(RegExp(r'\r?\n'))) {
+      final bas = ligne.toLowerCase();
+      if (bas.contains('directshow video devices')) {
+        video = true;
+        audio = false;
+        continue;
+      }
+      if (bas.contains('directshow audio devices')) {
+        video = false;
+        audio = true;
+        continue;
+      }
+      final nom = RegExp(r'"([^"]+)"').firstMatch(ligne)?.group(1)?.trim();
+      if (nom == null || nom.isEmpty || nom.startsWith('@device_')) continue;
+      if (video && !cameras.contains(nom)) cameras.add(nom);
+      if (audio && !micros.contains(nom)) micros.add(nom);
+    }
+    return BureauAppareilsDirect(cameras: cameras, micros: micros);
+  }
+}

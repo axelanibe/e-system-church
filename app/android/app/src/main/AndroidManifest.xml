@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Scan QR des cartes de membre : la caméra est demandée à l'ouverture
          de l'écran de scan, jamais au démarrage de l'application. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -14,6 +15,15 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- Projection locale sans Internet, groupe Wi-Fi Direct après toucher.
+         Android 13+, appareils proches sans localisation. Avant, localisation
+         précise exigée par Android pour découvrir le groupe. -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="tiramisu" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <application
         android:label="${appLabel}"

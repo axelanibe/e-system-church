@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+
+import 'projection_locale_crypto.dart';
 
 class DemandeLocaleRecue {
   final String titre;
@@ -13,6 +17,8 @@ class DemandeLocaleRecue {
   final String envoyeurRole;
   final String chemin;
   final int taille;
+  final String priorite;
+  final bool prechargement;
   const DemandeLocaleRecue({
     required this.titre,
     required this.type,
@@ -23,19 +29,58 @@ class DemandeLocaleRecue {
     required this.envoyeurRole,
     required this.chemin,
     required this.taille,
+    this.priorite = 'normale',
+    this.prechargement = false,
   });
 }
 
-/// Serveur local bureau, même Wi-Fi, qualité originale.
-/// Jeton de session dans le QR régie, limites par type,
-/// extensions fermées, fichier gardé en temporaire du culte.
-class ServeurProjectionLocale {
-  HttpServer? _serveur;
-  String _endpoint = '';
-  String _jeton = '';
+class _TransfertPartiel {
+  _TransfertPartiel({required this.fichier, required this.manifeste});
+  final File fichier;
+  Map<String, dynamic> manifeste;
+  int prochainIndex = 0;
+  int taille = 0;
+  bool termine = false;
+  DateTime toucheLe = DateTime.now();
+}
 
-  String get endpoint => _endpoint;
-  String get jeton => _jeton;
+class InterfaceLocaleProjection {
+  const InterfaceLocaleProjection({
+    required this.nom,
+    required this.adresse,
+    required this.pointAcces,
+  });
+
+  final String nom;
+  final String adresse;
+  final bool pointAcces;
+
+  String get libelle =>
+      pointAcces ? 'Point d’accès régie · $adresse' : '$nom · $adresse';
+}
+
+/// Serveur local bureau, Wi-Fi église ou point d’accès régie.
+/// QR éphémère cinq minutes, X25519, ChaCha20-Poly1305.
+/// Aucun média ni métadonnée en clair sur le réseau.
+/// Direct local jamais automatique, régie valide toujours.
+class ServeurProjectionLocale {
+  ServeurProjectionLocale({this.port = 47821});
+  final int port;
+  HttpServer? _serveur;
+  AppairageLocalQr? _appairage;
+  SessionLocaleChiffree? _session;
+  List<InterfaceLocaleProjection> _interfaces = const [];
+  final Map<String, _TransfertPartiel> _partiels = {};
+  final Map<String, List<DateTime>> _tentatives = {};
+  int _enCours = 0;
+
+  String get endpoint => _appairage?.endpoint ?? _session?.endpoint ?? '';
+
+  /// Ancien nom gardé, secret QR éphémère seulement.
+  String get jeton => _appairage?.secret ?? '';
+  AppairageLocalQr? get appairage => _appairage;
+  List<InterfaceLocaleProjection> get interfaces => _interfaces;
+  bool get appaire => _session != null && !_session!.expire;
 
   static const _limites = <String, int>{
     'photo': 25 * 1024 * 1024,
@@ -52,118 +97,416 @@ class ServeurProjectionLocale {
     'presentation': ['.pptx', '.ppt', '.odp', '.key'],
   };
 
+  bool _privee(String adresse) {
+    final parties = adresse.split('.').map(int.tryParse).toList();
+    if (parties.length != 4 || parties.any((p) => p == null)) return false;
+    return parties[0] == 10 ||
+        (parties[0] == 172 && parties[1]! >= 16 && parties[1]! <= 31) ||
+        (parties[0] == 192 && parties[1] == 168) ||
+        (parties[0] == 169 && parties[1] == 254);
+  }
+
+  Future<List<InterfaceLocaleProjection>> _lireInterfaces() async {
+    final trouvees = <InterfaceLocaleProjection>[];
+    final interfaces = await NetworkInterface.list(
+      type: InternetAddressType.IPv4,
+      includeLoopback: false,
+    );
+    for (final interface in interfaces) {
+      for (final adresse in interface.addresses) {
+        if (!_privee(adresse.address)) continue;
+        final nom = interface.name;
+        final pointAcces =
+            adresse.address.startsWith('192.168.137.') ||
+            nom.toLowerCase().contains('hotspot') ||
+            nom.toLowerCase().contains('point d') ||
+            nom.toLowerCase().contains('wi-fi direct') ||
+            nom.toLowerCase().contains('wifi direct');
+        trouvees.add(
+          InterfaceLocaleProjection(
+            nom: nom,
+            adresse: adresse.address,
+            pointAcces: pointAcces,
+          ),
+        );
+      }
+    }
+    trouvees.sort((a, b) {
+      if (a.pointAcces != b.pointAcces) return a.pointAcces ? -1 : 1;
+      return a.adresse.compareTo(b.adresse);
+    });
+    return trouvees;
+  }
+
   Future<bool> demarrer(
     void Function(DemandeLocaleRecue demande) surDemande,
   ) async {
-    if (_serveur != null) return true;
+    if (_serveur != null) {
+      await renouvelerAppairage();
+      return _appairage != null;
+    }
     try {
-      final hasard = Random.secure();
-      _jeton = base64UrlEncode(
-        List<int>.generate(24, (_) => hasard.nextInt(256)),
+      _serveur = await HttpServer.bind(InternetAddress.anyIPv4, port);
+      _serveur!.idleTimeout = const Duration(minutes: 2);
+      _serveur!.serverHeader = 'e-System Church local';
+      _serveur!.listen(
+        (requete) => unawaited(_traiter(requete, surDemande)),
+        onError: (_) {},
       );
-      _serveur = await HttpServer.bind(InternetAddress.anyIPv4, 47821);
-      final interfaces = await NetworkInterface.list(
-        type: InternetAddressType.IPv4,
-      );
-      String? ip;
-      for (final interface in interfaces) {
-        for (final adresse in interface.addresses) {
-          if (!adresse.isLoopback) {
-            ip = adresse.address;
-            break;
-          }
-        }
-        if (ip != null) break;
-      }
-      if (ip == null) {
-        await arreter();
-        return false;
-      }
-      _endpoint = 'http://$ip:47821';
-      _serveur!.listen((requete) async {
-        try {
-          if (requete.method == 'GET' && requete.uri.path == '/sante') {
-            requete.response.write('ok');
-            await requete.response.close();
-            return;
-          }
-          if (requete.method != 'POST' || requete.uri.path != '/demande') {
-            requete.response.statusCode = 404;
-            await requete.response.close();
-            return;
-          }
-          if (requete.headers.value('x-projection-jeton') != _jeton) {
-            requete.response.statusCode = 403;
-            await requete.response.close();
-            return;
-          }
-          String entete(String nom) =>
-              Uri.decodeComponent(requete.headers.value(nom) ?? '');
-          final type = entete('x-projection-type');
-          final nomFichier = entete('x-projection-fichier');
-          final point = nomFichier.lastIndexOf('.');
-          final ext =
-              point < 0 ? '' : nomFichier.substring(point).toLowerCase();
-          if (!_limites.containsKey(type) ||
-              !_extensions[type]!.contains(ext)) {
-            requete.response.statusCode = 400;
-            await requete.response.close();
-            return;
-          }
-          final dossier = Directory(
-            '${Directory.systemTemp.path}/esystem-projection-tablette',
-          );
-          await dossier.create(recursive: true);
-          final chemin =
-              '${dossier.path}/${DateTime.now().microsecondsSinceEpoch}$ext';
-          final fichier = File(chemin);
-          var taille = 0;
-          final sortie = fichier.openWrite();
-          await for (final morceau in requete) {
-            taille += morceau.length;
-            if (taille > _limites[type]!) {
-              await sortie.close();
-              await fichier.delete().catchError((_) => fichier);
-              requete.response.statusCode = 413;
-              await requete.response.close();
-              return;
-            }
-            sortie.add(morceau);
-          }
-          await sortie.close();
-          surDemande(
-            DemandeLocaleRecue(
-              titre: entete('x-projection-titre'),
-              type: type,
-              nomFichier: nomFichier,
-              place: entete('x-projection-place'),
-              direct: entete('x-projection-direct') == '1',
-              envoyeurNom: entete('x-projection-nom'),
-              envoyeurRole: entete('x-projection-role'),
-              chemin: chemin,
-              taille: taille,
-            ),
-          );
-          requete.response.write('ok');
-          await requete.response.close();
-        } catch (_) {
-          try {
-            requete.response.statusCode = 500;
-            await requete.response.close();
-          } catch (_) {}
-        }
-      });
-      return true;
+      await renouvelerAppairage();
+      return _appairage != null;
     } catch (_) {
-      _endpoint = '';
+      await arreter();
       return false;
+    }
+  }
+
+  Future<void> renouvelerAppairage({String? adresse}) async {
+    _interfaces = await _lireInterfaces();
+    if (_interfaces.isEmpty && adresse != '127.0.0.1') {
+      _appairage = null;
+      return;
+    }
+    final choisie =
+        _interfaces.where((i) => i.adresse == adresse).firstOrNull ??
+        (_interfaces.isEmpty
+            ? const InterfaceLocaleProjection(
+              nom: 'Boucle locale',
+              adresse: '127.0.0.1',
+              pointAcces: false,
+            )
+            : _interfaces.first);
+    _appairage = AppairageLocalQr(
+      endpoint: 'http://${choisie.adresse}:$port',
+      sessionId: identifiantAleatoireLocal(),
+      secret: secretAleatoireLocal(),
+      expireLe: DateTime.now().add(const Duration(minutes: 5)),
+    );
+    _session = null;
+    _partiels.clear();
+  }
+
+  bool _limiteTentatives(String ip) {
+    final maintenant = DateTime.now();
+    final liste =
+        (_tentatives[ip] ?? [])
+            .where((t) => maintenant.difference(t) < const Duration(minutes: 5))
+            .toList();
+    liste.add(maintenant);
+    _tentatives[ip] = liste;
+    return liste.length <= 12;
+  }
+
+  Future<void> _repondreJson(
+    HttpRequest requete,
+    int code,
+    Map<String, dynamic> corps,
+  ) async {
+    requete.response.statusCode = code;
+    requete.response.headers.contentType = ContentType.json;
+    requete.response.headers.set(HttpHeaders.connectionHeader, 'keep-alive');
+    requete.response.write(jsonEncode(corps));
+    await requete.response.close();
+  }
+
+  Future<void> _traiter(
+    HttpRequest requete,
+    void Function(DemandeLocaleRecue demande) surDemande,
+  ) async {
+    final ip = requete.connectionInfo?.remoteAddress.address ?? '';
+    try {
+      if (requete.method == 'GET' && requete.uri.path == '/sante') {
+        await _repondreJson(requete, 200, {
+          'ok': true,
+          'protocole': 2,
+          'appairage': _appairage != null && !_appairage!.expire,
+        });
+        return;
+      }
+      if (requete.method == 'POST' && requete.uri.path == '/appairage') {
+        await _appairer(requete, ip);
+        return;
+      }
+      if (requete.method == 'POST' && requete.uri.path == '/reprise') {
+        await _etatReprise(requete, ip);
+        return;
+      }
+      if (requete.method == 'POST' && requete.uri.path == '/demande') {
+        await _recevoir(requete, ip, surDemande);
+        return;
+      }
+      await _repondreJson(requete, 404, {'erreur': 'introuvable'});
+    } catch (_) {
+      try {
+        await _repondreJson(requete, 400, {'erreur': 'demande_invalide'});
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _appairer(HttpRequest requete, String ip) async {
+    final appairage = _appairage;
+    if (appairage == null || appairage.expire || !_limiteTentatives(ip)) {
+      await _repondreJson(requete, 403, {'erreur': 'appairage_expire'});
+      return;
+    }
+    final octets = await requete.fold<BytesBuilder>(BytesBuilder(copy: false), (
+      b,
+      morceau,
+    ) {
+      b.add(morceau);
+      if (b.length > 8192) throw const FormatException('Trop grand.');
+      return b;
+    });
+    final json =
+        jsonDecode(utf8.decode(octets.takeBytes())) as Map<String, dynamic>;
+    final sessionId = '${json['session'] ?? ''}';
+    final publiqueClient = '${json['cle_publique'] ?? ''}';
+    final preuve = '${json['preuve'] ?? ''}';
+    if (sessionId != appairage.sessionId || publiqueClient.isEmpty) {
+      await _repondreJson(requete, 403, {'erreur': 'appairage_refuse'});
+      return;
+    }
+    final valide = await verifierPreuveAppairageLocal(
+      preuve: preuve,
+      secret: appairage.secret,
+      sessionId: sessionId,
+      clePubliqueClient: publiqueClient,
+      clePubliqueServeur: '',
+      role: 'client-init',
+    );
+    final paire = await PaireLocaleEphemere.creer();
+    if (!valide) {
+      await _repondreJson(requete, 403, {'erreur': 'appairage_refuse'});
+      return;
+    }
+    final cle = await paire.deriverCleSession(
+      clePubliqueDistante: publiqueClient,
+      sessionId: sessionId,
+      secretQr: appairage.secret,
+    );
+    final expire = DateTime.now().add(const Duration(hours: 6));
+    _session = SessionLocaleChiffree(
+      endpoint: appairage.endpoint,
+      sessionId: sessionId,
+      cle: cle,
+      expireLe: expire,
+    );
+    final preuveServeur = await preuveAppairageLocal(
+      secret: appairage.secret,
+      sessionId: sessionId,
+      clePubliqueClient: publiqueClient,
+      clePubliqueServeur: paire.clePublique,
+      role: 'serveur',
+    );
+    // QR consommé, rejeu appairage impossible.
+    _appairage = null;
+    await _repondreJson(requete, 200, {
+      'session': sessionId,
+      'cle_publique': paire.clePublique,
+      'preuve': preuveServeur,
+      'expire': expire.toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> _etatReprise(HttpRequest requete, String ip) async {
+    final session = _session;
+    if (session == null || session.expire) {
+      await _repondreJson(requete, 403, {'erreur': 'session_refusee'});
+      return;
+    }
+    final octets = await requete.fold<BytesBuilder>(BytesBuilder(copy: false), (
+      b,
+      morceau,
+    ) {
+      b.add(morceau);
+      if (b.length > 8192) throw const FormatException('Trop grand.');
+      return b;
+    });
+    final json =
+        jsonDecode(utf8.decode(octets.takeBytes())) as Map<String, dynamic>;
+    final sessionId = '${json['session'] ?? ''}';
+    final requeteId = '${json['requete'] ?? ''}';
+    final valide =
+        sessionId == session.sessionId &&
+        await verifierPreuveRepriseLocale(
+          preuve: '${json['preuve'] ?? ''}',
+          cle: session.cle,
+          sessionId: sessionId,
+          requeteId: requeteId,
+        );
+    if (!valide) {
+      await _repondreJson(requete, 403, {'erreur': 'reprise_refusee'});
+      return;
+    }
+    final partiel = _partiels[requeteId];
+    await _repondreJson(requete, 200, {
+      'prochain_index': partiel?.prochainIndex ?? 0,
+      'taille_recue': partiel?.taille ?? 0,
+      'termine': partiel?.termine ?? false,
+    });
+  }
+
+  Future<void> _recevoir(
+    HttpRequest requete,
+    String ip,
+    void Function(DemandeLocaleRecue demande) surDemande,
+  ) async {
+    final session = _session;
+    final sessionId = requete.headers.value('x-projection-session') ?? '';
+    final requeteId = requete.headers.value('x-projection-requete') ?? '';
+    if (session == null ||
+        session.expire ||
+        sessionId != session.sessionId ||
+        requeteId.isEmpty ||
+        requeteId.length > 80 ||
+        _enCours >= 3) {
+      await _repondreJson(requete, 403, {'erreur': 'session_refusee'});
+      return;
+    }
+    final existant = _partiels[requeteId];
+    if (existant?.termine == true) {
+      await requete.drain<void>();
+      await _repondreJson(requete, 200, {'ok': true, 'deja_recu': true});
+      return;
+    }
+    _enCours++;
+    IOSink? sortie;
+    _TransfertPartiel? partiel = existant;
+    try {
+      final decodeur = DecodeurCadresLocaux();
+      var termine = false;
+      await for (final morceau in requete.timeout(
+        const Duration(seconds: 45),
+      )) {
+        for (final cadre in decodeur.ajouter(morceau)) {
+          if (partiel != null && cadre.index < partiel.prochainIndex) {
+            continue;
+          }
+          final attendu = partiel?.prochainIndex ?? 0;
+          if (cadre.index != attendu) {
+            throw const FormatException('Ordre cadre invalide.');
+          }
+          final clair = await dechiffrerCadreLocal(
+            cle: session.cle,
+            sessionId: sessionId,
+            requeteId: requeteId,
+            cadre: cadre,
+          );
+          if (cadre.type == 0) {
+            if (partiel != null) throw const FormatException('Manifeste.');
+            final manifeste =
+                jsonDecode(utf8.decode(clair)) as Map<String, dynamic>;
+            final type = '${manifeste['type'] ?? ''}';
+            final nom = '${manifeste['nom_fichier'] ?? ''}';
+            final point = nom.lastIndexOf('.');
+            final ext = point < 0 ? '' : nom.substring(point).toLowerCase();
+            if (!_limites.containsKey(type) ||
+                !_extensions[type]!.contains(ext)) {
+              throw const FormatException('Format refusé.');
+            }
+            final dossier = Directory(
+              '${Directory.systemTemp.path}/esystem-projection-tablette',
+            );
+            await dossier.create(recursive: true);
+            final fichier = File(
+              '${dossier.path}/${DateTime.now().microsecondsSinceEpoch}$ext',
+            );
+            partiel = _TransfertPartiel(fichier: fichier, manifeste: manifeste);
+            _partiels[requeteId] = partiel;
+            sortie = fichier.openWrite();
+          } else if (cadre.type == 1) {
+            if (partiel == null) {
+              throw const FormatException('Manifeste absent.');
+            }
+            sortie ??= partiel.fichier.openWrite(mode: FileMode.append);
+            final type = '${partiel.manifeste['type']}';
+            if (partiel.taille + clair.length > _limites[type]!) {
+              throw const FormatException('Fichier trop grand.');
+            }
+            sortie.add(clair);
+            partiel.taille += clair.length;
+          } else if (cadre.type == 2) {
+            if (partiel == null) {
+              throw const FormatException('Fin sans média.');
+            }
+            final fin = jsonDecode(utf8.decode(clair)) as Map<String, dynamic>;
+            await sortie?.flush();
+            await sortie?.close();
+            sortie = null;
+            final hashSink = Sha256().newHashSink();
+            await for (final bloc in partiel.fichier.openRead()) {
+              hashSink.add(bloc);
+            }
+            hashSink.close();
+            final empreinte = await hashSink.hash();
+            final hex =
+                empreinte.bytes
+                    .map((o) => o.toRadixString(16).padLeft(2, '0'))
+                    .join();
+            if (fin['taille'] != partiel.taille || fin['sha256'] != hex) {
+              throw const FormatException('Empreinte média invalide.');
+            }
+            termine = true;
+          } else {
+            throw const FormatException('Type cadre invalide.');
+          }
+          partiel.prochainIndex = cadre.index + 1;
+          partiel.toucheLe = DateTime.now();
+        }
+        await sortie?.flush();
+      }
+      if (!termine || partiel == null || decodeur.incomplet) {
+        // Coupure gardée, reprise au prochain cadre.
+        await sortie?.flush();
+        await sortie?.close();
+        sortie = null;
+        await _repondreJson(requete, 409, {
+          'erreur': 'transfert_incomplet',
+          'prochain_index': partiel?.prochainIndex ?? 0,
+        });
+        return;
+      }
+      partiel.termine = true;
+      final manifeste = partiel.manifeste;
+      surDemande(
+        DemandeLocaleRecue(
+          titre: '${manifeste['titre'] ?? ''}',
+          type: '${manifeste['type'] ?? ''}',
+          nomFichier: '${manifeste['nom_fichier'] ?? ''}',
+          place: '${manifeste['place'] ?? 'plein_ecran'}',
+          direct: false,
+          envoyeurNom: '${manifeste['nom'] ?? ''}',
+          envoyeurRole: '${manifeste['role'] ?? ''}',
+          chemin: partiel.fichier.path,
+          taille: partiel.taille,
+          priorite: '${manifeste['priorite'] ?? 'normale'}',
+          prechargement: manifeste['prechargement'] == true,
+        ),
+      );
+      await _repondreJson(requete, 200, {'ok': true});
+    } catch (_) {
+      try {
+        await sortie?.flush();
+        await sortie?.close();
+      } catch (_) {}
+      // Partiel gardé pour reprise, sauf manifeste/format invalide
+      // avant création fichier. Nettoyage à expiration session.
+      await _repondreJson(requete, 409, {
+        'erreur': 'transfert_a_reprendre',
+        'prochain_index': partiel?.prochainIndex ?? 0,
+      });
+    } finally {
+      _enCours--;
     }
   }
 
   Future<void> arreter() async {
     await _serveur?.close(force: true);
     _serveur = null;
-    _endpoint = '';
+    _appairage = null;
+    _session = null;
+    _partiels.clear();
+    _tentatives.clear();
   }
 }
 

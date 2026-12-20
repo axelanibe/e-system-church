@@ -110,6 +110,8 @@ void main() {
       expect(tv, lessThan(bouton));
       expect(bouton, lessThan(apercu));
       expect(find.text('Projeter'), findsOneWidget);
+      expect(find.text('À suivre'), findsOneWidget);
+      expect(find.text('Récents'), findsOneWidget);
       // Tablette visible droite, sans chercher.
       await tester.ensureVisible(
         find.byKey(const ValueKey('ouvrir-projection-tablette')),
@@ -119,6 +121,10 @@ void main() {
       );
       await tester.pump();
       expect(tabletteOuverte, isTrue);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump(const Duration(seconds: 2));
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(BureauRegieProjection),
@@ -149,15 +155,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Mélangeur direct'), findsOneWidget);
       expect(find.text('Programme direct'), findsOneWidget);
-      expect(find.text('Envoyer au direct'), findsOneWidget);
+      expect(find.text('Envoyer au programme'), findsOneWidget);
       await tester.tap(find.text('Direct').first);
       await tester.pump();
       expect(find.text('YouTube'), findsWidgets);
       expect(find.text('Facebook'), findsWidgets);
       expect(find.text('Clé de diffusion'), findsOneWidget);
       expect(find.text('Clé API'), findsOneWidget);
+      expect(find.text('Sortie télévision'), findsNothing);
+      expect(find.text('État du direct'), findsOneWidget);
+      expect(find.text('À suivre'), findsOneWidget);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Clé de diffusion'),
+        find.byKey(const ValueKey('direct-Clé de diffusion')),
         'cle-test-secrete',
       );
       await tester.pump(const Duration(milliseconds: 300));
