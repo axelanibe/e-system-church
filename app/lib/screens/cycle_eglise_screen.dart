@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../maquette/bouton_flottant_maquette.dart';
 import '../models/suppression_eglise.dart';
+import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 
@@ -97,7 +98,10 @@ class _BoutonCycle extends StatelessWidget {
         child: Text(
           texte,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );
@@ -360,8 +364,17 @@ enum _VueCycle {
   suspendue,
 }
 
+class _AnnulationCycle implements Exception {
+  const _AnnulationCycle();
+}
+
+typedef PartagerExportCycle =
+    Future<ShareResult> Function(List<int> bytes, String code, String nom);
+
 class CycleEgliseScreen extends StatefulWidget {
-  const CycleEgliseScreen({super.key});
+  final PartagerExportCycle? partagerExport;
+
+  const CycleEgliseScreen({super.key, this.partagerExport});
 
   @override
   State<CycleEgliseScreen> createState() => _CycleEgliseScreenState();
@@ -439,6 +452,8 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
     });
     try {
       await travail();
+    } on _AnnulationCycle {
+      if (mounted) setState(() => _erreur = null);
     } catch (e) {
       if (mounted) {
         setState(() => _erreur = messageErreurSimple(e));
@@ -586,7 +601,7 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
                 ),
           ),
     );
-    if (confirme != true) throw Exception('Annulé');
+    if (confirme != true) throw const _AnnulationCycle();
   }
 
   Widget _vueParametres(SuppressionEgliseApercu apercu) {
@@ -622,7 +637,8 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
                   const SizedBox(height: 8),
                   _rangeeBoutons([
                     _BoutonCycle(
-                      texte: 'Accepter le transfert',
+                      texte:
+                          _enCours ? 'Acceptation…' : 'Accepter le transfert',
                       onPressed:
                           _enCours
                               ? null
@@ -641,7 +657,7 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
                               }),
                     ),
                     _BoutonCycle(
-                      texte: 'Refuser',
+                      texte: _enCours ? 'Refus…' : 'Refuser',
                       fond: Colors.white,
                       couleur: _bleu,
                       bordure: _bleu,
@@ -675,7 +691,7 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
           ),
           _rangeeBoutons([
             _BoutonCycle(
-              texte: 'Refuser la proposition',
+              texte: _enCours ? 'Refus…' : 'Refuser la proposition',
               fond: Colors.white,
               couleur: _bleu,
               bordure: _bleu,
@@ -879,21 +895,36 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
       final bytes = utf8.encode(
         const JsonEncoder.withIndent('  ').convert(data),
       );
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            XFile.fromData(
-              bytes,
-              name: 'export-eglise-${_apercu!.eglise.code}.json',
-              mimeType: 'application/json',
-            ),
-          ],
-          subject: 'Export église ${_apercu!.eglise.nom}',
-        ),
-      );
+      final partage =
+          widget.partagerExport != null
+              ? await widget.partagerExport!(
+                bytes,
+                _apercu!.eglise.code,
+                _apercu!.eglise.nom,
+              )
+              : await SharePlus.instance.share(
+                ShareParams(
+                  files: [
+                    XFile.fromData(
+                      bytes,
+                      name: 'export-eglise-${_apercu!.eglise.code}.json',
+                      mimeType: 'application/json',
+                    ),
+                  ],
+                  subject: 'Export église ${_apercu!.eglise.nom}',
+                ),
+              );
       if (mounted) {
-        setState(() => _exportFait = true);
-        showSuccess(context, 'Archive téléchargée.');
+        if (partage.status == ShareResultStatus.dismissed) {
+          setState(
+            () =>
+                _erreur =
+                    'Partage annulé. Archive non téléchargée, export non validé.',
+          );
+        } else {
+          setState(() => _exportFait = true);
+          showSuccess(context, 'Archive téléchargée.');
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -964,10 +995,7 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
             final stats = [
               (_nombre(apercu.chiffre('membres')), 'Membres concernés'),
               (_nombre(apercu.chiffre('annexes')), 'Annexes'),
-              (
-                _nombre(apercu.chiffre('factures_legales')),
-                'Factures légales',
-              ),
+              (_nombre(apercu.chiffre('factures_legales')), 'Factures légales'),
               ('30 j', 'Délai de grâce'),
             ];
             return GridView.count(
@@ -1064,39 +1092,54 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
               'Rechercher une église mère',
             ),
             _BoutonCycle(
-              texte: 'Rechercher la destination',
+              texte: _enCours ? 'Recherche…' : 'Rechercher la destination',
               fond: _bleuDoux,
               couleur: _bleuFonce,
               onPressed:
                   _enCours
                       ? null
                       : () => _action(() async {
+                        final requete = _rechercheDestination.text.trim();
+                        if (requete.isEmpty) {
+                          throw const ApiException(
+                            'Écrivez le nom ou le code de la destination.',
+                          );
+                        }
                         final resultats = await context
                             .read<AppState>()
                             .api
-                            .rechercherEglises(
-                              _rechercheDestination.text.trim(),
-                            );
-                        if (mounted) setState(() => _destinations = resultats);
+                            .rechercherEglises(requete);
+                        if (mounted) {
+                          setState(() {
+                            _destinations = resultats;
+                            _erreur =
+                                resultats.isEmpty
+                                    ? 'Aucune église destination trouvée.'
+                                    : null;
+                          });
+                        }
                       }),
             ),
             const SizedBox(height: 8),
             for (final destination in _destinations)
-              ListTile(
-                title: Text(
-                  '${destination['nom'] ?? destination['name'] ?? 'Église'}',
+              Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  title: Text(
+                    '${destination['nom'] ?? destination['name'] ?? 'Église'}',
+                  ),
+                  subtitle: Text('${destination['code'] ?? ''}'),
+                  trailing:
+                      _destinationId == '${destination['id']}'
+                          ? const Icon(Icons.check_circle, color: _bleu)
+                          : null,
+                  onTap:
+                      () => setState(() {
+                        _destinationId = '${destination['id']}';
+                        _destinationNom =
+                            '${destination['nom'] ?? destination['name'] ?? 'Église'}';
+                      }),
                 ),
-                subtitle: Text('${destination['code'] ?? ''}'),
-                trailing:
-                    _destinationId == '${destination['id']}'
-                        ? const Icon(Icons.check_circle, color: _bleu)
-                        : null,
-                onTap:
-                    () => setState(() {
-                      _destinationId = '${destination['id']}';
-                      _destinationNom =
-                          '${destination['nom'] ?? destination['name'] ?? 'Église'}';
-                    }),
               ),
             if (_destinationNom != null)
               _EncadreCycle(
@@ -1279,11 +1322,25 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
                   ],
                 ),
               ),
-              Switch(
-                value: apercu.doubleAuthentificationActive,
-                onChanged: null,
-                activeThumbColor: Colors.white,
-                activeTrackColor: _bleu,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color:
+                      apercu.doubleAuthentificationActive
+                          ? _vertDoux
+                          : _ambreDoux,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  apercu.doubleAuthentificationActive ? 'Active' : 'Inactive',
+                  style: TextStyle(
+                    color: apercu.doubleAuthentificationActive ? _vert : _ambre,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),
@@ -1445,7 +1502,10 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
     final restants =
         effective == null
             ? 30
-            : (effective.difference(DateTime.now()).inHours / 24).ceil().clamp(0, 30);
+            : (effective.difference(DateTime.now()).inHours / 24).ceil().clamp(
+              0,
+              30,
+            );
     final ecoule = 30 - restants;
     return _CadreCycle(
       fil: 'Suppression en cours',
@@ -1547,7 +1607,9 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
                     ? null
                     : () => _action(() async {
                       if (_motifContestation.text.trim().length < 10) {
-                        throw Exception('Motif trop court. Écrivez les faits.');
+                        throw const ApiException(
+                          'Motif trop court. Écrivez les faits.',
+                        );
                       }
                       await context
                           .read<AppState>()
@@ -1698,6 +1760,7 @@ class _PlateformeCycleEgliseScreenState
   }
 
   Future<void> _deciderContestation(String decision) async {
+    if (_enCours) return;
     if (_motif.text.trim().length < 10) {
       setState(
         () =>
@@ -1889,7 +1952,7 @@ class _PlateformeCycleEgliseScreenState
                 onPressed: _enCours ? null : () => _executer('suspendre'),
               ),
               _BoutonCycle(
-                texte: 'Réactiver',
+                texte: _enCours ? 'Réactivation…' : 'Réactiver',
                 fond: _bleuDoux,
                 couleur: _bleuFonce,
                 onPressed: _enCours ? null : () => _executer('reactiver'),
@@ -1900,7 +1963,7 @@ class _PlateformeCycleEgliseScreenState
                 onPressed: _enCours ? null : () => _executer('suppression'),
               ),
               _BoutonCycle(
-                texte: 'Accepter contestation',
+                texte: _enCours ? 'Décision…' : 'Accepter contestation',
                 fond: Colors.white,
                 couleur: _bleu,
                 bordure: _bleu,
@@ -1908,7 +1971,7 @@ class _PlateformeCycleEgliseScreenState
                     _enCours ? null : () => _deciderContestation('acceptee'),
               ),
               _BoutonCycle(
-                texte: 'Refuser contestation',
+                texte: _enCours ? 'Décision…' : 'Refuser contestation',
                 fond: Colors.white,
                 couleur: _rouge,
                 bordure: _rouge,
