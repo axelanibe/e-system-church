@@ -30,8 +30,8 @@ import 'tokens.dart';
 /// Menu église, maquette exacte. Mère et tutelle identiques.
 /// Titre Menu 24, carte code bleue, ligne nom, recherche
 /// blanche, trois groupes ouverts, aucune ligne hors maquette.
-/// Tutelle autonome, mêmes fonctions. Mes annexes et Passer
-/// sous tutelle restent portes mère seulement, aucun regard mère.
+/// Tutelle autonome, mêmes fonctions, aucun regard mère.
+/// Garde racine, tutelle sans Mes annexes ni Passer sous tutelle.
 class MaquetteMenu extends StatefulWidget {
   const MaquetteMenu({
     super.key,
@@ -76,6 +76,9 @@ class MaquetteMenuState extends State<MaquetteMenu> {
   bool ouvrirRoute(String route, {bool notifier = true}) {
     if (_ecranOuvert == route) return true;
     final state = context.read<AppState>();
+    if (route == 'mes-annexes' && state.church?.peutAvoirAnnexes != true) {
+      return false;
+    }
     final ecran = switch (route) {
       'profil' =>
         state.user == null ? null : ModifierProfilScreen(user: state.user!),
@@ -421,7 +424,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               const ReunionsConseilScreen(),
               route: 'conseil',
             ),
-            if (estMere) ...[
+            if (estMere)
               _ligne(
                 context,
                 'network',
@@ -429,6 +432,9 @@ class MaquetteMenuState extends State<MaquetteMenu> {
                 const AnnexesScreen(),
                 route: 'mes-annexes',
               ),
+            if (estMere &&
+                ((church?.peutPasserSousTutelle ?? false) ||
+                    _tutelleEnAttente))
               _ligne(
                 context,
                 'git-branch',
@@ -437,7 +443,6 @@ class MaquetteMenuState extends State<MaquetteMenu> {
                 route: 'passer-sous-tutelle',
                 badgeTexte: _tutelleEnAttente ? 'En attente' : null,
               ),
-            ],
             _ligne(
               context,
               'building-2',
