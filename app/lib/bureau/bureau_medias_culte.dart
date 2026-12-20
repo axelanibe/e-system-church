@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -89,15 +90,33 @@ class BureauRenduMedia extends StatelessWidget {
           final largeurDecode = qualite.largeurDecodePhoto(
             largeurEcranPhysique: (contraintes.maxWidth * dpr).round(),
           );
-          return Image.file(
-            File(diapo.cheminMedia),
+          final fichier = File(diapo.cheminMedia);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // Fond flou même image, aucun étirement image principale.
+              ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                child: Image.file(
+                  fichier,
+                  fit: BoxFit.cover,
+                  cacheWidth: 320,
+                  errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black),
+                ),
+              ),
+              const ColoredBox(color: Color(0x66000000)),
+              Image.file(
+            fichier,
             key: const ValueKey('sortie-photo'),
             fit: BoxFit.contain,
+            alignment: Alignment.center,
             // Auto écran physique, Max source, aucun faux natif.
             cacheWidth: largeurDecode <= 0 ? null : largeurDecode,
             filterQuality: FilterQuality.high,
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => _mediaIndisponible(diapo.titre),
+              ),
+            ],
           );
         },
       ),

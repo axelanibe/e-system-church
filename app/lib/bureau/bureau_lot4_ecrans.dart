@@ -1567,8 +1567,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         dureeSecondes: 0,
       ),
     };
-    _apercu = diapo;
-    _direct = diapo;
+    // Fond noir neutre, image seulement dans calque place choisie.
+    // Évite doublon plein écran derrière bas écran et côté droit.
+    _apercu = BureauDiapo.noir;
+    _direct = BureauDiapo.noir;
     // Place mélangeur, plein écran, bas écran, côté droit.
     final (x, y, largeur, hauteur) = switch (media.place) {
       'bas_ecran' => (0.08, 0.62, 0.84, 0.32),
