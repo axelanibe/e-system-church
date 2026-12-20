@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 /// Modules du logiciel ordinateur, copie exacte de la maquette
 /// validée maquette-logiciel-18-fonctionnalites.
-/// Navigation cinq groupes, vingt-deux entrées, ordre maquette.
+/// Navigation cinq groupes, dix-neuf entrées.
+/// Mode Culte, bouton bas fixe unique, hors liste défilante.
 /// `evenements` reste un identifiant interne historique, son
 /// écran vit dans Événements et équipes, aucune porte doublée.
 enum BureauModule {
   tableauBord('Tableau de bord', 'Pilotage', Icons.grid_view_rounded),
-  inventaire('Inventaire 18', 'Pilotage', Icons.fact_check_rounded),
+  inventaire('Inventaire', 'Pilotage', Icons.fact_check_rounded),
   modeCulte('Mode Culte', 'Pilotage', Icons.wb_sunny_rounded),
   membres('Membres', 'Pilotage', Icons.people_alt_rounded),
   visiteurs('Visiteurs', 'Pilotage', Icons.person_add_alt_1_rounded),
@@ -32,7 +33,9 @@ enum BureauModule {
   louange('Louange', 'Régie', Icons.music_note_rounded),
   rapports('Rapports dirigeants', 'Système', Icons.assessment_rounded),
   parametres('Paramètres', 'Système', Icons.settings_rounded),
-  evenements('Événements', 'Gestion', Icons.calendar_month_rounded);
+  evenements('Événements', 'Gestion', Icons.calendar_month_rounded),
+  centreAccueil('Centre Accueil', 'Régie', Icons.volunteer_activism_rounded),
+  projectionTablette('Projection tablette', 'Régie', Icons.tablet_rounded);
 
   const BureauModule(this.libelle, this.groupe, this.icone);
   final String libelle;
@@ -40,11 +43,11 @@ enum BureauModule {
   final IconData icone;
 }
 
-/// Vingt-deux entrées de navigation, ordre exact maquette.
+/// Dix-neuf entrées défilantes. Mode Culte bas unique.
+/// Enfants et Projection, accès complet depuis Mode Culte.
 const navigationBureau = <BureauModule>[
   BureauModule.tableauBord,
   BureauModule.inventaire,
-  BureauModule.modeCulte,
   BureauModule.membres,
   BureauModule.visiteurs,
   BureauModule.pastoral,
@@ -56,10 +59,8 @@ const navigationBureau = <BureauModule>[
   BureauModule.documents,
   BureauModule.communication,
   BureauModule.departements,
-  BureauModule.enfants,
   BureauModule.formation,
   BureauModule.personnel,
-  BureauModule.projection,
   BureauModule.predication,
   BureauModule.louange,
   BureauModule.rapports,
@@ -74,21 +75,6 @@ const groupesNavigationBureau = <String>[
   'Système',
 ];
 
-/// Pastille maquette à droite de l'entrée, vide si aucune.
-String pastilleModule(BureauModule module) => switch (module) {
-  BureauModule.inventaire => '18',
-  BureauModule.modeCulte ||
-  BureauModule.pastoral ||
-  BureauModule.budgets ||
-  BureauModule.departements ||
-  BureauModule.enfants ||
-  BureauModule.predication ||
-  BureauModule.louange ||
-  BureauModule.rapports => 'Complété',
-  BureauModule.formation || BureauModule.personnel => 'Nouveau',
-  _ => '',
-};
-
 bool _pasteur(String? role) => role == 'admin_eglise' || role == 'super_admin';
 
 /// Verrous maquette. Pasteur vaut admin église et super admin.
@@ -98,6 +84,15 @@ bool _pasteur(String? role) => role == 'admin_eglise' || role == 'super_admin';
 /// Le serveur reste juge, ce verrou ne fait que l'affichage.
 bool accesModuleBureau(String? role, BureauModule module) {
   if (!roleBureauAutorise(role)) return false;
+  if (role == 'accueil_culte') {
+    return module == BureauModule.centreAccueil ||
+        module == BureauModule.projectionTablette;
+  }
+  if (role == 'regie_culte') {
+    return module == BureauModule.centreAccueil ||
+        module == BureauModule.projectionTablette ||
+        module == BureauModule.projection;
+  }
   return switch (module) {
     BureauModule.budgets ||
     BureauModule.rapports => _pasteur(role) || role == 'tresorier',
@@ -116,18 +111,24 @@ String verrouModule(BureauModule module) => switch (module) {
   _ => '',
 };
 
-/// Navigation visible par rôle autorisé, vingt-deux entrées.
+/// Navigation visible par rôle autorisé, dix-neuf entrées.
 /// Les écrans verrouillés restent visibles, accès refusé net.
-List<BureauModule> modulesPourRole(String? role) =>
-    roleBureauAutorise(role)
-        ? navigationBureau
-        : const [BureauModule.tableauBord];
+List<BureauModule> modulesPourRole(String? role) {
+  if (role == 'accueil_culte' || role == 'regie_culte') {
+    return const [BureauModule.centreAccueil];
+  }
+  return roleBureauAutorise(role)
+      ? navigationBureau
+      : const [BureauModule.tableauBord];
+}
 
 bool roleBureauAutorise(String? role) =>
     role == 'admin_eglise' ||
     role == 'super_admin' ||
     role == 'tresorier' ||
-    role == 'responsable_culte';
+    role == 'responsable_culte' ||
+    role == 'accueil_culte' ||
+    role == 'regie_culte';
 
 /// Une des dix-huit fonctionnalités cibles de la maquette.
 class Fonctionnalite18 {
@@ -167,7 +168,7 @@ const inventaire18 = <Fonctionnalite18>[
     'Prédication',
     'Partiel',
     BureauModule.predication,
-    'Versets Louis Segond, notes, projection',
+    'Versets Bible, notes, projection',
   ),
   Fonctionnalite18(
     'Louange',

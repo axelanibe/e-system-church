@@ -20,6 +20,7 @@ import type { Pool } from "pg";
 import { getDb } from "./db.js";
 import { getJwtSecret } from "./auth.js";
 import { requireEcritureAutorisee } from "./lecture_seule.js";
+import { refuserAchatsAndroid } from "./achats_android.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerMotDePasseRoutes } from "./routes/mot_de_passe.js";
 import { registerFideleRoutes } from "./routes/fidele.js";
@@ -89,6 +90,9 @@ import { registerProjectionImportRoutes } from "./routes/projection_import.js";
 import { registerQrPresenceRoutes } from "./routes/qr_presence.js";
 import { registerRegieFormationRoutes } from "./routes/regie_formation.js";
 import { registerPareFeuMinistereRoutes } from "./routes/pare_feu_ministere.js";
+import { registerCertificatsRoutes } from "./routes/certificats.js";
+import { registerCentreAccueilRoutes } from "./routes/centre_accueil.js";
+import { registerProjectionTabletteRoutes } from "./routes/projection_tablette.js";
 
 export function buildApp(db: Pool) {
   // Render termine les requêtes publiques avant l'API. Faire confiance
@@ -196,6 +200,8 @@ export function buildApp(db: Pool) {
   // Les lectures restent libres. Le secret JWT est lu à chaque requête
   // par `getJwtSecret`, pour ne pas le résoudre au démarrage.
   app.addHook("preHandler", requireEcritureAutorisee(db, getJwtSecret));
+  // Android natif sans achat, décision Axel Play Store.
+  app.addHook("preHandler", refuserAchatsAndroid);
 
   registerAuthRoutes(app, db);
   registerMotDePasseRoutes(app, db);
@@ -265,6 +271,9 @@ export function buildApp(db: Pool) {
   registerQrPresenceRoutes(app, db);
   registerRegieFormationRoutes(app, db);
   registerPareFeuMinistereRoutes(app, db);
+  registerCertificatsRoutes(app, db);
+  registerCentreAccueilRoutes(app, db);
+  registerProjectionTabletteRoutes(app, db);
 
   app.setNotFoundHandler((_req, reply) => {
     reply.code(404).send({ error: "not_found", message: "Route inconnue." });

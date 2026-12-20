@@ -1,3 +1,5 @@
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/screens/action_sociale_screen.dart';
@@ -139,6 +141,8 @@ Future<void> _testerEcran(
 }
 
 void main() {
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   group('T10 gouvernance', () {
     testWidgets('Gouvernance : les entrées du hub sans Documents', (
       tester,

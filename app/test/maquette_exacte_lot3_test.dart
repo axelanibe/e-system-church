@@ -22,6 +22,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
@@ -174,6 +176,8 @@ Future<void> _pomper(WidgetTester tester, Widget ecran, AppState etat) async {
 }
 
 void main() {
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   test('pays villes drapeau devise, exemples maquette', () {
     expect(drapeauPays('CI'), isNotEmpty);
     expect(villesPourPays('FR'), contains('Paris'));

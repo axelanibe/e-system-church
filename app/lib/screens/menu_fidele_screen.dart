@@ -223,7 +223,7 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
       for (final porte in _portes.where(
         (p) =>
             p.groupe == groupe &&
-            !(surIosNatif && p.id == PortesMenuFidele.offrir),
+            !(surMobileSansAchat && p.id == PortesMenuFidele.offrir),
       ))
         _ligne(porte, badge),
     ];

@@ -25,6 +25,8 @@ import 'package:esystem_church/models/code_tutelle.dart';
 import 'package:esystem_church/models/campagne.dart';
 import 'package:esystem_church/models/contribution.dart';
 import 'package:esystem_church/models/cultes.dart';
+import 'package:esystem_church/models/centre_accueil.dart';
+import 'package:esystem_church/models/projection_tablette.dart';
 import 'package:esystem_church/models/checkin_enfant.dart';
 import 'package:esystem_church/models/confiance.dart';
 import 'package:esystem_church/models/corrections.dart';
@@ -1880,6 +1882,301 @@ class FauxApiService implements ApiService {
       ..clear()
       ..addAll(temoignages);
   }
+
+
+  final List<DemandeCentreAccueil> _centreAccueil = [
+    DemandeCentreAccueil(
+      id: 'ca-urgence',
+      type: 'urgence_discrete',
+      nom: 'Famille B.',
+      source: 'accueil',
+      motif: 'Enfant fatigué. Sortie discrète demandée',
+      statut: 'en_attente',
+      ordre: 1,
+      creeLe: DateTime(2026, 12, 19, 10, 8),
+    ),
+    DemandeCentreAccueil(
+      id: 'ca-marie',
+      type: 'temoignage',
+      nom: 'Marie K.',
+      source: 'main_levee',
+      motif: 'Guérison reçue cette semaine',
+      afficherNomTv: true,
+      partagerContact: true,
+      telephone: '07 00 00 00 01',
+      statut: 'en_cours',
+      ordre: 2,
+      creeLe: DateTime(2026, 12, 19, 10, 4),
+    ),
+    DemandeCentreAccueil(
+      id: 'ca-jean',
+      type: 'nouvelle_personne',
+      nom: 'Jean P.',
+      source: 'qr_television',
+      motif: 'Première visite. Venu avec un ami',
+      afficherNomTv: true,
+      partagerContact: true,
+      telephone: '07 00 00 00 01',
+      statut: 'validee',
+      ordre: 3,
+      visiteurId: 'visiteur-jean',
+      creeLe: DateTime(2026, 12, 19, 10, 6),
+    ),
+    DemandeCentreAccueil(
+      id: 'ca-aicha',
+      type: 'temoignage',
+      nom: 'Aïcha D.',
+      source: 'accueil',
+      motif: 'Travail retrouvé après des mois d’attente',
+      statut: 'en_attente',
+      ordre: 4,
+      creeLe: DateTime(2026, 12, 19, 10, 9),
+    ),
+    DemandeCentreAccueil(
+      id: 'ca-paul',
+      type: 'priere',
+      nom: 'Paul M.',
+      source: 'main_levee',
+      motif: 'Prière en privé après le culte',
+      partagerContact: true,
+      telephone: '07 00 00 00 02',
+      statut: 'en_attente',
+      ordre: 5,
+      creeLe: DateTime(2026, 12, 19, 10, 11),
+    ),
+    DemandeCentreAccueil(
+      id: 'ca-sarah',
+      type: 'assistance',
+      nom: 'Sarah L.',
+      source: 'qr_television',
+      motif: 'Besoin d’une chaise près de la sortie',
+      statut: 'en_attente',
+      ordre: 6,
+      creeLe: DateTime(2026, 12, 19, 10, 12),
+    ),
+  ];
+
+  @override
+  Future<CentreAccueilData> getCentreAccueil() async {
+    await _latence();
+    return CentreAccueilData(
+      demandes: List.unmodifiable(_centreAccueil),
+      resume: {
+        'en_attente': _centreAccueil.where((d) => d.statut == 'en_attente').length,
+        'validees': _centreAccueil
+            .where((d) => d.statut == 'validee' || d.statut == 'en_cours')
+            .length,
+        'nouvelles_a_saluer': _centreAccueil
+            .where((d) => d.type == 'nouvelle_personne' && !d.saluee)
+            .length,
+        'urgences': _centreAccueil
+            .where((d) => d.type == 'urgence_discrete' && d.statut == 'en_attente')
+            .length,
+        'terminees': _centreAccueil.where((d) => d.statut == 'terminee').length,
+        'temoignages_termines': _centreAccueil
+            .where((d) => d.type == 'temoignage' && d.statut == 'terminee')
+            .length,
+        'nouvelles_saluees': _centreAccueil
+            .where((d) => d.type == 'nouvelle_personne' && d.saluee)
+            .length,
+        'nouvelles_total': _centreAccueil
+            .where((d) => d.type == 'nouvelle_personne')
+            .length,
+      },
+      role: 'admin_eglise',
+    );
+  }
+
+  @override
+  Future<DemandeCentreAccueil> creerDemandeCentreAccueil(
+    Map<String, dynamic> corps,
+  ) async {
+    await _latence();
+    final demande = DemandeCentreAccueil(
+      id: 'ca-${_centreAccueil.length + 1}',
+      type: '${corps['type']}',
+      nom: '${corps['nom']}',
+      source: '${corps['source'] ?? 'accueil'}',
+      motif: corps['motif']?.toString(),
+      afficherNomTv:
+          corps['afficher_nom_tv'] == true &&
+          corps['type'] != 'assistance' &&
+          corps['type'] != 'urgence_discrete' &&
+          corps['type'] != 'priere',
+      partagerContact: corps['partager_contact'] == true,
+      telephone: corps['partager_contact'] == true
+          ? corps['telephone']?.toString()
+          : null,
+      statut: 'en_attente',
+      ordre: _centreAccueil.length + 1,
+      creeLe: DateTime(2026, 12, 19, 10, 15),
+    );
+    _centreAccueil.add(demande);
+    return demande;
+  }
+
+  @override
+  Future<DemandeCentreAccueil> majDemandeCentreAccueil(
+    String id,
+    Map<String, dynamic> corps,
+  ) async {
+    await _latence();
+    final i = _centreAccueil.indexWhere((d) => d.id == id);
+    if (i < 0) throw const ApiException('Demande introuvable.', 404);
+    final d = _centreAccueil[i];
+    final maj = DemandeCentreAccueil(
+      id: d.id,
+      type: d.type,
+      nom: d.nom,
+      source: d.source,
+      motif: d.motif,
+      afficherNomTv: corps['afficher_nom_tv'] as bool? ?? d.afficherNomTv,
+      partagerContact: d.partagerContact,
+      telephone: d.telephone,
+      statut: '${corps['statut'] ?? d.statut}',
+      ordre: d.ordre,
+      visiteurId: d.visiteurId,
+      saluee: corps['saluee'] as bool? ?? d.saluee,
+      messageEnvoye: corps['message_envoye'] as bool? ?? d.messageEnvoye,
+      appelFait: corps['appel_fait'] as bool? ?? d.appelFait,
+      creeLe: d.creeLe,
+    );
+    _centreAccueil[i] = maj;
+    return maj;
+  }
+
+  @override
+  Future<SessionQrCentreAccueil> creerSessionQrCentreAccueil() async {
+    await _latence();
+    return const SessionQrCentreAccueil(
+      jeton: 'jeton-exemple',
+      chemin: '/?accueil=jeton-exemple',
+    );
+  }
+
+  @override
+  Future<String> egliseCentreAccueilPublic(String jeton) async =>
+      'Temple Exemple';
+
+  @override
+  Future<void> envoyerDemandeCentreAccueilPublic(
+    String jeton,
+    Map<String, dynamic> corps,
+  ) async {}
+
+
+  final List<DemandeProjectionTablette> _projectionTablette = [
+    DemandeProjectionTablette(
+      id: 'pt-annonce',
+      type: 'image',
+      titre: 'Annonce du dîner',
+      nomFichier: 'annonce.png',
+      taille: 1800000,
+      place: 'bas_ecran',
+      statut: 'en_attente',
+      envoyeurNom: 'Grâce A.',
+      envoyeurRole: 'accueil_culte',
+      aContenu: true,
+      creeLe: DateTime(2026, 12, 19, 10, 21),
+    ),
+  ];
+  bool _directPasteur = true;
+
+  @override
+  Future<ProjectionTabletteData> getProjectionTablette() async {
+    await _latence();
+    return ProjectionTabletteData(
+      demandes: List.unmodifiable(_projectionTablette),
+      sessions: const [
+        SessionProjectionTablette(
+          id: 'pt-session',
+          nom: 'Sarah M.',
+          role: 'regie_culte',
+          appareil: 'Tablette',
+        ),
+      ],
+      journal: const [
+        {'detail': 'Demande reçue. Annonce du dîner. Grâce A. Accueil'},
+        {'detail': 'Régie ouverte. QR appairage affiché. Logiciel'},
+      ],
+      directPasteur: _directPasteur,
+      directAutorise: _directPasteur,
+      role: 'admin_eglise',
+    );
+  }
+
+  @override
+  Future<AppairageProjection> creerSessionProjectionTablette() async {
+    await _latence();
+    return const AppairageProjection(
+      sessionId: 'pt-session',
+      code: '482913',
+      jeton: 'jeton-exemple-projection',
+    );
+  }
+
+  @override
+  Future<AppairageProjection> appairerProjectionTablette(
+    Map<String, dynamic> corps,
+  ) async {
+    await _latence();
+    return AppairageProjection(
+      sessionId: 'pt-session',
+      directAutorise: _directPasteur,
+    );
+  }
+
+  @override
+  Future<void> revoquerSessionProjectionTablette(String id) async {}
+
+  @override
+  Future<void> reglagesProjectionTablette(bool directPasteur) async {
+    _directPasteur = directPasteur;
+  }
+
+  @override
+  Future<DemandeProjectionTablette> creerDemandeProjectionTablette(
+    Map<String, dynamic> corps,
+  ) async {
+    await _latence();
+    final demande = DemandeProjectionTablette(
+      id: 'pt-${_projectionTablette.length + 1}',
+      type: '${corps['type']}',
+      titre: '${corps['titre']}',
+      nomFichier: '${corps['nom_fichier'] ?? ''}',
+      taille: (corps['taille'] as num?)?.toInt() ?? 0,
+      place: '${corps['place'] ?? 'plein_ecran'}',
+      statut: corps['direct'] == true ? 'projetee' : 'en_attente',
+      direct: corps['direct'] == true,
+      transport: '${corps['transport'] ?? 'internet'}',
+      envoyeurNom: 'Sarah M.',
+      envoyeurRole: 'regie_culte',
+      aContenu: corps.containsKey('contenu_base64'),
+      creeLe: DateTime(2026, 12, 19, 10, 25),
+    );
+    _projectionTablette.insert(0, demande);
+    return demande;
+  }
+
+  @override
+  Future<DemandeProjectionTablette> majDemandeProjectionTablette(
+    String id,
+    Map<String, dynamic> corps,
+  ) async {
+    await _latence();
+    final i = _projectionTablette.indexWhere((d) => d.id == id);
+    if (i < 0) throw const ApiException('Demande introuvable.', 404);
+    _projectionTablette[i] = _projectionTablette[i].copie(
+      statut: corps['statut']?.toString(),
+      place: corps['place']?.toString(),
+    );
+    return _projectionTablette[i];
+  }
+
+  @override
+  Future<Map<String, dynamic>> contenuDemandeProjectionTablette(
+    String id,
+  ) async => {'nom_fichier': 'annonce.png', 'mime': 'image/png', 'contenu_base64': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII='};
 
   @override
   Future<TemoignagesPageData> getTemoignages() async {
@@ -11188,4 +11485,104 @@ class FauxApiService implements ApiService {
   @override
   Future<void> supprimerCertificatFormation(String id) async =>
       certificatsFormationTest.removeWhere((e) => e['id'] == id);
+
+  // Certificats bureau, mémoire de test seulement. Génération
+  // numérote CERT-AAAA-NNNN, statut genere, aucun réseau.
+  final List<Map<String, dynamic>> modelesCertificatsTest = [];
+  final List<Map<String, dynamic>> certificatsRegistreTest = [];
+  int _compteurCertificatsTest = 0;
+  @override
+  Future<List<Map<String, dynamic>>> getModelesCertificats() async => [
+    for (final e in modelesCertificatsTest) Map<String, dynamic>.from(e),
+  ];
+  @override
+  Future<Map<String, dynamic>> creerModeleCertificat(
+    Map<String, dynamic> champs,
+  ) async {
+    final ligne = {
+      'id': 'modele-certificat-${modelesCertificatsTest.length + 1}',
+      ...champs,
+    };
+    modelesCertificatsTest.add(ligne);
+    return Map<String, dynamic>.from(ligne);
+  }
+
+  @override
+  Future<Map<String, dynamic>> modifierModeleCertificat(
+    String id,
+    Map<String, dynamic> champs,
+  ) async {
+    final i = modelesCertificatsTest.indexWhere((e) => e['id'] == id);
+    if (i >= 0) {
+      modelesCertificatsTest[i] = {...modelesCertificatsTest[i], ...champs};
+      return Map<String, dynamic>.from(modelesCertificatsTest[i]);
+    }
+    return {'id': id, ...champs};
+  }
+
+  @override
+  Future<void> supprimerModeleCertificat(String id) async =>
+      modelesCertificatsTest.removeWhere((e) => e['id'] == id);
+  @override
+  Future<List<Map<String, dynamic>>> getCertificatsRegistre({
+    String? usage,
+    String? statut,
+    String? q,
+  }) async => [
+    for (final e in certificatsRegistreTest)
+      if ((usage == null || e['usage'] == usage) &&
+          (statut == null || e['statut'] == statut) &&
+          (q == null ||
+              '${e['numero']} ${e['beneficiaire_nom']}'
+                  .toLowerCase()
+                  .contains(q.toLowerCase())))
+        Map<String, dynamic>.from(e),
+  ];
+  @override
+  Future<List<Map<String, dynamic>>> genererCertificats(
+    Map<String, dynamic> champs,
+  ) async {
+    final annee = DateTime.now().year;
+    final sorties = <Map<String, dynamic>>[];
+    for (final b in (champs['beneficiaires'] as List<dynamic>? ?? const [])) {
+      final benef =
+          b is Map ? Map<String, dynamic>.from(b) : <String, dynamic>{};
+      _compteurCertificatsTest++;
+      final numero =
+          'CERT-$annee-${_compteurCertificatsTest.toString().padLeft(4, '0')}';
+      final ligne = <String, dynamic>{
+        'id': 'certificat-$_compteurCertificatsTest',
+        'numero': numero,
+        'usage': champs['usage'],
+        'template': champs['template'],
+        'modele_id': champs['modele_id'],
+        'beneficiaire_nom': benef['nom'],
+        'member_id': benef['member_id'],
+        'source': benef['source'] ?? 'manuel',
+        'promotion': benef['promotion'],
+        'statut': 'genere',
+        'date': benef['date_evenement'] ?? DateTime.now().toIso8601String(),
+        'configuration': champs['configuration'],
+      };
+      certificatsRegistreTest.add(ligne);
+      sorties.add(Map<String, dynamic>.from(ligne));
+    }
+    return sorties;
+  }
+
+  @override
+  Future<Map<String, dynamic>> modifierCertificatRegistre(
+    String id, {
+    required String statut,
+  }) async {
+    final i = certificatsRegistreTest.indexWhere((e) => e['id'] == id);
+    if (i >= 0) {
+      certificatsRegistreTest[i] = {
+        ...certificatsRegistreTest[i],
+        'statut': statut,
+      };
+      return Map<String, dynamic>.from(certificatsRegistreTest[i]);
+    }
+    return {'id': id, 'statut': statut};
+  }
 }

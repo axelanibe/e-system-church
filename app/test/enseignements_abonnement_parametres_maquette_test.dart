@@ -16,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
@@ -123,6 +125,9 @@ Future<void> _pomper(
 }
 
 void main() {
+  // Achat site, Android simulé avec achat pour ces tests.
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   testWidgets('enseignements 390, stockage, aucun pack prix', (tester) async {
     final api = await _api(tester);
     await _pomper(tester, const EnseignementsAudioScreen(), api);

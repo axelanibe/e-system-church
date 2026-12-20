@@ -49,7 +49,7 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
   void initState() {
     super.initState();
     _future =
-        surIosNatif
+        surMobileSansAchat
             ? Future.value(<String, dynamic>{})
             : context.read<AppState>().api.getOffrirAbonnementMere();
   }
@@ -294,17 +294,19 @@ class _OffrirAbonnementScreenState extends State<OffrirAbonnementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (surIosNatif) {
-      return const Scaffold(
+    if (surMobileSansAchat) {
+      return Scaffold(
         backgroundColor: PaletteEsc.blanc,
-        appBar: AppBarMaquette(title: Text('Abonnement')),
+        appBar: const AppBarMaquette(title: Text('Abonnement')),
         body: Padding(
-          padding: EdgeInsets.all(14),
+          padding: const EdgeInsets.all(14),
           child: Column(
             children: [
-              PlanAbonnementSmart(afficherPrix: false),
+              const PlanAbonnementSmart(afficherPrix: false),
               Text(
-                'Forfait de base gratuit, 50 membres maximum. Votre accès continue sur cet appareil.',
+                surIosNatif
+                    ? 'Forfait de base gratuit, 50 membres maximum. Votre accès continue sur cet appareil.'
+                    : 'Statut disponible dans Abonnement.',
               ),
             ],
           ),

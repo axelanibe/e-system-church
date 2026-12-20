@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
@@ -131,6 +133,9 @@ Finder _segment(String cle, String libelle) =>
     find.descendant(of: find.byKey(Key(cle)), matching: find.text(libelle));
 
 void main() {
+  // Achat site, Android simulé avec achat pour ces tests.
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   test('quota plan_code, pool actif base plus packs, Go 1024', () {
     final quota = QuotaAudio.fromJson(const {
       'plan_code': 'mission',

@@ -1,4 +1,3 @@
-
 import 'package:esystem_church/bureau/bureau_lot4_ecrans.dart';
 import 'package:esystem_church/bureau/bureau_projection_modele.dart';
 import 'package:flutter/material.dart';
@@ -29,17 +28,12 @@ Future<void> _afficher(
   double dpr = 1,
   double echelleTexte = 1,
 }) async {
-  tester.view.physicalSize = Size(
-    logique.width * dpr,
-    logique.height * dpr,
-  );
+  tester.view.physicalSize = Size(logique.width * dpr, logique.height * dpr);
   tester.view.devicePixelRatio = dpr;
   tester.platformDispatcher.textScaleFactorTestValue = echelleTexte;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(
-    BureauSortieApp(etat: ValueNotifier(_etat(diapo))),
-  );
+  await tester.pumpWidget(BureauSortieApp(etat: ValueNotifier(_etat(diapo))));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 450));
 }
@@ -136,40 +130,40 @@ void main() {
       Size(1920, 1080),
       Size(1366, 768),
     ]) {
-      testWidgets(
-        '${logique.width.round()}x${logique.height.round()}',
-        (tester) async {
-          await _afficher(
-            tester,
-            logique,
-            const BureauDiapo(
-              type: BureauDiapoType.verset,
-              titre: 'Genèse 1:1',
-              texte: _texteLong,
-            ),
-          );
-          _centreEtBornes(
-            tester,
-            find.byKey(const ValueKey('sortie-texte-principal')),
-            logique,
-          );
-          _centreEtBornes(
-            tester,
-            find.textContaining('Louis Segond 1910'),
-            logique,
-          );
-          final zone = tester.getRect(
-            find.byKey(const ValueKey('sortie-zone-sure')),
-          );
-          expect(zone.center.dx, closeTo(logique.width / 2, 1));
-          await _capture(
-            tester,
-            'bureau_projection_centrage_'
-            '${logique.width.round()}x${logique.height.round()}.png',
-          );
-          expect(tester.takeException(), isNull);
-        },
-      );
+      testWidgets('${logique.width.round()}x${logique.height.round()}', (
+        tester,
+      ) async {
+        await _afficher(
+          tester,
+          logique,
+          const BureauDiapo(
+            type: BureauDiapoType.verset,
+            titre: 'Genèse 1:1',
+            texte: _texteLong,
+            version: 'Louis Segond 1910',
+          ),
+        );
+        _centreEtBornes(
+          tester,
+          find.byKey(const ValueKey('sortie-texte-principal')),
+          logique,
+        );
+        _centreEtBornes(
+          tester,
+          find.textContaining('Louis Segond 1910'),
+          logique,
+        );
+        final zone = tester.getRect(
+          find.byKey(const ValueKey('sortie-zone-sure')),
+        );
+        expect(zone.center.dx, closeTo(logique.width / 2, 1));
+        await _capture(
+          tester,
+          'bureau_projection_centrage_'
+          '${logique.width.round()}x${logique.height.round()}.png',
+        );
+        expect(tester.takeException(), isNull);
+      });
     }
 
     testWidgets('échelle simulée 125 pour cent et texte système 130', (
@@ -183,6 +177,7 @@ void main() {
           type: BureauDiapoType.verset,
           titre: 'Genèse 1:1',
           texte: _texteLong,
+          version: 'Louis Segond 1910',
         ),
         dpr: 1.25,
         echelleTexte: 1.3,
@@ -211,33 +206,29 @@ void main() {
       Size(1920, 1080),
       Size(1366, 768),
     ]) {
-      testWidgets(
-        'pause ${logique.width.round()}x${logique.height.round()}',
-        (tester) async {
-          await _afficher(tester, logique, BureauDiapo.logo);
-          // Pulsation à zéro, phase moitié du cycle.
-          await tester.pump(const Duration(milliseconds: 1550));
-          final logo = tester.getRect(find.byType(Image));
-          expect(logo.center.dx, closeTo(logique.width / 2, 1));
-          expect(logo.left, greaterThanOrEqualTo(0));
-          expect(logo.right, lessThanOrEqualTo(logique.width));
-          final nom = tester.getRect(
-            find.byKey(const ValueKey('sortie-nom-eglise')),
-          );
-          expect(nom.center.dx, closeTo(logique.width / 2, 1));
-          expect(nom.left, greaterThanOrEqualTo(logique.width * 0.06 - 1));
-          expect(
-            nom.right,
-            lessThanOrEqualTo(logique.width * 0.94 + 1),
-          );
-          await _capture(
-            tester,
-            'bureau_projection_centrage_pause_'
-            '${logique.width.round()}x${logique.height.round()}.png',
-          );
-          expect(tester.takeException(), isNull);
-        },
-      );
+      testWidgets('pause ${logique.width.round()}x${logique.height.round()}', (
+        tester,
+      ) async {
+        await _afficher(tester, logique, BureauDiapo.logo);
+        // Pulsation à zéro, phase moitié du cycle.
+        await tester.pump(const Duration(milliseconds: 1550));
+        final logo = tester.getRect(find.byType(Image));
+        expect(logo.center.dx, closeTo(logique.width / 2, 1));
+        expect(logo.left, greaterThanOrEqualTo(0));
+        expect(logo.right, lessThanOrEqualTo(logique.width));
+        final nom = tester.getRect(
+          find.byKey(const ValueKey('sortie-nom-eglise')),
+        );
+        expect(nom.center.dx, closeTo(logique.width / 2, 1));
+        expect(nom.left, greaterThanOrEqualTo(logique.width * 0.06 - 1));
+        expect(nom.right, lessThanOrEqualTo(logique.width * 0.94 + 1));
+        await _capture(
+          tester,
+          'bureau_projection_centrage_pause_'
+          '${logique.width.round()}x${logique.height.round()}.png',
+        );
+        expect(tester.takeException(), isNull);
+      });
     }
 
     testWidgets('pause échelle simulée 150 pour cent', (tester) async {

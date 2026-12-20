@@ -10,6 +10,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../screens/import_general_screen.dart';
 import '../screens/personnel_paie_screen.dart';
+import '../screens/centre_accueil_screen.dart';
+import '../screens/projection_tablette_screen.dart';
 import '../models/sycebnl.dart';
 import '../models/cultes.dart';
 import '../models/qr_presence.dart';
@@ -22,10 +24,12 @@ import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
 import '../utils/sycebnl_excel.dart';
 import 'bureau_brouillons.dart';
+import 'bureau_certificats_pdf.dart';
 import 'bureau_lot4_ecrans.dart';
 import 'bureau_mise_a_jour.dart';
 import 'bureau_pdf.dart';
 import 'bureau_modele.dart';
+import 'bureau_reference_bible_champ.dart';
 import 'bureau_source.dart';
 import 'bureau_synchro.dart';
 
@@ -34,6 +38,7 @@ part 'bureau_lot3_ecrans.dart';
 part 'bureau_lot5_ecrans.dart';
 part 'bureau_qr_presence.dart';
 part 'bureau_18_ecrans.dart';
+part 'bureau_certificats.dart';
 
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.
@@ -52,9 +57,7 @@ abstract final class BureauCouleurs {
   static const navGroupe = Color(0xFF8FA8CC);
   static const vert = Color(0xFF0B8A5F);
   static const rouge = Color(0xFFD92D20);
-  static const orange = Color(0xFFB7791F);
-  static const ambreFond = Color(0xFFFFF4E0);
-  static const dore = Color(0xFFC99A2E);
+  static const bleuClair = Color(0xFF7FB2FF);
 }
 
 /// Racine du logiciel ordinateur. Entrée distincte du mobile.
@@ -67,7 +70,7 @@ ThemeData get _themeBureau => ThemeData(
   useMaterial3: true,
   fontFamily: 'Inter',
   scaffoldBackgroundColor: BureauCouleurs.fond,
-  // Palette maquette explicite, bleu nuit blanc bleu action or.
+  // Palette maquette explicite, bleu nuit blanc bleu action.
   // Aucun violet, le schéma par graine en générait en pastilles.
   colorScheme: const ColorScheme.light(
     primary: BureauCouleurs.bleu,
@@ -78,9 +81,9 @@ ThemeData get _themeBureau => ThemeData(
     onSecondary: Colors.white,
     secondaryContainer: BureauCouleurs.bleuDoux,
     onSecondaryContainer: BureauCouleurs.bleuFonce,
-    tertiary: BureauCouleurs.orange,
+    tertiary: BureauCouleurs.bleuClair,
     onTertiary: Colors.white,
-    tertiaryContainer: BureauCouleurs.ambreFond,
+    tertiaryContainer: BureauCouleurs.bleuDoux,
     onTertiaryContainer: BureauCouleurs.texte,
     surface: Colors.white,
     onSurface: BureauCouleurs.texte,
@@ -120,6 +123,20 @@ ThemeData get _themeBureau => ThemeData(
   ),
   progressIndicatorTheme: const ProgressIndicatorThemeData(
     color: BureauCouleurs.bleu,
+  ),
+  scrollbarTheme: ScrollbarThemeData(
+    thumbVisibility: const WidgetStatePropertyAll(true),
+    trackVisibility: const WidgetStatePropertyAll(true),
+    thickness: const WidgetStatePropertyAll(8),
+    radius: const Radius.circular(99),
+    thumbColor: WidgetStateProperty.resolveWith(
+      (s) =>
+          s.contains(WidgetState.hovered) || s.contains(WidgetState.dragged)
+              ? BureauCouleurs.bleu
+              : BureauCouleurs.bleuClair,
+    ),
+    trackColor: const WidgetStatePropertyAll(BureauCouleurs.bleuDoux),
+    trackBorderColor: const WidgetStatePropertyAll(Colors.transparent),
   ),
   switchTheme: SwitchThemeData(
     thumbColor: WidgetStateProperty.resolveWith(
@@ -221,7 +238,19 @@ class _BureauConnexionState extends State<BureauConnexion> {
     super.dispose();
   }
 
+  bool _connexionEnCours = false;
+
   Future<void> _connecter() async {
+    if (_connexionEnCours) return;
+    _connexionEnCours = true;
+    try {
+      await _connecterInterne();
+    } finally {
+      _connexionEnCours = false;
+    }
+  }
+
+  Future<void> _connecterInterne() async {
     setState(() {
       _enCours = true;
       _erreur = null;
@@ -402,7 +431,8 @@ class _BureauConnexionState extends State<BureauConnexion> {
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
-                    onSubmitted: (_) => _connecter(),
+                    onSubmitted:
+                        (_) => _creation ? _creerCompte() : _connecter(),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -420,7 +450,8 @@ class _BureauConnexionState extends State<BureauConnexion> {
                         ),
                       ),
                     ),
-                    onSubmitted: (_) => _connecter(),
+                    onSubmitted:
+                        (_) => _creation ? _creerCompte() : _connecter(),
                   ),
                   if (_erreur != null) ...[
                     const SizedBox(height: 12),
@@ -528,15 +559,21 @@ class BureauCoquille extends StatefulWidget {
 
 class _BureauCoquilleState extends State<BureauCoquille> {
   late BureauModule _module = widget.moduleInitial;
+  String _nomCentreAccueil = '';
+  bool _afficherNomCentreAccueil = false;
+  String _momentCentreAccueil = '';
+  MediaProjectionTablette? _mediaTablette;
   bool _importGeneral = false;
   bool _groupesComplet = false;
   bool _navRepliee = false;
+  final _defilementNav = ScrollController();
   int _ongletTableau = 0;
   String _filtreModule = '';
   int _selection18 = 0;
   String _statutFiltre = '';
   int _ongletLot2 = 0;
   int _ongletLot3 = 0;
+  int _ongletDocuments = 0;
   int? _anneeFinances;
   int _moisFinances = 0;
   int? _anneeRapport;
@@ -544,6 +581,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   bool _sycebnlEnCours = false;
   BureauDonnees _donnees = const BureauDonnees();
   bool _chargement = true;
+  bool _premierChargement = true;
   Timer? _horloge;
   DateTime _maintenant = DateTime.now();
   String? _egliseChargee;
@@ -572,6 +610,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   @override
   void dispose() {
     _horloge?.cancel();
+    _defilementNav.dispose();
     super.dispose();
   }
 
@@ -584,6 +623,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     setState(() {
       _donnees = donnees;
       _chargement = false;
+      _premierChargement = false;
     });
   }
 
@@ -689,7 +729,17 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   Widget build(BuildContext context) {
     final etat = context.watch<AppState>();
     final modules = modulesPourRole(etat.role);
-    if (!modules.contains(_module)) _module = BureauModule.tableauBord;
+    const modulesHorsNavigation = {
+      BureauModule.modeCulte,
+      BureauModule.enfants,
+      BureauModule.projection,
+      BureauModule.centreAccueil,
+      BureauModule.projectionTablette,
+    };
+    if (!modules.contains(_module) &&
+        !modulesHorsNavigation.contains(_module)) {
+      _module = BureauModule.tableauBord;
+    }
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyK, control: true):
@@ -717,7 +767,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _navigation(etat, modules, nav),
-                        Expanded(child: _contenu(etat, modules, marge, rail)),
+                        Expanded(
+                          child: KeyedSubtree(
+                            key: ValueKey(
+                              'eglise-${etat.church?.id ?? 'sans'}',
+                            ),
+                            child: _contenu(etat, modules, marge, rail),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -733,7 +790,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
 
   /// Barre haute 52 nuit #0b1f3a, copie maquette.
   /// Logo, e-System Church, Logiciel bureau, bascule
-  /// Mère Tutelle, recherche Ctrl K, Nouveau doré,
+  /// Mère Tutelle, recherche Ctrl K, Nouveau bleu,
   /// Sauvegardé, En ligne interrupteur hors ligne,
   /// cloche badge, avatar rôle.
   Widget _barreHaute(AppState etat, List<BureauModule> modules, bool compact) {
@@ -965,7 +1022,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 activeThumbColor: blanc,
                 activeTrackColor: BureauCouleurs.vert,
                 inactiveThumbColor: blanc,
-                inactiveTrackColor: BureauCouleurs.orange,
+                inactiveTrackColor: BureauCouleurs.bleuClair,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ],
@@ -1128,28 +1185,24 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         height: 34,
         padding: const EdgeInsets.symmetric(horizontal: 13),
         decoration: BoxDecoration(
-          color: BureauCouleurs.dore,
+          color: BureauCouleurs.bleu,
           borderRadius: BorderRadius.circular(8),
         ),
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.add_rounded, size: 17, color: BureauCouleurs.nuit1),
+            Icon(Icons.add_rounded, size: 17, color: Colors.white),
             SizedBox(width: 5),
             Text(
               'Nouveau',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: BureauCouleurs.nuit1,
+                color: Colors.white,
               ),
             ),
             SizedBox(width: 3),
-            Icon(
-              Icons.expand_more_rounded,
-              size: 16,
-              color: BureauCouleurs.nuit1,
-            ),
+            Icon(Icons.expand_more_rounded, size: 16, color: Colors.white),
           ],
         ),
       ),
@@ -1184,13 +1237,13 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         children: [
           CircleAvatar(
             radius: 15,
-            backgroundColor: BureauCouleurs.dore,
+            backgroundColor: BureauCouleurs.bleu,
             child: Text(
               initiales.isEmpty ? '?' : initiales,
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
-                color: BureauCouleurs.nuit1,
+                color: Colors.white,
               ),
             ),
           ),
@@ -1227,8 +1280,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   }
 
   /// Navigation gauche 236 #10294d, cinq groupes,
-  /// vingt-deux entrées ordre maquette, badges compteurs
-  /// pastilles Complété Nouveau, carte dimanche en bas.
+  /// vingt et une entrées défilantes, Mode Culte bas fixe,
+  /// compteurs réels, défilement complet.
   Widget _navigation(
     AppState etat,
     List<BureauModule> modules,
@@ -1236,8 +1289,6 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   ) {
     final repliee = largeur <= 64;
     String badge(BureauModule module) {
-      final pastille = pastilleModule(module);
-      if (pastille.isNotEmpty) return pastille;
       final compteur = _donnees.compteurs[module];
       if (compteur != null &&
           const {
@@ -1257,86 +1308,85 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+            child: Stack(
               children: [
-                for (final groupe in groupesNavigationBureau) ...[
-                  if (!repliee)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 5, 10, 2),
-                      child: Text(
-                        groupe.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                          color: BureauCouleurs.navGroupe,
-                        ),
-                      ),
-                    ),
-                  for (final module in navigationBureau.where(
-                    (m) => m.groupe == groupe,
-                  ))
-                    _entreeNav(
-                      icone: module.icone,
-                      libelle: module.libelle,
-                      actif: !_importGeneral && _module == module,
-                      sousEntree: false,
-                      repliee: repliee,
-                      badge: badge(module),
-                      verrou: !accesModuleBureau(etat.role, module),
-                      onTap: () => _ouvrir(module),
-                    ),
-                ],
+                Positioned.fill(
+                  child: ListView(
+                    controller: _defilementNav,
+                    padding: const EdgeInsets.fromLTRB(8, 8, 20, 6),
+                    children: [
+                      for (final groupe in groupesNavigationBureau) ...[
+                        if (!repliee)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 5, 10, 2),
+                            child: Text(
+                              groupe.toUpperCase(),
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                                color: BureauCouleurs.navGroupe,
+                              ),
+                            ),
+                          ),
+                        for (final module in navigationBureau.where(
+                          (m) => m.groupe == groupe,
+                        ))
+                          _entreeNav(
+                            icone: module.icone,
+                            libelle: module.libelle,
+                            actif: !_importGeneral && _module == module,
+                            sousEntree: false,
+                            repliee: repliee,
+                            badge: badge(module),
+                            verrou: !accesModuleBureau(etat.role, module),
+                            onTap: () => _ouvrir(module),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+                Positioned(
+                  right: 5,
+                  top: 8,
+                  bottom: 8,
+                  width: 8,
+                  child: _barreDefilementNav(),
+                ),
               ],
             ),
           ),
-          if (!repliee)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: BureauCouleurs.nuit1,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF2A4A7A)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Dimanche en un écran',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Présences enfants projection offrandes rapport',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: BureauCouleurs.navTexte,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    FilledButton.icon(
-                      onPressed: () => _ouvrir(BureauModule.modeCulte),
-                      icon: const Icon(Icons.wb_sunny_rounded, size: 16),
-                      label: const Text('Mode Culte'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BureauCouleurs.dore,
-                        foregroundColor: BureauCouleurs.nuit1,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                  ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            child: Tooltip(
+              message: 'Mode Culte',
+              child: FilledButton.icon(
+                key: const ValueKey('mode-culte-bas'),
+                onPressed: () => _ouvrir(BureauModule.modeCulte),
+                icon: const Icon(Icons.wb_sunny_rounded, size: 17),
+                label:
+                    repliee
+                        ? const SizedBox.shrink()
+                        : const Text(
+                          'Mode Culte',
+                          maxLines: 1,
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                style: FilledButton.styleFrom(
+                  backgroundColor:
+                      !_importGeneral && _module == BureauModule.modeCulte
+                          ? BureauCouleurs.bleuFonce
+                          : BureauCouleurs.bleu,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(38),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
                 ),
               ),
             ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
             child: _entreeNav(
@@ -1353,6 +1403,66 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _barreDefilementNav() {
+    return AnimatedBuilder(
+      animation: _defilementNav,
+      builder: (context, _) {
+        var fractionVisible = 1.0;
+        var fractionPosition = 0.0;
+        if (_defilementNav.hasClients &&
+            _defilementNav.position.hasViewportDimension) {
+          final position = _defilementNav.position;
+          final total = position.viewportDimension + position.maxScrollExtent;
+          if (total > 0) {
+            fractionVisible = (position.viewportDimension / total).clamp(
+              0.12,
+              1.0,
+            );
+          }
+          if (position.maxScrollExtent > 0) {
+            fractionPosition = (position.pixels / position.maxScrollExtent)
+                .clamp(0.0, 1.0);
+          }
+        }
+        return GestureDetector(
+          key: const ValueKey('navigation-defilement'),
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragUpdate: (details) {
+            if (!_defilementNav.hasClients) return;
+            final position = _defilementNav.position;
+            if (position.maxScrollExtent <= 0) return;
+            final hauteurPiste = context.size?.height ?? 1;
+            final hauteurCurseur = hauteurPiste * fractionVisible;
+            final course = (hauteurPiste - hauteurCurseur).clamp(1.0, 10000.0);
+            final cible =
+                position.pixels +
+                details.delta.dy / course * position.maxScrollExtent;
+            _defilementNav.jumpTo(cible.clamp(0.0, position.maxScrollExtent));
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF1D3A66),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Align(
+              alignment: Alignment(0, fractionPosition * 2 - 1),
+              child: FractionallySizedBox(
+                heightFactor: fractionVisible,
+                widthFactor: 1,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: BureauCouleurs.bleuClair,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1415,21 +1525,15 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color:
-                      badge == 'Nouveau'
-                          ? BureauCouleurs.dore
-                          : const Color(0xFF1D3A66),
+                  color: const Color(0xFF1D3A66),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
                   badge,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    color:
-                        badge == 'Nouveau'
-                            ? BureauCouleurs.nuit1
-                            : BureauCouleurs.navTexte,
+                    color: BureauCouleurs.navTexte,
                   ),
                 ),
               ),
@@ -1490,7 +1594,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 _donnees.conflitsSynchro > 0
                     ? BureauCouleurs.rouge
                     : horsLigne
-                    ? BureauCouleurs.orange
+                    ? BureauCouleurs.bleuClair
                     : BureauCouleurs.vert,
           ),
           const SizedBox(width: 7),
@@ -1533,7 +1637,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     double marge,
     double rail,
   ) {
-    if (_chargement) {
+    if (_chargement && _premierChargement) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_importGeneral) return const ImportGeneralScreen(embarque: true);
@@ -1542,6 +1646,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     }
     if (!accesModuleBureau(etat.role, _module)) {
       return _pageVerrouille18(etat, marge, _module);
+    }
+    if (_module == BureauModule.centreAccueil) {
+      return _pageCentreAccueil(marge);
+    }
+    if (_module == BureauModule.projectionTablette) {
+      return _pageProjectionTablette(marge);
     }
     if (_module == BureauModule.projection) return _pageProjection(marge);
     if (_module == BureauModule.parametres) {
@@ -1665,37 +1775,37 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     );
   }
 
-  /// Quatre chiffres clés réels, période dite, clic détail.
+  /// Quatre chiffres clés réels, période dite, aucun raccourci.
   /// Aucune comparaison inventée, API sans période précédente.
   Widget _rangeeChiffres(AppState etat, List<BureauModule> modules) {
     final cellules = <(IconData, String, String, String, VoidCallback?)>[
       (
         Icons.how_to_reg_rounded,
         _nombre(_donnees.presencesMois),
-        'Présents',
-        'ce mois',
-        () => _ouvrir(BureauModule.cultes),
+        'Présents ce mois',
+        '',
+        null,
       ),
       (
         Icons.account_balance_wallet_rounded,
         etat.canReadFinances ? formatFcfa(_donnees.recettesMois) : 'Réservé',
-        'Recettes',
-        'ce mois',
-        () => _ouvrir(BureauModule.comptabilite),
+        'Recettes ce mois',
+        '',
+        null,
       ),
       (
         Icons.favorite_rounded,
         _nombre(_donnees.compteurs[BureauModule.pastoral] ?? 0),
-        'Suivi',
-        'pastoral',
-        () => _ouvrir(BureauModule.pastoral),
+        'Suivi pastoral',
+        '',
+        null,
       ),
       (
         Icons.groups_rounded,
         _nombre(_donnees.groupes.length),
         'Équipes',
-        'départements cellules',
-        () => _ouvrir(BureauModule.departements),
+        '',
+        null,
       ),
     ];
     return SizedBox(
@@ -1870,7 +1980,6 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         recettes == 0 ? 0 : (solde * 100 / recettes.abs()).round();
     return _panneau(
       'Comptabilité · mois en cours',
-      module: BureauModule.comptabilite,
       enfant: Padding(
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
         child: Column(
@@ -1904,7 +2013,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                         'Dépenses',
                         depenses,
                         max,
-                        BureauCouleurs.orange,
+                        BureauCouleurs.bleuClair,
                       ),
                       _barreGraphique(
                         'Solde',
@@ -2208,105 +2317,17 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     );
   }
 
-  /// Rail droit : prochain culte et agenda, à traiter,
-  /// projection en retrait. Listes compactes internes.
+  /// Rail droit, à traiter seulement. Aucune carte raccourci doublon.
   Widget _railDroit() {
-    final cultes = _donnees.lignes[BureauModule.cultes] ?? const [];
-    final evenements = _donnees.lignes[BureauModule.evenements] ?? const [];
-    final agenda = [...cultes.take(2), ...evenements.take(3)];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          flex: 5,
-          child: _panneau(
-            'Dimanche prêt',
-            module: BureauModule.cultes,
-            enfant: _listeCompacte(
-              agenda,
-              vide: 'Aucun culte programmé.',
-              onTap: () => _ouvrir(BureauModule.cultes),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Expanded(
-          flex: 5,
-          child: _panneau(
-            'À traiter',
-            onOuvrir: _notifications,
-            enfant: _listeCompacte(
-              _donnees.notifications,
-              vide: 'Rien à traiter.',
-              alerte: true,
-              onTap: _notifications,
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 154,
-          child: _panneau(
-            'Couverture 18',
-            onOuvrir: () => _ouvrir(BureauModule.inventaire),
-            enfant: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Finances ${formatFcfa(_donnees.soldeMois)} · '
-                    'Alertes ${_nombre(_donnees.alertes)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: BureauCouleurs.attenue,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    '18 fonctionnalités, écrans réels',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const Spacer(),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _ouvrir(BureauModule.inventaire),
-                          style: OutlinedButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            side: const BorderSide(
-                              color: BureauCouleurs.bordure,
-                            ),
-                          ),
-                          child: const Text('Inventaire 18'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => _ouvrir(BureauModule.modeCulte),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: BureauCouleurs.dore,
-                            foregroundColor: BureauCouleurs.nuit1,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          child: const Text('Mode Culte'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    return _panneau(
+      'À traiter',
+      onOuvrir: _notifications,
+      enfant: _listeCompacte(
+        _donnees.notifications,
+        vide: 'Rien à traiter.',
+        alerte: true,
+        onTap: _notifications,
+      ),
     );
   }
 
@@ -3313,6 +3334,49 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   }
 
   /// Régie projection bureau, module secondaire lot 4.
+  Widget _pageCentreAccueil(double marge) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
+      child: CentreAccueilScreen(
+        bureau: true,
+        onEnvoyerRegie: (demande) {
+          setState(() {
+            _nomCentreAccueil = demande.nom;
+            _afficherNomCentreAccueil = demande.afficherNomTv;
+            _momentCentreAccueil = demande.type == 'nouvelle_personne'
+                ? 'Bienvenue'
+                : 'Témoignage';
+            _module = BureauModule.projection;
+          });
+        },
+      ),
+    );
+  }
+
+  Widget _pageProjectionTablette(double marge) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
+      child: ProjectionTabletteScreen(
+        bureau: true,
+        onProjeter: (media) {
+          setState(() {
+            _mediaTablette = media;
+            _module = BureauModule.projection;
+          });
+        },
+        onEcranNoir: () {
+          setState(() {
+            _mediaTablette = const MediaProjectionTablette(
+              titre: 'Écran noir',
+              type: 'noir',
+            );
+            _module = BureauModule.projection;
+          });
+        },
+      ),
+    );
+  }
+
   Widget _pageProjection(double marge) {
     final etat = context.read<AppState>();
     final eglise = etat.church;
@@ -3331,6 +3395,18 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               importerChants: etat.api.importerChantsProjection,
               importerBible: etat.api.importerBibleProjection,
               chargerChants: etat.api.getChantsProjection,
+              nomInitial: _nomCentreAccueil,
+              afficherNomInitial: _afficherNomCentreAccueil,
+              momentInitial: _momentCentreAccueil,
+              mediaTablette: _mediaTablette,
+              nomsMembres: [
+                for (final nom
+                    in _donnees.membresLot2
+                        .map((membre) => membre.nom.trim())
+                        .where((nom) => nom.isNotEmpty)
+                        .toSet())
+                  nom,
+              ]..sort(),
             ),
           ),
         ],
@@ -3482,12 +3558,15 @@ class _RechercheGlobale extends StatefulWidget {
 
 class _RechercheGlobaleState extends State<_RechercheGlobale> {
   Timer? _delai;
+  final _saisie = TextEditingController();
   List<BureauResultat> _resultats = const [];
+  String _referenceBible = '';
   bool _enCours = false;
 
   @override
   void dispose() {
     _delai?.cancel();
+    _saisie.dispose();
     super.dispose();
   }
 
@@ -3521,25 +3600,44 @@ class _RechercheGlobaleState extends State<_RechercheGlobale> {
           height: 440,
           child: Column(
             children: [
-              TextField(
+              BureauChampReferenceBible(
+                controller: _saisie,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Membre, culte, annexe…',
-                  prefixIcon: Icon(Icons.search_rounded),
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-                onChanged: _chercher,
+                hintText: 'Membre, culte, annexe, 1 Jean 3:1-5…',
+                prefixIcon: const Icon(Icons.search_rounded),
+                onChanged: (v) {
+                  if (_referenceBible.isNotEmpty &&
+                      v.trim() != _referenceBible.trim()) {
+                    setState(() => _referenceBible = '');
+                  }
+                  _chercher(v);
+                },
+                onReferenceComplete: (v) => setState(() => _referenceBible = v),
               ),
               const SizedBox(height: 14),
               Expanded(
                 child:
                     _enCours
                         ? const Center(child: CircularProgressIndicator())
-                        : _resultats.isEmpty
+                        : _resultats.isEmpty && _referenceBible.isEmpty
                         ? const Center(child: Text('Tapez pour chercher'))
                         : ListView(
                           children: [
+                            if (_referenceBible.isNotEmpty)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(
+                                  Icons.menu_book_rounded,
+                                  color: BureauCouleurs.bleu,
+                                ),
+                                title: Text(_referenceBible.trim()),
+                                subtitle: const Text('Bible · Projection'),
+                                onTap:
+                                    () => Navigator.pop(
+                                      context,
+                                      BureauModule.projection,
+                                    ),
+                              ),
                             for (final r in _resultats)
                               ListTile(
                                 dense: true,

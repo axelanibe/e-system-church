@@ -118,7 +118,7 @@ Widget _app(String role, {bool mere = true}) {
   return ChangeNotifierProvider<AppState>.value(
     value: _etat(role, mere: mere),
     child: MaterialApp(
-      theme: ThemeData(useMaterial3: true, fontFamily: 'Inter'),
+      theme: BureauApp.theme,
       home: BureauCoquille(
         source: _SourceTest(),
         heureFixe: DateTime(2026, 12, 16, 18, 9),
@@ -129,9 +129,9 @@ Widget _app(String role, {bool mere = true}) {
 
 void main() {
   test('rôles bureau, périmètre par rôle', () {
-    expect(modulesPourRole('admin_eglise'), hasLength(22));
+    expect(modulesPourRole('admin_eglise'), hasLength(19));
     expect(modulesPourRole('tresorier'), contains(BureauModule.comptabilite));
-    expect(modulesPourRole('tresorier'), hasLength(22));
+    expect(modulesPourRole('tresorier'), hasLength(19));
     expect(accesModuleBureau('tresorier', BureauModule.budgets), isTrue);
     expect(accesModuleBureau('tresorier', BureauModule.personnel), isFalse);
     expect(
@@ -140,7 +140,7 @@ void main() {
     );
     expect(roleBureauAutorise('membre'), isFalse);
     expect(roleBureauAutorise('super_admin'), isTrue);
-    expect(modulesPourRole('super_admin'), hasLength(22));
+    expect(modulesPourRole('super_admin'), hasLength(19));
   });
 
   test('conflit hors ligne jamais écrasé', () {
@@ -199,13 +199,14 @@ void main() {
 
     expect(find.text('NAVIGATION'), findsNothing);
     expect(find.text('Administration'), findsNothing);
-    expect(find.text('Projection'), findsWidgets);
+    expect(find.text('Projection'), findsNothing);
+    expect(find.text('Mode Culte'), findsOneWidget);
     expect(find.text('Nouveau'), findsWidgets);
     expect(find.text('En ligne'), findsWidgets);
     expect(find.text('Logiciel bureau'), findsOneWidget);
-    expect(find.text('Inventaire 18'), findsWidgets);
-    expect(find.text('Dimanche prêt'), findsOneWidget);
-    expect(find.text('Couverture 18'), findsOneWidget);
+    expect(find.text('Inventaire'), findsWidgets);
+    expect(find.text('Dimanche prêt'), findsNothing);
+    expect(find.text('Couverture 18'), findsNothing);
     expect(find.text('Comptabilité · mois en cours'), findsOneWidget);
     expect(find.text('PILOTAGE'), findsOneWidget);
     expect(find.text('Cultes et présences'), findsOneWidget);
@@ -221,7 +222,7 @@ void main() {
     expect(find.text('450 000 FCFA'), findsWidgets);
     expect(find.text('180 000 FCFA'), findsOneWidget);
     expect(find.text('270 000 FCFA'), findsWidgets);
-    expect(find.text('dim. 21 déc. 09:00'), findsOneWidget);
+    expect(find.text('dim. 21 déc. 09:00'), findsNothing);
     // Aucun doublon centre et rail. Rail seul domicile À traiter.
     // Centre À valider, activité réelle distincte seulement.
     expect(find.text('À valider'), findsWidgets);
@@ -272,11 +273,14 @@ void main() {
       matchesGoldenFile('goldens/bureau_comptabilite_1440.png'),
     );
 
-    await tester.tap(find.text('Projection').first);
+    await tester.tap(find.byKey(const ValueKey('mode-culte-bas')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Régie'), findsWidgets);
-    expect(find.text('Direct télévision'), findsOneWidget);
+    expect(find.text('Programme télévision'), findsOneWidget);
     await expectLater(
       find.byType(BureauCoquille),
       matchesGoldenFile('goldens/bureau_projection_1440.png'),

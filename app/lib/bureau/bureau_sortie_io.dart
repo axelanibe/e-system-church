@@ -21,6 +21,46 @@ bool get sortieDoubleEcranPossible => _bureau;
 
 void _journal(String message) => BureauJournalSortie.instance.ajouter(message);
 
+const _canalSortieWindows = MethodChannel('ci.esystemchurch/sortie_curseur');
+
+/// Réaffirme la sortie non activable sur Windows.
+/// WS_EX_NOACTIVATE empêche clic et affichage de prendre le focus.
+/// Le curseur reste masqué par MouseRegion dans la fille.
+/// Aucun confinement global, régie inchangée.
+Future<void> _reaffirmerSortie({bool afficher = false}) async {
+  if (!Platform.isWindows) return;
+  try {
+    await _canalSortieWindows
+        .invokeMethod<bool>(afficher ? 'afficher' : 'reaffirmer')
+        .timeout(const Duration(seconds: 2));
+  } catch (_) {
+    // Ancien binaire sans canal, MouseRegion et blur restent actifs.
+  }
+}
+
+Future<void> _rendreFocusRegie() async {
+  try {
+    await windowManager.focus().timeout(const Duration(seconds: 2));
+    _journal('Focus rendu à la régie, sortie non activable.');
+  } catch (_) {
+    _journal('Focus régie non confirmé.');
+  }
+}
+
+class _GardienFocusSortie with WindowListener {
+  @override
+  void onWindowFocus() {
+    unawaited(() async {
+      await _reaffirmerSortie();
+      try {
+        if (await windowManager.isFocused()) await windowManager.blur();
+      } catch (_) {}
+    }());
+  }
+}
+
+final _gardienFocusSortie = _GardienFocusSortie();
+
 /// Écrans réels de l'ordinateur, principal marqué.
 Future<List<BureauEcranSortie>> ecransSortie() async {
   if (!_bureau) return const [];
@@ -47,8 +87,8 @@ Future<List<BureauEcranSortie>> ecransSortie() async {
   _journal(
     'Écrans détectés ${ecrans.length} · '
     '${ecrans.map((e) => '${e.libelle} échelle ${e.echelleSure} '
-        'physique ${e.cadrePhysique.x.round()},${e.cadrePhysique.y.round()} '
-        '${e.cadrePhysique.largeur.round()}x${e.cadrePhysique.hauteur.round()}').join(' · ')}',
+    'physique ${e.cadrePhysique.x.round()},${e.cadrePhysique.y.round()} '
+    '${e.cadrePhysique.largeur.round()}x${e.cadrePhysique.hauteur.round()}').join(' · ')}',
   );
   return ecrans;
 }
@@ -206,6 +246,7 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
   _journal(diagnostic);
   final fenetre = _FenetreSortie(controleur, diagnostic);
   await fenetre.envoyer(etat);
+  await _rendreFocusRegie();
   return fenetre;
 }
 
@@ -236,6 +277,9 @@ Future<bool> demarrerFenetreSortie(
     switch (appel.method) {
       case 'diapo':
         etat.value = BureauEtatSortie.depuisJson(appel.arguments as String);
+        // Transition, contenu et renvoi périodique réaffirment
+        // le masquage et la non activation, sans toucher la régie.
+        unawaited(_reaffirmerSortie());
         return true;
       case 'fermer':
         try {
@@ -263,6 +307,8 @@ Future<bool> demarrerFenetreSortie(
     }
 
     await etape('initialisation', windowManager.ensureInitialized);
+    windowManager.addListener(_gardienFocusSortie);
+    await etape('sortie non activable', _reaffirmerSortie);
     await etape(
       'barre titre',
       () => windowManager.setTitleBarStyle(
@@ -307,6 +353,7 @@ Future<bool> demarrerFenetreSortie(
       await windowManager.setFullScreen(true);
       pleinEcran = await windowManager.isFullScreen();
     });
+    await etape('sortie non activable plein écran', _reaffirmerSortie);
     await Future<void>.delayed(const Duration(milliseconds: 180));
     // Vérification bornes réelles. Taille logique attendue,
     // celle de l'écran choisi. Écart, cadre exact reposé.
@@ -326,13 +373,24 @@ Future<bool> demarrerFenetreSortie(
           '${rect.width.round()}x${rect.height.round()} '
           'dpr ${dprActuel()}';
       if (!tailleJuste(rect)) {
-        erreurs.add('bornes $bornes, attendu '
-            '${ecran.largeur.round()}x${ecran.hauteur.round()}');
+        erreurs.add(
+          'bornes $bornes, attendu '
+          '${ecran.largeur.round()}x${ecran.hauteur.round()}',
+        );
         pleinEcran = false;
       }
     });
-    await etape('affichage', windowManager.show);
-    await etape('focus', windowManager.focus);
+    // Jamais show puis focus. Sur Windows, show du plugin appelle
+    // SetForegroundWindow même avec inactive. Affichage natif
+    // SW_SHOWNOACTIVATE, puis blur seulement si déjà focalisée.
+    await etape('affichage sans activation', () async {
+      if (Platform.isWindows) {
+        await _reaffirmerSortie(afficher: true);
+      } else {
+        await windowManager.show(inactive: true);
+      }
+      if (await windowManager.isFocused()) await windowManager.blur();
+    });
     try {
       await DesktopMultiWindow.invokeMethod(
         0,

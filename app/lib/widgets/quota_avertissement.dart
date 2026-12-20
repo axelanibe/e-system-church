@@ -6,7 +6,7 @@ import '../utils/plateforme.dart';
 
 /// Avertissement quota avant import, décision Axel.
 /// Quota actuel et maximum, message forfait supérieur,
-/// bouton Abonnement. iOS natif, aucun bouton achat.
+/// bouton Abonnement. Mobile natif, message neutre, aucun bouton.
 class QuotaAvertissement extends StatelessWidget {
   final Map<String, dynamic>? quota;
   final String type;
@@ -43,10 +43,12 @@ class QuotaAvertissement extends StatelessWidget {
                   size: 22,
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Abonnement à mettre à jour',
-                    style: TextStyle(
+                    surMobileSansAchat
+                        ? 'Quota atteint'
+                        : 'Abonnement à mettre à jour',
+                    style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -66,10 +68,13 @@ class QuotaAvertissement extends StatelessWidget {
                   ),
               ],
             ),
-            if (message != null && message.isNotEmpty) ...[
+            if (surMobileSansAchat ||
+                (message != null && message.isNotEmpty)) ...[
               const SizedBox(height: 8),
               Text(
-                message,
+                surMobileSansAchat
+                    ? 'Plafond atteint, ajouts verrouillés.'
+                    : message!,
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 14,
@@ -78,7 +83,7 @@ class QuotaAvertissement extends StatelessWidget {
                 ),
               ),
             ],
-            if (!surIosNatif && q['action'] == 'abonnement') ...[
+            if (!surMobileSansAchat && q['action'] == 'abonnement') ...[
               const SizedBox(height: 12),
               FilledButton(
                 key: Key('quota_bouton_abonnement_$type'),

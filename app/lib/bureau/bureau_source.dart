@@ -554,11 +554,30 @@ class BureauSourceApi
       synchroniseLe: DateTime.now(),
       dureeChargementMs: chrono.elapsedMilliseconds,
     );
-    await _cache.sauver(etat, donnees);
+    final attendu = <bool>[
+      voit(BureauModule.membres),
+      voit(BureauModule.cultes),
+      voit(BureauModule.visiteurs),
+      voit(BureauModule.departements),
+      voit(BureauModule.departements),
+      voit(BureauModule.evenements),
+      voit(BureauModule.communication),
+      voit(BureauModule.documents),
+      voit(BureauModule.patrimoine),
+      voit(BureauModule.annexes),
+      true,
+    ];
+    final partiel =
+        [
+          for (var i = 0; i < attendu.length; i++)
+            if (attendu[i] && resultats[i] == null) i,
+        ].isNotEmpty;
+    if (!partiel) await _cache.sauver(etat, donnees);
     final synchro = await etatSynchro(etat);
     final derniere = synchro.sauvegardes.firstOrNull?.date;
-    if (derniere == null ||
-        DateTime.now().difference(derniere) > const Duration(hours: 24)) {
+    if (!partiel &&
+        (derniere == null ||
+            DateTime.now().difference(derniere) > const Duration(hours: 24))) {
       try {
         await _sauvegarder(etat, automatique: true);
       } catch (_) {}
@@ -570,11 +589,18 @@ class BureauSourceApi
     );
   }
 
+  bool _actionEgliseCourante(AppState etat, ActionEnFile a) {
+    final eglise = '${a.charge['eglise_id'] ?? ''}';
+    return eglise.isEmpty || eglise == (etat.church?.id ?? '');
+  }
+
   Future<int> _fileEnAttente(AppState etat) async {
     final id = etat.user?.id;
     if (id == null) return 0;
     try {
-      return (await _file.lire(id)).length;
+      return (await _file.lire(
+        id,
+      )).where((a) => _actionEgliseCourante(etat, a)).length;
     } catch (_) {
       return 0;
     }
@@ -1721,8 +1747,15 @@ class BureauSourceApi
   Future<int> rejouerFile(AppState etat) async {
     final id = etat.user?.id;
     if (id == null) return 0;
-    final avant = await _file.lire(id);
-    final resultat = await _file.rejouer(id, etat.api);
+    final avant =
+        (await _file.lire(
+          id,
+        )).where((a) => _actionEgliseCourante(etat, a)).toList();
+    final resultat = await _file.rejouer(
+      id,
+      etat.api,
+      egliseId: etat.church?.id ?? '',
+    );
     final restantes = (await _file.lire(id)).map((a) => a.cleClient).toSet();
     for (final a in avant.where((a) => !restantes.contains(a.cleClient))) {
       await _journaliser(
@@ -1772,7 +1805,9 @@ class BureauSourceApi
     final actions =
         id == null
             ? const <ActionEnFile>[]
-            : await _lire(() => _file.lire(id)) ?? const <ActionEnFile>[];
+            : (await _lire(() => _file.lire(id)) ?? const <ActionEnFile>[])
+                .where((a) => _actionEgliseCourante(etat, a))
+                .toList();
     final sauvegardes = await _sauvegardes(etat);
     final cache = await _cache.lire(etat);
     return BureauEtatSynchro(
@@ -1839,7 +1874,10 @@ class BureauSourceApi
       egliseId: eglise,
       donnees: await _cache.lire(etat) ?? const BureauDonnees(),
       historique: await historique(etat),
-      actions: await _file.lire(compte),
+      actions:
+          (await _file.lire(
+            compte,
+          )).where((a) => _actionEgliseCourante(etat, a)).toList(),
       creeeLe: DateTime.now(),
       automatique: automatique,
     );
@@ -1874,7 +1912,31 @@ class BureauSourceApi
     }
     final base = sauvegardes.first;
     final compte = etat.user?.id;
-    if (compte == null) return;
+    final eglise = etat.church?.id;
+    if (compte == null || eglise == null) return;
+    // État actuel gardé avant restauration, retour possible.
+    final actuel = BureauBaseLocale(
+      compteId: compte,
+      egliseId: eglise,
+      donnees: await _cache.lire(etat) ?? const BureauDonnees(),
+      historique: await historique(etat),
+      actions:
+          (await _file.lire(
+            compte,
+          )).where((a) => _actionEgliseCourante(etat, a)).toList(),
+      creeeLe: DateTime.now(),
+      automatique: true,
+    );
+    await _cache._stockage.write(
+      key: _cleSauvegardes(etat),
+      value: jsonEncode(
+        [
+          base,
+          actuel,
+          ...sauvegardes.skip(1),
+        ].take(3).map((e) => e.encoder()).toList(),
+      ),
+    );
     // Reprise coupure, écritures ordre fixe, file restaurée telle
     // quelle, aucune action perdue ni rejouée en silence.
     await _cache.sauver(etat, base.donnees);
@@ -1882,7 +1944,12 @@ class BureauSourceApi
       key: _cleHistorique(etat),
       value: jsonEncode(base.historique.map((e) => e.toJson()).toList()),
     );
-    await _file.sauverTout(compte, base.actions);
+    final fileActuelle = await _file.lire(compte);
+    final fusion = <String, ActionEnFile>{
+      for (final a in base.actions) a.cleClient: a,
+      for (final a in fileActuelle) a.cleClient: a,
+    };
+    await _file.sauverTout(compte, fusion.values.toList());
     await _journaliser(
       etat,
       'Restauration locale',

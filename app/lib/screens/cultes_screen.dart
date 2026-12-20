@@ -20,6 +20,8 @@ import '../widgets/membres_esc.dart';
 import 'presences_screen.dart';
 import 'rapports_culte_activite_screen.dart';
 import 'visiteurs_screen.dart';
+import 'centre_accueil_screen.dart';
+import 'projection_tablette_screen.dart';
 
 /// Demande de segment pour CultesScreen, segment cible et numéro
 /// de série. 0 Culte, 1 Présences, 2 Visiteurs.
@@ -84,7 +86,7 @@ class _CultesScreenState extends State<CultesScreen> {
   @override
   void initState() {
     super.initState();
-    _segment = widget.segmentInitial.clamp(0, 2);
+    _segment = widget.segmentInitial.clamp(0, 4);
     widget.demandeSegment?.addListener(_appliquerDemande);
     _appliquerDemande();
     _charger();
@@ -94,7 +96,7 @@ class _CultesScreenState extends State<CultesScreen> {
   void didUpdateWidget(covariant CultesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.segmentInitial != widget.segmentInitial) {
-      _segment = widget.segmentInitial.clamp(0, 2);
+      _segment = widget.segmentInitial.clamp(0, 4);
     }
   }
 
@@ -109,7 +111,7 @@ class _CultesScreenState extends State<CultesScreen> {
   void _appliquerDemande() {
     final demande = widget.demandeSegment?.value;
     if (demande == null) return;
-    final segment = demande.segment.clamp(0, 2);
+    final segment = demande.segment.clamp(0, 4);
     if (segment != _segment && mounted) {
       setState(() => _segment = segment);
     } else {
@@ -333,7 +335,13 @@ class _CultesScreenState extends State<CultesScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final admin = state.isAdmin;
-    final segment = _segment == 2 && !admin ? 1 : _segment;
+    final centre = admin ||
+        state.role == 'responsable_culte' ||
+        state.role == 'accueil_culte' ||
+        state.role == 'regie_culte';
+    final segment = (_segment == 2 && !admin) || (_segment >= 3 && !centre)
+        ? 1
+        : _segment;
     const titre = 'Cultes';
     return Scaffold(
       backgroundColor: PaletteEsc.surface,
@@ -374,13 +382,27 @@ class _CultesScreenState extends State<CultesScreen> {
                 ),
                 const SizedBox(height: 12),
                 SegmentsMaquette(
-                  libelles: admin
-                      ? const ['Culte', 'Présences', 'Visiteurs']
+                  libelles: centre
+                      ? admin
+                            ? const [
+                                'Culte',
+                                'Présences',
+                                'Visiteurs',
+                                'Centre Accueil',
+                                'Projection tablette',
+                              ]
+                            : const [
+                                'Culte',
+                                'Présences',
+                                'Centre Accueil',
+                                'Projection tablette',
+                              ]
                       : const ['Culte', 'Présences'],
-                  index: segment,
+                  index: centre && !admin && segment >= 3 ? segment - 1 : segment,
                   onChanged: (i) {
-                    setState(() => _segment = i);
-                    widget.onSegmentChanged?.call(i);
+                    final interne = centre && !admin && i >= 2 ? i + 1 : i;
+                    setState(() => _segment = interne);
+                    widget.onSegmentChanged?.call(interne);
                   },
                 ),
               ],
@@ -390,6 +412,8 @@ class _CultesScreenState extends State<CultesScreen> {
             child: switch (segment) {
               1 => ContenuPresences(demandeScanner: _demandeScanner),
               2 => const ContenuVisiteursMaquette(),
+              3 => const CentreAccueilScreen(),
+              4 => const ProjectionTabletteScreen(),
               _ => _segmentCulte(state),
             },
           ),

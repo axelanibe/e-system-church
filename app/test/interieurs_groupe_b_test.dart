@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
@@ -103,6 +105,8 @@ Future<void> _pomper(
 }
 
 void main() {
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   test('messagerie tri smart, épinglées non lues récentes', () {
     ConversationMessagerie c(String id, String type, int nonLus, int jour) =>
         ConversationMessagerie(

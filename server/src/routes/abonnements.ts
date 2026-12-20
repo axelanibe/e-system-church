@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { LECTURE_SEULE_SQL, estClientIos } from "../lecture_seule.js";
+import { estClientAndroid, planSansPrix } from "../achats_android.js";
 import { lireReglages } from "../reglages_plateforme.js";
 import { lirePlanAbonnement, lirePlansAbonnement, lireUsageAbonnement,
   planJson, planRecommande, prixPlanDuree, statutAbonnementAffiche, type CodePlanAbonnement } from "../grille_abonnement.js";
@@ -472,13 +473,17 @@ export function registerAbonnementsRoutes(
               lecture_seule: boolean;
             }
           | undefined;
+        const android = estClientAndroid(req.headers);
         return reply.send({
           est_annexe: estAnnexe,
           eglise_mere_nom: mere.name,
-          tarifs_fcfa: tarifs,
-          plans: plans.map(planJson),
+          // Android, aucun prix, aucune recommandation achat.
+          ...(android ? {} : { tarifs_fcfa: tarifs }),
+          plans: plans.map((plan) =>
+            android ? planSansPrix(planJson(plan)) : planJson(plan),
+          ),
           usage,
-          plan_recommande: recommande.code,
+          plan_recommande: android ? null : recommande.code,
           abonnement: ligne
             ? {
                 plan: ligne.plan, plan_code: ligne.plan_code,
@@ -486,7 +491,7 @@ export function registerAbonnementsRoutes(
                 stockage_octets: ligne.stockage_octets===null?null:Number(ligne.stockage_octets),
                 publication_enseignements: ligne.publication_enseignements,
                 duree_annees: ligne.duree_annees,
-                montant_fcfa: ligne.montant_fcfa,
+                ...(android ? {} : { montant_fcfa: ligne.montant_fcfa }),
                 statut: statutAbonnementAffiche(ligne.statut, ligne.date_debut, ligne.date_expiration, reglages.essai_jours),
                 date_debut: ligne.date_debut,
                 date_expiration: ligne.date_expiration,
@@ -498,7 +503,9 @@ export function registerAbonnementsRoutes(
                 plan: "base", plan_code: "base",
                 membres_max: 5000, annexes_max: 10, stockage_octets: 10737418240,
                 publication_enseignements: true,
-                duree_annees: 1, montant_fcfa: 200000, statut: "actif",
+                duree_annees: 1,
+                ...(android ? {} : { montant_fcfa: 200000 }),
+                statut: "actif",
                 date_debut: null,
                 date_expiration: null,
                 essai_jours: reglages.essai_jours,

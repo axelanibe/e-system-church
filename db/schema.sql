@@ -77,6 +77,8 @@ CREATE TYPE user_role AS ENUM (
     'admin_eglise',       -- admin de sa propre église (mère ou sous-église)
     'tresorier',          -- finances de son église
     'responsable_culte',  -- cultes et présences de son église
+    'accueil_culte',      -- Centre Accueil culte (migration 099)
+    'regie_culte',        -- régie projection culte (migration 099)
     'membre'              -- membre simple
 );
 
@@ -2205,3 +2207,206 @@ CREATE INDEX IF NOT EXISTS idx_demandes_pare_feu_mere
 CREATE UNIQUE INDEX IF NOT EXISTS idx_demandes_pare_feu_email_attente
     ON demandes_pare_feu_ministere (lower(admin_email))
     WHERE statut = 'en_attente';
+-- Migration 098, certificats templates logiciel.
+CREATE TABLE IF NOT EXISTS certificats_modeles (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    church_id       UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,
+    usage           TEXT NOT NULL
+                    CHECK (usage IN ('bapteme','anniversaire','mariage','diplome','promotion')),
+    nom             TEXT NOT NULL,
+    template        TEXT NOT NULL,
+    configuration   JSONB NOT NULL DEFAULT '{}'::jsonb,
+    defaut_usage    TEXT
+                    CHECK (defaut_usage IS NULL OR defaut_usage = usage),
+    created_by      UUID REFERENCES users (id) ON DELETE SET NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_certificats_modeles_church
+    ON certificats_modeles (church_id, usage, updated_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_certificats_modele_defaut_unique
+    ON certificats_modeles (church_id, defaut_usage)
+    WHERE defaut_usage IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS certificats_registre (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    church_id       UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,
+    modele_id       UUID REFERENCES certificats_modeles (id) ON DELETE SET NULL,
+    member_id       UUID REFERENCES members (id) ON DELETE SET NULL,
+    lot_id          UUID NOT NULL,
+    usage           TEXT NOT NULL
+                    CHECK (usage IN ('bapteme','anniversaire','mariage','diplome','promotion')),
+    template        TEXT NOT NULL,
+    numero          TEXT NOT NULL,
+    jeton_verification UUID NOT NULL DEFAULT gen_random_uuid(),
+    nom             TEXT NOT NULL,
+    source          TEXT NOT NULL DEFAULT 'manuel'
+                    CHECK (source IN ('compte','manuel','promotion')),
+    promotion       TEXT,
+    statut          TEXT NOT NULL DEFAULT 'emis'
+                    CHECK (statut IN ('emis','imprime','remis','archive','revoque')),
+    date_emission   DATE NOT NULL DEFAULT CURRENT_DATE,
+    contenu         JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_by      UUID REFERENCES users (id) ON DELETE SET NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (numero),
+    UNIQUE (jeton_verification)
+);
+CREATE INDEX IF NOT EXISTS idx_certificats_registre_church
+    ON certificats_registre (church_id, usage, statut, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_certificats_registre_lot
+    ON certificats_registre (church_id, lot_id);
+CREATE INDEX IF NOT EXISTS idx_certificats_registre_numero
+    ON certificats_registre (numero);
+
+CREATE TABLE IF NOT EXISTS certificats_idempotence (
+    church_id       UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,
+    cle             TEXT NOT NULL,
+    empreinte       TEXT NOT NULL,
+    reponse         JSONB NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (church_id, cle)
+);
+-- Migration 099, Centre Accueil culte, 19 décembre 2026.
+-- File unique témoignage, nouvelle personne, prière, assistance,
+-- urgence discrète. Nom TV masqué par défaut, coordonnées accueil
+-- seulement, assistance et urgence jamais projetées.
+-- Idempotente. Miroir dans db/schema.sql.
+
+ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'accueil_culte';
+ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'regie_culte';
+
+CREATE TABLE IF NOT EXISTS centre_accueil_sessions_qr (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    church_id     UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,
+    culte_id      UUID REFERENCES cultes (id) ON DELETE SET NULL,
+    jeton_hash    TEXT NOT NULL UNIQUE,
+    actif         BOOLEAN NOT NULL DEFAULT TRUE,
+    expire_le     TIMESTAMPTZ NOT NULL,
+    cree_par      UUID REFERENCES users (id) ON DELETE SET NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_centre_accueil_qr_church
+    ON centre_accueil_sessions_qr (church_id, actif, expire_le DESC);
+
+CREATE TABLE IF NOT EXISTS centre_accueil_demandes (
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    church_id             UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,
+    culte_id              UUID REFERENCES cultes (id) ON DELETE SET NULL,
+    type                  TEXT NOT NULL CHECK (type IN
+                            ('temoignage','nouvelle_personne','priere',
+                             'assistance','urgence_discrete')),
+    nom                   TEXT NOT NULL CHECK (char_length(btrim(nom)) BETWEEN 2 AND 120),
+    source                TEXT NOT NULL DEFAULT 'accueil' CHECK (source IN
+                            ('main_levee','qr_television','accueil')),
+    motif                 TEXT CHECK (motif IS NULL OR char_length(motif) <= 500),
+    afficher_nom_tv       BOOLEAN NOT NULL DEFAULT FALSE,
+    partager_contact      BOOLEAN NOT NULL DEFAULT FALSE,
+    telephone             TEXT CHECK (telephone IS NULL OR char_length(telephone) <= 30),
+    statut                TEXT NOT NULL DEFAULT 'en_attente' CHECK (statut IN
+                            ('en_attente','validee','en_cours','terminee',
+                             'reportee','ecartee')),
+    ordre                 INT NOT NULL DEFAULT 0,
+    visiteur_id           UUID REFERENCES visiteurs (id) ON DELETE SET NULL,
+    temoignage_id         UUID REFERENCES temoignages (id) ON DELETE SET NULL,
+    client_uuid           TEXT,
+    cree_par              UUID REFERENCES users (id) ON DELETE SET NULL,
+    valide_par            UUID REFERENCES users (id) ON DELETE SET NULL,
+    saluee                BOOLEAN NOT NULL DEFAULT FALSE,
+    message_envoye        BOOLEAN NOT NULL DEFAULT FALSE,
+    appel_fait            BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    terminee_le           TIMESTAMPTZ,
+    CHECK (partager_contact OR telephone IS NULL),
+    CHECK (type NOT IN ('assistance','urgence_discrete','priere')
+           OR afficher_nom_tv = FALSE)
+);
+CREATE INDEX IF NOT EXISTS idx_centre_accueil_file
+    ON centre_accueil_demandes (church_id, statut, ordre, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_centre_accueil_client
+    ON centre_accueil_demandes (church_id, client_uuid)
+    WHERE client_uuid IS NOT NULL;
+
+ALTER TABLE actions_hors_ligne
+  DROP CONSTRAINT IF EXISTS actions_hors_ligne_type_action_check;
+ALTER TABLE actions_hors_ligne
+  ADD CONSTRAINT actions_hors_ligne_type_action_check CHECK (type_action IN (
+    'bureau.membre.creer','bureau.membre.modifier','bureau.membre.statut',
+    'bureau.groupe.departement','bureau.groupe.famille','bureau.groupe.cellule',
+    'bureau.groupe.affectation','bureau.culte.creer','bureau.culte.modifier',
+    'presence.pointer','bureau.presence.retirer','bureau.visiteur.creer',
+    'bureau.visiteur.modifier','bureau.visiteur.membre','contribution.creer',
+    'bureau.depense.creer','bureau.contribution.statut',
+    'bureau.depense.statut','bureau.caisse.mouvement',
+    'centre_accueil.creer','centre_accueil.maj'));
+-- Projection depuis la tablette, maquette validée par Axel le 19 décembre 2026.
+-- Appairage QR temporaire révocable, file validation régie,
+-- pasteur principal (compte admin église) projection directe confirmée,
+-- journal gardé, périmètre église strict.
+CREATE TABLE IF NOT EXISTS projection_tablette_reglages (
+  church_id UUID PRIMARY KEY REFERENCES churches(id) ON DELETE CASCADE,
+  direct_pasteur BOOLEAN NOT NULL DEFAULT TRUE,
+  maj_le TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS projection_tablette_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  church_id UUID NOT NULL REFERENCES churches(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  jeton_hash TEXT NOT NULL,
+  cree_par UUID REFERENCES users(id) ON DELETE SET NULL,
+  code_expire_le TIMESTAMPTZ NOT NULL,
+  appaire_user UUID REFERENCES users(id) ON DELETE SET NULL,
+  appaire_role TEXT,
+  appareil TEXT NOT NULL DEFAULT '',
+  appaire_le TIMESTAMPTZ,
+  session_expire_le TIMESTAMPTZ,
+  revoquee BOOLEAN NOT NULL DEFAULT FALSE,
+  cree_le TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_proj_tab_sessions_eglise
+  ON projection_tablette_sessions (church_id, cree_le DESC);
+
+CREATE TABLE IF NOT EXISTS projection_tablette_demandes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  church_id UUID NOT NULL REFERENCES churches(id) ON DELETE CASCADE,
+  session_id UUID REFERENCES projection_tablette_sessions(id) ON DELETE SET NULL,
+  envoyeur UUID REFERENCES users(id) ON DELETE SET NULL,
+  envoyeur_nom TEXT NOT NULL DEFAULT '',
+  envoyeur_role TEXT NOT NULL DEFAULT '',
+  type TEXT NOT NULL CHECK (type IN ('photo','image','video','pdf','presentation')),
+  titre TEXT NOT NULL,
+  nom_fichier TEXT NOT NULL DEFAULT '',
+  mime TEXT NOT NULL DEFAULT '',
+  taille BIGINT NOT NULL DEFAULT 0 CHECK (taille >= 0),
+  place TEXT NOT NULL DEFAULT 'plein_ecran'
+    CHECK (place IN ('plein_ecran','bas_ecran','cote_droit')),
+  statut TEXT NOT NULL DEFAULT 'en_attente'
+    CHECK (statut IN ('en_attente','validee','projetee','plus_tard','refusee','terminee')),
+  direct BOOLEAN NOT NULL DEFAULT FALSE,
+  transport TEXT NOT NULL DEFAULT 'internet'
+    CHECK (transport IN ('local','internet')),
+  chemin_stockage TEXT,
+  client_uuid TEXT,
+  cree_le TIMESTAMPTZ NOT NULL DEFAULT now(),
+  maj_le TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_proj_tab_demandes_file
+  ON projection_tablette_demandes (church_id, statut, cree_le);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_proj_tab_demandes_client
+  ON projection_tablette_demandes (church_id, client_uuid)
+  WHERE client_uuid IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS projection_tablette_journal (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  church_id UUID NOT NULL REFERENCES churches(id) ON DELETE CASCADE,
+  demande_id UUID REFERENCES projection_tablette_demandes(id) ON DELETE SET NULL,
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  cree_le TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_proj_tab_journal_eglise
+  ON projection_tablette_journal (church_id, cree_le DESC);

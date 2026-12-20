@@ -32,6 +32,8 @@ dependencies:
   archive: ^3.6.1
   url_launcher: ^6.3.3
   qr_flutter: ^4.1.0
+  # QR dessiné dans le PDF certificats, déjà transitive via qr_flutter.
+  qr: ^3.0.3
   flutter_svg: ^2.2.0
   share_plus: ^11.0.0
   mobile_scanner: ^7.3.0
@@ -62,6 +64,8 @@ dependencies:
   # Balise entrée BLE et iBeacon Android, recherche premier plan.
   # iOS passe par CoreLocation natif, voir AppDelegate.swift.
   flutter_blue_plus: ^2.3.17
+  desktop_drop: ^0.8.4
+  video_player_win: ^3.3.2
 
 dev_dependencies:
   flutter_test:

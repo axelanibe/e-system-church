@@ -16,6 +16,8 @@ import '../models/church.dart';
 import '../models/code_tutelle.dart';
 import '../models/contribution.dart';
 import '../models/cultes.dart';
+import '../models/centre_accueil.dart';
+import '../models/projection_tablette.dart';
 import '../models/checkin_enfant.dart';
 import '../models/enfants.dart';
 import '../models/ecole_biblique.dart';
@@ -302,6 +304,39 @@ abstract class ApiService {
   // côté application seulement, comme pour les stories de Connexion
   // Prophétique.
   Future<TemoignagesPageData> getTemoignages();
+
+  /// Centre Accueil culte, file unique validée.
+  Future<CentreAccueilData> getCentreAccueil();
+  Future<DemandeCentreAccueil> creerDemandeCentreAccueil(
+    Map<String, dynamic> corps,
+  );
+  Future<DemandeCentreAccueil> majDemandeCentreAccueil(
+    String id,
+    Map<String, dynamic> corps,
+  );
+  Future<SessionQrCentreAccueil> creerSessionQrCentreAccueil();
+  Future<String> egliseCentreAccueilPublic(String jeton);
+  Future<void> envoyerDemandeCentreAccueilPublic(
+    String jeton,
+    Map<String, dynamic> corps,
+  );
+
+  /// Projection tablette, appairage, file régie, direct pasteur.
+  Future<ProjectionTabletteData> getProjectionTablette();
+  Future<AppairageProjection> creerSessionProjectionTablette();
+  Future<AppairageProjection> appairerProjectionTablette(
+    Map<String, dynamic> corps,
+  );
+  Future<void> revoquerSessionProjectionTablette(String id);
+  Future<void> reglagesProjectionTablette(bool directPasteur);
+  Future<DemandeProjectionTablette> creerDemandeProjectionTablette(
+    Map<String, dynamic> corps,
+  );
+  Future<DemandeProjectionTablette> majDemandeProjectionTablette(
+    String id,
+    Map<String, dynamic> corps,
+  );
+  Future<Map<String, dynamic>> contenuDemandeProjectionTablette(String id);
 
   Future<Temoignage> publierTemoignage({
     String? texte,
@@ -2932,6 +2967,48 @@ abstract class ApiService {
     Map<String, dynamic> champs,
   );
   Future<void> supprimerCertificatFormation(String id);
+
+  // -- Certificats bureau, modèles et registre ------------------------------
+  /// Modèles enregistrés de l'église, `GET /certificats/modeles`.
+  /// Réponse serveur `{items: [...]}`, chaque modèle garde nom,
+  /// usage, template, défaut par usage et configuration complète.
+  Future<List<Map<String, dynamic>>> getModelesCertificats();
+
+  /// Crée un modèle, `POST /certificats/modeles`.
+  Future<Map<String, dynamic>> creerModeleCertificat(
+    Map<String, dynamic> champs,
+  );
+
+  /// Modifie un modèle, `PATCH /certificats/modeles/:id`.
+  Future<Map<String, dynamic>> modifierModeleCertificat(
+    String id,
+    Map<String, dynamic> champs,
+  );
+
+  /// Supprime un modèle, `DELETE /certificats/modeles/:id`.
+  Future<void> supprimerModeleCertificat(String id);
+
+  /// Registre des certificats émis, `GET /certificats`.
+  /// Filtres facultatifs usage, statut et recherche libre.
+  Future<List<Map<String, dynamic>>> getCertificatsRegistre({
+    String? usage,
+    String? statut,
+    String? q,
+  });
+
+  /// Génère un lot, `POST /certificats/generer`. Le corps garde
+  /// usage, template, configuration et bénéficiaires. La réponse
+  /// `{items: [...]}` donne numéro unique et statut par certificat.
+  Future<List<Map<String, dynamic>>> genererCertificats(
+    Map<String, dynamic> champs,
+  );
+
+  /// Change le statut au registre, `PATCH /certificats/:id`.
+  /// Statuts, genere, imprime, remis, archive, revoque.
+  Future<Map<String, dynamic>> modifierCertificatRegistre(
+    String id, {
+    required String statut,
+  });
 
   String get baseUrl;
   String? get token;

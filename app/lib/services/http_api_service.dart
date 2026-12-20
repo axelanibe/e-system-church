@@ -20,6 +20,8 @@ import '../models/church.dart';
 import '../models/code_tutelle.dart';
 import '../models/contribution.dart';
 import '../models/cultes.dart';
+import '../models/centre_accueil.dart';
+import '../models/projection_tablette.dart';
 import '../models/checkin_enfant.dart';
 import '../models/confiance.dart';
 import '../models/corrections.dart';
@@ -1176,6 +1178,99 @@ class HttpApiService implements ApiService {
   }
 
   // -- Témoignages (lot 3c) -------------------------------------------------
+  @override
+  @override
+  Future<CentreAccueilData> getCentreAccueil() async =>
+      CentreAccueilData.fromJson(await _call('GET', '/centre-accueil'));
+
+  @override
+  Future<DemandeCentreAccueil> creerDemandeCentreAccueil(
+    Map<String, dynamic> corps,
+  ) async => DemandeCentreAccueil.fromJson(
+    await _call('POST', '/centre-accueil/demandes', body: corps),
+  );
+
+  @override
+  Future<DemandeCentreAccueil> majDemandeCentreAccueil(
+    String id,
+    Map<String, dynamic> corps,
+  ) async => DemandeCentreAccueil.fromJson(
+    await _call('PATCH', '/centre-accueil/demandes/$id', body: corps),
+  );
+
+  @override
+  Future<SessionQrCentreAccueil> creerSessionQrCentreAccueil() async =>
+      SessionQrCentreAccueil.fromJson(
+        await _call('POST', '/centre-accueil/session-qr', body: const {}),
+      );
+
+  @override
+  Future<String> egliseCentreAccueilPublic(String jeton) async {
+    final data = await _call('GET', '/public/centre-accueil/$jeton');
+    return '${data['eglise'] ?? ''}';
+  }
+
+  @override
+  Future<void> envoyerDemandeCentreAccueilPublic(
+    String jeton,
+    Map<String, dynamic> corps,
+  ) async {
+    await _call('POST', '/public/centre-accueil/$jeton/demandes', body: corps);
+  }
+
+  @override
+  Future<ProjectionTabletteData> getProjectionTablette() async =>
+      ProjectionTabletteData.fromJson(
+        await _call('GET', '/projection-tablette'),
+      );
+
+  @override
+  Future<AppairageProjection> creerSessionProjectionTablette() async =>
+      AppairageProjection.fromJson(
+        await _call('POST', '/projection-tablette/session', body: const {}),
+      );
+
+  @override
+  Future<AppairageProjection> appairerProjectionTablette(
+    Map<String, dynamic> corps,
+  ) async => AppairageProjection.fromJson(
+    await _call('POST', '/projection-tablette/appairer', body: corps),
+  );
+
+  @override
+  Future<void> revoquerSessionProjectionTablette(String id) async {
+    await _call('POST', '/projection-tablette/sessions/$id/revoquer', body: const {});
+  }
+
+  @override
+  Future<void> reglagesProjectionTablette(bool directPasteur) async {
+    await _call(
+      'PATCH',
+      '/projection-tablette/reglages',
+      body: {'direct_pasteur': directPasteur},
+    );
+  }
+
+  @override
+  Future<DemandeProjectionTablette> creerDemandeProjectionTablette(
+    Map<String, dynamic> corps,
+  ) async => DemandeProjectionTablette.fromJson(
+    await _call('POST', '/projection-tablette/demandes', body: corps),
+  );
+
+  @override
+  Future<DemandeProjectionTablette> majDemandeProjectionTablette(
+    String id,
+    Map<String, dynamic> corps,
+  ) async => DemandeProjectionTablette.fromJson(
+    await _call('PATCH', '/projection-tablette/demandes/$id', body: corps),
+  );
+
+  @override
+  Future<Map<String, dynamic>> contenuDemandeProjectionTablette(
+    String id,
+  ) async => _call('GET', '/projection-tablette/demandes/$id/contenu');
+
   @override
   Future<TemoignagesPageData> getTemoignages() async =>
       TemoignagesPageData.fromJson(await _call('GET', '/temoignages'));
@@ -7575,4 +7670,54 @@ class HttpApiService implements ApiService {
   Future<void> supprimerCertificatFormation(String id) async {
     await _call('DELETE', '/certificats-formation/$id');
   }
+
+  // Certificats bureau, contrat serveur dédié. Lecture modèles et
+  // registre en {items}, génération lot en {items} numérotés.
+  @override
+  Future<List<Map<String, dynamic>>> getModelesCertificats() async =>
+      _items(await _call('GET', '/certificats/modeles'), (j) => j);
+  @override
+  Future<Map<String, dynamic>> creerModeleCertificat(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/certificats/modeles', body: champs);
+  @override
+  Future<Map<String, dynamic>> modifierModeleCertificat(
+    String id,
+    Map<String, dynamic> champs,
+  ) => _call('PATCH', '/certificats/modeles/$id', body: champs);
+  @override
+  Future<void> supprimerModeleCertificat(String id) async {
+    await _call('DELETE', '/certificats/modeles/$id');
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getCertificatsRegistre({
+    String? usage,
+    String? statut,
+    String? q,
+  }) async => _items(
+    await _call(
+      'GET',
+      '/certificats',
+      query: _q({'usage': usage, 'statut': statut, 'q': q}),
+    ),
+    (j) => j,
+  );
+  @override
+  Future<List<Map<String, dynamic>>> genererCertificats(
+    Map<String, dynamic> champs,
+  ) async {
+    final data = await _call('POST', '/certificats/generer', body: champs);
+    final brut = data['items'] ?? data['certificats'];
+    return [
+      for (final e in (brut as List<dynamic>? ?? const []))
+        if (e is Map) Map<String, dynamic>.from(e),
+    ];
+  }
+
+  @override
+  Future<Map<String, dynamic>> modifierCertificatRegistre(
+    String id, {
+    required String statut,
+  }) => _call('PATCH', '/certificats/$id', body: {'statut': statut});
 }

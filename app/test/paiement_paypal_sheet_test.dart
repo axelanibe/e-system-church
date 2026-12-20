@@ -16,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 
@@ -154,6 +156,9 @@ Future<void> _golden(WidgetTester tester, String nom) async {
 }
 
 void main() {
+  // Achat site, Android simulé avec achat pour ces tests.
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   testWidgets('feuille Paiement maquette, carte enregistrée paye, 390', (
     tester,
   ) async {

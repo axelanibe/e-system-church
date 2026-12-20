@@ -36,7 +36,7 @@ const META = {
 };
 
 // -- Types et rôles -----------------------------------------------------------
-verifier('19 types bureau rejouables', TYPES_REJEU_HORS_LIGNE.length === 19);
+verifier('21 types bureau rejouables', TYPES_REJEU_HORS_LIGNE.length === 21);
 for (const type of [
   'bureau.membre.creer', 'bureau.membre.modifier', 'bureau.membre.statut',
   'bureau.groupe.departement', 'bureau.groupe.famille', 'bureau.groupe.cellule',
@@ -45,9 +45,15 @@ for (const type of [
   'bureau.visiteur.modifier', 'bureau.visiteur.membre', 'contribution.creer',
   'bureau.depense.creer', 'bureau.contribution.statut',
   'bureau.depense.statut', 'bureau.caisse.mouvement',
+  'centre_accueil.creer', 'centre_accueil.maj',
 ]) {
   verifier(`type présent : ${type}`, TYPES_REJEU_HORS_LIGNE.includes(type));
 }
+verifier(
+  'centre accueil : accueil et régie inclus',
+  JSON.stringify(rolesRejeuHorsLigne('centre_accueil.creer')) ===
+    JSON.stringify(['admin_eglise', 'responsable_culte', 'accueil_culte', 'regie_culte']),
+);
 verifier(
   'finances : admin et trésorier seulement',
   JSON.stringify(rolesRejeuHorsLigne('bureau.caisse.mouvement')) ===

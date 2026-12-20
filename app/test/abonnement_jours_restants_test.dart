@@ -1,3 +1,5 @@
+import 'package:esystem_church/utils/plateforme.dart';
+
 import 'faux_api_service.dart';
 import 'package:esystem_church/models/abonnement.dart';
 import 'package:esystem_church/screens/abonnement_screen.dart';
@@ -33,6 +35,8 @@ class _ApiAbonnement extends FauxApiService {
 }
 
 void main() {
+  setUp(() => androidSansAchatForcePourTest = false);
+  tearDown(() => androidSansAchatForcePourTest = null);
   Future<void> pomper(WidgetTester tester, Abonnement abonnement) async {
     // Thème par défaut, pas celui de l'application : avec AppTheme,
     // le minimumSize infini des FilledButton fait planter le harnais

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -88,6 +89,15 @@ class FileHorsLigneService {
     : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
+  final Map<String, Future<void>> _verrous = {};
+  final Map<String, Future<RejeuLocal>> _rejeux = {};
+
+  Future<T> _verrouiller<T>(String userId, Future<T> Function() action) {
+    final avant = _verrous[userId] ?? Future<void>.value();
+    final resultat = avant.then((_) => action());
+    _verrous[userId] = resultat.then<void>((_) {}, onError: (_) {});
+    return resultat;
+  }
 
   String _cle(String userId) => 'file_hors_ligne_$userId';
 
@@ -103,18 +113,19 @@ class FileHorsLigneService {
   }
 
   Future<void> sauverTout(String userId, List<ActionEnFile> actions) =>
-      _sauver(userId, actions);
+      _verrouiller(userId, () => _sauver(userId, actions));
 
-  Future<void> remplacer(String userId, ActionEnFile action) async {
-    final actions = await lire(userId);
-    final i = actions.indexWhere((a) => a.cleClient == action.cleClient);
-    if (i < 0) {
-      actions.add(action);
-    } else {
-      actions[i] = action;
-    }
-    await _sauver(userId, actions);
-  }
+  Future<void> remplacer(String userId, ActionEnFile action) =>
+      _verrouiller(userId, () async {
+        final actions = await lire(userId);
+        final i = actions.indexWhere((a) => a.cleClient == action.cleClient);
+        if (i < 0) {
+          actions.add(action);
+        } else {
+          actions[i] = action;
+        }
+        await _sauver(userId, actions);
+      });
 
   Future<void> _sauver(String userId, List<ActionEnFile> actions) =>
       _storage.write(
@@ -131,42 +142,61 @@ class FileHorsLigneService {
   }) async {
     final action = ActionEnFile(
       cleClient:
-          '${DateTime.now().millisecondsSinceEpoch}-${charge.hashCode.abs()}',
+          '${DateTime.now().microsecondsSinceEpoch}-${charge.hashCode.abs()}-${Object().hashCode.abs()}',
       typeAction: typeAction,
       charge: charge,
       createdAt: DateTime.now(),
     );
-    final actions = await lire(userId);
-    actions.add(action);
-    await _sauver(userId, actions);
+    await _verrouiller(userId, () async {
+      final actions = await lire(userId);
+      actions.add(action);
+      await _sauver(userId, actions);
+    });
     return action;
   }
 
-  Future<void> retirer(String userId, String cleClient) async {
-    final actions = await lire(userId);
-    actions.removeWhere((a) => a.cleClient == cleClient);
-    await _sauver(userId, actions);
-  }
+  Future<void> retirer(String userId, String cleClient) =>
+      _verrouiller(userId, () async {
+        final actions = await lire(userId);
+        actions.removeWhere((a) => a.cleClient == cleClient);
+        await _sauver(userId, actions);
+      });
 
-  Future<void> marquerErreur(
-    String userId,
-    String cleClient,
-    String erreur,
-  ) async {
-    final actions = await lire(userId);
-    final index = actions.indexWhere((a) => a.cleClient == cleClient);
-    if (index < 0) return;
-    final action = actions[index];
-    actions[index] = action.copie(erreur: erreur);
-    await _sauver(userId, actions);
-  }
+  Future<void> marquerErreur(String userId, String cleClient, String erreur) =>
+      _verrouiller(userId, () async {
+        final actions = await lire(userId);
+        final index = actions.indexWhere((a) => a.cleClient == cleClient);
+        if (index < 0) return;
+        actions[index] = actions[index].copie(erreur: erreur);
+        await _sauver(userId, actions);
+      });
 
   /// Rejoue la file dans l'ordre : chaque action est soumise au
   /// serveur, puis retirée de la file locale. Une action rejetée par
   /// le serveur (données invalides) reste dans la file avec son
   /// erreur, elle n'est pas perdue.
-  Future<RejeuLocal> rejouer(String userId, ApiService api) async {
-    final actions = await lire(userId);
+  Future<RejeuLocal> rejouer(
+    String userId,
+    ApiService api, {
+    String egliseId = '',
+  }) {
+    final enCours = _rejeux[userId];
+    if (enCours != null) return enCours;
+    final futur = _rejouer(userId, api, egliseId: egliseId);
+    _rejeux[userId] = futur;
+    return futur.whenComplete(() => _rejeux.remove(userId));
+  }
+
+  Future<RejeuLocal> _rejouer(
+    String userId,
+    ApiService api, {
+    String egliseId = '',
+  }) async {
+    final actions =
+        (await lire(userId)).where((a) {
+          final eglise = '${a.charge['eglise_id'] ?? ''}';
+          return egliseId.isEmpty || eglise.isEmpty || eglise == egliseId;
+        }).toList();
     var envoyees = 0;
     var echecs = 0;
     for (final action in actions) {

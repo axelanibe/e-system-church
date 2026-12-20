@@ -20,6 +20,9 @@ class BureauAutosave {
 
   Timer? _delai;
   bool _restaure = false;
+  bool _sale = false;
+  int _generation = 0;
+  Future<void> _fileEcriture = Future<void>.value();
 
   String get _cle => 'bureau_brouillon_$id';
 
@@ -54,26 +57,38 @@ class BureauAutosave {
   bool get restaure => _restaure;
 
   void _planifier() {
+    _sale = true;
     _delai?.cancel();
     _delai = Timer(const Duration(milliseconds: 600), () {
       unawaited(_sauver());
     });
   }
 
-  Future<void> _sauver() async {
+  Future<void> _sauver() {
+    final generation = _generation;
+    final valeurs = {
+      for (final entree in champs.entries) entree.key: entree.value.text,
+    };
+    _sale = false;
+    _fileEcriture = _fileEcriture.then((_) async {
+      if (generation != _generation) return;
+      await _ecrire(valeurs, generation);
+    });
+    return _fileEcriture;
+  }
+
+  Future<void> _ecrire(Map<String, String> valeurs, int generation) async {
     try {
       await _coffre
           .write(
             key: _cle,
             value: jsonEncode({
               'modifieLe': DateTime.now().toIso8601String(),
-              'champs': {
-                for (final entree in champs.entries)
-                  entree.key: entree.value.text,
-              },
+              'champs': valeurs,
             }),
           )
           .timeout(const Duration(milliseconds: 800));
+      if (generation != _generation) return;
       final heure = DateTime.now().toIso8601String().substring(11, 16);
       etat.value = 'Sauvegardé $heure';
     } catch (_) {
@@ -83,15 +98,21 @@ class BureauAutosave {
 
   /// Succès confirmé seulement, brouillon effacé.
   Future<void> effacer() async {
+    _generation++;
+    _sale = false;
     _delai?.cancel();
-    try {
-      await _coffre.delete(key: _cle);
-    } catch (_) {}
+    _fileEcriture = _fileEcriture.then((_) async {
+      try {
+        await _coffre.delete(key: _cle);
+      } catch (_) {}
+    });
+    await _fileEcriture;
     etat.value = '';
   }
 
   void disposer() {
     _delai?.cancel();
+    if (_sale) unawaited(_sauver());
     for (final champ in champs.values) {
       champ.removeListener(_planifier);
     }
