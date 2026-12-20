@@ -28,7 +28,8 @@ enum BureauModule {
   enfants('Enfants', 'Gestion', Icons.child_care_rounded),
   formation('Formation', 'Gestion', Icons.school_rounded),
   personnel('Personnel', 'Gestion', Icons.badge_rounded),
-  projection('Projection', 'Régie', Icons.monitor_rounded),
+  projection('Projection culte', 'Régie', Icons.monitor_rounded),
+  melangeurDirect('Mélangeur direct', 'Régie', Icons.live_tv_rounded),
   predication('Prédication', 'Régie', Icons.menu_book_rounded),
   louange('Louange', 'Régie', Icons.music_note_rounded),
   rapports('Rapports dirigeants', 'Système', Icons.assessment_rounded),
@@ -43,8 +44,8 @@ enum BureauModule {
   final IconData icone;
 }
 
-/// Dix-neuf entrées défilantes. Mode Culte bas unique.
-/// Enfants et Projection, accès complet depuis Mode Culte.
+/// Vingt et une entrées défilantes. Mode Culte bas unique.
+/// Projection culte classique et Mélangeur direct séparés.
 const navigationBureau = <BureauModule>[
   BureauModule.tableauBord,
   BureauModule.inventaire,
@@ -61,6 +62,8 @@ const navigationBureau = <BureauModule>[
   BureauModule.departements,
   BureauModule.formation,
   BureauModule.personnel,
+  BureauModule.projection,
+  BureauModule.melangeurDirect,
   BureauModule.predication,
   BureauModule.louange,
   BureauModule.rapports,
@@ -91,7 +94,8 @@ bool accesModuleBureau(String? role, BureauModule module) {
   if (role == 'regie_culte') {
     return module == BureauModule.centreAccueil ||
         module == BureauModule.projectionTablette ||
-        module == BureauModule.projection;
+        module == BureauModule.projection ||
+        module == BureauModule.melangeurDirect;
   }
   return switch (module) {
     BureauModule.budgets ||
@@ -111,11 +115,19 @@ String verrouModule(BureauModule module) => switch (module) {
   _ => '',
 };
 
-/// Navigation visible par rôle autorisé, dix-neuf entrées.
-/// Les écrans verrouillés restent visibles, accès refusé net.
+/// Navigation visible par rôle autorisé.
+/// Accueil, Centre et tablette visibles. Régie, Centre,
+/// Projection culte et Mélangeur direct visibles.
 List<BureauModule> modulesPourRole(String? role) {
-  if (role == 'accueil_culte' || role == 'regie_culte') {
-    return const [BureauModule.centreAccueil];
+  if (role == 'accueil_culte') {
+    return const [BureauModule.centreAccueil, BureauModule.projectionTablette];
+  }
+  if (role == 'regie_culte') {
+    return const [
+      BureauModule.centreAccueil,
+      BureauModule.projection,
+      BureauModule.melangeurDirect,
+    ];
   }
   return roleBureauAutorise(role)
       ? navigationBureau

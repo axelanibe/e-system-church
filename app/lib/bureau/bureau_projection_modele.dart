@@ -134,12 +134,26 @@ class BureauDiapo {
     return reste < 0 ? 0 : reste;
   }
 
-  String get libelle => switch (type) {
-    BureauDiapoType.logo => 'Logo église',
-    BureauDiapoType.noir => 'Écran noir',
-    BureauDiapoType.minuteur => titre.isEmpty ? 'Minuteur' : titre,
-    _ => titre.isEmpty ? texte : titre,
-  };
+  String get libelle {
+    // Nom technique UUID ou hash jamais montré à la régie.
+    final technique = RegExp(
+      r'^[0-9a-f]{4,}([_-][0-9a-f]{4,})+$',
+      caseSensitive: false,
+    ).hasMatch(titre.trim());
+    if (technique) {
+      return switch (type) {
+        BureauDiapoType.video => 'Vidéo',
+        BureauDiapoType.photo => 'Photo',
+        _ => 'Média',
+      };
+    }
+    return switch (type) {
+      BureauDiapoType.logo => 'Logo église',
+      BureauDiapoType.noir => 'Écran noir',
+      BureauDiapoType.minuteur => titre.isEmpty ? 'Minuteur' : titre,
+      _ => titre.isEmpty ? texte : titre,
+    };
+  }
 
   Map<String, dynamic> toJson() => {
     'type': type.name,
@@ -314,8 +328,7 @@ class BureauReglagesProjection {
     palette: palette ?? this.palette,
     couleurPersonnalisee: couleurPersonnalisee ?? this.couleurPersonnalisee,
     nomTemoignage: nomTemoignage ?? this.nomTemoignage,
-    afficherNomTemoignage:
-        afficherNomTemoignage ?? this.afficherNomTemoignage,
+    afficherNomTemoignage: afficherNomTemoignage ?? this.afficherNomTemoignage,
   );
 
   Map<String, dynamic> toJson() => {
