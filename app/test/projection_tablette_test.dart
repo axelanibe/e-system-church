@@ -359,7 +359,7 @@ void main() {
           key: const ValueKey('projection-erreur-test'),
           sessionInitiale: 'pt-session',
           mediaInitialNom: 'Annonce culte.png',
-          mediaInitialOctets: octets!,
+          mediaInitialOctets: octets,
           erreurInitiale: 'Envoi impossible',
         ),
       ),
