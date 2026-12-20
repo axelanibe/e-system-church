@@ -685,6 +685,63 @@ abstract class ApiService {
     String? egliseId,
   });
 
+  Future<SuppressionEgliseApercu> getCycleEglise();
+
+  Future<Map<String, dynamic>> exporterCycleEglise();
+
+  Future<Map<String, dynamic>> desactiverEglise({
+    required String motDePasse,
+    String? code2fa,
+    required String duree,
+  });
+
+  Future<Map<String, dynamic>> reactiverEglise({
+    required String motDePasse,
+    String? code2fa,
+  });
+
+  Future<Map<String, dynamic>> demanderSuppressionEglise({
+    required String motDePasse,
+    String? code2fa,
+    required String nomExact,
+    String? raison,
+    required bool exportFait,
+    required List<Map<String, dynamic>> annexes,
+  });
+
+  Future<Map<String, dynamic>> annulerSuppressionEglise({
+    required String motDePasse,
+    String? code2fa,
+  });
+
+  Future<Map<String, dynamic>> refuserPropositionSuppression();
+
+  Future<Map<String, dynamic>> contesterSuspensionEglise(String motif);
+
+  Future<List<Map<String, dynamic>>> getTransfertsAnnexeCycle();
+
+  Future<Map<String, dynamic>> deciderTransfertAnnexeCycle(
+    String id, {
+    required bool accepter,
+  });
+
+  Future<Map<String, dynamic>> plateformeCycleEglise(
+    String egliseId,
+    String action, {
+    required String motDePasse,
+    String? code2fa,
+    required String motif,
+    String typeCas = 'fraude_suspectee',
+    bool dangerProuve = false,
+    String? nomExact,
+  });
+
+  Future<Map<String, dynamic>> plateformeDecisionContestation(
+    String egliseId, {
+    required String decision,
+    required String motif,
+  });
+
   Future<TransfertsResult> getTransferts();
 
   Future<TransfertMembre> requestTransfert({
