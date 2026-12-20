@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:printing/printing.dart';
@@ -187,12 +188,31 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     ).showSnackBar(SnackBar(content: Text(texte)));
   }
 
+  Future<String> _lireStockage(String cle) async {
+    try {
+      return await _stockage.read(key: cle) ?? '';
+    } on MissingPluginException {
+      return '';
+    } on PlatformException {
+      return '';
+    }
+  }
+
+  Future<void> _ecrireStockage(String cle, String valeur) async {
+    try {
+      await _stockage.write(key: cle, value: valeur);
+    } on MissingPluginException {
+      // Session mémoire gardée, appairage à refaire au prochain lancement.
+    } on PlatformException {
+      // Session mémoire gardée, appairage à refaire au prochain lancement.
+    }
+  }
+
   Future<void> _restaurerSession() async {
-    final session = await _stockage.read(key: 'projection_session_id') ?? '';
+    final session = await _lireStockage('projection_session_id');
     if (!mounted || session.isEmpty) return;
-    final endpoint = await _stockage.read(key: 'projection_endpoint') ?? '';
-    final jetonLocal =
-        await _stockage.read(key: 'projection_jeton_local') ?? '';
+    final endpoint = await _lireStockage('projection_endpoint');
+    final jetonLocal = await _lireStockage('projection_jeton_local');
     if (!mounted) return;
     setState(() {
       _sessionId = session;
@@ -216,12 +236,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _sessionId = resultat.sessionId;
         _directAutorise = resultat.directAutorise;
       });
-      await _stockage.write(key: 'projection_session_id', value: _sessionId);
-      await _stockage.write(key: 'projection_endpoint', value: _endpointLocal);
-      await _stockage.write(
-        key: 'projection_jeton_local',
-        value: _jetonLocal,
-      );
+      await _ecrireStockage('projection_session_id', _sessionId);
+      await _ecrireStockage('projection_endpoint', _endpointLocal);
+      await _ecrireStockage('projection_jeton_local', _jetonLocal);
       _message('Connectée à la régie. Session ce culte seulement.');
       _charger();
     } catch (e) {

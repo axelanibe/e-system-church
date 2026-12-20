@@ -3,6 +3,7 @@ import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/screens/projection_tablette_screen.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -51,6 +52,35 @@ Future<void> _voir(WidgetTester testeur, Finder cible) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const canalStockage = MethodChannel(
+    'plugins.it_nomads.com/flutter_secure_storage',
+  );
+  final stockageTest = <String, String>{};
+  setUp(() {
+    stockageTest.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalStockage, (appel) async {
+          final arguments = Map<String, dynamic>.from(
+            appel.arguments as Map? ?? const {},
+          );
+          final cle = arguments['key']?.toString() ?? '';
+          return switch (appel.method) {
+            'read' => stockageTest[cle],
+            'write' => stockageTest[cle] = arguments['value'].toString(),
+            'delete' => stockageTest.remove(cle),
+            'deleteAll' => stockageTest.clear(),
+            'containsKey' => stockageTest.containsKey(cle),
+            'readAll' => Map<String, String>.from(stockageTest),
+            _ => null,
+          };
+        });
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalStockage, null);
+  });
+
   testWidgets('projection tablette bureau 1440, régie et TV', (testeur) async {
     await _taille(testeur, const Size(1440, 900));
     MediaProjectionTablette? projete;
@@ -114,7 +144,10 @@ void main() {
     expect(find.text('Connectée à la régie'), findsWidgets);
     expect(find.textContaining('Accès direct télévision'), findsOneWidget);
     expect(find.byKey(const ValueKey('projection-direct')), findsOneWidget);
-    expect(find.byKey(const ValueKey('projection-envoyer-regie')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('projection-envoyer-regie')),
+      findsOneWidget,
+    );
     expect(testeur.takeException(), isNull);
   });
 

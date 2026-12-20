@@ -138,12 +138,25 @@ try {
   r = await appel("POST", "/projection-tablette/appairer", admin, { jeton: jetonAdmin, appareil: "Tablette pasteur" });
   check("appairage pasteur direct autorisé", r.status === 200 && r.json.direct_autorise === true, r.texte);
   const sessionAdmin = r.json.session_id;
+  const jpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/2Q==";
   r = await appel("POST", "/projection-tablette/demandes", admin, {
     session_id: sessionAdmin, type: "photo", titre: "Baptême dimanche",
     nom_fichier: "bapteme.jpg", taille: 100, place: "plein_ecran",
-    transport: "local", direct: true,
+    transport: "internet", direct: true, contenu_base64: jpeg,
   });
-  check("direct pasteur projeté", r.status === 200 && r.json.statut === "projetee" && r.json.direct === true, r.texte);
+  check(
+    "direct pasteur contenu mime",
+    r.status === 200 && r.json.statut === "validee" && r.json.direct === true &&
+      r.json.a_contenu === true && r.json.mime === "image/jpeg",
+    r.texte,
+  );
+  const directPasteur = r.json.id;
+  r = await appel("GET", `/projection-tablette/demandes/${directPasteur}/contenu`, regie);
+  check(
+    "direct pasteur récupérable régie",
+    r.status === 200 && r.json.mime === "image/jpeg" && r.json.contenu_base64 === jpeg,
+    r.texte,
+  );
 
   // Révocation direct par régie, puis session.
   r = await appel("PATCH", "/projection-tablette/reglages", regie, { direct_pasteur: false });
@@ -152,7 +165,12 @@ try {
     session_id: sessionAdmin, type: "photo", titre: "Après révocation",
     nom_fichier: "apres.jpg", taille: 100, direct: true, transport: "local",
   });
-  check("direct révoqué repasse file", r.json.statut === "en_attente", r.texte);
+  check(
+    "direct révoqué repasse file",
+    r.json.statut === "en_attente" && r.json.a_contenu === false &&
+      r.json.mime === "image/jpeg",
+    r.texte,
+  );
   r = await appel("PATCH", "/projection-tablette/reglages", admin, { direct_pasteur: true });
   check("admin réactivation directe refusée", r.status === 403, r.texte);
   r = await appel("POST", "/projection-tablette/demandes", admin, {
