@@ -4,6 +4,9 @@
 -- seulement, assistance et urgence jamais projetées.
 -- Idempotente. Miroir dans db/schema.sql.
 
+ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'accueil_culte';
+ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'regie_culte';
+
 CREATE TABLE IF NOT EXISTS centre_accueil_sessions_qr (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     church_id     UUID NOT NULL REFERENCES churches (id) ON DELETE CASCADE,

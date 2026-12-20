@@ -77,6 +77,8 @@ CREATE TYPE user_role AS ENUM (
     'admin_eglise',       -- admin de sa propre église (mère ou sous-église)
     'tresorier',          -- finances de son église
     'responsable_culte',  -- cultes et présences de son église
+    'accueil_culte',      -- Centre Accueil culte (migration 099)
+    'regie_culte',        -- régie projection culte (migration 099)
     'membre'              -- membre simple
 );
 
@@ -2271,6 +2273,9 @@ CREATE TABLE IF NOT EXISTS certificats_idempotence (
 -- urgence discrète. Nom TV masqué par défaut, coordonnées accueil
 -- seulement, assistance et urgence jamais projetées.
 -- Idempotente. Miroir dans db/schema.sql.
+
+ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'accueil_culte';
+ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'regie_culte';
 
 CREATE TABLE IF NOT EXISTS centre_accueil_sessions_qr (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
