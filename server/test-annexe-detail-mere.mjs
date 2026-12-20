@@ -110,7 +110,13 @@ async function main() {
     return u;
   };
   await compte('admin-mere17@example.com', mere, 'admin_eglise');
-  await compte('admin-annexe17@example.com', annexe, 'admin_eglise');
+  const adminAnnexe = await compte(
+    'admin-annexe17@example.com',
+    annexe,
+    'admin_eglise',
+  );
+  await compte('regie-annexe17@example.com', annexe, 'regie_culte');
+  await compte('accueil-annexe17@example.com', annexe, 'accueil_culte');
   await compte('membre-mere17@example.com', mere, 'membre');
   await compte('admin-autre17@example.com', autreMere, 'admin_eglise');
 
@@ -176,6 +182,35 @@ async function main() {
             ($1, 'sortie', 2000, 'Chaises EXEMPLE', 'especes')`,
     [annexe],
   );
+  // Activité Projection autonome de la tutelle. La mère supervise
+  // les compteurs et titres récents, jamais le contenu média.
+  const sessionProjection = (
+    await q(
+      `INSERT INTO projection_tablette_sessions
+         (church_id, code_hash, jeton_hash, cree_par, code_expire_le,
+          appaire_user, appaire_role, appareil, appaire_le,
+          session_expire_le, revoquee)
+       VALUES ($1, 'hash-code-exemple', 'hash-jeton-exemple', $2,
+               now() + interval '5 minutes', $2, 'admin_eglise',
+               'Tablette EXEMPLE', now(), now() + interval '6 hours', FALSE)
+       RETURNING id`,
+      [annexe, adminAnnexe],
+    )
+  )[0].id;
+  await q(
+    `INSERT INTO projection_tablette_demandes
+       (church_id, session_id, envoyeur, envoyeur_nom, envoyeur_role,
+        type, titre, nom_fichier, mime, taille, statut, direct,
+        transport, chemin_stockage, client_uuid)
+     VALUES
+       ($1, $2, $3, 'Admin Annexe EXEMPLE', 'admin_eglise',
+        'photo', 'Annonce EXEMPLE', 'annonce.png', 'image/png', 123,
+        'projetee', TRUE, 'local', '/secret/exemple.png', 'client-exemple-1'),
+       ($1, $2, $3, 'Régie EXEMPLE', 'regie_culte',
+        'video', 'Chant EXEMPLE', 'chant.mp4', 'video/mp4', 456,
+        'en_attente', FALSE, 'internet', NULL, 'client-exemple-2')`,
+    [annexe, sessionProjection, adminAnnexe],
+  );
   const comptesAvant = (
     await q(
       `SELECT (SELECT count(*)::int FROM members WHERE church_id = $1) AS membres,
@@ -214,6 +249,8 @@ async function main() {
     };
     const tokMere = await login('admin-mere17@example.com');
     const tokAnnexe = await login('admin-annexe17@example.com');
+    const tokRegieAnnexe = await login('regie-annexe17@example.com');
+    const tokAccueilAnnexe = await login('accueil-annexe17@example.com');
     const tokMembre = await login('membre-mere17@example.com');
     const tokAutre = await login('admin-autre17@example.com');
 
@@ -308,6 +345,27 @@ async function main() {
       r.statut === 200 && r.json.membres_actifs === 3 && r.json.total_fcfa === 10000,
       r.texte.slice(0, 200),
     );
+    verifier(
+      'mère voit activité Projection tutelle en lecture seule',
+      r.json.projection?.demandes === 2 &&
+        r.json.projection?.en_attente === 1 &&
+        r.json.projection?.projetees === 1 &&
+        r.json.projection?.directes === 1 &&
+        r.json.projection?.locales === 1 &&
+        r.json.projection?.sessions_actives === 1 &&
+        r.json.projection?.recentes?.some(
+          (d) => d.titre === 'Annonce EXEMPLE' && d.transport === 'local',
+        ),
+      JSON.stringify(r.json.projection),
+    );
+    verifier(
+      'supervision sans contenu, chemin, jeton ni clé',
+      !r.texte.includes('/secret/exemple.png') &&
+        !r.texte.includes('hash-jeton-exemple') &&
+        !r.texte.includes('contenu_base64') &&
+        !r.texte.includes('chemin_stockage'),
+      r.texte.slice(0, 400),
+    );
 
     console.log('Isolation :');
     for (const [nom, jeton, cible] of [
@@ -319,10 +377,23 @@ async function main() {
     ]) {
       const rm = await appel('GET', `/annexes/${cible}/membres`, jeton);
       const rf = await appel('GET', `/annexes/${cible}/finances`, jeton);
+      const rd = await appel('GET', `/annexes/${cible}`, jeton);
       verifier(
-        `${nom} : 403 membres et finances`,
-        rm.statut === 403 && rf.statut === 403,
-        `${rm.statut}/${rf.statut}`,
+        `${nom} : 403 détail, membres et finances`,
+        rm.statut === 403 && rf.statut === 403 && rd.statut === 403,
+        `${rd.statut}/${rm.statut}/${rf.statut}`,
+      );
+    }
+    for (const [nom, jeton] of [
+      ['admin annexe', tokAnnexe],
+      ['régie annexe', tokRegieAnnexe],
+      ['accueil annexe', tokAccueilAnnexe],
+    ]) {
+      const rp = await appel('GET', '/projection-tablette', jeton);
+      verifier(
+        `${nom} garde Projection tablette autonome`,
+        rp.statut === 200 && rp.json.demandes?.length === 2,
+        `${rp.statut} ${rp.texte.slice(0, 200)}`,
       );
     }
     r = await appel('GET', `/annexes/${annexe}/membres`, null);

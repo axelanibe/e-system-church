@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { dbError, refuserSiTutelle, requireAuth, requireRole } from "../middleware.js";
 import { estDescendante } from "../identite.js";
 import {
   MODULES_ACTIVABLES,
@@ -101,6 +101,7 @@ export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
     async (req, reply) => {
       try {
+        if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
         const q = ((req.query as { q?: string }).q ?? "").trim();
         const params: unknown[] = [req.session.churchId];
         let filtre = "";
@@ -173,6 +174,59 @@ export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
              (SELECT count(*)::int FROM announcements a WHERE a.church_id = $1) AS annonces`,
           [id],
         );
+        // Supervision mère, lecture seule. Activité Projection,
+        // Mélangeur et Direct de la tutelle, sans contenu média,
+        // sans jeton, sans clé, sans chemin local.
+        // L'annexe garde son accès autonome, la mère ne bloque rien.
+        const { rows: projectionRows } = await db.query(
+          `SELECT
+             count(*)::int AS demandes,
+             count(*) FILTER (WHERE statut = 'en_attente')::int AS en_attente,
+             count(*) FILTER (WHERE statut = 'projetee')::int AS projetees,
+             count(*) FILTER (WHERE direct = TRUE)::int AS directes,
+             count(*) FILTER (WHERE transport = 'local')::int AS locales
+           FROM projection_tablette_demandes
+           WHERE church_id = $1
+             AND cree_le > now() - interval '30 days'`,
+          [id],
+        );
+        const { rows: sessionsRows } = await db.query(
+          `SELECT count(*)::int AS sessions_actives
+             FROM projection_tablette_sessions
+            WHERE church_id = $1
+              AND appaire_le IS NOT NULL
+              AND revoquee = FALSE
+              AND session_expire_le > now()`,
+          [id],
+        );
+        const { rows: recentesRows } = await db.query(
+          `SELECT titre, type, statut, transport, direct,
+                  envoyeur_nom, envoyeur_role, cree_le
+             FROM projection_tablette_demandes
+            WHERE church_id = $1
+              AND cree_le > now() - interval '30 days'
+            ORDER BY cree_le DESC
+            LIMIT 10`,
+          [id],
+        );
+        const projection = {
+          demandes: Number(projectionRows[0]?.demandes ?? 0),
+          en_attente: Number(projectionRows[0]?.en_attente ?? 0),
+          projetees: Number(projectionRows[0]?.projetees ?? 0),
+          directes: Number(projectionRows[0]?.directes ?? 0),
+          locales: Number(projectionRows[0]?.locales ?? 0),
+          sessions_actives: Number(sessionsRows[0]?.sessions_actives ?? 0),
+          recentes: recentesRows.map((r) => ({
+            titre: r.titre,
+            type: r.type,
+            statut: r.statut,
+            transport: r.transport,
+            direct: r.direct === true,
+            envoyeur_nom: r.envoyeur_nom,
+            envoyeur_role: r.envoyeur_role,
+            cree_le: r.cree_le,
+          })),
+        };
         // Tous les modules sont actifs pour toutes les églises (règle
         // du 11/11/2026) : plus d'état à lire en base.
         const modules: (ModuleInfo & { actif: boolean })[] = [
@@ -197,6 +251,7 @@ export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
           presences: Number(c.presences),
           annonces: Number(c.annonces),
           modules,
+          projection,
         });
       } catch (e) {
         return dbError(reply, e);
