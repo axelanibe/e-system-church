@@ -75,6 +75,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
       if (!mounted) return;
       setState(() {
         _data = data;
+        if (data.role == 'regie_culte') _onglet = 2;
         _chargement = false;
       });
     } catch (e) {
@@ -480,12 +481,18 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   }
 
   Widget _onglets(CentreAccueilData data) {
-    final labels = [
+    final tous = [
       ('Accueil', Icons.person_add_alt_1_rounded, 0),
       ('Responsable', Icons.list_alt_rounded, data.chiffre('en_attente')),
       ('Régie TV', Icons.monitor_rounded, 0),
       ('Après le culte', Icons.check_rounded, 0),
     ];
+    final indices = switch (_role) {
+      'regie_culte' => const [2],
+      'accueil_culte' => const [0, 3],
+      _ => const [0, 1, 2, 3],
+    };
+    final labels = [for (final i in indices) tous[i]];
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
@@ -498,13 +505,13 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
           for (var i = 0; i < labels.length; i++)
             Expanded(
               child: InkWell(
-                key: ValueKey('centre-onglet-$i'),
+                key: ValueKey('centre-onglet-${indices[i]}'),
                 borderRadius: BorderRadius.circular(99),
-                onTap: () => setState(() => _onglet = i),
+                onTap: () => setState(() => _onglet = indices[i]),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   decoration: BoxDecoration(
-                    color: _onglet == i ? _bleu : Colors.transparent,
+                    color: _onglet == indices[i] ? _bleu : Colors.transparent,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Row(
@@ -513,7 +520,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                       Icon(
                         labels[i].$2,
                         size: 17,
-                        color: _onglet == i ? Colors.white : _doux,
+                        color: _onglet == indices[i] ? Colors.white : _doux,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -522,7 +529,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: _onglet == i ? Colors.white : _doux,
+                            color: _onglet == indices[i] ? Colors.white : _doux,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

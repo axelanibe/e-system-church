@@ -109,8 +109,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         nomFichier: recue.nomFichier,
         taille: recue.taille,
         place: recue.place.isEmpty ? 'plein_ecran' : recue.place,
-        statut: recue.direct ? 'projetee' : 'en_attente',
-        direct: recue.direct,
+        statut: 'en_attente',
+        direct: false,
         transport: 'local',
         envoyeurNom: recue.envoyeurNom,
         envoyeurRole: recue.envoyeurRole,
@@ -119,9 +119,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         creeLe: DateTime.now(),
       );
       setState(() => _locales.insert(0, demande));
-      // Direct pasteur local, projection immédiate, journal serveur
-      // déjà écrit par la tablette quand internet répond.
-      if (recue.direct) _projeterDemande(demande);
+      // Direct local jamais automatique: rôle déclaré non prouvé.
+      // Régie valide, ou direct pasteur confirmé par serveur.
     });
     if (mounted) setState(() {});
   }

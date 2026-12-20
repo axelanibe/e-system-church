@@ -48,6 +48,7 @@ export const demandePubliqueCentreAccueilSchema = z.object({
   motif: z.string().trim().max(500).nullable().optional(),
   partager_contact: z.boolean().default(false),
   telephone: z.string().trim().max(30).nullable().optional(),
+  afficher_nom_tv: z.boolean().optional(),
 }).strict();
 
 export const majCentreAccueilSchema = z.object({
@@ -119,7 +120,7 @@ async function notifier(
 ) {
   const { rows } = await client.query<{ user_id: string }>(
     `SELECT user_id FROM church_users
-      WHERE church_id = $1 AND role = ANY($2::text[])`,
+      WHERE church_id = $1 AND role::text = ANY($2::text[])`,
     [churchId, roles],
   );
   for (const r of rows) {
@@ -279,6 +280,10 @@ export async function majDemandeCentreAccueil(
     throw Object.assign(new Error("Nom TV, responsable seulement."), { statutHttp: 403 });
   }
   if (data.afficher_nom_tv === true &&
+      !["temoignage", "nouvelle_personne"].includes(actuelle.type)) {
+    throw Object.assign(new Error("Ce type ne se projette jamais."), { statutHttp: 400 });
+  }
+  if (data.afficher_nom_tv === true &&
       !(data.statut === "validee" || ["validee", "en_cours"].includes(actuelle.statut))) {
     throw Object.assign(new Error("Nom TV après validation seulement."), { statutHttp: 409 });
   }
@@ -406,7 +411,11 @@ export function registerCentreAccueilRoutes(app: FastifyInstance, db: Pool) {
       const { rows } = await db.query(
         `SELECT * FROM centre_accueil_demandes
           WHERE church_id = $1
-            AND created_at >= CURRENT_DATE - INTERVAL '1 day'
+            AND (statut IN ('en_attente','validee','en_cours','reportee')
+                 OR created_at >= CURRENT_DATE - INTERVAL '1 day')
+            AND ($2::text <> 'regie_culte' OR
+                 (statut IN ('validee','en_cours') AND
+                  type IN ('temoignage','nouvelle_personne')))
           ORDER BY CASE WHEN type = 'urgence_discrete'
                          AND statut IN ('en_attente','validee','en_cours')
                         THEN 0 ELSE 1 END,

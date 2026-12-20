@@ -46,7 +46,7 @@ class ServeurProjectionLocale {
   };
   static const _extensions = <String, List<String>>{
     'photo': ['.jpg', '.jpeg', '.png', '.webp', '.heic'],
-    'image': ['.jpg', '.jpeg', '.png', '.webp', '.svg'],
+    'image': ['.jpg', '.jpeg', '.png', '.webp'],
     'video': ['.mp4', '.mov', '.webm', '.m4v'],
     'pdf': ['.pdf'],
     'presentation': ['.pptx', '.ppt', '.odp', '.key'],
@@ -105,7 +105,7 @@ class ServeurProjectionLocale {
           final ext =
               point < 0 ? '' : nomFichier.substring(point).toLowerCase();
           if (!_limites.containsKey(type) ||
-              (ext.isNotEmpty && !_extensions[type]!.contains(ext))) {
+              !_extensions[type]!.contains(ext)) {
             requete.response.statusCode = 400;
             await requete.response.close();
             return;

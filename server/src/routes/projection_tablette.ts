@@ -456,7 +456,7 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
         // Notification régie et responsable, jamais fidèle.
         const destinataires = await db.query(
           `SELECT user_id FROM church_users
-            WHERE church_id = $1 AND role = ANY($2) AND user_id <> $3`,
+            WHERE church_id = $1 AND role::text = ANY($2::text[]) AND user_id <> $3`,
           [churchId, ROLES_REGIE, userId],
         );
         for (const r of destinataires.rows) {
