@@ -643,7 +643,12 @@ try {
           AND destinataire_email = 'admin-ordinaire@cycle.test'
           AND corps LIKE '%ESC-ORD001%'
           AND corps NOT LIKE '%Test1234%'`,
-    )) === 2,
+    )) === 1 &&
+      (await count(
+        `SELECT id FROM courriels_suppression_eglise
+          WHERE eglise_code='ESC-ORD001'
+            AND destinataire_email='super@cycle.test'`,
+      )) === 0,
   );
   check(
     "audit courriels suppression envoyés",
@@ -651,7 +656,7 @@ try {
       `SELECT id FROM audit_logs
         WHERE action='plateforme.courriel_suppression_envoye'
           AND details->>'code'='ESC-ORD001'`,
-    )) === 2,
+    )) === 1,
   );
   await q(
     `INSERT INTO courriels_suppression_eglise
@@ -683,7 +688,7 @@ try {
   );
   r = await fetch(
     `${BASE}/plateforme/eglises/${destination}/suppression-definitive/apercu`,
-    { headers: H(d.token) },
+    { headers: H(tokenSuperDestination) },
   );
   check("nouvelle session super destination valide", r.status === 200, `${r.status}`);
 
