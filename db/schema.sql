@@ -2516,7 +2516,10 @@ CREATE TABLE IF NOT EXISTS demandes_suppression_eglise (
     contestation_decision IS NULL OR contestation_decision IN ('en_attente','acceptee','refusee')
   ),
   contestation_decidee_le TIMESTAMPTZ,
-  contestation_decidee_par UUID REFERENCES users(id) ON DELETE SET NULL
+  contestation_decidee_par UUID REFERENCES users(id) ON DELETE SET NULL,
+  parcours TEXT NOT NULL DEFAULT 'eglise'
+    CHECK (parcours IN ('eglise','plateforme_ordinaire','plateforme_urgence')),
+  destination_rattachement_id UUID
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_suppression_eglise_active_unique
@@ -2535,6 +2538,7 @@ CREATE TABLE IF NOT EXISTS courriels_suppression_eglise (
   eglise_code TEXT NOT NULL,
   destinataire_email TEXT NOT NULL,
   destinataire_role TEXT NOT NULL CHECK (destinataire_role = 'admin_eglise'),
+  type_courriel TEXT NOT NULL DEFAULT 'suppression',
   sujet TEXT NOT NULL,
   corps TEXT NOT NULL,
   statut TEXT NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente','envoye','echec')),
@@ -2544,7 +2548,7 @@ CREATE TABLE IF NOT EXISTS courriels_suppression_eglise (
   envoye_le TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (demande_id, destinataire_email)
+  UNIQUE (demande_id, destinataire_email, type_courriel)
 );
 CREATE INDEX IF NOT EXISTS idx_courriels_suppression_reprise
   ON courriels_suppression_eglise (statut, prochain_essai_at)

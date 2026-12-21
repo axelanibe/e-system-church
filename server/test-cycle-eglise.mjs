@@ -570,7 +570,7 @@ try {
     (await count(`SELECT facture_id FROM factures_legales_archive WHERE numero='FAC-CYCLE-DANGER'`)) === 1,
   );
 
-  console.log("Plateforme suppression définitive ordinaire :");
+  console.log("Plateforme suppression ordinaire contestation 30 jours :");
   tokSuper = await login("super@cycle.test", ordinaire, true);
   r = await fetch(
     `${BASE}/plateforme/eglises/${ordinaire}/suppression-definitive/apercu`,
@@ -580,7 +580,7 @@ try {
   check(
     "aperçu définitif chiffres destination",
     r.status === 200 &&
-      d.chiffres?.delai_grace_jours === 0 &&
+      d.chiffres?.delai_grace_jours === 30 &&
       d.chiffres?.annexes === 1 &&
       d.suppression_definitive?.propre_rattachement === true &&
       d.suppression_definitive?.destinations_rattachement?.some(
@@ -609,29 +609,32 @@ try {
   });
   d = await j(r);
   check(
-    "suppression définitive ordinaire 200",
-    r.status === 200 && d.executee === true && d.delai_grace_jours === 0 &&
+    "suppression ordinaire programmée 200",
+    r.status === 200 && d.executee === false && d.statut === "en_grace" &&
+      d.delai_grace_jours === 30 && d.masquee === true && d.donnees_gardees === true &&
       d.courriel_suppression?.statut === "envoye" &&
       d.courriel_suppression?.destinataires === 1 &&
       d.courriel_suppression?.envoyes === 1,
     `${r.status} ${JSON.stringify(d)}`,
   );
-  const tokenSuperDestination = d.token;
-  check("église ordinaire supprimée", (await count(`SELECT id FROM churches WHERE id='${ordinaire}'`)) === 0);
+  const demandeOrdinaire = d.demande_id;
+  check("église ordinaire masquée gardée", (await count(
+    `SELECT id FROM churches WHERE id='${ordinaire}' AND cycle_etat='suppression_en_cours' AND status='suspendue'`,
+  )) === 1);
   check(
-    "annexe ordinaire détachée gardée",
+    "annexe ordinaire encore rattachée pendant grâce",
     (await q(`SELECT parent_church_id FROM churches WHERE id=$1`, [annexeOrdinaire]))[0]
-      .parent_church_id === null,
+      .parent_church_id === ordinaire,
   );
   check("compte personnel admin gardé", (await count(`SELECT id FROM users WHERE id='${adminOrdinaire}'`)) === 1);
   check(
-    "facture ordinaire anonymisée",
-    (await count(`SELECT facture_id FROM factures_legales_archive WHERE numero='FAC-CYCLE-ORDINAIRE'`)) === 1,
+    "facture ordinaire pas encore archivée",
+    (await count(`SELECT facture_id FROM factures_legales_archive WHERE numero='FAC-CYCLE-ORDINAIRE'`)) === 0,
   );
   check(
-    "rattachement super transféré",
+    "rattachement super gardé pendant grâce",
     (await count(
-      `SELECT user_id FROM church_users WHERE user_id='${superAdmin}' AND church_id='${destination}' AND role='super_admin'`,
+      `SELECT user_id FROM church_users WHERE user_id='${superAdmin}' AND church_id='${ordinaire}' AND role='super_admin'`,
     )) === 1,
   );
   check(
@@ -642,6 +645,7 @@ try {
           AND destinataire_role = 'admin_eglise'
           AND destinataire_email = 'admin-ordinaire@cycle.test'
           AND corps LIKE '%ESC-ORD001%'
+          AND corps LIKE '%contester-suppression?token=%'
           AND corps NOT LIKE '%Test1234%'`,
     )) === 1 &&
       (await count(
@@ -668,7 +672,7 @@ try {
        FROM courriels_suppression_eglise
       WHERE eglise_code='ESC-ORD001' LIMIT 1`,
   );
-  r = await post(tokenSuperDestination, "/plateforme/courriels-suppression/reprendre", {});
+  r = await post(tokSuper, "/plateforme/courriels-suppression/reprendre", {});
   d = await j(r);
   check(
     "reprise courriel suppression envoyée",
@@ -681,16 +685,55 @@ try {
     `${r.status} ${JSON.stringify(d)}`,
   );
   check(
-    "audit suppression définitive",
+    "audit suppression ordinaire programmée",
     (await count(
-      `SELECT id FROM audit_logs WHERE action='plateforme.eglise_suppression_definitive' AND details->>'code'='ESC-ORD001'`,
+      `SELECT id FROM audit_logs WHERE action='plateforme.eglise_suppression_ordinaire_programmee' AND details->>'code'='ESC-ORD001'`,
     )) === 1,
   );
-  r = await fetch(
-    `${BASE}/plateforme/eglises/${destination}/suppression-definitive/apercu`,
-    { headers: H(tokenSuperDestination) },
+  const corpsOrdinaire = (await q(
+    `SELECT corps FROM courriels_suppression_eglise
+      WHERE eglise_code='ESC-ORD001' AND type_courriel='suppression' LIMIT 1`,
+  ))[0].corps;
+  const tokenContestation = decodeURIComponent(
+    corpsOrdinaire.match(/contester-suppression\?token=([^\s]+)/)[1],
   );
-  check("nouvelle session super destination valide", r.status === 200, `${r.status}`);
+  r = await fetch(
+    `${BASE}/suppression/contestation?token=${encodeURIComponent(tokenContestation)}`,
+  );
+  d = await j(r);
+  check("lien contestation aperçu", r.status === 200 && d.code === "ESC-ORD001" && d.statut === "en_grace", `${r.status} ${JSON.stringify(d)}`);
+  r = await fetch(`${BASE}/suppression/contestation`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: tokenContestation, motif: "Faits précis, compte client actif, examen demandé." }),
+  });
+  d = await j(r);
+  check("contestation lien suspend purge", r.status === 200 && d.statut === "contestee", `${r.status} ${JSON.stringify(d)}`);
+  await q(
+    `UPDATE demandes_suppression_eglise
+        SET demandee_le=now()-interval '31 days', effective_le=now()-interval '1 minute'
+      WHERE id=$1`, [demandeOrdinaire],
+  );
+  const purgeContestee = spawnSync("npx", ["tsx", "-e",
+    `import pg from 'pg'; import {traiterSuppressionsEchues} from './src/routes/suppression_eglise.ts'; const db=new pg.Pool({connectionString:process.env.DATABASE_URL}); (async()=>{console.log(await traiterSuppressionsEchues(db)); await db.end();})();`],
+    { cwd: process.cwd(), env: { ...process.env, DATABASE_URL: DB, PAYMENT_SECRETS_KEY: cleTest, JWT_SECRET: "test-secret-cycle-eglise-32-caracteres" }, encoding: "utf8" });
+  check("purge contestée suspendue", purgeContestee.status === 0 &&
+    (await count(`SELECT id FROM churches WHERE id='${ordinaire}'`)) === 1, purgeContestee.stderr);
+  r = await post(tokSuper, `/plateforme/eglises/${ordinaire}/cycle/contestation/decision`, {
+    decision: "refusee", motif: "Examen terminé, faits vérifiés, suppression maintenue.",
+  });
+  d = await j(r);
+  check("contestation examinée refusée", r.status === 200 && d.decision === "refusee", `${r.status} ${JSON.stringify(d)}`);
+  const purgeOrdinaire = spawnSync("npx", ["tsx", "-e",
+    `import pg from 'pg'; import {traiterSuppressionsEchues} from './src/routes/suppression_eglise.ts'; const db=new pg.Pool({connectionString:process.env.DATABASE_URL}); (async()=>{console.log(await traiterSuppressionsEchues(db)); await db.end();})();`],
+    { cwd: process.cwd(), env: { ...process.env, DATABASE_URL: DB, PAYMENT_SECRETS_KEY: cleTest, JWT_SECRET: "test-secret-cycle-eglise-32-caracteres" }, encoding: "utf8" });
+  check("purge ordinaire jour 31", purgeOrdinaire.status === 0 &&
+    (await count(`SELECT id FROM churches WHERE id='${ordinaire}'`)) === 0, purgeOrdinaire.stderr);
+  check("annexe ordinaire détachée après purge",
+    (await q(`SELECT parent_church_id FROM churches WHERE id=$1`, [annexeOrdinaire]))[0].parent_church_id === null);
+  check("facture ordinaire anonymisée après purge",
+    (await count(`SELECT facture_id FROM factures_legales_archive WHERE numero='FAC-CYCLE-ORDINAIRE'`)) === 1);
+  check("rattachement super transféré à la purge",
+    (await count(`SELECT user_id FROM church_users WHERE user_id='${superAdmin}' AND church_id='${destination}' AND role='super_admin'`)) === 1);
 
   console.log("Dernier admin compte personnel :");
   r = await fetch(`${BASE}/moi/compte`, {

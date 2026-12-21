@@ -2322,6 +2322,20 @@ class HttpApiService implements ApiService {
       _call('POST', '/plateforme/courriels-suppression/reprendre');
 
   @override
+  Future<Map<String, dynamic>> getContestationSuppression(String token) =>
+      _call('GET', '/suppression/contestation', query: {'token': token});
+
+  @override
+  Future<Map<String, dynamic>> contesterSuppressionLien(
+    String token,
+    String motif,
+  ) => _call(
+    'POST',
+    '/suppression/contestation',
+    body: {'token': token, 'motif': motif},
+  );
+
+  @override
   Future<Map<String, dynamic>> plateformeDecisionContestation(
     String egliseId, {
     required String decision,

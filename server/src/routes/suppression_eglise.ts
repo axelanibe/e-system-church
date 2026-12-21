@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
@@ -11,7 +11,7 @@ import {
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { decryptSecret } from "../paiements_crypto.js";
 import { verifierCodeTOTP } from "../totp.js";
-import { sendMail } from "../mailer.js";
+import { appUrlPublique, sendMail } from "../mailer.js";
 
 /**
  * Cycle de vie église type Facebook, maquette validée Axel 20 déc. 2026.
@@ -54,6 +54,8 @@ type Demande = {
   decisions_annexes: unknown;
   contestation_motif: string | null;
   contestation_decision: string | null;
+  parcours?: string;
+  destination_rattachement_id?: string | null;
 };
 
 const uuid = z.string().uuid();
@@ -872,15 +874,30 @@ export async function purgerDemandeSuppression(
       await client.query("COMMIT");
       return { executee: true, raison: "eglise_deja_absente" };
     }
-    const plateformeAttachee = await client.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM church_users
-        WHERE church_id = $1
-          AND role IN ('super_admin', 'aide_plateforme')`,
-      [eglise.id],
-    );
-    if ((plateformeAttachee.rows[0]?.n ?? 0) > 0) {
-      await client.query("ROLLBACK");
-      return { executee: false, raison: "compte_plateforme_attache" };
+    const rattachements = await client.query<{ user_id: string; role: string }>(
+      `SELECT user_id, role FROM church_users
+        WHERE church_id = $1 AND role IN ('super_admin', 'aide_plateforme')
+        FOR UPDATE`, [eglise.id]);
+    if (rattachements.rows.length > 0) {
+      if (!demande.destination_rattachement_id) {
+        await client.query("ROLLBACK");
+        return { executee: false, raison: "compte_plateforme_attache" };
+      }
+      const destination = await lireEglise(client, demande.destination_rattachement_id, true);
+      if (!destination || destination.id === eglise.id || destination.parent_church_id !== null ||
+          destination.cycle_etat !== "active" || destination.status !== "active") {
+        await client.query("ROLLBACK");
+        return { executee: false, raison: "destination_rattachement_invalide" };
+      }
+      for (const r of rattachements.rows) {
+        await client.query(
+          `INSERT INTO church_users (user_id, church_id, role) VALUES ($1,$2,$3)
+           ON CONFLICT (user_id, church_id) DO UPDATE SET role=EXCLUDED.role`,
+          [r.user_id, destination.id, r.role]);
+      }
+      await client.query(
+        `DELETE FROM church_users WHERE church_id=$1
+          AND role IN ('super_admin','aide_plateforme')`, [eglise.id]);
     }
     // Dernière garde, annexes restantes détachées, jamais cascade.
     await appliquerDecisionsAnnexes(client, eglise, [], acteurId ?? demande.demande_par ?? eglise.id, demande.id);
@@ -921,6 +938,47 @@ export async function purgerDemandeSuppression(
   }
 }
 
+
+function secretContestation(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret || secret.length < 32) throw new Error("JWT_SECRET manquant ou trop court.");
+  return secret;
+}
+function signerContestation(demandeId: string, effectiveLe: string): string {
+  const payload = Buffer.from(JSON.stringify({
+    demande_id: demandeId,
+    exp: Math.floor(new Date(effectiveLe).getTime() / 1000),
+  })).toString("base64url");
+  const signature = createHmac("sha256", secretContestation())
+    .update(`contestation-suppression:${payload}`).digest("base64url");
+  return `${payload}.${signature}`;
+}
+function verifierContestation(token: string): { demande_id: string; exp: number } | null {
+  const [payload, signature, extra] = token.split(".");
+  if (!payload || !signature || extra) return null;
+  const attendue = createHmac("sha256", secretContestation())
+    .update(`contestation-suppression:${payload}`).digest("base64url");
+  const a = Buffer.from(signature); const b = Buffer.from(attendue);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (typeof data.demande_id !== "string" || typeof data.exp !== "number") return null;
+    if (data.exp * 1000 <= Date.now()) return null;
+    return data;
+  } catch { return null; }
+}
+function lienContestation(demandeId: string, effectiveLe: string): string {
+  return `${appUrlPublique()}/contester-suppression?token=${encodeURIComponent(signerContestation(demandeId, effectiveLe))}`;
+}
+async function destinatairesAdminClient(client: PoolClient, churchId: string) {
+  return client.query<{ email: string; role: string }>(
+    `SELECT DISTINCT ON (lower(u.email)) u.email, 'admin_eglise'::text AS role
+       FROM church_users cu JOIN users u ON u.id = cu.user_id
+      WHERE cu.church_id = $1 AND cu.role = 'admin_eglise'
+        AND u.email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'
+      ORDER BY lower(u.email)`, [churchId]);
+}
+
 export async function traiterSuppressionsEchues(db: Pool): Promise<number> {
   const { rows } = await db.query<{ id: string }>(
     `SELECT id FROM demandes_suppression_eglise
@@ -959,6 +1017,43 @@ export async function traiterSuppressionsEchues(db: Pool): Promise<number> {
     } finally {
       client.release();
     }
+  }
+  const rappelsCourriel = await db.query<{
+    id: string; church_id: string; eglise_nom: string; eglise_code: string;
+    effective_le: string; jour: number;
+  }>(
+    `SELECT id, church_id, eglise_nom, eglise_code, effective_le,
+            floor(extract(epoch FROM (now() - demandee_le)) / 86400)::int AS jour
+       FROM demandes_suppression_eglise
+      WHERE statut='en_grace' AND parcours='plateforme_ordinaire'
+        AND floor(extract(epoch FROM (now() - demandee_le)) / 86400)::int IN (7,23,29)`);
+  for (const rappel of rappelsCourriel.rows) {
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const destinataires = await destinatairesAdminClient(client, rappel.church_id);
+      const lien = lienContestation(rappel.id, rappel.effective_le);
+      for (const d of destinataires.rows) {
+        await client.query(
+          `INSERT INTO courriels_suppression_eglise
+             (demande_id,church_id,eglise_nom,eglise_code,destinataire_email,
+              destinataire_role,type_courriel,sujet,corps)
+           VALUES ($1,$2,$3,$4,$5,'admin_eglise',$6,$7,$8)
+           ON CONFLICT (demande_id,destinataire_email,type_courriel) DO NOTHING`,
+          [rappel.id, rappel.church_id, rappel.eglise_nom, rappel.eglise_code,
+           d.email, `rappel_${rappel.jour}`,
+           `e-System Church : rappel suppression ${rappel.eglise_nom} (${rappel.eglise_code})`,
+           `Rappel jour ${rappel.jour}. ${rappel.eglise_nom} (${rappel.eglise_code}) est masquée, données gardées.
+Purge prévue le ${new Date(rappel.effective_le).toISOString()} sans contestation.
+Contester : ${lien}`]);
+      }
+      await client.query("COMMIT");
+    } catch {
+      await client.query("ROLLBACK").catch(() => undefined);
+    } finally { client.release(); }
+  }
+  if (rappelsCourriel.rows.length > 0) {
+    await traiterCourrielsSuppression(db).catch(() => undefined);
   }
   return total;
 }
@@ -1726,9 +1821,9 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
         );
         return reply.send({
           ...apercu,
-          chiffres: { ...apercu.chiffres, delai_grace_jours: 0 },
+          chiffres: { ...apercu.chiffres, delai_grace_jours: 30 },
           suppression_definitive: {
-            delai_grace_jours: 0,
+            delai_grace_jours: 30,
             comptes_personnels_gardes: true,
             factures_legales_anonymisees: true,
             annexes_detachees: true,
@@ -1752,20 +1847,12 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
       if (!id.success || !parsed.success) {
         return erreur(reply, 400, "invalid_input", "Confirmation et code exact requis.");
       }
-      if (
-        !(await verifierIdentite(
-          db,
-          req,
-          reply,
-          parsed.data.mot_de_passe,
-          parsed.data.code_2fa,
-        ))
-      ) return;
+      if (!(await verifierIdentite(db, req, reply, parsed.data.mot_de_passe, parsed.data.code_2fa))) return;
       const client = await db.connect();
       try {
         await client.query("BEGIN");
         await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
-          `suppression-definitive-plateforme:${id.data}`,
+          `suppression-ordinaire-plateforme:${id.data}`,
         ]);
         const eglise = await lireEglise(client, id.data, true);
         if (!eglise) {
@@ -1779,224 +1866,129 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
         const existante = await demandeActive(client, eglise.id);
         if (existante?.statut === "contestee") {
           await client.query("ROLLBACK");
-          return erreur(reply, 409, "contestation_en_cours", "Contestation en cours. Suppression définitive bloquée.");
+          return erreur(reply, 409, "contestation_en_cours", "Contestation en cours. Purge suspendue pendant examen.");
         }
-        const rattachements = await client.query<{
-          user_id: string;
-          role: string;
-        }>(
-          `SELECT user_id, role FROM church_users
-            WHERE church_id = $1
-              AND role IN ('super_admin', 'aide_plateforme')
-            FOR UPDATE`,
+        if (existante && existante.statut !== "proposee") {
+          await client.query("ROLLBACK");
+          return erreur(reply, 409, "suppression_deja_en_cours", "Suppression déjà programmée. Compte masqué, données gardées.");
+        }
+        const rattachements = await client.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM church_users
+            WHERE church_id=$1 AND role IN ('super_admin','aide_plateforme')`,
           [eglise.id],
         );
         let destination: Eglise | null = null;
-        if (rattachements.rows.length > 0) {
+        if ((rattachements.rows[0]?.n ?? 0) > 0) {
           if (!parsed.data.destination_rattachement_id) {
             await client.query("ROLLBACK");
-            return erreur(
-              reply,
-              409,
-              "destination_rattachement_requise",
-              "Choisissez une église gardée pour transférer le rattachement Plateforme avant suppression.",
-            );
+            return erreur(reply, 409, "destination_rattachement_requise",
+              "Choisissez une église gardée pour le rattachement Plateforme avant la purge.");
           }
-          destination = await lireEglise(
-            client,
-            parsed.data.destination_rattachement_id,
-            true,
-          );
-          if (
-            !destination ||
-            destination.id === eglise.id ||
-            destination.parent_church_id === eglise.id ||
-            destination.parent_church_id !== null ||
-            destination.cycle_etat !== "active" ||
-            destination.status !== "active"
-          ) {
+          destination = await lireEglise(client, parsed.data.destination_rattachement_id, true);
+          if (!destination || destination.id === eglise.id ||
+              destination.parent_church_id === eglise.id ||
+              destination.parent_church_id !== null ||
+              destination.cycle_etat !== "active" || destination.status !== "active") {
             await client.query("ROLLBACK");
             return erreur(reply, 409, "destination_rattachement_invalide", "Église gardée invalide pour le rattachement Plateforme.");
           }
-          for (const rattachement of rattachements.rows) {
-            await client.query(
-              `INSERT INTO church_users (user_id, church_id, role)
-               VALUES ($1, $2, $3)
-               ON CONFLICT (user_id, church_id)
-               DO UPDATE SET role = EXCLUDED.role`,
-              [rattachement.user_id, destination.id, rattachement.role],
-            );
-          }
-          await client.query(
-            `DELETE FROM church_users
-              WHERE church_id = $1
-                AND role IN ('super_admin', 'aide_plateforme')`,
-            [eglise.id],
-          );
         }
         const apercu = await apercuCycle(client, eglise, req.session.userId);
-        const demandeId = existante?.id ?? null;
-        const decisions = await appliquerDecisionsAnnexes(
-          client,
-          eglise,
-          [],
-          req.session.userId,
-          demandeId ?? eglise.id,
-        );
-        const facturesArchivees = await archiverFactures(client, eglise);
-        let demandeExecuteeId = demandeId;
-        if (existante) {
-          await client.query(
+        const motif = parsed.data.motif ?? "Suppression ordinaire Plateforme";
+        let demande: Demande;
+        if (existante?.statut === "proposee") {
+          const { rows } = await client.query<Demande>(
             `UPDATE demandes_suppression_eglise
-                SET origine = 'plateforme', statut = 'executee',
-                    motif_plateforme = $2, danger_prouve = false,
-                    demande_par = $3, effective_le = now(),
-                    executee_le = now(), decisions_annexes = $4::jsonb
-              WHERE id = $1`,
-            [
-              existante.id,
-              parsed.data.motif ?? "Suppression définitive ordinaire Plateforme",
-              req.session.userId,
-              JSON.stringify(decisions),
-            ],
+                SET origine='plateforme', parcours='plateforme_ordinaire',
+                    statut='en_grace', motif_plateforme=$2, danger_prouve=false,
+                    demande_par=$3, demandee_le=now(),
+                    effective_le=now() + interval '30 days',
+                    destination_rattachement_id=$4
+              WHERE id=$1 RETURNING *`,
+            [existante.id, motif, req.session.userId, destination?.id ?? null],
           );
+          demande = rows[0];
         } else {
-          const creee = await client.query<{ id: string }>(
+          const { rows } = await client.query<Demande>(
             `INSERT INTO demandes_suppression_eglise
-               (church_id, eglise_nom, eglise_code, parent_church_id,
-                origine, statut, motif_plateforme, demande_par,
-                effective_le, executee_le, decisions_annexes)
-             VALUES ($1,$2,$3,$4,'plateforme','executee',$5,$6,now(),now(),$7::jsonb)
-             RETURNING id`,
-            [
-              eglise.id,
-              eglise.name,
-              eglise.code,
-              eglise.parent_church_id,
-              parsed.data.motif ?? "Suppression définitive ordinaire Plateforme",
-              req.session.userId,
-              JSON.stringify(decisions),
-            ],
+               (church_id,eglise_nom,eglise_code,parent_church_id,origine,parcours,
+                statut,motif_plateforme,demande_par,effective_le,
+                destination_rattachement_id)
+             VALUES ($1,$2,$3,$4,'plateforme','plateforme_ordinaire','en_grace',
+                     $5,$6,now() + interval '30 days',$7)
+             RETURNING *`,
+            [eglise.id, eglise.name, eglise.code, eglise.parent_church_id,
+             motif, req.session.userId, destination?.id ?? null],
           );
-          demandeExecuteeId = creee.rows[0].id;
+          demande = rows[0];
         }
-        const destinataires = await client.query<{
-          email: string;
-          role: string;
-        }>(
-          `SELECT DISTINCT ON (lower(u.email))
-                  u.email, 'admin_eglise'::text AS role
-             FROM church_users cu
-             JOIN users u ON u.id = cu.user_id
-            WHERE cu.church_id = $1
-              AND cu.role = 'admin_eglise'
-              AND u.email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'
-            ORDER BY lower(u.email)`,
-          [eglise.id],
-        );
-        const dateSuppression = new Date().toISOString();
-        const sujetCourriel = `e-System Church : suppression définitive de ${eglise.name} (${eglise.code})`;
-        const corpsCourriel = [
-          `L’église ${eglise.name} (${eglise.code}) a été supprimée définitivement le ${dateSuppression}.`,
+        await masquerEglise(client, eglise, "suppression_en_cours", req.session.userId);
+        await annulerAbonnementFinPeriode(client, eglise.id,
+          "Suppression église, annulé fin de période, aucun remboursement promis.");
+        const destinataires = await destinatairesAdminClient(client, eglise.id);
+        const effectiveLe = new Date(demande.effective_le!).toISOString();
+        const lien = lienContestation(demande.id, effectiveLe);
+        const sujet = `e-System Church : suppression programmée de ${eglise.name} (${eglise.code})`;
+        const corps = [
+          `Le compte de ${eglise.name} (${eglise.code}) est masqué immédiatement.`,
+          "Les données sont gardées pendant 30 jours.",
+          `Sans contestation, purge définitive le ${effectiveLe}, au jour 31.`,
           "",
-          "Conséquences :",
+          "Conséquences à la purge :",
           `- ${apercu.chiffres.membres ?? 0} membre(s) concerné(s).`,
-          `- ${decisions.length} annexe(s) détachée(s), sans suppression en cascade.`,
-          `- ${facturesArchivees} facture(s) légale(s) anonymisée(s) et gardée(s).`,
+          `- ${apercu.chiffres.annexes ?? 0} annexe(s) détachée(s), sans suppression en cascade.`,
+          `- ${apercu.chiffres.factures_legales ?? 0} facture(s) légale(s) anonymisée(s) et gardée(s).`,
           "- Comptes personnels gardés.",
-          "- Aucun délai de grâce, restauration impossible.",
           "",
-          "Ce courriel confirme la suppression. Aucun mot de passe ni code secret n’est inclus.",
+          `Contester avant la purge : ${lien}`,
+          "La contestation suspend la purge pendant l’examen Plateforme.",
+          "Aucun mot de passe ni code secret n’est inclus.",
         ].join("\n");
-        for (const destinataire of destinataires.rows) {
+        for (const d of destinataires.rows) {
           await client.query(
             `INSERT INTO courriels_suppression_eglise
-               (demande_id, church_id, eglise_nom, eglise_code,
-                destinataire_email, destinataire_role, sujet, corps)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-             ON CONFLICT (demande_id, destinataire_email) DO NOTHING`,
-            [
-              demandeExecuteeId,
-              eglise.id,
-              eglise.name,
-              eglise.code,
-              destinataire.email,
-              destinataire.role,
-              sujetCourriel,
-              corpsCourriel,
-            ],
+               (demande_id,church_id,eglise_nom,eglise_code,destinataire_email,
+                destinataire_role,type_courriel,sujet,corps)
+             VALUES ($1,$2,$3,$4,$5,'admin_eglise','suppression',$6,$7)
+             ON CONFLICT (demande_id,destinataire_email,type_courriel) DO NOTHING`,
+            [demande.id, eglise.id, eglise.name, eglise.code, d.email, sujet, corps],
           );
         }
+        await notifier(client, {
+          churchId: eglise.id,
+          type: "suppression_ordinaire_contestation",
+          referenceId: demande.id,
+          titre: "Suppression programmée",
+          message: "Compte masqué, données gardées 30 jours. Contestation possible.",
+          adminsSeulement: true,
+          cle: `suppression_ordinaire:${demande.id}`,
+        });
         await auditLog(client, {
           churchId: eglise.id,
           userId: req.session.userId,
-          action: "plateforme.eglise_suppression_definitive",
+          action: "plateforme.eglise_suppression_ordinaire_programmee",
           details: {
-            demande_id: demandeExecuteeId,
-            nom: eglise.name,
-            code: eglise.code,
-            motif: parsed.data.motif ?? null,
-            delai_grace_jours: 0,
+            demande_id: demande.id, nom: eglise.name, code: eglise.code,
+            motif: parsed.data.motif ?? null, delai_grace_jours: 30,
+            effective_le: effectiveLe, masquee: true, donnees_gardees: true,
             chiffres: apercu.chiffres,
-            comptes: apercu.comptes,
-            annexes_detachees: decisions,
-            factures_archivees: facturesArchivees,
-            comptes_personnels_gardes: true,
-            rattachements_plateforme_transferes: rattachements.rows.length,
-            destination_rattachement_id: destination?.id ?? null,
             destination_rattachement_code: destination?.code ?? null,
           },
         });
-        await client.query(
-          `DELETE FROM transferts_membre
-            WHERE membre_id IN (SELECT id FROM members WHERE church_id = $1)
-               OR eglise_depart_id = $1 OR eglise_arrivee_id = $1`,
-          [eglise.id],
-        ).catch(() => undefined);
-        await client.query(`DELETE FROM churches WHERE id = $1`, [eglise.id]);
         await client.query("COMMIT");
-        const courrielSuppression = demandeExecuteeId
-          ? await traiterCourrielsSuppression(db, {
-              demandeId: demandeExecuteeId,
-              forcer: true,
-              acteurId: req.session.userId,
-            }).catch(() => ({
-              statut: "echec",
-              destinataires: destinataires.rows.length,
-              envoyes: 0,
-              echecs: destinataires.rows.length,
-              reprise: true,
-            }))
-          : {
-              statut: "echec",
-              destinataires: 0,
-              envoyes: 0,
-              echecs: 0,
-              reprise: true,
-            };
-        let token: string | null = null;
-        if (destination && req.session.churchId === eglise.id) {
-          const session = await issueTokenForChurch(
-            db,
-            req.session.userId,
-            destination.id,
-            "web",
-          );
-          if (session.ok) token = session.token;
-        }
+        const courrielSuppression = await traiterCourrielsSuppression(db, {
+          demandeId: demande.id, forcer: true, acteurId: req.session.userId,
+        }).catch(() => ({
+          statut: "echec", destinataires: destinataires.rows.length,
+          envoyes: 0, echecs: destinataires.rows.length, reprise: true,
+        }));
         return reply.send({
-          ok: true,
-          executee: true,
-          demande_id: demandeExecuteeId,
-          code: eglise.code,
-          delai_grace_jours: 0,
-          annexes_detachees: decisions.length,
-          factures_archivees: facturesArchivees,
-          comptes_personnels_gardes: true,
-          rattachements_plateforme_transferes: rattachements.rows.length,
+          ok: true, executee: false, statut: "en_grace",
+          demande_id: demande.id, code: eglise.code,
+          delai_grace_jours: 30, effective_le: effectiveLe,
+          masquee: true, donnees_gardees: true,
           destination_rattachement_code: destination?.code ?? null,
           courriel_suppression: courrielSuppression,
-          token,
         });
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
@@ -2006,6 +1998,72 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
       }
     },
   );
+
+  app.get("/suppression/contestation", async (req, reply) => {
+    const token = String((req.query as { token?: string }).token ?? "");
+    const data = token ? verifierContestation(token) : null;
+    if (!data) return erreur(reply, 400, "lien_invalide", "Lien de contestation invalide ou expiré.");
+    const { rows } = await db.query<Demande>(
+      `SELECT * FROM demandes_suppression_eglise
+        WHERE id=$1 AND parcours='plateforme_ordinaire'`,
+      [data.demande_id],
+    );
+    const demande = rows[0];
+    if (!demande) return erreur(reply, 404, "not_found", "Suppression introuvable.");
+    return reply.send({
+      ok: true, nom: demande.eglise_nom, code: demande.eglise_code,
+      statut: demande.statut, effective_le: demande.effective_le,
+    });
+  });
+
+  app.post("/suppression/contestation", async (req, reply) => {
+    const parsed = z.object({
+      token: z.string().min(10).max(2000),
+      motif: z.string().trim().min(10).max(2000),
+    }).safeParse(req.body);
+    if (!parsed.success) return erreur(reply, 400, "invalid_input", "Motif de contestation requis.");
+    const data = verifierContestation(parsed.data.token);
+    if (!data) return erreur(reply, 400, "lien_invalide", "Lien de contestation invalide ou expiré.");
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows } = await client.query<Demande>(
+        `SELECT * FROM demandes_suppression_eglise
+          WHERE id=$1 AND parcours='plateforme_ordinaire' FOR UPDATE`,
+        [data.demande_id],
+      );
+      const demande = rows[0];
+      if (!demande) {
+        await client.query("ROLLBACK");
+        return erreur(reply, 404, "not_found", "Suppression introuvable.");
+      }
+      if (demande.statut === "contestee") {
+        await client.query("COMMIT");
+        return reply.send({ ok: true, statut: "contestee", demande_id: demande.id });
+      }
+      if (demande.statut !== "en_grace") {
+        await client.query("ROLLBACK");
+        return erreur(reply, 409, "contestation_impossible", "Contestation impossible pour cette suppression.");
+      }
+      await client.query(
+        `UPDATE demandes_suppression_eglise
+            SET statut='contestee', contestation_motif=$2,
+                contestee_le=now(), contestation_decision='en_attente'
+          WHERE id=$1`,
+        [demande.id, parsed.data.motif],
+      );
+      await auditLog(client, {
+        churchId: demande.church_id, userId: null,
+        action: "plateforme.contestation_recue",
+        details: { demande_id: demande.id, motif: parsed.data.motif, source: "lien_courriel" },
+      });
+      await client.query("COMMIT");
+      return reply.send({ ok: true, statut: "contestee", demande_id: demande.id });
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      return dbError(reply, e);
+    } finally { client.release(); }
+  });
 
   app.post(
     "/plateforme/courriels-suppression/reprendre",
@@ -2134,6 +2192,10 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
           dangerProuve: parsed.data.danger_prouve,
           decisions: [],
         });
+        await client.query(
+          `UPDATE demandes_suppression_eglise SET parcours='plateforme_urgence' WHERE id=$1`,
+          [demande.id],
+        );
         await client.query("COMMIT");
         if (parsed.data.danger_prouve) {
           await purgerDemandeSuppression(db, demande.id, req.session.userId);
