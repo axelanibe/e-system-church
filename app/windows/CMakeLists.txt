@@ -119,7 +119,7 @@ install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
 # Développement sans binaire, installation optionnelle, direct signale absent.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/bin/ffmpeg.exe")
   install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/bin/"
-    DESTINATION "ffmpeg"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/ffmpeg"
     FILES_MATCHING
       PATTERN "*.exe"
       PATTERN "*.dll"
@@ -132,6 +132,8 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/bin/ffmpeg
     "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/SOURCE-OFFER.md"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/build.sh"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/SHA256SUMS.txt"
-    DESTINATION "ffmpeg"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/LICENSE-llvm-mingw.txt"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/COPYING.MinGW-w64-runtime.txt"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/ffmpeg"
   )
 endif()
