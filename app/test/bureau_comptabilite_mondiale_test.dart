@@ -8,7 +8,12 @@ import 'faux_api_service.dart';
 /// Onglets, boutons réels, états désactivés expliqués, goldens.
 Widget _app(FauxApiService api, {bool peutEcrire = true}) {
   return MaterialApp(
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1463D8)),
+      scaffoldBackgroundColor: Colors.white,
+    ),
     home: Scaffold(
+      backgroundColor: Colors.white,
       body: ComptabiliteMondialeDialogue(api: api, peutEcrire: peutEcrire),
     ),
   );

@@ -1,4 +1,4 @@
-// Test comptabilité mondiale partie double, migration 108.
+// Test comptabilité mondiale partie double, migration 110.
 // Pur et statique toujours. Intégration réelle si PostgreSQL local
 // répond, base fraîche, schéma, migrations, API, rôles, isolation.
 // Aucune donnée réelle, églises Exemple seulement.
@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 const mig = readFileSync(
-  new URL("../db/migrations/108_comptabilite_mondiale.sql", import.meta.url),
+  new URL("../db/migrations/110_comptabilite_mondiale.sql", import.meta.url),
   "utf8",
 );
 for (const attendu of [

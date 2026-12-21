@@ -210,24 +210,45 @@ class _ComptabiliteMondialeDialogueState
   @override
   Widget build(BuildContext context) {
     final taille = MediaQuery.sizeOf(context);
-    return Dialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(18),
-      child: SizedBox(
-        width: taille.width > 1180 ? 1120 : taille.width - 36,
-        height: taille.height > 820 ? 760 : taille.height - 36,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _entete(),
-            if (_succes != null) _bandeau(_succes!, _vert, Icons.check_circle),
-            if (_erreur != null && !_chargement)
-              _bandeau(_erreur!, _rouge, Icons.error_outline),
-            _barreOnglets(),
-            const Divider(height: 1, color: _bordure),
-            Expanded(child: _corps()),
-          ],
+    return Theme(
+      data: Theme.of(context).copyWith(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _bleu,
+        ).copyWith(primary: _bleu, surface: Colors.white, onSurface: _texte),
+        scaffoldBackgroundColor: Colors.white,
+        cardTheme: const CardThemeData(
+          color: Colors.white,
+          surfaceTintColor: Colors.transparent,
+        ),
+        dialogTheme: const DialogThemeData(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+        ),
+        chipTheme: const ChipThemeData(
+          backgroundColor: _bleuDoux,
+          surfaceTintColor: Colors.transparent,
+        ),
+      ),
+      child: Dialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(18),
+        child: SizedBox(
+          width: taille.width > 1180 ? 1120 : taille.width - 36,
+          height: taille.height > 820 ? 760 : taille.height - 36,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _entete(),
+              if (_succes != null)
+                _bandeau(_succes!, _vert, Icons.check_circle),
+              if (_erreur != null && !_chargement)
+                _bandeau(_erreur!, _rouge, Icons.error_outline),
+              _barreOnglets(),
+              const Divider(height: 1, color: _bordure),
+              Expanded(child: _corps()),
+            ],
+          ),
         ),
       ),
     );
@@ -468,6 +489,8 @@ class _ComptabiliteMondialeDialogueState
             .toList();
     final contrepassation = e['source'] == 'contrepassation';
     return Card(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
@@ -546,6 +569,8 @@ class _ComptabiliteMondialeDialogueState
       context: context,
       builder:
           (ctx) => AlertDialog(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
             title: const Text('Contrepasser cette écriture ?'),
             content: Text(
               '${e['numero']} restera visible. Une écriture inverse sera créée '
@@ -605,6 +630,8 @@ class _ComptabiliteMondialeDialogueState
                 raison = 'Comptes débit et crédit différents exigés.';
               }
               return AlertDialog(
+                backgroundColor: Colors.white,
+                surfaceTintColor: Colors.transparent,
                 title: const Text('Nouvelle écriture équilibrée'),
                 content: SizedBox(
                   width: 520,
@@ -928,6 +955,8 @@ class _ComptabiliteMondialeDialogueState
               if (_releves.isEmpty) _vide('Aucun relevé. Nouveau relevé.'),
               for (final r in _releves)
                 Card(
+                  color: Colors.white,
+                  surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   margin: const EdgeInsets.only(bottom: 10),
                   shape: RoundedRectangleBorder(
@@ -982,6 +1011,8 @@ class _ComptabiliteMondialeDialogueState
             .toList();
     final rapprochee = l['statut'] == 'rapprochee';
     return Card(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
@@ -1129,6 +1160,8 @@ class _ComptabiliteMondialeDialogueState
               final ligneValide =
                   ligneLibelle.text.trim().isNotEmpty && montantLigne != 0;
               return AlertDialog(
+                backgroundColor: Colors.white,
+                surfaceTintColor: Colors.transparent,
                 title: const Text('Nouveau relevé trésorerie'),
                 content: SizedBox(
                   width: 560,
@@ -1340,6 +1373,8 @@ class _ComptabiliteMondialeDialogueState
                               ? 'Année ${p['annee']}'
                               : '${p['annee']}-${p['mois'].toString().padLeft(2, '0')}';
                       return Card(
+                        color: Colors.white,
+                        surfaceTintColor: Colors.transparent,
                         elevation: 0,
                         margin: const EdgeInsets.only(bottom: 10),
                         shape: RoundedRectangleBorder(
@@ -1389,6 +1424,8 @@ class _ComptabiliteMondialeDialogueState
       context: context,
       builder:
           (ctx) => AlertDialog(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
             title: Text('Clôturer $libelle ?'),
             content: const Text(
               'Clôture définitive. Toute correction passera par contrepassation '
@@ -1424,6 +1461,8 @@ class _ComptabiliteMondialeDialogueState
           (ctx) => StatefulBuilder(
             builder:
                 (ctx, maj) => AlertDialog(
+                  backgroundColor: Colors.white,
+                  surfaceTintColor: Colors.transparent,
                   title: const Text('Nouvelle période'),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,

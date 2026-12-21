@@ -2566,7 +2566,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_transfert_annexe_attente_unique
   ON demandes_transfert_annexe (annexe_id) WHERE statut='en_attente';
 
 
--- Miroir migration 108, comptabilité mondiale partie double.
+-- Miroir migration 110, comptabilité mondiale partie double.
 -- Idempotent, la migration reste la voie de production.
 CREATE TABLE IF NOT EXISTS compta_comptes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

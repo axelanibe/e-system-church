@@ -6,7 +6,7 @@ import { WRITE_FINANCES, invalidInput } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 
 /**
- * Comptabilité mondiale partie double, logiciel e-System (migration 108).
+ * Comptabilité mondiale partie double, logiciel e-System (migration 110).
  * Comptes, périodes, écritures immuables, contrepassation, reprise
  * idempotente des contributions confirmées et dépenses payées,
  * rapprochement de relevé ligne par ligne, clôture de période,
