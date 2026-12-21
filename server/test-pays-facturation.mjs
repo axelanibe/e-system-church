@@ -209,11 +209,11 @@ async function main() {
     );
     const getAnnexe = await appel("GET", "/identite", tokAnnexe);
     verifier(
-      "GET identité annexe : suit la mère, pas son propre pays",
+      "GET identité annexe : pays propre, mère non révélée",
       getAnnexe.statut === 200 &&
         getAnnexe.json?.pays_facturation_iso === "CI" &&
         getAnnexe.json?.devise_facturation === "FCFA" &&
-        getAnnexe.json?.pays_facturation_source === "mere",
+        getAnnexe.json?.pays_facturation_source === "propre",
       getAnnexe.texte.slice(0, 300),
     );
 
@@ -223,8 +223,8 @@ async function main() {
       confirmation: true,
     });
     verifier(
-      "PATCH annexe : 403 annexe_suit_mere",
-      patchAnnexe.statut === 403 && patchAnnexe.json?.error === "annexe_suit_mere",
+      "PATCH annexe autonome : 200 pays propre",
+      patchAnnexe.statut === 200 && patchAnnexe.json?.pays_facturation_iso === "FR",
       patchAnnexe.texte,
     );
     const patchTresorier = await appel("PATCH", "/identite/pays-facturation", tokTresorier, {
@@ -285,11 +285,11 @@ async function main() {
     );
     const getAnnexeApres = await appel("GET", "/identite", tokAnnexe);
     verifier(
-      "GET annexe après changement mère : CA, CAD, date effet mère",
-      getAnnexeApres.json?.pays_facturation_iso === "CA" &&
-        getAnnexeApres.json?.devise_facturation === "CAD" &&
+      "GET annexe après changement mère : FR propre inchangé",
+      getAnnexeApres.json?.pays_facturation_iso === "FR" &&
+        getAnnexeApres.json?.devise_facturation === "EUR" &&
         getAnnexeApres.json?.pays_facturation_date_effet === demain &&
-        getAnnexeApres.json?.modele_financier === "canada_t3010",
+        getAnnexeApres.json?.modele_financier === "france_comptes",
       getAnnexeApres.texte.slice(0, 300),
     );
 
