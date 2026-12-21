@@ -95,11 +95,18 @@ class ParametresFideleScreen extends StatelessWidget {
               LigneMaquette(
                 icone: 'log-out',
                 titre: 'Se déconnecter',
+                separateur: false,
                 onTap: () => context.read<AppState>().logout(),
               ),
+            ],
+          ),
+          const TitreSectionMaquette(titre: 'Compte personnel', haut: 8),
+          ListeMaquette(
+            enfants: [
               LigneMaquette(
                 icone: 'trash-2',
                 titre: 'Supprimer mon compte',
+                sousTitre: 'Votre compte seulement, église conservée',
                 danger: true,
                 separateur: false,
                 onTap: () => _ouvrir(context, const SupprimerCompteScreen()),
