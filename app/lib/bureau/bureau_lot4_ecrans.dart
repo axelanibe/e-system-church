@@ -1561,10 +1561,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   bool _logoPrecharge = false;
+  bool _demarre = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (widget.actif) _prechargerLogo();
+  }
+
+  void _prechargerLogo() {
     if (_logoPrecharge) return;
     _logoPrecharge = true;
     unawaited(
@@ -1581,7 +1586,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     HardwareKeyboard.instance.addHandler(_clavierGlobal);
     _appliquerNomInitial();
     _appliquerMediaTablette();
-    _demarrer();
+    if (widget.actif) {
+      _demarre = true;
+      _demarrer();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final media = widget.mediaTablette;
       if (mounted && media != null && _mediaDirect(media)) {
@@ -1609,6 +1617,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   @override
   void didUpdateWidget(covariant BureauRegieProjection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.actif && !_demarre) {
+      _demarre = true;
+      _prechargerLogo();
+      _demarrer();
+    }
     if (widget.nomInitial != oldWidget.nomInitial ||
         widget.momentInitial != oldWidget.momentInitial ||
         widget.afficherNomInitial != oldWidget.afficherNomInitial) {

@@ -143,6 +143,7 @@ class ServeurProjectionLocale {
   Future<bool> demarrer(
     void Function(DemandeLocaleRecue demande) surDemande,
   ) async {
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return false;
     if (_serveur != null) {
       await renouvelerAppairage();
       return _appairage != null;
