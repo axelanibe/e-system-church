@@ -737,6 +737,18 @@ abstract class ApiService {
     String? nomExact,
   });
 
+  Future<Map<String, dynamic>> getPlateformeSuppressionDefinitiveApercu(
+    String egliseId,
+  );
+
+  Future<Map<String, dynamic>> supprimerDefinitivementPlateforme(
+    String egliseId, {
+    required String motDePasse,
+    String? code2fa,
+    required String codeExact,
+    String? destinationRattachementId,
+  });
+
   Future<Map<String, dynamic>> plateformeDecisionContestation(
     String egliseId, {
     required String decision,
