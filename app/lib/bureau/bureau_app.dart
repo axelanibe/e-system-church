@@ -45,6 +45,22 @@ part 'bureau_qr_presence.dart';
 part 'bureau_18_ecrans.dart';
 part 'bureau_certificats.dart';
 
+/// Échelle typographique unique logiciel.
+/// Titres 24 20 18 16, corps 14 13, boutons 13, chiffres 20 18, aide 12 11.
+/// Projection télévision et certificats gardent échelle documentaire propre.
+abstract final class BureauTypographie {
+  static const titreEcran = 24.0;
+  static const titreSection = 20.0;
+  static const titreCarte = 18.0;
+  static const sousTitre = 16.0;
+  static const corpsFort = 14.0;
+  static const corps = 13.0;
+  static const bouton = 13.0;
+  static const chiffre = 20.0;
+  static const aide = 12.0;
+  static const mention = 11.0;
+}
+
 /// Couleurs identité e-System Church, logiciel ordinateur.
 /// Logo pro approuvé intact, aucune copie de marque tierce.
 abstract final class BureauCouleurs {
@@ -99,31 +115,135 @@ ThemeData get _themeBureau => ThemeData(
     onError: Colors.white,
   ),
   focusColor: BureauCouleurs.bleuDoux,
+  textTheme: const TextTheme(
+    displaySmall: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.titreEcran,
+      height: 1.2,
+      fontWeight: FontWeight.w800,
+      color: BureauCouleurs.texte,
+    ),
+    headlineSmall: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.titreSection,
+      height: 1.25,
+      fontWeight: FontWeight.w800,
+      color: BureauCouleurs.texte,
+    ),
+    titleLarge: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.titreCarte,
+      height: 1.3,
+      fontWeight: FontWeight.w700,
+      color: BureauCouleurs.texte,
+    ),
+    titleMedium: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.sousTitre,
+      height: 1.35,
+      fontWeight: FontWeight.w700,
+      color: BureauCouleurs.texte,
+    ),
+    titleSmall: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.corpsFort,
+      height: 1.35,
+      fontWeight: FontWeight.w700,
+      color: BureauCouleurs.texte,
+    ),
+    bodyLarge: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.corpsFort,
+      height: 1.45,
+      color: BureauCouleurs.texte,
+    ),
+    bodyMedium: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.corps,
+      height: 1.45,
+      color: BureauCouleurs.texte,
+    ),
+    bodySmall: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.aide,
+      height: 1.4,
+      color: BureauCouleurs.attenue,
+    ),
+    labelLarge: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.bouton,
+      height: 1.3,
+      fontWeight: FontWeight.w700,
+    ),
+    labelMedium: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.aide,
+      height: 1.3,
+      fontWeight: FontWeight.w600,
+    ),
+    labelSmall: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.mention,
+      height: 1.3,
+      fontWeight: FontWeight.w600,
+    ),
+  ),
   chipTheme: const ChipThemeData(
     backgroundColor: Colors.white,
     selectedColor: BureauCouleurs.bleuDoux,
     checkmarkColor: BureauCouleurs.bleuFonce,
     side: BorderSide(color: BureauCouleurs.bordure),
-    labelStyle: TextStyle(fontFamily: 'Inter', color: BureauCouleurs.texte),
+    labelStyle: TextStyle(
+      fontFamily: 'Inter',
+      fontSize: BureauTypographie.aide,
+      color: BureauCouleurs.texte,
+    ),
     secondaryLabelStyle: TextStyle(
       fontFamily: 'Inter',
+      fontSize: BureauTypographie.aide,
       color: BureauCouleurs.bleuFonce,
       fontWeight: FontWeight.w700,
     ),
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       foregroundColor: BureauCouleurs.bleuFonce,
+      textStyle: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: BureauTypographie.bouton,
+        fontWeight: FontWeight.w700,
+        color: BureauCouleurs.bleuFonce,
+      ),
       side: const BorderSide(color: BureauCouleurs.bordure),
     ),
   ),
   textButtonTheme: TextButtonThemeData(
-    style: TextButton.styleFrom(foregroundColor: BureauCouleurs.bleuFonce),
+    style: TextButton.styleFrom(
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      foregroundColor: BureauCouleurs.bleuFonce,
+      textStyle: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: BureauTypographie.bouton,
+        fontWeight: FontWeight.w700,
+        color: BureauCouleurs.bleuFonce,
+      ),
+    ),
   ),
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       backgroundColor: BureauCouleurs.bleu,
       foregroundColor: Colors.white,
+      textStyle: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: BureauTypographie.bouton,
+        fontWeight: FontWeight.w700,
+        color: Colors.white,
+      ),
     ),
   ),
   progressIndicatorTheme: const ProgressIndicatorThemeData(
@@ -660,7 +780,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                           const SizedBox(height: 10),
                           const Text(
                             'Interface pas encore traduite. Repli français affiché, aucun texte inventé.',
-                            style: TextStyle(fontSize: 12.5),
+                            style: TextStyle(fontSize: 13),
                           ),
                         ],
                       ],
@@ -941,7 +1061,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                       'e-System Church',
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 14.5,
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color: blanc,
                         height: 1.1,
@@ -1051,7 +1171,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               color: BureauCouleurs.navTexte,
                             ),
                           ),
@@ -1431,7 +1551,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                             child: Text(
                               groupe.toUpperCase(),
                               style: const TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.8,
                                 color: BureauCouleurs.navGroupe,
@@ -1645,7 +1765,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 child: Text(
                   badge,
                   style: const TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: BureauCouleurs.navTexte,
                   ),
@@ -1691,7 +1811,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         'Conflits ${_nombre(_donnees.conflitsSynchro)}'
         '${_donnees.conflitsSynchro > 0 ? ' · choix humain requis' : ''}'
         '${horsLigne ? ' · Hors ligne, données locales' : ''}';
-    const style = TextStyle(fontSize: 11.5, color: BureauCouleurs.attenue);
+    const style = TextStyle(fontSize: 12, color: BureauCouleurs.attenue);
     return Container(
       height: 28,
       decoration: const BoxDecoration(
@@ -1724,7 +1844,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             Text(
               '${_donnees.dureeChargementMs} ms',
               style: const TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 color: BureauCouleurs.attenue,
               ),
             ),
@@ -1737,7 +1857,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 minimumSize: const Size(0, 24),
                 foregroundColor: BureauCouleurs.bleuFonce,
               ),
-              child: const Text('Envoyer', style: TextStyle(fontSize: 11.5)),
+              child: const Text('Envoyer', style: TextStyle(fontSize: 12)),
             ),
           const Text('Version $versionBureau', style: style),
         ],
@@ -1804,7 +1924,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           Text(
             titre,
             style: const TextStyle(
-              fontSize: 25,
+              fontSize: 24,
               fontWeight: FontWeight.w800,
               color: BureauCouleurs.texte,
             ),
@@ -1816,7 +1936,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 color: BureauCouleurs.attenue,
               ),
             ),
@@ -1834,12 +1954,17 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               child: Text(
                 periode,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-          ...actions,
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+            ),
+          ),
           IconButton(
             tooltip: 'Actualiser  Ctrl R',
             visualDensity: VisualDensity.compact,
@@ -2156,7 +2281,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       color: BureauCouleurs.attenue,
                     ),
                   ),
@@ -2165,7 +2290,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   'Solde : $partSolde % des recettes',
                   maxLines: 1,
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: BureauCouleurs.texte,
                   ),
@@ -2213,7 +2338,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               Text(
                 libelle,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: BureauCouleurs.attenue,
                 ),
@@ -2400,7 +2525,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         color: BureauCouleurs.attenue,
                       ),
                     ),
@@ -2514,7 +2639,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: BureauCouleurs.attenue,
                             height: 1.15,
                           ),
@@ -2527,7 +2652,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                     l.valeur,
                     maxLines: 1,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: BureauCouleurs.attenue,
                     ),
@@ -2607,7 +2732,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       overflow: TextOverflow.ellipsis,
       textAlign: droite ? TextAlign.right : TextAlign.left,
       style: const TextStyle(
-        fontSize: 10.5,
+        fontSize: 11,
         fontWeight: FontWeight.w800,
         letterSpacing: 0.6,
         color: BureauCouleurs.attenue,
@@ -2653,7 +2778,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   color: BureauCouleurs.attenue,
                 ),
               ),
@@ -2666,7 +2791,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: BureauCouleurs.texte,
               ),
@@ -2809,7 +2934,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                           '${_nombre(lignes.length)} ligne'
                           '${lignes.length > 1 ? 's' : ''}',
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             color: BureauCouleurs.attenue,
                           ),
                         ),
@@ -3142,7 +3267,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                           const Text(
                             'Codes générés automatiquement à la création.',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               color: BureauCouleurs.attenue,
                             ),
                           ),
@@ -3151,7 +3276,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                             Text(
                               erreur!,
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 13,
                                 color: BureauCouleurs.rouge,
                               ),
                             ),
@@ -3229,7 +3354,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                     Text(
                       annexe.name,
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 16,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -3281,7 +3406,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               Text(
                 code,
                 style: const TextStyle(
-                  fontSize: 17,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
               ),

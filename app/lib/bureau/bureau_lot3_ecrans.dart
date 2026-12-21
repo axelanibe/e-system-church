@@ -286,7 +286,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: ChoiceChip(
-        label: Text(libelle, style: const TextStyle(fontSize: 11.5)),
+        label: Text(libelle, style: const TextStyle(fontSize: 12)),
         labelPadding: const EdgeInsets.symmetric(horizontal: 2),
         padding: EdgeInsets.zero,
         selected: choisi,
@@ -317,7 +317,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
           Row(
             children: [
               SizedBox(
-                width: 164,
+                width: 104,
                 height: 32,
                 child: TextField(
                   onChanged: (v) => _maj(() => _filtreModule = v),
@@ -347,7 +347,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                   foregroundColor: BureauCouleurs.bleuFonce,
                   side: const BorderSide(color: BureauCouleurs.bordure),
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
               ),
               const SizedBox(width: 8),
@@ -359,7 +359,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                   foregroundColor: BureauCouleurs.bleuFonce,
                   side: const BorderSide(color: BureauCouleurs.bordure),
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
               ),
               if (etat.canManageFinances) ...[
@@ -485,7 +485,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
               Text(
                 _montant(etat, mois.fold(0, (s, t) => s + t.solde)),
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -545,7 +545,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                 _moisCourts[m],
                                 maxLines: 1,
                                 style: TextStyle(
-                                  fontSize: 10.5,
+                                  fontSize: 11,
                                   fontWeight:
                                       _moisFinances == m + 1
                                           ? FontWeight.w800
@@ -647,7 +647,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: BureauCouleurs.attenue,
               ),
@@ -751,6 +751,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
         IconButton(
           tooltip: 'Valider',
           visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+          style: IconButton.styleFrom(minimumSize: const Size(32, 32), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          padding: EdgeInsets.zero,
           onPressed: () => _validerEcriture(etat, e, refuser: false),
           icon: const Icon(
             Icons.check_circle_rounded,
@@ -763,6 +766,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
         IconButton(
           tooltip: 'Refuser',
           visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+          style: IconButton.styleFrom(minimumSize: const Size(32, 32), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          padding: EdgeInsets.zero,
           onPressed: () => _validerEcriture(etat, e, refuser: true),
           icon: const Icon(
             Icons.cancel_rounded,
@@ -777,6 +783,9 @@ extension _Lot3Ecrans on _BureauCoquilleState {
         IconButton(
           tooltip: 'Reçu PDF',
           visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+          style: IconButton.styleFrom(minimumSize: const Size(32, 32), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          padding: EdgeInsets.zero,
           onPressed: () => _telechargerRecu(etat, e),
           icon: const Icon(
             Icons.receipt_long_rounded,
@@ -1304,7 +1313,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
                                           : '${RapportVerrouilleMaquette.nomPays(iso)} · $iso',
                                       maxLines: 1,
                                       style: const TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                         color: BureauCouleurs.attenue,
                                       ),
                                     ),

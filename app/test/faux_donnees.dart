@@ -177,6 +177,9 @@ List<Church> _buildChurches() => [
         status: 'active',
         role: 'admin_eglise',
         devise: 'FCFA',
+        paysIso: 'CI',
+        country: 'Côte d’Ivoire',
+        modeleFinancier: 'sycebnl',
         fuseauHoraire: 'Africa/Abidjan',
         couleurPrincipale: '#0B1F3A',
         description:

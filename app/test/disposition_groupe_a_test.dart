@@ -1,6 +1,7 @@
 import 'faux_api_service.dart';
 import 'faux_donnees.dart';
 import 'package:esystem_church/models/bible.dart';
+import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/models/finances.dart';
 import 'package:esystem_church/screens/enseignements_audio_screen.dart';
 import 'package:esystem_church/screens/finances_screen.dart';
@@ -35,6 +36,17 @@ class _EtatFaux extends AppState {
 
   @override
   bool get canManageFinances => true;
+
+  @override
+  Church? get church => const Church(
+    id: 'eglise-ci',
+    code: 'ESC-CI',
+    name: 'Église Exemple',
+    city: 'Abidjan',
+    status: 'active',
+    paysIso: 'CI',
+    devise: 'FCFA',
+  );
 }
 
 class _ApiGroupeA extends FauxApiService {
