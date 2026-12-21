@@ -2155,6 +2155,11 @@ class FauxApiService implements ApiService {
   Future<void> revoquerSessionProjectionTablette(String id) async {}
 
   @override
+  Future<void> journalTelevisionIntelligente(
+    Map<String, dynamic> corps,
+  ) async {}
+
+  @override
   Future<void> reglagesProjectionTablette(bool directPasteur) async {
     _directPasteur = directPasteur;
   }

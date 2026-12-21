@@ -345,6 +345,7 @@ abstract class ApiService {
     Map<String, dynamic> corps,
   );
   Future<Map<String, dynamic>> contenuDemandeProjectionTablette(String id);
+  Future<void> journalTelevisionIntelligente(Map<String, dynamic> corps);
 
   Future<Temoignage> publierTemoignage({
     String? texte,
