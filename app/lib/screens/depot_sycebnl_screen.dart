@@ -295,7 +295,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        backgroundColor: PaletteEsc.surface,
+        backgroundColor: PaletteEsc.blanc,
         appBar: AppBarMaquette(
           title: const Text('Dépôt SYCEBNL'),
           actions: [
@@ -394,7 +394,7 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                           child: LinearProgressIndicator(
                             value: depot.progressionSeuil,
                             minHeight: 8,
-                            backgroundColor: PaletteEsc.surface,
+                            backgroundColor: PaletteEsc.blanc,
                             color: PaletteEsc.bleu,
                             borderRadius: BorderRadius.circular(999),
                             semanticsLabel:

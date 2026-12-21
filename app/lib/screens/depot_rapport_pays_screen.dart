@@ -162,7 +162,7 @@ class _DepotRapportPaysScreenState extends State<DepotRapportPaysScreen> {
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        backgroundColor: PaletteEsc.surface,
+        backgroundColor: PaletteEsc.blanc,
         appBar: AppBarMaquette(title: Text('Dépôt ${modele.nomCourt}')),
         body: FutureBuilder<DepotSycebnl>(
           future: _future,

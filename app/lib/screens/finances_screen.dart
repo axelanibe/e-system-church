@@ -320,7 +320,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final state = context.watch<AppState>();
     if (!state.canReadFinances) {
       return Scaffold(
-        backgroundColor: PaletteEsc.surface,
+        backgroundColor: PaletteEsc.blanc,
         body: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
           child: Column(
@@ -339,7 +339,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     }
     final gestion = state.canManageFinances;
     return Scaffold(
-      backgroundColor: PaletteEsc.surface,
+      backgroundColor: PaletteEsc.blanc,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1030,7 +1030,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                           child: LinearProgressIndicator(
                             value: promesse.progression.clamp(0, 1),
                             minHeight: 6,
-                            backgroundColor: PaletteEsc.surface,
+                            backgroundColor: PaletteEsc.blanc,
                             valueColor: const AlwaysStoppedAnimation(
                               PaletteEsc.bleu,
                             ),

@@ -1,4 +1,6 @@
+import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/maquette/rapport_verrouille_maquette.dart';
+import 'package:esystem_church/widgets/drapeau_pays.dart';
 import 'package:esystem_church/models/church.dart';
 import 'package:esystem_church/utils/modeles_financiers.dart';
 import 'package:esystem_church/utils/pays_nom_iso.dart';
@@ -207,7 +209,7 @@ void main() {
     );
     expect(find.text('Côte d’Ivoire, SYCEBNL'), findsOneWidget);
     expect(find.text('Dépôt avant 30 mai 2027 · 160 jours'), findsOneWidget);
-    expect(find.textContaining('🇨🇮'), findsOneWidget);
+    expect(find.bySemanticsLabel('Drapeau CI'), findsOneWidget);
   });
   testWidgets('Canada déposé, décompte arrêté', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -216,7 +218,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.theme,
         home: Scaffold(
+          backgroundColor: PaletteEsc.blanc,
           body: Padding(
             padding: const EdgeInsets.all(16),
             child: RapportVerrouilleMaquette(
@@ -240,7 +244,9 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.theme,
         home: Scaffold(
+          backgroundColor: PaletteEsc.blanc,
           body: Padding(
             padding: const EdgeInsets.all(16),
             child: RapportVerrouilleMaquette(
@@ -257,6 +263,74 @@ void main() {
     expect(find.text('Dépôt avant 30 juin 2027 · 191 jours'), findsOneWidget);
     expect(find.textContaining('SYCEBNL'), findsNothing);
     expect(find.textContaining('générique'), findsNothing);
+    // Drapeau Canada dessiné, aucun émoji, fond blanc pur.
+    expect(find.byType(DrapeauPays), findsOneWidget);
+    expect(find.bySemanticsLabel('Drapeau CA'), findsOneWidget);
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(scaffold.backgroundColor, const Color(0xFFFFFFFF));
+    expect(PaletteEsc.blanc, const Color(0xFFFFFFFF));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('drapeaux dessinés chaque pays modèle', (tester) async {
+    const pays = [
+      'CA',
+      'CI',
+      'FR',
+      'GB',
+      'US',
+      'SN',
+      'ML',
+      'BF',
+      'NE',
+      'TG',
+      'BJ',
+      'GW',
+      'BE',
+      'CH',
+      'DE',
+      'ES',
+      'IT',
+      'PT',
+      'NL',
+      'IE',
+      'AT',
+      'PL',
+      'RO',
+      'GR',
+      'SE',
+      'NO',
+      'DK',
+      'FI',
+      'MX',
+      'BR',
+      'AR',
+      'CL',
+      'CO',
+      'PE',
+      'DO',
+      'HT',
+      'KR',
+      'JP',
+      'PH',
+      'ID',
+      'IN',
+      'AU',
+      'NZ',
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.theme,
+        home: Scaffold(
+          backgroundColor: PaletteEsc.blanc,
+          body: Wrap(children: [for (final iso in pays) DrapeauPays(iso: iso)]),
+        ),
+      ),
+    );
+    expect(find.byType(DrapeauPays), findsNWidgets(pays.length));
+    for (final iso in pays) {
+      expect(find.bySemanticsLabel('Drapeau $iso'), findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
   });
 }

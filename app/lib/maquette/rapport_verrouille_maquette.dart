@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../utils/modeles_financiers.dart';
-import '../utils/villes_pays.dart';
+import '../widgets/drapeau_pays.dart';
 
 /// Modèle de rapport verrouillé par le pays d'inscription.
 ///
@@ -142,23 +142,11 @@ class RapportVerrouilleMaquette extends StatelessWidget {
           decoration: BoxDecoration(
             color: PaletteEsc.blanc,
             borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: PaletteEsc.ligne),
           ),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: PaletteEsc.surface,
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    drapeauPays(iso).isEmpty ? '🏳' : drapeauPays(iso),
-                    style: const TextStyle(fontSize: 22),
-                  ),
-                ),
-              ),
+              DrapeauPays(iso: iso, largeur: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

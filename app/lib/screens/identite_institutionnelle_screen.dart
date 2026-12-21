@@ -281,7 +281,7 @@ class _IdentiteInstitutionnelleScreenState
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
       child: Scaffold(
-        backgroundColor: PaletteEsc.surface,
+        backgroundColor: PaletteEsc.blanc,
         appBar:
             widget.sansAppBar
                 ? null
