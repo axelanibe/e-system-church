@@ -362,6 +362,9 @@ class _IdentiteInstitutionnelleScreenState
             final couleur =
                 _couleurHex(identite.couleurPrincipale) ?? PaletteEsc.bleu;
             final nom = (identite.nomOfficiel ?? identite.egliseNom).trim();
+            final estCoteDIvoire =
+                context.read<AppState>().church?.paysRapportIso == 'CI' ||
+                (paysParNomOuIso(identite.pays)?.iso == 'CI');
             final initiale = nom.isEmpty ? 'E' : nom[0].toUpperCase();
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
@@ -389,7 +392,9 @@ class _IdentiteInstitutionnelleScreenState
                 const SizedBox(height: 16),
                 _section('Informations', [
                   for (final (cle, label, _) in _champs)
-                    if (cle == 'pays')
+                    if (cle == 'ncc' && !estCoteDIvoire)
+                      const SizedBox.shrink()
+                    else if (cle == 'pays')
                       SelecteurPays(
                         iso:
                             paysParNomOuIso(_controleurs['pays']?.text)?.iso ??

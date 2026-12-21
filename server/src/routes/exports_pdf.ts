@@ -10,6 +10,7 @@ import {
   type SectionRapport,
 } from "../pdf.js";
 import { chargerLogo, type LogoPdf } from "../logo_pdf.js";
+import { deduirePaysFacturation } from "../pays_facturation.js";
 
 /**
  * Tranche C — Exports PDF (finances, cultes, rapports consolidés).
@@ -96,6 +97,66 @@ function envoyerPdf(
     .type("application/pdf")
     .header("Content-Disposition", `attachment; filename="${fichier}"`)
     .send(pdf);
+}
+
+
+const NOMS_MODELES_RAPPORT: Record<string, string> = {
+  sycebnl: "SYCEBNL",
+  canada_t3010: "T3010",
+  france_comptes: "comptes annuels",
+  royaume_uni_annual_return: "annual return",
+  etats_unis_eglise: "église dispensée du Form 990",
+  belgique_ipm: "impôt des personnes morales",
+  suisse_formule_7: "Formule 7",
+  allemagne_kst1_gem: "KSt 1 Anlage Gem",
+  espagne_modelo_200: "Modelo 200",
+  italie_redditi_enc: "Redditi ENC",
+  portugal_modelo_22: "Modelo 22 IRC",
+  pays_bas_anbi_eglise: "ANBI églises",
+  irlande_annual_report: "Annual Report",
+  autriche_k2: "Körperschaftsteuer K2",
+  pologne_cit8: "CIT-8",
+  roumanie_etats_financiers: "états financiers annuels",
+  grece_formulaire_n: "formulaire N",
+  suede_inkomstdeklaration_3: "Inkomstdeklaration 3",
+  norvege_organisations: "organisations",
+  danemark_oplysningsskema: "oplysningsskema",
+  finlande_veroilmoitus_6c: "Veroilmoitus 6C",
+  mexique_declaration_annuelle: "déclaration annuelle",
+  bresil_ecf_sped: "ECF SPED",
+  argentine_ganancias: "Ganancias et états",
+  chili_formulario_22_1945: "Formularios 22 et 1945",
+  colombie_formulario_110: "Formulario 110",
+  perou_formulario_710: "Formulario 710",
+  republique_dominicaine_isfl01: "ISFL-01",
+  haiti_ong_employeur: "ONG et employeur",
+  coree_publication_reglement: "règlement intérêt public",
+  japon_personne_morale_religieuse: "personne morale religieuse",
+  philippines_bir_1702: "BIR 1702-EX MX",
+  indonesie_spt_badan: "SPT Tahunan Badan",
+  inde_form_10b_10bb: "Form 10B 10BB",
+  australie_acnc_ais: "ACNC Annual Information Statement",
+  nouvelle_zelande_annual_return: "Annual Return",
+  generique: "Rapport",
+};
+
+/** Nom propre du modèle du pays réel. Pays connu prioritaire,
+ * modèle stocké périmé ignoré, SYCEBNL jamais hors son cadre. */
+async function modeleRapportEglise(
+  db: Pool,
+  churchId: string,
+): Promise<{ code: string; nom: string }> {
+  const { rows } = await db.query(
+    `SELECT pays, country, modele_financier, pays_facturation_iso
+       FROM churches WHERE id = $1`,
+    [churchId],
+  );
+  const r = rows[0] ?? {};
+  const brut = String(r.pays_facturation_iso ?? r.pays ?? "").trim();
+  const iso = /^[A-Za-z]{2}$/.test(brut) ? brut.toUpperCase() : "";
+  const deduit = iso ? deduirePaysFacturation(iso)?.modele_financier : null;
+  const code = deduit ?? String(r.modele_financier ?? "generique");
+  return { code, nom: NOMS_MODELES_RAPPORT[code] ?? "Rapport" };
 }
 
 async function nomEglise(db: Pool, churchId: string): Promise<string> {
@@ -622,13 +683,13 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
           notesRedigees,
           notes,
         } = await sommesSycebnl(db, req.session.churchId, year);
-        const pied =
-          "À produire depuis votre comptabilité, aucun formulaire officiel à remplir.";
+        const modele = await modeleRapportEglise(db, req.session.churchId);
+        const pied = "";
         const titres: Record<string, string> = {
-          bilan: "Bilan SYCEBNL",
-          compte_resultat: "Compte de résultat SYCEBNL",
-          flux: "Tableau des flux de trésorerie SYCEBNL",
-          notes: "Notes annexes SYCEBNL",
+          bilan: `Bilan ${modele.nom}`,
+          compte_resultat: `Compte de résultat ${modele.nom}`,
+          flux: `Tableau des flux de trésorerie ${modele.nom}`,
+          notes: `Notes annexes ${modele.nom}`,
         };
         const sections: SectionRapport[] =
           etat === "bilan"
@@ -739,7 +800,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
                     },
                   ];
         const pdf = genererRapportPdf({
-          titre: titres[etat] ?? "État SYCEBNL",
+          titre: titres[etat] ?? `État ${modele.nom}`,
           egliseNom,
           logo,
           lignesMeta: [
@@ -755,7 +816,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
           action: "export.pdf.sycebnl",
           details: { etat, annee: year },
         });
-        envoyerPdf(reply, pdf, nomFichier(`sycebnl-${etat}`));
+        envoyerPdf(reply, pdf, nomFichier(`${modele.code}-${etat}`));
       } catch (e) {
         return dbError(reply, e);
       }

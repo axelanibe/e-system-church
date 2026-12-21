@@ -18,20 +18,64 @@ class RapportVerrouilleMaquette extends StatelessWidget {
   /// perdu le pays. Pays connu reste prioritaire.
   final String? modeleCode;
 
+  /// Exercice choisi dans Rapports, pour le décompte de dépôt.
+  final int? exercice;
+
+  /// Jour courant injectable pour les tests du décompte.
+  final DateTime? aujourdHui;
+
   const RapportVerrouilleMaquette({
     super.key,
     required this.paysIso,
     this.modeleCode,
+    this.exercice,
+    this.aujourdHui,
   });
 
   /// Code du seul modèle permis pour ce pays.
   static String codeModelePourPays(String? paysIso, [String? modeleCode]) {
-    final code = modeleFinancierPropose(paysIso);
-    if (code != 'generique') return code;
+    final iso = (paysIso ?? '').trim().toUpperCase();
+    // Pays connu prioritaire, même générique. Un modèle stocké
+    // périmé, SYCEBNL hors UEMOA par exemple, ne revient jamais.
+    if (iso.isNotEmpty) return modeleFinancierPropose(iso);
     final stocke = (modeleCode ?? '').trim();
     return modelesFinanciers.any((m) => m.code == stocke)
         ? stocke
         : 'generique';
+  }
+
+  static const _mois = [
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
+  ];
+
+  /// Décompte seul, date et jours. Null sans date déterministe.
+  String? _decompte(ModeleFinancier modele, String iso) {
+    final echeance = modele.echeanceDepot(
+      exercice ?? DateTime.now().year,
+      paysIso: iso,
+    );
+    if (echeance == null) return null;
+    final jour = aujourdHui ?? DateTime.now();
+    final aujourdhui = DateTime(jour.year, jour.month, jour.day);
+    final jours = echeance.difference(aujourdhui).inDays;
+    final date =
+        '${echeance.day} ${_mois[echeance.month - 1]} ${echeance.year}';
+    if (jours > 1) return 'Dépôt avant $date · $jours jours';
+    if (jours == 1) return 'Dépôt avant $date · 1 jour';
+    if (jours == 0) return 'Dépôt aujourd’hui, $date';
+    final retard = -jours;
+    return 'Échéance $date · échue depuis $retard ${retard == 1 ? 'jour' : 'jours'}';
   }
 
   static String nomPays(String? paysIso) {
@@ -61,6 +105,7 @@ class RapportVerrouilleMaquette extends StatelessWidget {
             ? modele.paysIso
             : (paysIso ?? '').trim().toUpperCase();
     final titre = code == 'sycebnl' ? '${nomPays(iso)}, SYCEBNL' : modele.titre;
+    final decompte = _decompte(modele, iso);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -120,14 +165,22 @@ class RapportVerrouilleMaquette extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const Text(
-                      'Pays d’inscription',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        color: PaletteEsc.texteSecondaire,
+                    if (decompte != null)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          decompte,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: PaletteEsc.bleuFonce,
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -165,23 +218,6 @@ class RapportVerrouilleMaquette extends StatelessWidget {
             ],
           ),
         ),
-        if (modele.autorite.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
-            child: Text(
-              '${modele.type} · ${modele.autorite}\n'
-              'Échéance, ${modele.echeance}\n'
-              'Conditions, ${modele.conditions}\n'
-              'Champs, ${modele.champs}\n'
-              'Dépôt officiel par l’église.',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                height: 1.35,
-                color: PaletteEsc.texteSecondaire,
-              ),
-            ),
-          ),
       ],
     );
   }

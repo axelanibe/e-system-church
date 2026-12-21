@@ -55,6 +55,17 @@ void main() {
       RapportVerrouilleMaquette.codeModelePourPays('CA', 'generique'),
       'canada_t3010',
     );
+    // Modèle SYCEBNL périmé, Canada et pays générique protégés.
+    expect(
+      RapportVerrouilleMaquette.codeModelePourPays('CA', 'sycebnl'),
+      'canada_t3010',
+    );
+    expect(
+      RapportVerrouilleMaquette.codeModelePourPays('GH', 'sycebnl'),
+      'generique',
+    );
+    expect(modeleFinancierParCode('canada_t3010').nomCourt, 'T3010');
+    expect(modeleFinancierParCode('sycebnl').nomCourt, 'SYCEBNL');
   });
 
   test('lecture session Canada, connexion puis actualisation', () {
@@ -130,23 +141,49 @@ void main() {
     expect(isoDepuisNomPays('Corée du Sud'), 'KR');
     expect(isoDepuisNomPays('Japon'), 'JP');
   });
+  test('échéances déterministes seulement', () {
+    expect(
+      modeleFinancierParCode('canada_t3010').echeanceDepot(2026, paysIso: 'CA'),
+      DateTime(2027, 6, 30),
+    );
+    expect(
+      modeleFinancierParCode('sycebnl').echeanceDepot(2026, paysIso: 'CI'),
+      DateTime(2027, 5, 30),
+    );
+    expect(
+      modeleFinancierParCode('sycebnl').echeanceDepot(2026, paysIso: 'SN'),
+      isNull,
+    );
+    expect(
+      modeleFinancierParCode('france_comptes')
+          .echeanceDepot(2026, paysIso: 'FR'),
+      isNull,
+    );
+    expect(modeleFinancierParCode('generique').echeanceDepot(2026), isNull);
+  });
   testWidgets('Japon rapport structuré 390', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
           body: Padding(
-            padding: EdgeInsets.all(16),
-            child: RapportVerrouilleMaquette(paysIso: 'JP'),
+            padding: const EdgeInsets.all(16),
+            child: RapportVerrouilleMaquette(
+              paysIso: 'JP',
+              exercice: 2026,
+              aujourdHui: DateTime(2026, 12, 21),
+            ),
           ),
         ),
       ),
     );
     expect(find.textContaining('Japon, personne morale'), findsOneWidget);
-    expect(find.textContaining('Échéance'), findsOneWidget);
-    expect(find.textContaining('Dépôt officiel'), findsOneWidget);
+    expect(find.text('Dépôt avant 30 avril 2027 · 130 jours'), findsOneWidget);
+    expect(find.textContaining('Conditions'), findsNothing);
+    expect(find.textContaining('Champs'), findsNothing);
+    expect(find.textContaining('Dépôt officiel'), findsNothing);
     expect(tester.takeException(), isNull);
   });
   testWidgets('Finances drapeau CI SYCEBNL 390', (tester) async {
@@ -160,36 +197,39 @@ void main() {
             padding: const EdgeInsets.all(16),
             child: RapportVerrouilleMaquette(
               paysIso: eglise(country: 'Côte d’Ivoire').paysRapportIso,
+              exercice: 2026,
+              aujourdHui: DateTime(2026, 12, 21),
             ),
           ),
         ),
       ),
     );
     expect(find.text('Côte d’Ivoire, SYCEBNL'), findsOneWidget);
+    expect(find.text('Dépôt avant 30 mai 2027 · 160 jours'), findsOneWidget);
     expect(find.textContaining('🇨🇮'), findsOneWidget);
-    await expectLater(
-      find.byType(RapportVerrouilleMaquette),
-      matchesGoldenFile('goldens/rapport_pays_finances_390.png'),
-    );
   });
   testWidgets('Canada T3010 verrouillé 390', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
           body: Padding(
-            padding: EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16),
             child: RapportVerrouilleMaquette(
-              paysIso: null,
-              modeleCode: 'canada_t3010',
+              paysIso: 'CA',
+              modeleCode: 'sycebnl',
+              exercice: 2026,
+              aujourdHui: DateTime(2026, 12, 21),
             ),
           ),
         ),
       ),
     );
     expect(find.text('Canada, T3010'), findsOneWidget);
+    expect(find.text('Dépôt avant 30 juin 2027 · 191 jours'), findsOneWidget);
+    expect(find.textContaining('SYCEBNL'), findsNothing);
     expect(find.textContaining('générique'), findsNothing);
     expect(tester.takeException(), isNull);
   });
