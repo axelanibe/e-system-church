@@ -23,6 +23,37 @@ export type ModeleFinancier =
   | "france_comptes"
   | "royaume_uni_annual_return"
   | "etats_unis_eglise"
+  | "belgique_ipm"
+  | "suisse_formule_7"
+  | "allemagne_kst1_gem"
+  | "espagne_modelo_200"
+  | "italie_redditi_enc"
+  | "portugal_modelo_22"
+  | "pays_bas_anbi_eglise"
+  | "irlande_annual_report"
+  | "autriche_k2"
+  | "pologne_cit8"
+  | "roumanie_etats_financiers"
+  | "grece_formulaire_n"
+  | "suede_inkomstdeklaration_3"
+  | "norvege_organisations"
+  | "danemark_oplysningsskema"
+  | "finlande_veroilmoitus_6c"
+  | "mexique_declaration_annuelle"
+  | "bresil_ecf_sped"
+  | "argentine_ganancias"
+  | "chili_formulario_22_1945"
+  | "colombie_formulario_110"
+  | "perou_formulario_710"
+  | "republique_dominicaine_isfl01"
+  | "haiti_ong_employeur"
+  | "coree_publication_reglement"
+  | "japon_personne_morale_religieuse"
+  | "philippines_bir_1702"
+  | "indonesie_spt_badan"
+  | "inde_form_10b_10bb"
+  | "australie_acnc_ais"
+  | "nouvelle_zelande_annual_return"
   | "generique";
 
 export interface PaysFacturation {
@@ -75,30 +106,46 @@ export const PAYS_FACTURATION: Record<
   TN: GENERIQUE("TND"),
   ZA: GENERIQUE("ZAR"),
   // Amériques.
-  BR: GENERIQUE("BRL"),
+  BR: { devise: "BRL", modele_financier: "bresil_ecf_sped" },
   CA: { devise: "CAD", modele_financier: "canada_t3010" },
-  HT: GENERIQUE("HTG"),
-  MX: GENERIQUE("MXN"),
+  HT: { devise: "HTG", modele_financier: "haiti_ong_employeur" },
+  MX: { devise: "MXN", modele_financier: "mexique_declaration_annuelle" },
   US: { devise: "USD", modele_financier: "etats_unis_eglise" },
   // Europe.
-  BE: GENERIQUE("EUR"),
-  CH: GENERIQUE("CHF"),
-  DE: GENERIQUE("EUR"),
-  ES: GENERIQUE("EUR"),
+  BE: { devise: "EUR", modele_financier: "belgique_ipm" },
+  CH: { devise: "CHF", modele_financier: "suisse_formule_7" },
+  DE: { devise: "EUR", modele_financier: "allemagne_kst1_gem" },
+  ES: { devise: "EUR", modele_financier: "espagne_modelo_200" },
   FR: { devise: "EUR", modele_financier: "france_comptes" },
   GB: { devise: "GBP", modele_financier: "royaume_uni_annual_return" },
-  IE: GENERIQUE("EUR"),
-  IT: GENERIQUE("EUR"),
+  IE: { devise: "EUR", modele_financier: "irlande_annual_report" },
+  IT: { devise: "EUR", modele_financier: "italie_redditi_enc" },
   LU: GENERIQUE("EUR"),
-  NL: GENERIQUE("EUR"),
-  PT: GENERIQUE("EUR"),
+  NL: { devise: "EUR", modele_financier: "pays_bas_anbi_eglise" },
+  PT: { devise: "EUR", modele_financier: "portugal_modelo_22" },
   // Asie et Océanie.
-  AU: GENERIQUE("AUD"),
+  AU: { devise: "AUD", modele_financier: "australie_acnc_ais" },
   CN: GENERIQUE("CNY"),
-  IN: GENERIQUE("INR"),
-  JP: GENERIQUE("JPY"),
+  IN: { devise: "INR", modele_financier: "inde_form_10b_10bb" },
+  JP: { devise: "JPY", modele_financier: "japon_personne_morale_religieuse" },
   LB: GENERIQUE("LBP"),
-  NZ: GENERIQUE("NZD"),
+  NZ: { devise: "NZD", modele_financier: "nouvelle_zelande_annual_return" },
+  AT: { devise: "EUR", modele_financier: "autriche_k2" },
+  PL: { devise: "PLN", modele_financier: "pologne_cit8" },
+  RO: { devise: "RON", modele_financier: "roumanie_etats_financiers" },
+  GR: { devise: "EUR", modele_financier: "grece_formulaire_n" },
+  SE: { devise: "SEK", modele_financier: "suede_inkomstdeklaration_3" },
+  NO: { devise: "NOK", modele_financier: "norvege_organisations" },
+  DK: { devise: "DKK", modele_financier: "danemark_oplysningsskema" },
+  FI: { devise: "EUR", modele_financier: "finlande_veroilmoitus_6c" },
+  AR: { devise: "ARS", modele_financier: "argentine_ganancias" },
+  CL: { devise: "CLP", modele_financier: "chili_formulario_22_1945" },
+  CO: { devise: "COP", modele_financier: "colombie_formulario_110" },
+  PE: { devise: "PEN", modele_financier: "perou_formulario_710" },
+  DO: { devise: "DOP", modele_financier: "republique_dominicaine_isfl01" },
+  KR: { devise: "KRW", modele_financier: "coree_publication_reglement" },
+  PH: { devise: "PHP", modele_financier: "philippines_bir_1702" },
+  ID: { devise: "IDR", modele_financier: "indonesie_spt_badan" },
 };
 
 /**

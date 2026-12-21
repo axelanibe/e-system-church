@@ -47,6 +47,15 @@ assert.equal(deduirePaysFacturation("CA")?.modele_financier, "canada_t3010");
 assert.equal(deduirePaysFacturation("FR")?.modele_financier, "france_comptes");
 assert.equal(deduirePaysFacturation("GB")?.devise, "GBP");
 assert.equal(deduirePaysFacturation("US")?.modele_financier, "etats_unis_eglise");
+for (const [iso, modele] of Object.entries({
+  BE: "belgique_ipm", DE: "allemagne_kst1_gem", ES: "espagne_modelo_200",
+  IT: "italie_redditi_enc", NL: "pays_bas_anbi_eglise",
+  MX: "mexique_declaration_annuelle", BR: "bresil_ecf_sped",
+  AR: "argentine_ganancias", CL: "chili_formulario_22_1945",
+  CO: "colombie_formulario_110", KR: "coree_publication_reglement",
+  JP: "japon_personne_morale_religieuse", AU: "australie_acnc_ais",
+  NZ: "nouvelle_zelande_annual_return",
+})) assert.equal(deduirePaysFacturation(iso)?.modele_financier, modele);
 assert.equal(deduirePaysFacturation("ZZ"), null);
 assert.equal(deduirePaysFacturation("Canada"), null);
 assert.equal(dateEffetValide("2020-01-01"), null);

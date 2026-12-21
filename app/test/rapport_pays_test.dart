@@ -1,5 +1,6 @@
 import 'package:esystem_church/maquette/rapport_verrouille_maquette.dart';
 import 'package:esystem_church/models/church.dart';
+import 'package:esystem_church/utils/modeles_financiers.dart';
 import 'package:esystem_church/utils/pays_nom_iso.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +98,56 @@ void main() {
         'canada_t3010',
       );
     }
+  });
+  test('catalogue pays Europe Amériques Corée Japon', () {
+    const attendus = {
+      'BE': 'belgique_ipm',
+      'DE': 'allemagne_kst1_gem',
+      'ES': 'espagne_modelo_200',
+      'IT': 'italie_redditi_enc',
+      'NL': 'pays_bas_anbi_eglise',
+      'MX': 'mexique_declaration_annuelle',
+      'BR': 'bresil_ecf_sped',
+      'AR': 'argentine_ganancias',
+      'CL': 'chili_formulario_22_1945',
+      'CO': 'colombie_formulario_110',
+      'KR': 'coree_publication_reglement',
+      'JP': 'japon_personne_morale_religieuse',
+      'AU': 'australie_acnc_ais',
+      'NZ': 'nouvelle_zelande_annual_return',
+    };
+    attendus.forEach((iso, code) {
+      expect(modeleFinancierPropose(iso), code);
+      final modele = modeleFinancierParCode(code);
+      expect(modele.paysIso, iso);
+      expect(modele.autorite, isNotEmpty);
+      expect(modele.echeance, isNotEmpty);
+      expect(modele.conditions, isNotEmpty);
+      expect(modele.source, contains('https://'));
+      expect(eglise(modele: code).paysRapportIso, iso);
+    });
+    expect(modeleFinancierPropose('ZZ'), 'generique');
+    expect(isoDepuisNomPays('Corée du Sud'), 'KR');
+    expect(isoDepuisNomPays('Japon'), 'JP');
+  });
+  testWidgets('Japon rapport structuré 390', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: RapportVerrouilleMaquette(paysIso: 'JP'),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('Japon, personne morale'), findsOneWidget);
+    expect(find.textContaining('Échéance'), findsOneWidget);
+    expect(find.textContaining('Dépôt officiel'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
   testWidgets('Finances drapeau CI SYCEBNL 390', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

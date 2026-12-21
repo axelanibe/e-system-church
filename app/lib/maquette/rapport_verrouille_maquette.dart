@@ -54,9 +54,12 @@ class RapportVerrouilleMaquette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iso = (paysIso ?? '').trim().toUpperCase();
-    final code = codeModelePourPays(iso, modeleCode);
+    final code = codeModelePourPays(paysIso, modeleCode);
     final modele = modeleFinancierParCode(code);
+    final iso =
+        (paysIso ?? '').trim().isEmpty
+            ? modele.paysIso
+            : (paysIso ?? '').trim().toUpperCase();
     final titre = code == 'sycebnl' ? '${nomPays(iso)}, SYCEBNL' : modele.titre;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -162,6 +165,23 @@ class RapportVerrouilleMaquette extends StatelessWidget {
             ],
           ),
         ),
+        if (modele.autorite.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
+            child: Text(
+              '${modele.type} · ${modele.autorite}\n'
+              'Échéance, ${modele.echeance}\n'
+              'Conditions, ${modele.conditions}\n'
+              'Champs, ${modele.champs}\n'
+              'Dépôt officiel par l’église.',
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                height: 1.35,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ),
       ],
     );
   }

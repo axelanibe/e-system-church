@@ -73,7 +73,7 @@ const profilSchema = z.object({
   pays: z.string().regex(/^[A-Z]{2}$/).optional(),
   country: z.string().max(120).optional(),
   prefere_temple_reduit: z.boolean().optional(),
-  modele_financier: z.enum(["sycebnl","canada_t3010","france_comptes","royaume_uni_annual_return","etats_unis_eglise","generique"]).optional(),
+  modele_financier: z.enum(["sycebnl","canada_t3010","france_comptes","royaume_uni_annual_return","etats_unis_eglise","belgique_ipm","suisse_formule_7","allemagne_kst1_gem","espagne_modelo_200","italie_redditi_enc","portugal_modelo_22","pays_bas_anbi_eglise","irlande_annual_report","autriche_k2","pologne_cit8","roumanie_etats_financiers","grece_formulaire_n","suede_inkomstdeklaration_3","norvege_organisations","danemark_oplysningsskema","finlande_veroilmoitus_6c","mexique_declaration_annuelle","bresil_ecf_sped","argentine_ganancias","chili_formulario_22_1945","colombie_formulario_110","perou_formulario_710","republique_dominicaine_isfl01","haiti_ong_employeur","coree_publication_reglement","japon_personne_morale_religieuse","philippines_bir_1702","indonesie_spt_badan","inde_form_10b_10bb","australie_acnc_ais","nouvelle_zelande_annual_return","generique"]).optional(),
 });
 
 const egliseActiveSchema = z.object({
