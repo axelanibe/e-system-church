@@ -1901,9 +1901,10 @@ ALTER TABLE churches ADD COLUMN IF NOT EXISTS abreviation TEXT;
 ALTER TABLE churches ADD COLUMN IF NOT EXISTS commune TEXT;
 ALTER TABLE churches ADD COLUMN IF NOT EXISTS pays TEXT;
 ALTER TABLE churches ADD COLUMN IF NOT EXISTS prefere_temple_reduit BOOLEAN NOT NULL DEFAULT false;
+-- Miroir migration 107, modèles rapport pays vérifiés.
 ALTER TABLE churches ADD COLUMN IF NOT EXISTS modele_financier TEXT
   CHECK (modele_financier IS NULL OR modele_financier IN
-    ('sycebnl','canada_t3010','france_comptes','royaume_uni_annual_return','etats_unis_eglise','generique'));
+    ('sycebnl','canada_t3010','france_comptes','royaume_uni_annual_return','etats_unis_eglise','belgique_ipm','suisse_formule_7','allemagne_kst1_gem','espagne_modelo_200','italie_redditi_enc','portugal_modelo_22','pays_bas_anbi_eglise','irlande_annual_report','autriche_k2','pologne_cit8','roumanie_etats_financiers','grece_formulaire_n','suede_inkomstdeklaration_3','norvege_organisations','danemark_oplysningsskema','finlande_veroilmoitus_6c','mexique_declaration_annuelle','bresil_ecf_sped','argentine_ganancias','chili_formulario_22_1945','colombie_formulario_110','perou_formulario_710','republique_dominicaine_isfl01','haiti_ong_employeur','coree_publication_reglement','japon_personne_morale_religieuse','philippines_bir_1702','indonesie_spt_badan','inde_form_10b_10bb','australie_acnc_ais','nouvelle_zelande_annual_return','generique'));
 ALTER TABLE members ADD COLUMN IF NOT EXISTS annee_naissance_visible BOOLEAN NOT NULL DEFAULT true;
 
 -- Miroir migration 076, pays de facturation lu sans condition au login

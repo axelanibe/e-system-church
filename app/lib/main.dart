@@ -154,7 +154,7 @@ class EsystemApp extends StatelessWidget {
               },
               // T12 (US15) : la langue choisie s'applique aux nouveaux
               // écrans ; le reste de l'application reste en français.
-              locale: Locale(prefs.langue),
+              locale: Locale(prefs.langueInterface),
               localizationsDelegates: const [
                 GlobalMaterialLocalizations.delegate,
                 GlobalWidgetsLocalizations.delegate,
