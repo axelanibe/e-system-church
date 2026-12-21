@@ -295,7 +295,7 @@ class _SourceLot3 implements BureauSource, BureauSourceLot3 {
   }) async => Uint8List.fromList(latin1.encode('%PDF-1.4 finances'));
 }
 
-Widget _app({bool mere = true, _SourceLot3? source}) {
+Widget _app({bool mere = true, _SourceLot3? source, String pays = 'CI'}) {
   final eglise = Church(
     id: 'eglise-test',
     code: 'ESC-TEST',
@@ -303,7 +303,7 @@ Widget _app({bool mere = true, _SourceLot3? source}) {
     status: 'active',
     nomTemple: 'Temple Exemple',
     parentChurchId: mere ? null : 'eglise-mere-test',
-    paysIso: 'CI',
+    paysIso: pays,
     devise: 'FCFA',
   );
   final etat = AppState.pourTests(
@@ -525,6 +525,26 @@ void main() {
     expect(source.actions, contains('sycebnl:2025'));
     expect(find.textContaining('100 000'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mois réels seulement, modèle Canada verrouillé', (tester) async {
+    await _taille(tester, const Size(1440, 900));
+    await tester.pumpWidget(_app(pays: 'CA'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Comptabilité').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Tous les mois'), findsOneWidget);
+    expect(find.text('nov.'), findsWidgets);
+    expect(find.text('déc.'), findsWidgets);
+    expect(find.text('janv.'), findsNothing);
+    expect(find.text('mars'), findsNothing);
+    expect(find.text('Rapports Canada, T3010'), findsOneWidget);
+    expect(find.text('Rapports SYCEBNL'), findsNothing);
+    await tester.tap(find.text('nov.').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Jean Exemple'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await _capture(tester, 'bureau_lot3_mois_reels_canada_1440.png');
   });
 
   testWidgets('reçu et SYCEBNL, impression directe ou PDF', (tester) async {
