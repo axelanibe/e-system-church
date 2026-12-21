@@ -227,17 +227,14 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
   }
   String diagnostic;
   if (signal != null && signal['pleinEcran'] == true) {
-    diagnostic =
-        'Plein écran confirmé sur ${ecran.nom}'
-        '${signal['bornes'] != null ? ', bornes ${signal['bornes']}' : ''}.';
+    diagnostic = 'Plein écran confirmé sur ${ecran.nom}.';
   } else {
     // Repli visible, cadre exact de l'écran choisi.
     try {
       await controleur.setFrame(_cadreSetFrame(ecran));
       await controleur.show();
       diagnostic =
-          'Sortie visible sur ${ecran.nom}, plein écran non confirmé. '
-          '${signal?['erreur'] ?? 'Diagnostic exportable en régie.'}';
+          'Sortie visible sur ${ecran.nom}, plein écran non confirmé.';
     } catch (erreur) {
       diagnostic = 'Sortie non affichée, $erreur';
       _journal(diagnostic);
