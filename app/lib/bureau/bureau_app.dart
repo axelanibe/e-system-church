@@ -17,6 +17,9 @@ import '../models/cultes.dart';
 import '../models/qr_presence.dart';
 import '../services/api_service.dart';
 import '../services/impression_pdf.dart';
+import '../services/langue_installation.dart';
+import '../services/langues_logiciel.dart';
+import '../services/preferences_locales.dart';
 import '../state/app_state.dart';
 import '../widgets/reglages_presence_invitation.dart';
 import '../utils/format.dart';
@@ -594,7 +597,82 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       _horloge = Timer.periodic(const Duration(seconds: 20), (_) {
         if (mounted) setState(() => _maintenant = DateTime.now());
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _choixLanguePremierLancement();
+      });
     }
+  }
+
+  /// Premier lancement, langue souhaitée préremplie depuis
+  /// l'installateur, modifiable ensuite dans Paramètres.
+  Future<void> _choixLanguePremierLancement() async {
+    if (!mounted) return;
+    final prefs = context.read<PreferencesLocales>();
+    if (!prefs.initialise || prefs.langueChoisie) return;
+    final installation = await langueChoisieInstallation();
+    if (!mounted) return;
+    await _dialogueLangue(prefs, initiale: installation ?? prefs.langue);
+  }
+
+  Future<void> _dialogueLangue(
+    PreferencesLocales prefs, {
+    String? initiale,
+  }) async {
+    var choix = initiale ?? prefs.langue;
+    if (!langueLogicielConnue(choix)) choix = 'fr';
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (contexte) => StatefulBuilder(
+            builder:
+                (contexte, maj) => AlertDialog(
+                  title: const Text('Langue souhaitée'),
+                  content: SizedBox(
+                    width: 360,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          initialValue: choix,
+                          isExpanded: true,
+                          items: [
+                            for (final l in languesLogiciel)
+                              DropdownMenuItem(
+                                value: l.$1,
+                                child: Text(
+                                  languesInterfacePretes.contains(l.$1)
+                                      ? l.$2
+                                      : '${l.$2} · traduction à charger',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) maj(() => choix = v);
+                          },
+                        ),
+                        if (!languesInterfacePretes.contains(choix)) ...[
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Interface pas encore traduite. Repli français affiché, aucun texte inventé.',
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    FilledButton(
+                      onPressed: () => Navigator.pop(contexte, true),
+                      child: const Text('Commencer'),
+                    ),
+                  ],
+                ),
+          ),
+    );
+    if (ok == true) await prefs.definirLangue(choix);
   }
 
   @override
@@ -3268,6 +3346,15 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: OutlinedButton.icon(
+                  onPressed:
+                      () => _dialogueLangue(context.read<PreferencesLocales>()),
+                  icon: const Icon(Icons.language_rounded, size: 16),
+                  label: const Text('Langue'),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: OutlinedButton.icon(
                   onPressed: _verifierMiseAJour,
                   icon: const Icon(Icons.system_update_rounded, size: 16),
                   label: const Text('Mise à jour'),
@@ -3314,6 +3401,15 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             etat,
             'Paramètres',
             actions: [
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: OutlinedButton.icon(
+                  onPressed:
+                      () => _dialogueLangue(context.read<PreferencesLocales>()),
+                  icon: const Icon(Icons.language_rounded, size: 16),
+                  label: const Text('Langue'),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: OutlinedButton.icon(

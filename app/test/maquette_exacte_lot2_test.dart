@@ -76,7 +76,11 @@ void main() {
       RapportVerrouilleMaquette.codeModelePourPays('FR'),
       'france_comptes',
     );
-    expect(RapportVerrouilleMaquette.codeModelePourPays('JP'), 'generique');
+    expect(
+      RapportVerrouilleMaquette.codeModelePourPays('JP'),
+      'japon_personne_morale_religieuse',
+    );
+    expect(RapportVerrouilleMaquette.codeModelePourPays('ZZ'), 'generique');
   });
 
   testWidgets('390 px, filtre déroulant bleu, recherche haut, croix retirer', (

@@ -51,7 +51,8 @@ void main() {
     expect(modeleFinancierPropose('FR'), 'france_comptes');
     expect(modeleFinancierPropose('GB'), 'royaume_uni_annual_return');
     expect(modeleFinancierPropose('US'), 'etats_unis_eglise');
-    expect(modeleFinancierPropose('JP'), 'generique');
+    expect(modeleFinancierPropose('JP'), 'japon_personne_morale_religieuse');
+    expect(modeleFinancierPropose('ZZ'), 'generique');
     expect(modeleFinancierParCode('canada_t3010').source, contains('canada.ca'));
     expect(villesPourPays('CI'), contains('Abidjan'));
     expect(drapeauPays('CI'), isNotEmpty);

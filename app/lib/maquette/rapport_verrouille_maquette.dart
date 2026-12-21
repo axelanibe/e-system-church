@@ -14,11 +14,25 @@ class RapportVerrouilleMaquette extends StatelessWidget {
   /// Code ISO du pays d'inscription stocké, par exemple CI.
   final String? paysIso;
 
-  const RapportVerrouilleMaquette({super.key, required this.paysIso});
+  /// Modèle stocké serveur, repli si une ancienne réponse a
+  /// perdu le pays. Pays connu reste prioritaire.
+  final String? modeleCode;
+
+  const RapportVerrouilleMaquette({
+    super.key,
+    required this.paysIso,
+    this.modeleCode,
+  });
 
   /// Code du seul modèle permis pour ce pays.
-  static String codeModelePourPays(String? paysIso) =>
-      modeleFinancierPropose(paysIso);
+  static String codeModelePourPays(String? paysIso, [String? modeleCode]) {
+    final code = modeleFinancierPropose(paysIso);
+    if (code != 'generique') return code;
+    final stocke = (modeleCode ?? '').trim();
+    return modelesFinanciers.any((m) => m.code == stocke)
+        ? stocke
+        : 'generique';
+  }
 
   static String nomPays(String? paysIso) {
     return switch ((paysIso ?? '').trim().toUpperCase()) {
@@ -40,9 +54,12 @@ class RapportVerrouilleMaquette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iso = (paysIso ?? '').trim().toUpperCase();
-    final code = codeModelePourPays(iso);
+    final code = codeModelePourPays(paysIso, modeleCode);
     final modele = modeleFinancierParCode(code);
+    final iso =
+        (paysIso ?? '').trim().isEmpty
+            ? modele.paysIso
+            : (paysIso ?? '').trim().toUpperCase();
     final titre = code == 'sycebnl' ? '${nomPays(iso)}, SYCEBNL' : modele.titre;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -148,6 +165,23 @@ class RapportVerrouilleMaquette extends StatelessWidget {
             ],
           ),
         ),
+        if (modele.autorite.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
+            child: Text(
+              '${modele.type} · ${modele.autorite}\n'
+              'Échéance, ${modele.echeance}\n'
+              'Conditions, ${modele.conditions}\n'
+              'Champs, ${modele.champs}\n'
+              'Dépôt officiel par l’église.',
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                height: 1.35,
+                color: PaletteEsc.texteSecondaire,
+              ),
+            ),
+          ),
       ],
     );
   }
