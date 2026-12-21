@@ -25,6 +25,64 @@ class ModeleFinancier {
   final String echeance;
   final String conditions;
   final String champs;
+
+  /// Nom propre du modèle, sans le pays. Canada donne T3010,
+  /// Côte d’Ivoire et UEMOA donnent SYCEBNL.
+  String get nomCourt {
+    if (code == 'sycebnl') return 'SYCEBNL';
+    if (code == 'generique') return 'Rapport';
+    final i = titre.indexOf(',');
+    return i < 0 ? titre : titre.substring(i + 1).trim();
+  }
+
+  /// Date limite de dépôt pour un exercice civil clos le
+  /// 31 décembre, seulement quand la règle officielle du modèle
+  /// donne une date déterministe. Null quand l’échéance dépend
+  /// du statut, du canton, d’un calendrier publié ou d’une
+  /// demande : aucun décompte inventé dans ces cas.
+  DateTime? echeanceDepot(int exercice, {String? paysIso}) {
+    final a = exercice + 1;
+    DateTime dernierJourOuvrable(int mois) {
+      var d = DateTime(a, mois + 1, 0);
+      while (d.weekday > DateTime.friday) {
+        d = d.subtract(const Duration(days: 1));
+      }
+      return d;
+    }
+
+    return switch (code) {
+      // SYCEBNL, Côte d’Ivoire seulement pour la date du 30 mai.
+      // Les autres pays UEMOA gardent leur échéance nationale.
+      'sycebnl' =>
+        (paysIso ?? '').trim().toUpperCase() == 'CI'
+            ? DateTime(a, 5, 30)
+            : null,
+      'canada_t3010' => DateTime(a, 6, 30),
+      'royaume_uni_annual_return' => DateTime(a, 10, 31),
+      'espagne_modelo_200' => DateTime(a, 7, 25),
+      'portugal_modelo_22' => DateTime(a, 5, 31),
+      'pays_bas_anbi_eglise' => DateTime(a, 6, 30),
+      'irlande_annual_report' => DateTime(a, 10, 31),
+      'pologne_cit8' => DateTime(a, 3, 31),
+      'grece_formulaire_n' => dernierJourOuvrable(6),
+      'danemark_oplysningsskema' => DateTime(a, 6, 30),
+      'finlande_veroilmoitus_6c' => DateTime(a, 4, 30),
+      'mexique_declaration_annuelle' => DateTime(a, 2, 15),
+      'bresil_ecf_sped' => dernierJourOuvrable(7),
+      'chili_formulario_22_1945' => DateTime(a, 4, 30),
+      'republique_dominicaine_isfl01' => DateTime(
+        exercice,
+        12,
+        31,
+      ).add(const Duration(days: 120)),
+      'japon_personne_morale_religieuse' => DateTime(a, 4, 30),
+      'philippines_bir_1702' => DateTime(a, 4, 15),
+      'indonesie_spt_badan' => DateTime(a, 4, 30),
+      'australie_acnc_ais' => DateTime(a, 6, 30),
+      'nouvelle_zelande_annual_return' => DateTime(a, 6, 30),
+      _ => null,
+    };
+  }
 }
 
 const modelesFinanciers = <ModeleFinancier>[
@@ -85,8 +143,7 @@ const modelesFinanciers = <ModeleFinancier>[
     type: 'Fiscal conditionnel',
     autorite: 'Internal Revenue Service',
     echeance: '990-T selon activité commerciale',
-    conditions:
-        'Église dispensée Form 990, 990-T si revenu commercial brut 1000 dollars',
+    conditions: 'Église dispensée Form 990, 990-T si revenu commercial brut 1000 dollars',
     champs: 'Revenus, dépenses, actif, passif, activité commerciale',
   ),
   ModeleFinancier(

@@ -8,6 +8,7 @@ import '../models/sycebnl.dart';
 List<int> construireClasseurSycebnl(
   EtatsSycebnl etats, {
   String nomModele = 'SYCEBNL',
+  String devise = 'FCFA',
 }) {
   final excel = Excel.createExcel();
   excel.rename('Sheet1', 'Bilan');
@@ -20,7 +21,7 @@ List<int> construireClasseurSycebnl(
     ('Trésorerie passif', etats.tresoreriePassif),
     ('Total de l\'actif', etats.totalActif),
     ('Total du passif', etats.totalPassif),
-  ]);
+  ], devise);
   _feuille(
     excel['Compte de résultat'],
     'Compte de résultat $nomModele',
@@ -34,6 +35,7 @@ List<int> construireClasseurSycebnl(
       ('Total des charges', etats.totalCharges),
       ('Résultat de l\'exercice', etats.resultatExercice),
     ],
+    devise,
   );
   _feuille(
     excel['Flux de trésorerie'],
@@ -47,11 +49,12 @@ List<int> construireClasseurSycebnl(
       ('Trésorerie à la clôture', etats.tresorerieCloture),
       ('Variation de trésorerie', etats.variationTresorerie),
     ],
+    devise,
   );
   _feuille(excel['Notes annexes'], 'Notes annexes $nomModele', etats.annee, [
     ('Notes rédigées', etats.notesRedigees),
     ('Montants rattachés', etats.montantsRattaches),
-  ]);
+  ], devise);
   return excel.encode() ?? [];
 }
 
@@ -60,6 +63,7 @@ void _feuille(
   String titre,
   int annee,
   List<(String, int)> lignes,
+  String devise,
 ) {
   feuille.insertRowIterables([
     TextCellValue(titre),
@@ -67,7 +71,7 @@ void _feuille(
   ], 0);
   feuille.insertRowIterables([
     TextCellValue('Poste'),
-    TextCellValue('Montant (FCFA)'),
+    TextCellValue('Montant ($devise)'),
   ], 1);
   for (var i = 0; i < lignes.length; i++) {
     final (label, montant) = lignes[i];

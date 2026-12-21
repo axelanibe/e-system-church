@@ -20,7 +20,8 @@ import '../config/icones_lucide.dart';
 /// annexes. Écriture réservée à l'admin de l'église ; le trésorier
 /// lit les registres.
 class RegistresSycebnlScreen extends StatelessWidget {
-  const RegistresSycebnlScreen({super.key});
+  final String nomModele;
+  const RegistresSycebnlScreen({super.key, this.nomModele = 'SYCEBNL'});
 
   @override
   Widget build(BuildContext context) {
@@ -119,8 +120,9 @@ class _PucesRegistre extends StatelessWidget {
           for (var i = 0; i < options.length; i++) ...[
             if (i > 0) const SizedBox(width: 8),
             Material(
-              color:
-                  valeur == options[i].$1 ? PaletteEsc.bleu : PaletteEsc.blanc,
+              color: valeur == options[i].$1
+                  ? PaletteEsc.bleu
+                  : PaletteEsc.blanc,
               borderRadius: BorderRadius.circular(999),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -139,10 +141,9 @@ class _PucesRegistre extends StatelessWidget {
                       fontFamily: 'Inter',
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color:
-                          valeur == options[i].$1
-                              ? PaletteEsc.blanc
-                              : PaletteEsc.texteSecondaire,
+                      color: valeur == options[i].$1
+                          ? PaletteEsc.blanc
+                          : PaletteEsc.texteSecondaire,
                     ),
                   ),
                 ),
@@ -242,10 +243,9 @@ class _LigneRegistre extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        border:
-            separateur
-                ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
-                : null,
+        border: separateur
+            ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
+            : null,
       ),
       child: Container(
         constraints: const BoxConstraints(minHeight: 58),
@@ -314,11 +314,10 @@ class _LigneRegistre extends StatelessWidget {
                   onSupprimer();
                 }
               },
-              itemBuilder:
-                  (_) => const [
-                    PopupMenuItem(value: 'modifier', child: Text('Modifier')),
-                    PopupMenuItem(value: 'supprimer', child: Text('Supprimer')),
-                  ],
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'modifier', child: Text('Modifier')),
+                PopupMenuItem(value: 'supprimer', child: Text('Supprimer')),
+              ],
             ),
           ],
         ),
@@ -415,25 +414,23 @@ Future<void> _ouvrirImmobilisation(
     text: immobilisation?.dateAcquisition ?? '',
   );
   final valeurController = TextEditingController(
-    text:
-        immobilisation == null
-            ? ''
-            : immobilisation.valeurAcquisition.toString(),
+    text: immobilisation == null
+        ? ''
+        : immobilisation.valeurAcquisition.toString(),
   );
   final amortissementController = TextEditingController(
-    text:
-        immobilisation == null
-            ? '0'
-            : immobilisation.amortissementCumule.toString(),
+    text: immobilisation == null
+        ? '0'
+        : immobilisation.amortissementCumule.toString(),
   );
   await showCreateDialog(
     context: context,
-    title:
-        immobilisation == null
-            ? 'Nouvelle immobilisation'
-            : 'Modifier l’immobilisation',
-    saveLabel:
-        immobilisation == null ? 'Créer l’immobilisation' : 'Enregistrer',
+    title: immobilisation == null
+        ? 'Nouvelle immobilisation'
+        : 'Modifier l’immobilisation',
+    saveLabel: immobilisation == null
+        ? 'Créer l’immobilisation'
+        : 'Enregistrer',
     fields: [
       mentionChampsObligatoires,
       dialogTextField(
@@ -448,13 +445,13 @@ Future<void> _ouvrirImmobilisation(
       ),
       dialogTextField(
         controller: valeurController,
-        label: 'Valeur d’acquisition (FCFA) *',
+        label: 'Valeur d’acquisition (${context.read<AppState>().devise}) *',
         aide: 'Ex. 10000000',
         keyboardType: TextInputType.number,
       ),
       dialogTextField(
         controller: amortissementController,
-        label: 'Amortissement cumulé (FCFA)',
+        label: 'Amortissement cumulé (${context.read<AppState>().devise})',
         aide: '0 si le bien n’est pas amorti.',
         keyboardType: TextInputType.number,
       ),
@@ -469,8 +466,7 @@ Future<void> _ouvrirImmobilisation(
           amortissement >= 0 &&
           amortissement <= valeur;
     },
-    messageInvalide:
-        'Entrez un libellé (2 lettres au minimum), une date, une valeur positive, et un amortissement inférieur ou égal à la valeur.',
+    messageInvalide: 'Entrez un libellé (2 lettres au minimum), une date, une valeur positive, et un amortissement inférieur ou égal à la valeur.',
     onSave: () async {
       try {
         final valeur = _entier(valeurController.text)!;
@@ -566,8 +562,8 @@ class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
             libelle: 'Rechercher une immobilisation',
             onChanged: (v) => setState(() => _requete = v),
             tooltipPlus: 'Nouvelle immobilisation',
-            onPlus:
-                () => _ouvrirImmobilisation(context, onEnregistre: _refresh),
+            onPlus: () =>
+                _ouvrirImmobilisation(context, onEnregistre: _refresh),
           ),
           Expanded(
             child: FutureBuilder<List<Immobilisation>>(
@@ -590,32 +586,30 @@ class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
                       _rienRegistre(
                         message: 'Aucune immobilisation enregistrée',
                         actionLabel: 'Nouvelle immobilisation',
-                        onAction:
-                            () => _ouvrirImmobilisation(
-                              context,
-                              onEnregistre: _refresh,
-                            ),
+                        onAction: () => _ouvrirImmobilisation(
+                          context,
+                          onEnregistre: _refresh,
+                        ),
                       ),
                       const _ResponsableRegistre(),
                     ],
                   );
                 }
-                final amorties =
-                    toutes.where((i) => i.amortissementCumule > 0).length;
-                final affichees =
-                    toutes.where((i) {
-                      if (_filtre == 'amorties' && i.amortissementCumule == 0) {
-                        return false;
-                      }
-                      if (_filtre == 'non_amorties' &&
-                          i.amortissementCumule > 0) {
-                        return false;
-                      }
-                      return _correspondRegistre(
-                        _requete,
-                        '${i.libelle} ${i.dateAffichee}',
-                      );
-                    }).toList();
+                final amorties = toutes
+                    .where((i) => i.amortissementCumule > 0)
+                    .length;
+                final affichees = toutes.where((i) {
+                  if (_filtre == 'amorties' && i.amortissementCumule == 0) {
+                    return false;
+                  }
+                  if (_filtre == 'non_amorties' && i.amortissementCumule > 0) {
+                    return false;
+                  }
+                  return _correspondRegistre(
+                    _requete,
+                    '${i.libelle} ${i.dateAffichee}',
+                  );
+                }).toList();
                 final totalNet = affichees.fold<int>(
                   0,
                   (t, i) => t + i.valeurNette,
@@ -654,17 +648,15 @@ class _OngletImmobilisationsState extends State<_OngletImmobilisations> {
                             _LigneRegistre(
                               separateur: i < affichees.length - 1,
                               titre: immo.libelle,
-                              sousTitre:
-                                  immo.amortissementCumule > 0
-                                      ? '${immo.dateAffichee}, amorti'
-                                      : immo.dateAffichee,
+                              sousTitre: immo.amortissementCumule > 0
+                                  ? '${immo.dateAffichee}, amorti'
+                                  : immo.dateAffichee,
                               valeur: formatMontant(immo.valeurNette, devise),
-                              onModifier:
-                                  () => _ouvrirImmobilisation(
-                                    context,
-                                    immobilisation: immo,
-                                    onEnregistre: _refresh,
-                                  ),
+                              onModifier: () => _ouvrirImmobilisation(
+                                context,
+                                immobilisation: immo,
+                                onEnregistre: _refresh,
+                              ),
                               onSupprimer: () => _supprimer(immo),
                             ),
                         ]),
@@ -708,7 +700,7 @@ Future<void> _ouvrirDette(
       ),
       dialogTextField(
         controller: montantController,
-        label: 'Montant (FCFA) *',
+        label: 'Montant (${context.read<AppState>().devise}) *',
         aide: 'Ex. 500000',
         keyboardType: TextInputType.number,
       ),
@@ -844,8 +836,8 @@ class _OngletDettesState extends State<_OngletDettes> {
                       _rienRegistre(
                         message: 'Aucune dette enregistrée',
                         actionLabel: 'Nouvelle dette',
-                        onAction:
-                            () => _ouvrirDette(context, onEnregistre: _refresh),
+                        onAction: () =>
+                            _ouvrirDette(context, onEnregistre: _refresh),
                       ),
                       const _ResponsableRegistre(),
                     ],
@@ -854,21 +846,20 @@ class _OngletDettesState extends State<_OngletDettes> {
                 final enCours = toutes.where((d) => !d.estSoldee).length;
                 final affichees =
                     toutes.where((d) {
-                        if (_filtre == 'en_cours' && d.estSoldee) return false;
-                        if (_filtre == 'soldees' && !d.estSoldee) return false;
-                        return _correspondRegistre(
-                          _requete,
-                          '${d.libelle} ${d.statutLibelle} ${d.echeanceAffichee}',
-                        );
-                      }).toList()
-                      ..sort((a, b) {
-                        if (a.estSoldee != b.estSoldee) {
-                          return a.estSoldee ? 1 : -1;
-                        }
-                        final ea = a.echeance ?? '9999';
-                        final eb = b.echeance ?? '9999';
-                        return ea.compareTo(eb);
-                      });
+                      if (_filtre == 'en_cours' && d.estSoldee) return false;
+                      if (_filtre == 'soldees' && !d.estSoldee) return false;
+                      return _correspondRegistre(
+                        _requete,
+                        '${d.libelle} ${d.statutLibelle} ${d.echeanceAffichee}',
+                      );
+                    }).toList()..sort((a, b) {
+                      if (a.estSoldee != b.estSoldee) {
+                        return a.estSoldee ? 1 : -1;
+                      }
+                      final ea = a.echeance ?? '9999';
+                      final eb = b.echeance ?? '9999';
+                      return ea.compareTo(eb);
+                    });
                 final total = affichees
                     .where((d) => !d.estSoldee)
                     .fold<int>(0, (t, d) => t + d.montant);
@@ -905,12 +896,11 @@ class _OngletDettesState extends State<_OngletDettes> {
                               sousTitre:
                                   '${d.echeanceAffichee}, ${d.statutLibelle}',
                               valeur: formatMontant(d.montant, devise),
-                              onModifier:
-                                  () => _ouvrirDette(
-                                    context,
-                                    dette: d,
-                                    onEnregistre: _refresh,
-                                  ),
+                              onModifier: () => _ouvrirDette(
+                                context,
+                                dette: d,
+                                onEnregistre: _refresh,
+                              ),
                               onSupprimer: () => _supprimer(d),
                             ),
                         ]),
@@ -956,7 +946,7 @@ Future<void> _ouvrirCreance(
       ),
       dialogTextField(
         controller: montantController,
-        label: 'Montant (FCFA) *',
+        label: 'Montant (${context.read<AppState>().devise}) *',
         aide: 'Ex. 100000',
         keyboardType: TextInputType.number,
       ),
@@ -1094,9 +1084,8 @@ class _OngletCreancesState extends State<_OngletCreances> {
                       _rienRegistre(
                         message: 'Aucune créance enregistrée',
                         actionLabel: 'Nouvelle créance',
-                        onAction:
-                            () =>
-                                _ouvrirCreance(context, onEnregistre: _refresh),
+                        onAction: () =>
+                            _ouvrirCreance(context, onEnregistre: _refresh),
                       ),
                       const _ResponsableRegistre(),
                     ],
@@ -1105,21 +1094,20 @@ class _OngletCreancesState extends State<_OngletCreances> {
                 final enCours = toutes.where((d) => !d.estSoldee).length;
                 final affichees =
                     toutes.where((d) {
-                        if (_filtre == 'en_cours' && d.estSoldee) return false;
-                        if (_filtre == 'soldees' && !d.estSoldee) return false;
-                        return _correspondRegistre(
-                          _requete,
-                          '${d.libelle} ${d.statutLibelle} ${d.echeanceAffichee}',
-                        );
-                      }).toList()
-                      ..sort((a, b) {
-                        if (a.estSoldee != b.estSoldee) {
-                          return a.estSoldee ? 1 : -1;
-                        }
-                        final ea = a.echeance ?? '9999';
-                        final eb = b.echeance ?? '9999';
-                        return ea.compareTo(eb);
-                      });
+                      if (_filtre == 'en_cours' && d.estSoldee) return false;
+                      if (_filtre == 'soldees' && !d.estSoldee) return false;
+                      return _correspondRegistre(
+                        _requete,
+                        '${d.libelle} ${d.statutLibelle} ${d.echeanceAffichee}',
+                      );
+                    }).toList()..sort((a, b) {
+                      if (a.estSoldee != b.estSoldee) {
+                        return a.estSoldee ? 1 : -1;
+                      }
+                      final ea = a.echeance ?? '9999';
+                      final eb = b.echeance ?? '9999';
+                      return ea.compareTo(eb);
+                    });
                 final total = affichees
                     .where((d) => !d.estSoldee)
                     .fold<int>(0, (t, d) => t + d.montant);
@@ -1156,12 +1144,11 @@ class _OngletCreancesState extends State<_OngletCreances> {
                               sousTitre:
                                   '${d.echeanceAffichee}, ${d.statutLibelle}',
                               valeur: formatMontant(d.montant, devise),
-                              onModifier:
-                                  () => _ouvrirCreance(
-                                    context,
-                                    creance: d,
-                                    onEnregistre: _refresh,
-                                  ),
+                              onModifier: () => _ouvrirCreance(
+                                context,
+                                creance: d,
+                                onEnregistre: _refresh,
+                              ),
                               onSupprimer: () => _supprimer(d),
                             ),
                         ]),
@@ -1223,8 +1210,7 @@ Future<void> _ouvrirNoteAnnexe(
           exercice >= 2000 &&
           exercice <= 2100;
     },
-    messageInvalide:
-        'Entrez un titre (2 lettres au minimum), un contenu et un exercice entre 2000 et 2100.',
+    messageInvalide: 'Entrez un titre (2 lettres au minimum), un contenu et un exercice entre 2000 et 2100.',
     onSave: () async {
       try {
         final exercice = _entier(exerciceController.text)!;
@@ -1333,30 +1319,24 @@ class _OngletNotesAnnexesState extends State<_OngletNotesAnnexes> {
                       _rienRegistre(
                         message: 'Aucune note annexe rédigée',
                         actionLabel: 'Nouvelle note annexe',
-                        onAction:
-                            () => _ouvrirNoteAnnexe(
-                              context,
-                              onEnregistre: _refresh,
-                            ),
+                        onAction: () =>
+                            _ouvrirNoteAnnexe(context, onEnregistre: _refresh),
                       ),
                       const _ResponsableRegistre(),
                     ],
                   );
                 }
-                final exercices =
-                    toutes.map((n) => n.exercice).toSet().toList()
-                      ..sort((a, b) => b.compareTo(a));
-                final affichees =
-                    toutes.where((n) {
-                        if (_filtre != 'toutes' && '${n.exercice}' != _filtre) {
-                          return false;
-                        }
-                        return _correspondRegistre(
-                          _requete,
-                          '${n.titre} ${n.contenu} ${n.exercice}',
-                        );
-                      }).toList()
-                      ..sort((a, b) => b.exercice.compareTo(a.exercice));
+                final exercices = toutes.map((n) => n.exercice).toSet().toList()
+                  ..sort((a, b) => b.compareTo(a));
+                final affichees = toutes.where((n) {
+                  if (_filtre != 'toutes' && '${n.exercice}' != _filtre) {
+                    return false;
+                  }
+                  return _correspondRegistre(
+                    _requete,
+                    '${n.titre} ${n.contenu} ${n.exercice}',
+                  );
+                }).toList()..sort((a, b) => b.exercice.compareTo(a.exercice));
                 return RefreshIndicator(
                   onRefresh: () async => _refresh(),
                   child: ListView(
@@ -1393,12 +1373,11 @@ class _OngletNotesAnnexesState extends State<_OngletNotesAnnexes> {
                               titre: note.titre,
                               sousTitre: note.contenu,
                               valeur: '${note.exercice}',
-                              onModifier:
-                                  () => _ouvrirNoteAnnexe(
-                                    context,
-                                    note: note,
-                                    onEnregistre: _refresh,
-                                  ),
+                              onModifier: () => _ouvrirNoteAnnexe(
+                                context,
+                                note: note,
+                                onEnregistre: _refresh,
+                              ),
                               onSupprimer: () => _supprimer(note),
                             ),
                         ]),

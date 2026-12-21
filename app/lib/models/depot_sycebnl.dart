@@ -176,6 +176,7 @@ class DepotSycebnl {
   final bool requis;
   final String echeance;
   final SuiviDepotSycebnl? suivi;
+  final List<SuiviDepotSycebnl> historique;
 
   const DepotSycebnl({
     required this.annee,
@@ -184,6 +185,7 @@ class DepotSycebnl {
     required this.requis,
     required this.echeance,
     required this.suivi,
+    this.historique = const [],
   });
 
   DateTime get echeanceDate =>
@@ -220,6 +222,10 @@ class DepotSycebnl {
               : SuiviDepotSycebnl.depuisJson(
                 json['suivi'] as Map<String, dynamic>,
               ),
+      historique: [
+        for (final h in (json['historique'] as List? ?? const []))
+          SuiviDepotSycebnl.depuisJson(h as Map<String, dynamic>),
+      ],
     );
   }
 }

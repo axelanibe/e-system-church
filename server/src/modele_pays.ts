@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { deduirePaysFacturation } from "./pays_facturation.js";
 
 /** Modèle rapport propre au pays. SYCEBNL Côte d'Ivoire seulement. */
 export function modelePourPays(pays: string | null, stocke: string | null): string {
@@ -25,11 +26,16 @@ function switchNom(code: string): string {
 
 export async function modeleEglise(db: Pool, churchId: string) {
   const { rows } = await db.query(
-    "SELECT upper(coalesce(pays,'')) AS pays, modele_financier FROM churches WHERE id=$1",
+    "SELECT pays, pays_facturation_iso, modele_financier FROM churches WHERE id=$1",
     [churchId],
   );
-  const pays = String(rows[0]?.pays ?? "");
-  const code = modelePourPays(pays, rows[0]?.modele_financier ?? null);
+  const brut = String(rows[0]?.pays_facturation_iso ?? rows[0]?.pays ?? "").trim();
+  const pays = /^[A-Za-z]{2}$/.test(brut) ? brut.toUpperCase() : "";
+  const deduit = pays ? deduirePaysFacturation(pays)?.modele_financier : null;
+  // SYCEBNL Côte d'Ivoire seulement, jamais un autre pays connu.
+  const code = deduit && !(deduit === "sycebnl" && pays !== "CI")
+    ? deduit
+    : modelePourPays(pays, rows[0]?.modele_financier ?? null);
   return { pays, code, nomCourt: nomCourtModele(code) };
 }
 
