@@ -725,7 +725,9 @@ class FauxApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> demandePareFeu(
     Map<String, dynamic> payload,
-  ) async => {'demande': {'id': 'test', 'statut': 'en_attente'}};
+  ) async => {
+    'demande': {'id': 'test', 'statut': 'en_attente'},
+  };
 
   @override
   Future<Map<String, dynamic>> verifierQuotaAnnexe({
@@ -737,15 +739,18 @@ class FauxApiService implements ApiService {
   Future<List<Map<String, dynamic>>> demandesPareFeuPlateforme() async => [];
 
   @override
-  Future<Map<String, dynamic>> demandePareFeuPlateforme(String id) async =>
-      {'demande': {'id': id}};
+  Future<Map<String, dynamic>> demandePareFeuPlateforme(String id) async => {
+    'demande': {'id': id},
+  };
 
   @override
   Future<Map<String, dynamic>> deciderPareFeuPlateforme(
     String id, {
     required String decision,
     String? motif,
-  }) async => {'demande': {'id': id, 'statut': decision}};
+  }) async => {
+    'demande': {'id': id, 'statut': decision},
+  };
 
   @override
   Future<MeResult> me() async {
@@ -1980,26 +1985,34 @@ class FauxApiService implements ApiService {
     return CentreAccueilData(
       demandes: List.unmodifiable(_centreAccueil),
       resume: {
-        'en_attente': _centreAccueil.where((d) => d.statut == 'en_attente').length,
-        'validees': _centreAccueil
-            .where((d) => d.statut == 'validee' || d.statut == 'en_cours')
-            .length,
-        'nouvelles_a_saluer': _centreAccueil
-            .where((d) => d.type == 'nouvelle_personne' && !d.saluee)
-            .length,
-        'urgences': _centreAccueil
-            .where((d) => d.type == 'urgence_discrete' && d.statut == 'en_attente')
-            .length,
+        'en_attente':
+            _centreAccueil.where((d) => d.statut == 'en_attente').length,
+        'validees':
+            _centreAccueil
+                .where((d) => d.statut == 'validee' || d.statut == 'en_cours')
+                .length,
+        'nouvelles_a_saluer':
+            _centreAccueil
+                .where((d) => d.type == 'nouvelle_personne' && !d.saluee)
+                .length,
+        'urgences':
+            _centreAccueil
+                .where(
+                  (d) =>
+                      d.type == 'urgence_discrete' && d.statut == 'en_attente',
+                )
+                .length,
         'terminees': _centreAccueil.where((d) => d.statut == 'terminee').length,
-        'temoignages_termines': _centreAccueil
-            .where((d) => d.type == 'temoignage' && d.statut == 'terminee')
-            .length,
-        'nouvelles_saluees': _centreAccueil
-            .where((d) => d.type == 'nouvelle_personne' && d.saluee)
-            .length,
-        'nouvelles_total': _centreAccueil
-            .where((d) => d.type == 'nouvelle_personne')
-            .length,
+        'temoignages_termines':
+            _centreAccueil
+                .where((d) => d.type == 'temoignage' && d.statut == 'terminee')
+                .length,
+        'nouvelles_saluees':
+            _centreAccueil
+                .where((d) => d.type == 'nouvelle_personne' && d.saluee)
+                .length,
+        'nouvelles_total':
+            _centreAccueil.where((d) => d.type == 'nouvelle_personne').length,
       },
       role: roleCentreAccueil,
     );
@@ -2028,9 +2041,10 @@ class FauxApiService implements ApiService {
           corps['type'] != 'urgence_discrete' &&
           corps['type'] != 'priere',
       partagerContact: corps['partager_contact'] == true,
-      telephone: corps['partager_contact'] == true
-          ? corps['telephone']?.toString()
-          : null,
+      telephone:
+          corps['partager_contact'] == true
+              ? corps['telephone']?.toString()
+              : null,
       statut: 'en_attente',
       ordre: _centreAccueil.length + 1,
       creeLe: DateTime(2026, 12, 19, 10, 15),
@@ -2088,7 +2102,6 @@ class FauxApiService implements ApiService {
     String jeton,
     Map<String, dynamic> corps,
   ) async {}
-
 
   final List<DemandeProjectionTablette> _projectionTablette = [
     DemandeProjectionTablette(
@@ -2206,7 +2219,12 @@ class FauxApiService implements ApiService {
   @override
   Future<Map<String, dynamic>> contenuDemandeProjectionTablette(
     String id,
-  ) async => {'nom_fichier': 'annonce.png', 'mime': 'image/png', 'contenu_base64': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII='};
+  ) async => {
+    'nom_fichier': 'annonce.png',
+    'mime': 'image/png',
+    'contenu_base64':
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+  };
 
   @override
   Future<TemoignagesPageData> getTemoignages() async {
@@ -2438,13 +2456,14 @@ class FauxApiService implements ApiService {
     for (final item in _codesPromo) {
       _majEtatPromoTest(item);
     }
-    final promo = _codesPromo
-        .where(
-          (item) =>
-              item['code'] == codePromo.trim().toUpperCase() &&
-              item['etat'] == 'actif',
-        )
-        .firstOrNull;
+    final promo =
+        _codesPromo
+            .where(
+              (item) =>
+                  item['code'] == codePromo.trim().toUpperCase() &&
+                  item['etat'] == 'actif',
+            )
+            .firstOrNull;
     if (promo == null) throw const ApiException('Code promo invalide.');
     final valeur = promo['valeur'] as int;
     return promo['type_reduction'] == 'pourcentage'
@@ -3154,12 +3173,13 @@ class FauxApiService implements ApiService {
     String details,
   ) {
     final historique = promo['historique'];
-    final liste = historique is List
-        ? historique
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList()
-        : <Map<String, dynamic>>[];
+    final liste =
+        historique is List
+            ? historique
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : <Map<String, dynamic>>[];
     liste.insert(0, {
       'action': action,
       'created_at': DateTime.now().toUtc().toIso8601String(),
@@ -3188,15 +3208,16 @@ class FauxApiService implements ApiService {
     }
     promo['cycle_debut'] = debut?.toUtc().toIso8601String();
     promo['cycle_fin'] = fin?.toUtc().toIso8601String();
-    promo['etat'] = promo['archive_at'] != null
-        ? 'archive'
-        : promo['actif'] != true
-        ? 'pause'
-        : debut != null && maintenant.isBefore(debut)
-        ? 'programme'
-        : fin != null && maintenant.isAfter(fin)
-        ? 'termine'
-        : 'actif';
+    promo['etat'] =
+        promo['archive_at'] != null
+            ? 'archive'
+            : promo['actif'] != true
+            ? 'pause'
+            : debut != null && maintenant.isBefore(debut)
+            ? 'programme'
+            : fin != null && maintenant.isAfter(fin)
+            ? 'termine'
+            : 'actif';
   }
 
   @override
@@ -3289,9 +3310,8 @@ class FauxApiService implements ApiService {
       case 'dupliquer':
         final copie = _copiePromoTest(promo);
         final base = '${promo['code']}';
-        var code = base.length > 34
-            ? '${base.substring(0, 34)}-COPIE'
-            : '$base-COPIE';
+        var code =
+            base.length > 34 ? '${base.substring(0, 34)}-COPIE' : '$base-COPIE';
         var suffixe = 2;
         while (_codesPromo.any((p) => p['code'] == code)) {
           code = '$base-COPIE-$suffixe';
@@ -3343,23 +3363,25 @@ class FauxApiService implements ApiService {
     for (final item in _codesPromo) {
       _majEtatPromoTest(item);
     }
-    final promo = _codesPromo.where((p) {
-      if (p['code'] != code.trim().toUpperCase()) return false;
-      if (p['etat'] != 'actif') return false;
-      final plans = p['plans_cibles'];
-      if (plans is List && plans.isNotEmpty && !plans.contains(planCode)) {
-        return false;
-      }
-      final max = p['utilisations_max'];
-      final cycle = (p['utilisations_cycle'] as num?)?.toInt() ?? 0;
-      return max == null || cycle < (max as num).toInt();
-    }).firstOrNull;
+    final promo =
+        _codesPromo.where((p) {
+          if (p['code'] != code.trim().toUpperCase()) return false;
+          if (p['etat'] != 'actif') return false;
+          final plans = p['plans_cibles'];
+          if (plans is List && plans.isNotEmpty && !plans.contains(planCode)) {
+            return false;
+          }
+          final max = p['utilisations_max'];
+          final cycle = (p['utilisations_cycle'] as num?)?.toInt() ?? 0;
+          return max == null || cycle < (max as num).toInt();
+        }).firstOrNull;
     if (promo == null) throw const ApiException('Code promo invalide.');
     final avant = _prixAbonnementTest(planCode, dureeAnnees);
     final valeur = promo['valeur'] as int;
-    final apres = promo['type_reduction'] == 'pourcentage'
-        ? (avant * (1 - valeur / 100)).round()
-        : (avant - valeur).clamp(0, avant);
+    final apres =
+        promo['type_reduction'] == 'pourcentage'
+            ? (avant * (1 - valeur / 100)).round()
+            : (avant - valeur).clamp(0, avant);
     return ValidationCodePromo(
       valide: true,
       code: promo['code'] as String,
@@ -4069,6 +4091,89 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<SuppressionEgliseApercu> getCycleEglise() =>
+      getSuppressionEgliseApercu();
+
+  @override
+  Future<Map<String, dynamic>> exporterCycleEglise() async => {
+    'format': 'e-system-church-export-eglise-v1',
+    'secrets_exclus': true,
+    'tables': <String, dynamic>{},
+  };
+
+  @override
+  Future<Map<String, dynamic>> desactiverEglise({
+    required String motDePasse,
+    String? code2fa,
+    required String duree,
+  }) async => {'ok': true, 'cycle_etat': 'desactivee', 'duree': duree};
+
+  @override
+  Future<Map<String, dynamic>> reactiverEglise({
+    required String motDePasse,
+    String? code2fa,
+  }) async => {'ok': true, 'cycle_etat': 'active'};
+
+  @override
+  Future<Map<String, dynamic>> demanderSuppressionEglise({
+    required String motDePasse,
+    String? code2fa,
+    required String nomExact,
+    String? raison,
+    required bool exportFait,
+    required List<Map<String, dynamic>> annexes,
+  }) async => {
+    'ok': true,
+    'cycle_etat': 'suppression_en_cours',
+    'effective_le':
+        DateTime.now().add(const Duration(days: 30)).toIso8601String(),
+  };
+
+  @override
+  Future<Map<String, dynamic>> annulerSuppressionEglise({
+    required String motDePasse,
+    String? code2fa,
+  }) async => {'ok': true, 'cycle_etat': 'active'};
+
+  @override
+  Future<Map<String, dynamic>> refuserPropositionSuppression() async => {
+    'ok': true,
+  };
+
+  @override
+  Future<Map<String, dynamic>> contesterSuspensionEglise(String motif) async =>
+      {'ok': true, 'statut': 'contestee'};
+
+  @override
+  Future<List<Map<String, dynamic>>> getTransfertsAnnexeCycle() async =>
+      const [];
+
+  @override
+  Future<Map<String, dynamic>> deciderTransfertAnnexeCycle(
+    String id, {
+    required bool accepter,
+  }) async => {'ok': true, 'accepte': accepter};
+
+  @override
+  Future<Map<String, dynamic>> plateformeCycleEglise(
+    String egliseId,
+    String action, {
+    required String motDePasse,
+    String? code2fa,
+    required String motif,
+    String typeCas = 'fraude_suspectee',
+    bool dangerProuve = false,
+    String? nomExact,
+  }) async => {'ok': true};
+
+  @override
+  Future<Map<String, dynamic>> plateformeDecisionContestation(
+    String egliseId, {
+    required String decision,
+    required String motif,
+  }) async => {'ok': true, 'decision': decision};
+
+  @override
   Future<TransfertsResult> getTransferts() async {
     await _latence();
     _requireAuth();
@@ -4574,28 +4679,29 @@ class FauxApiService implements ApiService {
     final evenements = {for (final e in _data.evenements) e.id: e};
     final items =
         _data.presences.where((p) => p.memberId == memberId).map((p) {
-          final culte = p.culteId == null ? null : cultes[p.culteId];
-          final evenement = p.eventId == null ? null : evenements[p.eventId];
-          final dateEvenement =
-              culte?.date ??
-              (evenement == null
-                  ? null
-                  : DateTime.tryParse(evenement.dateDebut)) ??
-              p.pointeAt;
-          return FrequentationItem(
-            id: p.id,
-            statut: p.statut,
-            mode: p.mode,
-            pointeAt: p.pointeAt,
-            titre: culte?.titre ?? evenement?.titre,
-            dateEvenement: dateEvenement,
-            type: p.culteId != null ? 'culte' : 'evenement',
+            final culte = p.culteId == null ? null : cultes[p.culteId];
+            final evenement = p.eventId == null ? null : evenements[p.eventId];
+            final dateEvenement =
+                culte?.date ??
+                (evenement == null
+                    ? null
+                    : DateTime.tryParse(evenement.dateDebut)) ??
+                p.pointeAt;
+            return FrequentationItem(
+              id: p.id,
+              statut: p.statut,
+              mode: p.mode,
+              pointeAt: p.pointeAt,
+              titre: culte?.titre ?? evenement?.titre,
+              dateEvenement: dateEvenement,
+              type: p.culteId != null ? 'culte' : 'evenement',
+            );
+          }).toList()
+          ..sort(
+            (a, b) => (b.dateEvenement ?? DateTime(1900)).compareTo(
+              a.dateEvenement ?? DateTime(1900),
+            ),
           );
-        }).toList()..sort(
-          (a, b) => (b.dateEvenement ?? DateTime(1900)).compareTo(
-            a.dateEvenement ?? DateTime(1900),
-          ),
-        );
     return Frequentation(
       total: items.length,
       presents: items.where((i) => i.statut == 'present').length,
@@ -4739,8 +4845,7 @@ class FauxApiService implements ApiService {
         .where((p) => p['statut'] != 'payee' && p['statut'] != 'annulee')
         .fold<int>(
           0,
-          (total, p) =>
-              total + ((p['net_a_payer_fcfa'] as num?)?.toInt() ?? 0),
+          (total, p) => total + ((p['net_a_payer_fcfa'] as num?)?.toInt() ?? 0),
         ),
     'paies_payees': _paiesTest.where((p) => p['statut'] == 'payee').length,
     'declarations_a_preparer':
@@ -5064,17 +5169,18 @@ class FauxApiService implements ApiService {
   }
 
   @override
-  Future<Map<String, dynamic>> rapportAnnuelPersonnel({String? annee}) async => {
-    'annee': annee,
-    'effectif': _personnelTest.length,
-    'masse_nette_fcfa': _paiesTest.fold<int>(
-      0,
-      (total, p) => total + ((p['net_a_payer_fcfa'] as num?)?.toInt() ?? 0),
-    ),
-    'paies': _paiesTest.length,
-    'declarations': _declarationsTest.length,
-    'conges': _congesTest.length,
-  };
+  Future<Map<String, dynamic>> rapportAnnuelPersonnel({String? annee}) async =>
+      {
+        'annee': annee,
+        'effectif': _personnelTest.length,
+        'masse_nette_fcfa': _paiesTest.fold<int>(
+          0,
+          (total, p) => total + ((p['net_a_payer_fcfa'] as num?)?.toInt() ?? 0),
+        ),
+        'paies': _paiesTest.length,
+        'declarations': _declarationsTest.length,
+        'conges': _congesTest.length,
+      };
 
   @override
   Future<Uint8List> telechargerRapportAnnuelPersonnel(String annee) async =>
@@ -6506,8 +6612,7 @@ class FauxApiService implements ApiService {
     String? baliseUuid,
     int? baliseMajeur,
     int? baliseSeuilRssi,
-  }) async =>
-      const VueQrPresence();
+  }) async => const VueQrPresence();
   @override
   Future<ReglagesPresenceInvitation> reglagesPresenceInvitation() async =>
       const ReglagesPresenceInvitation();
@@ -6580,20 +6685,17 @@ class FauxApiService implements ApiService {
   Future<Map<String, dynamic>> pointerBorneQrPresence(
     String sessionId,
     String code,
-  ) async =>
-      const {};
+  ) async => const {};
   @override
   Future<List<MembreRechercheQr>> rechercherMembresQrPresence(
     String sessionId,
     String requete,
-  ) async =>
-      const [];
+  ) async => const [];
   @override
   Future<Map<String, dynamic>> pointerRechercheQrPresence(
     String sessionId,
     String memberId,
-  ) async =>
-      const {};
+  ) async => const {};
   @override
   Future<Map<String, dynamic>> scannerQrPresence(String jeton) async =>
       const {};
@@ -6891,9 +6993,10 @@ class FauxApiService implements ApiService {
       final finA = finMois > 12 ? anneeDemandee + 1 : anneeDemandee;
       final finM = finMois > 12 ? 1 : finMois;
       final fin = '$finA-${finM.toString().padLeft(2, '0')}-01';
-      final contributionsMois = _confirmedOf(_churchId)
-          .where((c) => _dansPeriode(c.createdAt, debut, fin))
-          .toList();
+      final contributionsMois =
+          _confirmedOf(
+            _churchId,
+          ).where((c) => _dansPeriode(c.createdAt, debut, fin)).toList();
       final parType = <String, int>{};
       for (final c in contributionsMois) {
         parType[c.type] = (parType[c.type] ?? 0) + c.amountFcfa;
@@ -10609,9 +10712,10 @@ class FauxApiService implements ApiService {
     final totaux = <String, ContributionTotals>{};
     for (var niveau = 0; niveau < eglises.length; niveau++) {
       final eglise = eglises[niveau];
-      final contributions = _confirmedOf(eglise.id)
-          .where((c) => _dansPeriode(c.createdAt, debut, fin))
-          .toList();
+      final contributions =
+          _confirmedOf(
+            eglise.id,
+          ).where((c) => _dansPeriode(c.createdAt, debut, fin)).toList();
       final depensesBudget = _depensesBudget(eglise.id, debut: debut, fin: fin);
       final nombreDepensesBudget = _nombreDepensesBudget(
         eglise.id,
@@ -10738,15 +10842,16 @@ class FauxApiService implements ApiService {
       nombreContributions: contributions,
       totalContributionsFcfa: total,
       depensesFcfa: _data.depenses.fold<int>(0, (s, d) => s + d.montantFcfa),
-      eglisesClientes: eglisesPlateformeTest.isEmpty
-          ? meres
-          : eglisesPlateformeTest.length,
-      essaisEnCours: eglisesPlateformeTest
-          .where((e) => e['abonnement_statut'] == 'essai')
-          .length,
-      abonnementsActifs: eglisesPlateformeTest
-          .where((e) => e['abonnement_statut'] == 'actif')
-          .length,
+      eglisesClientes:
+          eglisesPlateformeTest.isEmpty ? meres : eglisesPlateformeTest.length,
+      essaisEnCours:
+          eglisesPlateformeTest
+              .where((e) => e['abonnement_statut'] == 'essai')
+              .length,
+      abonnementsActifs:
+          eglisesPlateformeTest
+              .where((e) => e['abonnement_statut'] == 'actif')
+              .length,
       revenus12MoisFcfa: facturesPlateforme
           .where((f) => f['statut'] == 'payee')
           .fold<int>(
@@ -10771,13 +10876,13 @@ class FauxApiService implements ApiService {
             0,
             (somme, f) => somme + ((f['montant_fcfa'] as num?)?.toInt() ?? 0),
           ),
-      assistanceOuvertes: supportPlateformeTest
-          .where((d) => d['statut'] == 'ouverte')
-          .length,
-      expirationsProches: eglisesPlateformeTest.where((e) {
-        final jours = (e['jours_restants'] as num?)?.toInt();
-        return jours != null && jours <= 30;
-      }).length,
+      assistanceOuvertes:
+          supportPlateformeTest.where((d) => d['statut'] == 'ouverte').length,
+      expirationsProches:
+          eglisesPlateformeTest.where((e) {
+            final jours = (e['jours_restants'] as num?)?.toInt();
+            return jours != null && jours <= 30;
+          }).length,
     );
   }
 
@@ -11462,89 +11567,148 @@ class FauxApiService implements ApiService {
   // Régie, formation, communication ciblée, listes mémoire tests.
   final List<Map<String, dynamic>> preparationsPredicationTest = [];
   @override
-  Future<List<Map<String, dynamic>>> getPreparationsPredication({String? statut}) async =>
-      preparationsPredicationTest.where((e) => statut == null || e['statut'] == statut).toList();
+  Future<List<Map<String, dynamic>>> getPreparationsPredication({
+    String? statut,
+  }) async =>
+      preparationsPredicationTest
+          .where((e) => statut == null || e['statut'] == statut)
+          .toList();
   @override
-  Future<Map<String, dynamic>> creerPreparationPredication(Map<String, dynamic> champs) async {
-    final ligne = {'id': 'preparations-predication-${preparationsPredicationTest.length + 1}', ...champs};
+  Future<Map<String, dynamic>> creerPreparationPredication(
+    Map<String, dynamic> champs,
+  ) async {
+    final ligne = {
+      'id':
+          'preparations-predication-${preparationsPredicationTest.length + 1}',
+      ...champs,
+    };
     preparationsPredicationTest.add(ligne);
     return ligne;
   }
+
   @override
   Future<Map<String, dynamic>> modifierPreparationPredication(
     String id,
     Map<String, dynamic> champs,
   ) async {
     final i = preparationsPredicationTest.indexWhere((e) => e['id'] == id);
-    if (i >= 0) preparationsPredicationTest[i] = {...preparationsPredicationTest[i], ...champs};
+    if (i >= 0) {
+      preparationsPredicationTest[i] = {
+        ...preparationsPredicationTest[i],
+        ...champs,
+      };
+    }
     return i >= 0 ? preparationsPredicationTest[i] : {'id': id, ...champs};
   }
+
   @override
   Future<void> supprimerPreparationPredication(String id) async =>
       preparationsPredicationTest.removeWhere((e) => e['id'] == id);
   final List<Map<String, dynamic>> programmesLouangeTest = [];
   @override
-  Future<List<Map<String, dynamic>>> getProgrammesLouange({String? statut}) async =>
-      programmesLouangeTest.where((e) => statut == null || e['statut'] == statut).toList();
+  Future<List<Map<String, dynamic>>> getProgrammesLouange({
+    String? statut,
+  }) async =>
+      programmesLouangeTest
+          .where((e) => statut == null || e['statut'] == statut)
+          .toList();
   @override
-  Future<Map<String, dynamic>> creerProgrammeLouange(Map<String, dynamic> champs) async {
-    final ligne = {'id': 'programmes-louange-${programmesLouangeTest.length + 1}', ...champs};
+  Future<Map<String, dynamic>> creerProgrammeLouange(
+    Map<String, dynamic> champs,
+  ) async {
+    final ligne = {
+      'id': 'programmes-louange-${programmesLouangeTest.length + 1}',
+      ...champs,
+    };
     programmesLouangeTest.add(ligne);
     return ligne;
   }
+
   @override
   Future<Map<String, dynamic>> modifierProgrammeLouange(
     String id,
     Map<String, dynamic> champs,
   ) async {
     final i = programmesLouangeTest.indexWhere((e) => e['id'] == id);
-    if (i >= 0) programmesLouangeTest[i] = {...programmesLouangeTest[i], ...champs};
+    if (i >= 0) {
+      programmesLouangeTest[i] = {...programmesLouangeTest[i], ...champs};
+    }
     return i >= 0 ? programmesLouangeTest[i] : {'id': id, ...champs};
   }
+
   @override
   Future<void> supprimerProgrammeLouange(String id) async =>
       programmesLouangeTest.removeWhere((e) => e['id'] == id);
   final List<Map<String, dynamic>> campagnesCommunicationTest = [];
   @override
-  Future<List<Map<String, dynamic>>> getCampagnesCommunication({String? statut}) async =>
-      campagnesCommunicationTest.where((e) => statut == null || e['statut'] == statut).toList();
+  Future<List<Map<String, dynamic>>> getCampagnesCommunication({
+    String? statut,
+  }) async =>
+      campagnesCommunicationTest
+          .where((e) => statut == null || e['statut'] == statut)
+          .toList();
   @override
-  Future<Map<String, dynamic>> creerCampagneCommunication(Map<String, dynamic> champs) async {
-    final ligne = {'id': 'campagnes-communication-${campagnesCommunicationTest.length + 1}', ...champs};
+  Future<Map<String, dynamic>> creerCampagneCommunication(
+    Map<String, dynamic> champs,
+  ) async {
+    final ligne = {
+      'id': 'campagnes-communication-${campagnesCommunicationTest.length + 1}',
+      ...champs,
+    };
     campagnesCommunicationTest.add(ligne);
     return ligne;
   }
+
   @override
   Future<Map<String, dynamic>> modifierCampagneCommunication(
     String id,
     Map<String, dynamic> champs,
   ) async {
     final i = campagnesCommunicationTest.indexWhere((e) => e['id'] == id);
-    if (i >= 0) campagnesCommunicationTest[i] = {...campagnesCommunicationTest[i], ...champs};
+    if (i >= 0) {
+      campagnesCommunicationTest[i] = {
+        ...campagnesCommunicationTest[i],
+        ...champs,
+      };
+    }
     return i >= 0 ? campagnesCommunicationTest[i] : {'id': id, ...champs};
   }
+
   @override
   Future<void> supprimerCampagneCommunication(String id) async =>
       campagnesCommunicationTest.removeWhere((e) => e['id'] == id);
   final List<Map<String, dynamic>> certificatsFormationTest = [];
   @override
-  Future<List<Map<String, dynamic>>> getCertificatsFormation({String? statut}) async =>
-      certificatsFormationTest.where((e) => statut == null || e['statut'] == statut).toList();
+  Future<List<Map<String, dynamic>>> getCertificatsFormation({
+    String? statut,
+  }) async =>
+      certificatsFormationTest
+          .where((e) => statut == null || e['statut'] == statut)
+          .toList();
   @override
-  Future<Map<String, dynamic>> creerCertificatFormation(Map<String, dynamic> champs) async {
-    final ligne = {'id': 'certificats-formation-${certificatsFormationTest.length + 1}', ...champs};
+  Future<Map<String, dynamic>> creerCertificatFormation(
+    Map<String, dynamic> champs,
+  ) async {
+    final ligne = {
+      'id': 'certificats-formation-${certificatsFormationTest.length + 1}',
+      ...champs,
+    };
     certificatsFormationTest.add(ligne);
     return ligne;
   }
+
   @override
   Future<Map<String, dynamic>> modifierCertificatFormation(
     String id,
     Map<String, dynamic> champs,
   ) async {
     final i = certificatsFormationTest.indexWhere((e) => e['id'] == id);
-    if (i >= 0) certificatsFormationTest[i] = {...certificatsFormationTest[i], ...champs};
+    if (i >= 0) {
+      certificatsFormationTest[i] = {...certificatsFormationTest[i], ...champs};
+    }
     return i >= 0 ? certificatsFormationTest[i] : {'id': id, ...champs};
   }
+
   @override
   Future<void> supprimerCertificatFormation(String id) async =>
       certificatsFormationTest.removeWhere((e) => e['id'] == id);
@@ -11596,9 +11760,9 @@ class FauxApiService implements ApiService {
       if ((usage == null || e['usage'] == usage) &&
           (statut == null || e['statut'] == statut) &&
           (q == null ||
-              '${e['numero']} ${e['beneficiaire_nom']}'
-                  .toLowerCase()
-                  .contains(q.toLowerCase())))
+              '${e['numero']} ${e['beneficiaire_nom']}'.toLowerCase().contains(
+                q.toLowerCase(),
+              )))
         Map<String, dynamic>.from(e),
   ];
   @override
