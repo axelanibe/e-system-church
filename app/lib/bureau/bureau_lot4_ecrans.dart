@@ -4117,19 +4117,24 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   Widget _panneauCalques() {
     if (_calquesApercu.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Text(
-              'Aucun calque. Choisis une source, puis Ajouter calque.',
+              'Aucun calque.',
               style: TextStyle(color: BureauCouleurs.attenue),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             FilledButton.icon(
               key: const ValueKey('ajouter-source-calques'),
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 34),
+              ),
               onPressed: () => setState(() => _ongletMelangeur = 0),
-              icon: const Icon(Icons.add_rounded, size: 18),
+              icon: const Icon(Icons.add_rounded, size: 17),
               label: const Text('Ajouter une source'),
             ),
           ],
