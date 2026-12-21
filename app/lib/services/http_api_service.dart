@@ -4033,6 +4033,62 @@ class HttpApiService implements ApiService {
   );
 
   @override
+  Future<AnnuaireEglisesCarte> annuaireEglisesCarte({
+    String? recherche,
+    double? latitude,
+    double? longitude,
+    int rayonKm = 10,
+  }) async => AnnuaireEglisesCarte.fromJson(
+    await _call(
+      'GET',
+      '/bienvenue-adresse/annuaire',
+      query: _q({
+        'q': recherche,
+        'latitude': latitude,
+        'longitude': longitude,
+        'rayon_km': rayonKm,
+      }),
+    ),
+  );
+
+  @override
+  Future<Map<String, dynamic>> prevoirVisiteEglise(String egliseId) => _call(
+    'POST',
+    '/bienvenue-adresse/visites',
+    body: {'eglise_id': egliseId},
+  );
+
+  @override
+  Future<CarteQrBienvenue> signalerEntreeBienvenue({
+    required String egliseId,
+    required double latitude,
+    required double longitude,
+    required double precisionMetres,
+  }) async => CarteQrBienvenue.fromJson(
+    await _call(
+      'POST',
+      '/bienvenue-adresse/geofence/entree',
+      body: {
+        'eglise_id': egliseId,
+        'latitude': latitude,
+        'longitude': longitude,
+        'precision_metres': precisionMetres,
+        'horodatage': DateTime.now().toUtc().toIso8601String(),
+      },
+    ),
+  );
+
+  @override
+  Future<CarteQrBienvenue> carteQrBienvenue(String egliseId) async =>
+      CarteQrBienvenue.fromJson(
+        await _call(
+          'POST',
+          '/bienvenue-adresse/carte-qr',
+          body: {'eglise_id': egliseId},
+        ),
+      );
+
+  @override
   Future<InvitationPresence> invitationPresence(String culteId) async =>
       InvitationPresence.fromJson(
         await _call(

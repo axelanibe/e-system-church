@@ -6497,9 +6497,8 @@ class FauxApiService implements ApiService {
     final suivi = SuiviDepotSycebnl(
       exercice: annee,
       statut: statut,
-      dateDepot: statut == 'depose'
-          ? dateDepot ?? _depot.suivi?.dateDepot
-          : dateDepot,
+      dateDepot:
+          statut == 'depose' ? dateDepot ?? _depot.suivi?.dateDepot : dateDepot,
       reference: reference,
     );
     _data.suiviDepot = suivi;
@@ -6759,6 +6758,91 @@ class FauxApiService implements ApiService {
     String? adresse,
     String? ville,
   }) async => reglageBienvenuePourTest;
+
+  List<EgliseCarte> eglisesCartePourTest = const [
+    EgliseCarte(
+      id: 'eglise-carte-1',
+      code: 'ESC-0001',
+      nom: 'Temple Exemple',
+      ministereNom: 'Ministère Exemple',
+      ville: 'Bingerville',
+      pays: 'Côte d’Ivoire',
+      latitude: 5.355,
+      longitude: -3.889,
+      distanceMetres: 1200,
+      propreEglise: true,
+      memeMinistere: true,
+      bienvenueActive: true,
+      telephone: '+2250700000000',
+      whatsappLien:
+          'https://api.whatsapp.com/send?phone=2250700000000&text=Bonjour',
+    ),
+    EgliseCarte(
+      id: 'eglise-carte-2',
+      code: 'ESC-0002',
+      nom: 'Temple Voisin',
+      ville: 'Abidjan',
+      pays: 'Côte d’Ivoire',
+      latitude: 5.3599,
+      longitude: -4.0083,
+      distanceMetres: 8500,
+      bienvenueActive: true,
+    ),
+  ];
+  String? derniereVisiteCarte;
+  String? derniereEntreeBienvenue;
+
+  @override
+  Future<AnnuaireEglisesCarte> annuaireEglisesCarte({
+    String? recherche,
+    double? latitude,
+    double? longitude,
+    int rayonKm = 10,
+  }) async {
+    final q = (recherche ?? '').toLowerCase();
+    return AnnuaireEglisesCarte(
+      eglises:
+          eglisesCartePourTest
+              .where(
+                (e) =>
+                    q.isEmpty ||
+                    e.nom.toLowerCase().contains(q) ||
+                    (e.ville ?? '').toLowerCase().contains(q) ||
+                    e.code.toLowerCase().contains(q),
+              )
+              .toList(),
+      rayonUtiliseKm: latitude == null ? null : rayonKm,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> prevoirVisiteEglise(String egliseId) async {
+    derniereVisiteCarte = egliseId;
+    return {'message': 'Visite prévue.'};
+  }
+
+  @override
+  Future<CarteQrBienvenue> signalerEntreeBienvenue({
+    required String egliseId,
+    required double latitude,
+    required double longitude,
+    required double precisionMetres,
+  }) async {
+    derniereEntreeBienvenue = egliseId;
+    return carteQrBienvenue(egliseId);
+  }
+
+  @override
+  Future<CarteQrBienvenue> carteQrBienvenue(String egliseId) async =>
+      CarteQrBienvenue(
+        eglise: eglisesCartePourTest.firstWhere(
+          (e) => e.id == egliseId,
+          orElse: () => eglisesCartePourTest.first,
+        ),
+        jeton: 'ESC-BIENVENUE:test',
+        expireAt: DateTime.now().add(const Duration(seconds: 45)),
+        message: 'Bienvenue dans la maison du Seigneur.',
+      );
 
   @override
   Future<InvitationPresence> invitationPresence(String culteId) async =>

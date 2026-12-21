@@ -66,6 +66,7 @@ class RouteFragment {
     'profil',
     'recherche',
     'mon-eglise',
+    'eglises-pres-de-moi',
     'conseil',
     'mes-annexes',
     'passer-sous-tutelle',
@@ -86,6 +87,7 @@ class RouteFragment {
     'profil',
     'recherche',
     'mon-eglise',
+    'eglises-pres-de-moi',
     'ma-cellule',
     'priere',
     'temoignages',
@@ -144,7 +146,8 @@ class RouteFragment {
     if (valeur.startsWith('#')) valeur = valeur.substring(1);
     // Aucune requête, aucun identifiant libre dans le fragment.
     if (valeur.contains('?') || valeur.contains('=')) return null;
-    final morceaux = valeur
+    final morceaux =
+        valeur
             .split('/')
             .where((m) => m.isNotEmpty)
             .map((m) => m.toLowerCase())
