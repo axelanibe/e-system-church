@@ -36,8 +36,8 @@ Future<String> _lireUrl(Uri url, {String? plage}) async {
 }
 
 class _VraiHttpOverrides extends HttpOverrides {
-  // ignore: unnecessary_overrides
   @override
+  // ignore: unnecessary_overrides
   HttpClient createHttpClient(SecurityContext? context) =>
       super.createHttpClient(context);
 }
