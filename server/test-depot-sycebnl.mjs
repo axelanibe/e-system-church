@@ -458,8 +458,8 @@ async function main() {
       [mereId],
     );
     verifier(
-      'rappels dépôt programmés admin trésorier',
-      rappels.rows[0].n >= 2,
+      'aucun rappel futur avant J-30',
+      rappels.rows[0].n === 0,
       `reçu ${rappels.rows[0].n}`,
     );
 

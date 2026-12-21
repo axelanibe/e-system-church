@@ -126,29 +126,26 @@ export async function programmerRappelsDepotRapport(
       );
       if (suivi[0]?.statut === "depose") continue;
       const joursRestants = Math.round((echeance.getTime() - jour) / 86400000);
-      for (const avant of [30, 7, 1]) {
-        const envoyerLe = new Date(echeance.getTime() - avant * 86400000 + 9 * 3600000);
-        if (envoyerLe.getTime() < maintenant.getTime() && joursRestants > avant) continue;
-        if (envoyerLe.getTime() < maintenant.getTime() && avant !== 30 && joursRestants > 7) continue;
-        const cle = `rapport_depot:${r.church_id}:${exercice}:${avant}`;
-        const ins = await db.query(
-          `INSERT INTO notifications
-             (church_id,user_id,canal,titre,message,statut,type,envoyer_le,cle_dedoublonnage)
-           VALUES ($1,$2,'application',$3,$4,'en_attente','rapport_depot',$5,$6)
-           ON CONFLICT DO NOTHING RETURNING id`,
-          [
-            r.church_id,
-            r.user_id,
-            `Rapport ${nomCourtModele(modele)} ${exercice}`,
-            `Dépôt avant ${echeance.toISOString().slice(0, 10)}, ${avant} jour${avant > 1 ? "s" : ""} avant l’échéance. Marquez Rapport déposé une fois fait.`,
-            envoyerLe.getTime() < maintenant.getTime()
-              ? maintenant.toISOString()
-              : envoyerLe.toISOString(),
-            cle,
-          ],
-        );
-        creees += ins.rowCount ?? 0;
-      }
+      // Rappel seulement quand J-30, J-7 ou J-1 est atteint.
+      // Aucune notification future ne pollue la boîte avant l’heure.
+      if (joursRestants > 30) continue;
+      const avant = joursRestants > 7 ? 30 : joursRestants > 1 ? 7 : 1;
+      const cle = `rapport_depot:${r.church_id}:${exercice}:${avant}`;
+      const ins = await db.query(
+        `INSERT INTO notifications
+           (church_id,user_id,canal,titre,message,statut,type,envoyer_le,cle_dedoublonnage)
+         VALUES ($1,$2,'application',$3,$4,'en_attente','rapport_depot',$5,$6)
+         ON CONFLICT DO NOTHING RETURNING id`,
+        [
+          r.church_id,
+          r.user_id,
+          `Rapport ${nomCourtModele(modele)} ${exercice}`,
+          `Dépôt avant ${echeance.toISOString().slice(0, 10)}, ${joursRestants} jour${joursRestants > 1 ? "s" : ""} restant${joursRestants > 1 ? "s" : ""}. Marquez Rapport déposé une fois fait.`,
+          maintenant.toISOString(),
+          cle,
+        ],
+      );
+      creees += ins.rowCount ?? 0;
     }
   }
   return creees;
