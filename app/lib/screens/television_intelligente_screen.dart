@@ -9,7 +9,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
+import '../bureau/bureau_projection_modele.dart';
+import '../bureau/bureau_reference_bible_champ.dart';
 import '../config/app_theme.dart';
+import '../models/bible.dart';
+import '../services/bible_hors_ligne_service.dart';
 import '../services/api_service.dart';
 import '../services/television_intelligente.dart';
 import '../state/app_state.dart';
@@ -74,11 +78,30 @@ class _TelevisionIntelligenteScreenState
   ContenuTelevision? _dernierContenu;
   String _dernierType = 'aucun';
   MediaTelevisionChoisi? _media;
+  final _bible = BibleHorsLigneService();
+  String _versionBible = 'lsg1910';
+  List<LivreBible> _livresBible = const [];
+  bool _chargementBible = false;
+  String? _erreurBible;
+  String _referenceBible = '';
+  String _texteBible = '';
+  String _codeLivreBible = '';
+  int _chapitreBible = 0;
+  int _versetDebutBible = 0;
+  int _versetFinBible = 0;
+  int _requeteBible = 0;
+
+  String get _nomVersionBible =>
+      _versionBible == 'kjv' ? 'King James Version' : 'Louis Segond 1910';
+  bool get _biblePrete =>
+      !_chargementBible &&
+      _erreurBible == null &&
+      _referenceBible.isNotEmpty &&
+      _texteBible.isNotEmpty;
 
   final _code = TextEditingController();
   final _codeFocus = FocusNode();
   final _reference = TextEditingController();
-  final _verset = TextEditingController();
   final _chantTitre = TextEditingController();
   final _chantTexte = TextEditingController();
   final _nom = TextEditingController();
@@ -107,13 +130,7 @@ class _TelevisionIntelligenteScreenState
   @override
   void initState() {
     super.initState();
-    for (final controleur in [
-      _reference,
-      _verset,
-      _chantTitre,
-      _chantTexte,
-      _nom,
-    ]) {
+    for (final controleur in [_reference, _chantTitre, _chantTexte, _nom]) {
       controleur.addListener(_rafraichir);
     }
     _demarrer();
@@ -128,7 +145,6 @@ class _TelevisionIntelligenteScreenState
     for (final controleur in [
       _code,
       _reference,
-      _verset,
       _chantTitre,
       _chantTexte,
       _nom,
@@ -140,6 +156,7 @@ class _TelevisionIntelligenteScreenState
   }
 
   Future<void> _demarrer() async {
+    unawaited(_chargerLivresBible());
     final api = context.read<AppState>().api;
     try {
       final brut = await _stockage.read(key: _cleStockage);
@@ -189,6 +206,274 @@ class _TelevisionIntelligenteScreenState
       _phase = _PhaseTelevision.controle;
     }
     if (mounted) setState(() => _chargement = false);
+  }
+
+  Future<void> _chargerLivresBible() async {
+    final version = _versionBible;
+    try {
+      final livres = await _bible.getLivresBible(version: version);
+      if (!mounted || version != _versionBible) return;
+      setState(() => _livresBible = livres);
+    } catch (_) {
+      if (!mounted || version != _versionBible) return;
+      setState(() => _erreurBible = 'Bible hors ligne indisponible.');
+    }
+  }
+
+  void _referenceBibleChangee(String valeur) {
+    if (_referenceBible.isNotEmpty &&
+        valeur.trim() != _referenceBible &&
+        !_chargementBible) {
+      setState(() {
+        _referenceBible = '';
+        _texteBible = '';
+        _erreurBible = null;
+      });
+    }
+  }
+
+  Future<void> _chargerReferenceBible(String saisie) async {
+    final reference = analyserReference(saisie);
+    if (reference == null) {
+      setState(() {
+        _referenceBible = '';
+        _texteBible = '';
+        _erreurBible = 'Référence Bible introuvable.';
+      });
+      return;
+    }
+    await _chargerPassageBible(
+      livreSaisi: reference.livre,
+      chapitre: reference.chapitre,
+      debut: reference.verset ?? 1,
+      fin: reference.versetFin ?? reference.verset ?? 1,
+    );
+  }
+
+  Future<void> _chargerPassageBible({
+    String? livreSaisi,
+    String? codeLivre,
+    required int chapitre,
+    required int debut,
+    required int fin,
+    String? versionForcee,
+  }) async {
+    final requete = ++_requeteBible;
+    final version = versionForcee ?? _versionBible;
+    setState(() {
+      _chargementBible = true;
+      _erreurBible = null;
+      _referenceBible = '';
+      _texteBible = '';
+    });
+    try {
+      final livres = await _bible.getLivresBible(version: version);
+      LivreBible? livre;
+      if (codeLivre != null) {
+        livre = livres.where((l) => l.code == codeLivre).firstOrNull;
+      } else {
+        final resolu = resoudreLivreReference(livreSaisi ?? '', [
+          for (final l in livres)
+            BureauLivreReference(l.code, l.nomCourt, l.nom),
+        ]);
+        livre =
+            resolu == null
+                ? null
+                : livres.where((l) => l.code == resolu.code).firstOrNull;
+      }
+      if (livre == null) throw const FormatException('Livre introuvable.');
+      if (chapitre < 1 || chapitre > livre.chapitres) {
+        throw const FormatException('Chapitre introuvable.');
+      }
+      final chapitreBible = await _bible.getChapitreBible(
+        code: livre.code,
+        chapitre: chapitre,
+        version: version,
+      );
+      if (debut < 1 || fin < debut || fin > chapitreBible.versets.length) {
+        throw const FormatException('Verset introuvable.');
+      }
+      final versets =
+          chapitreBible.versets
+              .where((v) => v.numero >= debut && v.numero <= fin)
+              .toList();
+      if (versets.length != fin - debut + 1) {
+        throw const FormatException('Verset introuvable.');
+      }
+      final texte =
+          versets.length == 1
+              ? versets.first.texte
+              : versets.map((v) => '${v.numero} ${v.texte}').join(' ');
+      final reference =
+          '${livre.nomCourt} $chapitre:$debut${fin == debut ? '' : '-$fin'}';
+      if (!mounted || requete != _requeteBible) return;
+      setState(() {
+        _livresBible = livres;
+        _versionBible = version;
+        _codeLivreBible = livre!.code;
+        _chapitreBible = chapitre;
+        _versetDebutBible = debut;
+        _versetFinBible = fin;
+        _referenceBible = reference;
+        _texteBible = texte;
+        _chargementBible = false;
+        _erreurBible = null;
+        _succes = '$reference · $_nomVersionBible prêt.';
+        _erreur = null;
+      });
+      if (_reference.text.trim() != reference) {
+        _reference.value = TextEditingValue(
+          text: reference,
+          selection: TextSelection.collapsed(offset: reference.length),
+        );
+      }
+    } catch (e) {
+      if (!mounted || requete != _requeteBible) return;
+      setState(() {
+        _chargementBible = false;
+        _referenceBible = '';
+        _texteBible = '';
+        _erreurBible =
+            e is FormatException
+                ? e.message
+                : e is ApiException
+                ? e.message
+                : 'Bible hors ligne indisponible.';
+      });
+    }
+  }
+
+  Future<void> _changerVersionBible(String version) async {
+    if (_action || _chargementBible || version == _versionBible) return;
+    if (_codeLivreBible.isEmpty) {
+      setState(() {
+        _versionBible = version;
+        _livresBible = const [];
+        _erreurBible = null;
+        _succes = '$_nomVersionBible choisi.';
+        _erreur = null;
+      });
+      await _chargerLivresBible();
+      return;
+    }
+    await _chargerPassageBible(
+      codeLivre: _codeLivreBible,
+      chapitre: _chapitreBible,
+      debut: _versetDebutBible,
+      fin: _versetFinBible,
+      versionForcee: version,
+    );
+  }
+
+  Future<({String code, int chapitre, int verset})?> _versetVoisin(
+    bool suivant,
+  ) async {
+    final livres = await _bible.getLivresBible(version: _versionBible);
+    final index = livres.indexWhere((l) => l.code == _codeLivreBible);
+    if (index < 0) return null;
+    if (suivant) {
+      final chapitre = await _bible.getChapitreBible(
+        code: _codeLivreBible,
+        chapitre: _chapitreBible,
+        version: _versionBible,
+      );
+      if (_versetFinBible < chapitre.versets.length) {
+        return (
+          code: _codeLivreBible,
+          chapitre: _chapitreBible,
+          verset: _versetFinBible + 1,
+        );
+      }
+      if (_chapitreBible < livres[index].chapitres) {
+        return (code: _codeLivreBible, chapitre: _chapitreBible + 1, verset: 1);
+      }
+      if (index + 1 < livres.length) {
+        return (code: livres[index + 1].code, chapitre: 1, verset: 1);
+      }
+      return null;
+    }
+    if (_versetDebutBible > 1) {
+      return (
+        code: _codeLivreBible,
+        chapitre: _chapitreBible,
+        verset: _versetDebutBible - 1,
+      );
+    }
+    if (_chapitreBible > 1) {
+      final chapitre = await _bible.getChapitreBible(
+        code: _codeLivreBible,
+        chapitre: _chapitreBible - 1,
+        version: _versionBible,
+      );
+      return (
+        code: _codeLivreBible,
+        chapitre: _chapitreBible - 1,
+        verset: chapitre.versets.length,
+      );
+    }
+    if (index > 0) {
+      final precedent = livres[index - 1];
+      final chapitre = await _bible.getChapitreBible(
+        code: precedent.code,
+        chapitre: precedent.chapitres,
+        version: _versionBible,
+      );
+      return (
+        code: precedent.code,
+        chapitre: precedent.chapitres,
+        verset: chapitre.versets.length,
+      );
+    }
+    return null;
+  }
+
+  Future<void> _naviguerBible(bool suivant) async {
+    if (_action || _chargementBible || !_biblePrete) return;
+    final taille = _versetFinBible - _versetDebutBible + 1;
+    setState(() {
+      _chargementBible = true;
+      _erreurBible = null;
+    });
+    try {
+      final voisin = await _versetVoisin(suivant);
+      if (voisin == null) {
+        if (!mounted) return;
+        setState(() {
+          _chargementBible = false;
+          _erreurBible =
+              suivant
+                  ? 'Dernier verset de la Bible atteint.'
+                  : 'Premier verset de la Bible atteint.';
+        });
+        return;
+      }
+      // Intervalle fermé déplacé entier, borné au chapitre voisin.
+      final chapitre = await _bible.getChapitreBible(
+        code: voisin.code,
+        chapitre: voisin.chapitre,
+        version: _versionBible,
+      );
+      final debut =
+          suivant
+              ? voisin.verset
+              : (voisin.verset - taille + 1).clamp(1, voisin.verset);
+      final fin =
+          suivant
+              ? (debut + taille - 1).clamp(debut, chapitre.versets.length)
+              : voisin.verset;
+      await _chargerPassageBible(
+        codeLivre: voisin.code,
+        chapitre: voisin.chapitre,
+        debut: debut,
+        fin: fin,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _chargementBible = false;
+        _erreurBible = 'Navigation Bible impossible.';
+      });
+    }
   }
 
   String _messageErreur(Object e) {
@@ -515,8 +800,9 @@ class _TelevisionIntelligenteScreenState
     if (_action) return 'Action en cours.';
     if (!_etat.connectee) return 'Télévision non connectée.';
     return switch (_onglet) {
-      0 when _reference.text.trim().isEmpty || _verset.text.trim().isEmpty =>
-        'Référence et texte du verset requis.',
+      0 when _chargementBible => 'Bible en chargement.',
+      0 when _erreurBible != null => _erreurBible!,
+      0 when !_biblePrete => 'Référence Bible requise.',
       1
           when _chantTitre.text.trim().isEmpty ||
               _chantTexte.text.trim().isEmpty =>
@@ -533,12 +819,12 @@ class _TelevisionIntelligenteScreenState
       case 0:
         return ContenuTelevision(
           type: 'verset',
-          titre: _reference.text.trim(),
+          titre: _referenceBible,
           mime: 'image/png',
           octets: await _rendreTexte(
-            titre: _reference.text.trim(),
-            texte: _verset.text.trim(),
-            pied: 'e-System Church',
+            titre: _referenceBible,
+            texte: _texteBible,
+            pied: _nomVersionBible,
           ),
         );
       case 1:
@@ -1518,25 +1804,123 @@ class _TelevisionIntelligenteScreenState
 
   Widget _formulaireContenu() => switch (_onglet) {
     0 => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          key: const ValueKey('television-reference'),
-          controller: _reference,
-          decoration: const InputDecoration(
-            labelText: 'Référence',
-            border: OutlineInputBorder(),
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                key: const ValueKey('television-bible-louis-segond'),
+                label: const Text(
+                  'Louis Segond 1910',
+                  style: TextStyle(fontSize: 12),
+                ),
+                showCheckmark: false,
+                selected: _versionBible == 'lsg1910',
+                onSelected:
+                    _action || _chargementBible
+                        ? null
+                        : (_) => _changerVersionBible('lsg1910'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ChoiceChip(
+                key: const ValueKey('television-bible-king-james'),
+                label: const Text(
+                  'King James Version',
+                  style: TextStyle(fontSize: 12),
+                ),
+                showCheckmark: false,
+                selected: _versionBible == 'kjv',
+                onSelected:
+                    _action || _chargementBible
+                        ? null
+                        : (_) => _changerVersionBible('kjv'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
-        TextField(
-          key: const ValueKey('television-verset'),
-          controller: _verset,
-          minLines: 3,
-          maxLines: 6,
-          decoration: const InputDecoration(
-            labelText: 'Texte du verset',
-            border: OutlineInputBorder(),
-          ),
+        BureauChampReferenceBible(
+          key: ValueKey('television-reference-$_versionBible'),
+          controller: _reference,
+          textFieldKey: const ValueKey('television-reference'),
+          labelText: 'Référence',
+          hintText: _versionBible == 'kjv' ? '1 John 1:1-5' : '1 Jean 1:1-5',
+          livres: [
+            for (final livre in _livresBible)
+              BureauLivreReference(livre.code, livre.nomCourt, livre.nom),
+          ],
+          anglais: _versionBible == 'kjv',
+          onChanged: _referenceBibleChangee,
+          onReferenceComplete: _chargerReferenceBible,
+        ),
+        const SizedBox(height: 10),
+        if (_chargementBible)
+          const Row(
+            children: [
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 10),
+              Expanded(child: Text('Bible en chargement…')),
+            ],
+          )
+        else if (_erreurBible != null)
+          Text(
+            _erreurBible!,
+            key: const ValueKey('television-bible-erreur'),
+            style: const TextStyle(
+              color: Colors.red,
+              fontWeight: FontWeight.w700,
+            ),
+          )
+        else if (_biblePrete)
+          Text(
+            '$_referenceBible · $_nomVersionBible',
+            key: const ValueKey('television-bible-prete'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          )
+        else
+          const Text('Écrivez la référence, texte automatique.'),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('television-bible-precedent'),
+                onPressed:
+                    _action || _chargementBible || !_biblePrete
+                        ? null
+                        : () => _naviguerBible(false),
+                icon: const Icon(Icons.chevron_left_rounded),
+                label: const Text('Précédent'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('television-bible-suivant'),
+                onPressed:
+                    _action || _chargementBible || !_biblePrete
+                        ? null
+                        : () => _naviguerBible(true),
+                icon: const Icon(Icons.chevron_right_rounded),
+                label: const Text('Suivant'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _chargementBible
+              ? 'Précédent et Suivant désactivés, Bible en chargement.'
+              : _biblePrete
+              ? 'Précédent et Suivant déplacent l’intervalle fermé.'
+              : 'Précédent et Suivant désactivés, référence Bible requise.',
         ),
       ],
     ),
@@ -1616,9 +2000,13 @@ class _TelevisionIntelligenteScreenState
   Widget _apercu() {
     final (titre, texte, pied) = switch (_onglet) {
       0 => (
-        _reference.text.trim().isEmpty ? 'Référence' : _reference.text.trim(),
-        _verset.text.trim().isEmpty ? 'Texte du verset' : _verset.text.trim(),
-        'e-System Church',
+        _referenceBible.isEmpty ? 'Référence' : _referenceBible,
+        _chargementBible
+            ? 'Bible en chargement…'
+            : _texteBible.isEmpty
+            ? 'Texte Bible automatique'
+            : _texteBible,
+        _nomVersionBible,
       ),
       1 => (
         _chantTitre.text.trim().isEmpty

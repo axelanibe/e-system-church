@@ -1,6 +1,6 @@
 # Télévision intelligente, inventaire des boutons
 
-Base exacte : `eb2f609a71456b504a74d9af82a202118eaa9d44`.
+Base exacte : `c688daa432c3c211c05fe5502e84bce8b223f410`.
 Entrée unique : Menu Projection, bouton Télévision intelligente.
 Aucune deuxième porte. Bureau Projection sans ce bouton.
 Prototype Android Google Cast, Chromecast et Android TV.
@@ -66,6 +66,11 @@ Matériel réel non testé avant rapport de fusion.
 | Choisir un média | Ouvre sélecteur Android | Action en cours | Nom et type prêts | Annulé, format refusé, limite 60 Mo |
 | Changer le média | Remplace le média | Action en cours | Nouveau média prêt | Annulé, format refusé, limite 60 Mo |
 | Consentement nom | Autorise ou retire affichage | Aucun | Consentement activé ou retiré | Envoi bloqué sans consentement, expliqué |
+| Louis Segond 1910 | Bible française entière, passage rechargé | Bible en chargement | Version et référence prêtes | Erreur Bible visible |
+| King James Version | Bible anglaise entière, passage rechargé | Bible en chargement | Version et référence prêtes | Erreur Bible visible |
+| Suggestion livre Bible | Complète la référence, exemple 1 J vers 1 Jean | Aucun | Livre canonique dans le champ | Ambiguïté affichée, saisie gardée |
+| Précédent Bible | Déplace intervalle fermé au passage précédent | Bible en chargement | Référence et texte automatiques | Sans référence ou premier verset, désactivé ou erreur expliqué |
+| Suivant Bible | Déplace intervalle fermé au passage suivant | Bible en chargement | Référence et texte automatiques | Sans référence ou dernier verset, désactivé ou erreur expliqué |
 | Envoyer à la télévision | Envoie contenu réel Cast | Envoi en cours | Envoyé, journal sans contenu | Refus visible, champs requis expliqués |
 
 ## Contrôles
@@ -105,6 +110,7 @@ Matériel réel non testé avant rapport de fusion.
 ## Preuves automatiques
 
 - Tests widget télévision, boutons, erreurs, chargements, rôles, session.
+- Bible entière téléphone, référence seule, 1 J, V1-2, intervalle fermé, Louis Segond, King James, précédent, suivant, erreur verset.
 - Tests Projection, entrée unique, retour HDMI, bureau sans bouton.
 - Captures téléphone recherche, appairage, contrôle, indisponible.
 - Tests serveur journal, isolation, révocation, protocole refusé.

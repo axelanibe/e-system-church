@@ -299,6 +299,19 @@ Future<void> _chargerPolices() async {
   await chargeur.load();
 }
 
+Future<void> _saisirReference(WidgetTester testeur, String reference) async {
+  await _voir(testeur, find.byKey(const ValueKey('television-reference')));
+  await testeur.enterText(
+    find.byKey(const ValueKey('television-reference')),
+    reference,
+  );
+  await testeur.pump(const Duration(milliseconds: 400));
+  await testeur.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 300)),
+  );
+  await testeur.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_chargerPolices);
@@ -449,15 +462,12 @@ void main() {
       matchesGoldenFile('goldens/television_intelligente_controle_390.png'),
     );
 
-    await testeur.enterText(
-      find.byKey(const ValueKey('television-reference')),
-      'Jean 1:1',
+    await _saisirReference(testeur, 'Jean 1:1');
+    expect(find.byKey(const ValueKey('television-verset')), findsNothing);
+    expect(
+      find.textContaining('Au commencement était la Parole'),
+      findsWidgets,
     );
-    await testeur.enterText(
-      find.byKey(const ValueKey('television-verset')),
-      'Au commencement était la Parole.',
-    );
-    await testeur.pumpAndSettle();
     await _toucherAsync(
       testeur,
       find.byKey(const ValueKey('television-envoyer')),
@@ -467,7 +477,7 @@ void main() {
 
     await _toucher(testeur, find.byKey(const ValueKey('television-onglet-1')));
     await _toucher(testeur, find.byKey(const ValueKey('television-onglet-0')));
-    expect(find.text('Verset choisi.'), findsWidgets);
+    expect(find.textContaining('Jean 1:1 · Louis Segond 1910 prêt'), findsWidgets);
     await _toucher(testeur, find.byKey(const ValueKey('television-onglet-1')));
     await testeur.enterText(
       find.byKey(const ValueKey('television-chant-titre')),
@@ -815,14 +825,7 @@ void main() {
     expect(find.textContaining('Journal serveur à vérifier'), findsWidgets);
     api.journalEchoue = false;
 
-    await testeur.enterText(
-      find.byKey(const ValueKey('television-reference')),
-      'Jean 1:1',
-    );
-    await testeur.enterText(
-      find.byKey(const ValueKey('television-verset')),
-      'Texte de test.',
-    );
+    await _saisirReference(testeur, 'Jean 1:1');
     service.erreurEnvoi = 'Envoi télévision refusé.';
     await _toucherAsync(
       testeur,
@@ -925,5 +928,96 @@ void main() {
       find.byKey(const ValueKey('television-choisir-media')),
     );
     expect(find.text('Format média non pris en charge.'), findsWidgets);
+  });
+  testWidgets('Bible entière référence seule versions navigation', (
+    testeur,
+  ) async {
+    await _taille(testeur);
+    final service = _ServiceTelevision();
+    await testeur.pumpWidget(_app(service, _ApiTelevision()));
+    await testeur.pumpAndSettle();
+    await _toucher(
+      testeur,
+      find.byKey(const ValueKey('television-rechercher')),
+    );
+    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
+    await _toucher(
+      testeur,
+      find.byKey(const ValueKey('television-responsable-autoriser')),
+    );
+
+    expect(find.byKey(const ValueKey('television-verset')), findsNothing);
+    expect(
+      testeur
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('television-bible-precedent')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      find.textContaining('Précédent et Suivant désactivés'),
+      findsOneWidget,
+    );
+
+    await _voir(testeur, find.byKey(const ValueKey('television-reference')));
+    await testeur.enterText(
+      find.byKey(const ValueKey('television-reference')),
+      '1 J',
+    );
+    await testeur.pumpAndSettle();
+    expect(find.text('1 Jean'), findsWidgets);
+    await _saisirReference(testeur, '1 J 1 V1-2');
+    expect(find.textContaining('1 Jean 1:1-2'), findsWidgets);
+    expect(
+      find.textContaining('Ce qui était dès le commencement'),
+      findsWidgets,
+    );
+    expect(find.textContaining('car la vie a été manifestée'), findsWidgets);
+    expect(find.textContaining('nous vous l’annonçons, à vous aussi'), findsNothing);
+
+    await _toucher(
+      testeur,
+      find.byKey(const ValueKey('television-bible-suivant')),
+    );
+    expect(find.textContaining('1 Jean 1:3-4'), findsWidgets);
+    await _toucher(
+      testeur,
+      find.byKey(const ValueKey('television-bible-precedent')),
+    );
+    expect(find.textContaining('1 Jean 1:1-2'), findsWidgets);
+
+    await _toucher(
+      testeur,
+      find.byKey(const ValueKey('television-bible-king-james')),
+    );
+    expect(find.textContaining('1 John 1:1-2'), findsWidgets);
+    expect(
+      find.textContaining('That which was from the beginning'),
+      findsWidgets,
+    );
+    await _toucher(
+      testeur,
+      find.byKey(const ValueKey('television-bible-louis-segond')),
+    );
+    expect(find.textContaining('1 Jean 1:1-2'), findsWidgets);
+
+    await _saisirReference(testeur, 'Jean 3:16-17');
+    expect(find.textContaining('Jean 3:16-17'), findsWidgets);
+    expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
+    await _saisirReference(testeur, 'Jean 3:999');
+    expect(
+      find.byKey(const ValueKey('television-bible-erreur')),
+      findsOneWidget,
+    );
+    expect(find.text('Verset introuvable.'), findsWidgets);
+    expect(
+      testeur
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('television-envoyer')),
+          )
+          .onPressed,
+      isNull,
+    );
   });
 }
