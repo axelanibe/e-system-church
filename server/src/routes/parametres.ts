@@ -5,6 +5,7 @@ import { auditLog } from "../auth.js";
 import { invalidInput } from "../crud.js";
 import { synchroniserParametresIdentite } from "../identite.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { logoUrlSchema } from "../logo_url.js";
 
 /**
  * Module 12 — Administration : paramètres de l'église (coordonnées, logo,
@@ -20,7 +21,7 @@ const parametresSchema = z.object({
   ville: z.string().max(120).optional(),
   telephone: z.string().min(8).max(30).optional(),
   email: z.string().email().max(254).optional(),
-  logo_url: z.string().url().max(500).optional(),
+  logo_url: logoUrlSchema.optional(),
   wave_numero: z.string().max(30).optional(),
   orange_numero: z.string().max(30).optional(),
   mtn_numero: z.string().max(30).optional(),

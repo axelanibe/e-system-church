@@ -49,6 +49,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
   bool _prefereReduit = false;
   String _modele = 'generique';
   bool _envoi = false;
+  bool _logoEnvoi = false;
 
   @override
   void initState() {
@@ -90,6 +91,34 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     abreviation: _abreviation.text.trim(),
     prefereTempleReduit: _prefereReduit,
   );
+
+  Future<void> _changerLogo() async {
+    final state = context.read<AppState>();
+    final eglise = state.church;
+    if (eglise == null || _logoEnvoi) return;
+    if (state.role != 'admin_eglise') {
+      showApiError(context, 'Logo réservé à l’admin de cette église.');
+      return;
+    }
+    try {
+      final url = await choisirEtTeleverserLogo(
+        context,
+        api: state.api,
+        churchId: eglise.id,
+        envoyer: (base64) => state.changerLogoEglise(eglise.id, base64),
+        onEnvoi: (envoi) {
+          if (mounted) setState(() => _logoEnvoi = envoi);
+        },
+      );
+      if (url != null && mounted) {
+        showSuccess(context, 'Logo mis à jour partout.');
+      }
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _logoEnvoi = false);
+    }
+  }
 
   Future<void> _enregistrer() async {
     final state = context.read<AppState>();
@@ -320,21 +349,17 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
           Center(child: ChurchAvatar(church: eglise, radius: 40)),
           const SizedBox(height: 12),
           Center(
-            child: TextButton(
-              onPressed:
-                  eglise == null
-                      ? null
-                      : () async {
-                        await choisirEtTeleverserLogo(
-                          context,
-                          api: context.read<AppState>().api,
-                          churchId: eglise.id,
-                        );
-                        if (context.mounted) {
-                          await context.read<AppState>().refreshMe();
-                        }
-                      },
-              child: const Text('Choisir le logo'),
+            child: TextButton.icon(
+              onPressed: eglise == null || _logoEnvoi ? null : _changerLogo,
+              icon:
+                  _logoEnvoi
+                      ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : const Icon(Icons.image_outlined),
+              label: Text(_logoEnvoi ? 'Envoi du logo…' : 'Choisir le logo'),
             ),
           ),
           ChampEsc(controller: _nom, libelle: 'Nom complet de l’église'),

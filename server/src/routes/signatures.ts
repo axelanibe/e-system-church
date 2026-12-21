@@ -410,7 +410,7 @@ export function registerSignaturesRoutes(app: FastifyInstance, db: Pool) {
           `SELECT name, code, logo_url FROM churches WHERE id = $1`,
           [req.session.churchId],
         );
-        const logo = await chargerLogo(churchRows[0]?.logo_url ?? null);
+        const logo = await chargerLogo(churchRows[0]?.logo_url ?? null, db);
         const sig = await chargerSignature(db, "proces_verbal", pv.id as string);
         const pdf = genererProcesVerbalPdf({
           egliseNom: churchRows[0]?.name ?? "",

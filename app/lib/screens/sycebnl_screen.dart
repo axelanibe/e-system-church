@@ -10,6 +10,7 @@ import '../models/gouvernance.dart';
 import '../models/sycebnl.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/logo_eglise.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/finances_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
@@ -321,7 +322,10 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                             ),
                           )
                           : Image.network(
-                            eglise!.logoUrl!,
+                            resoudreUrlLogoEglise(
+                              eglise!.logoUrl,
+                              baseUrl: context.watch<AppState>().apiBaseUrl,
+                            )!,
                             fit: BoxFit.cover,
                             errorBuilder:
                                 (_, _, _) => Center(

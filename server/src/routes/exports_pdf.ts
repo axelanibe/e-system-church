@@ -115,6 +115,7 @@ async function logoEglise(db: Pool, churchId: string): Promise<LogoPdf | null> {
   );
   return chargerLogo(
     (rows[0] as { logo_url: string | null } | undefined)?.logo_url ?? null,
+    db,
   );
 }
 
@@ -905,7 +906,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
             .code(404)
             .send({ error: "not_found", message: "Église introuvable." });
         }
-        const logo = await chargerLogo(church.logo_url ?? null);
+        const logo = await chargerLogo(church.logo_url ?? null, db);
         const { rows: propresRows } = await db.query(
           `SELECT
              (SELECT count(*)::int FROM members m WHERE m.church_id = $1 AND m.status = 'actif') AS membres_actifs,

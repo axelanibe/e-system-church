@@ -189,6 +189,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
   }
 
   Widget _carteCode(BuildContext context, Church? church) {
+    final state = context.watch<AppState>();
     final nom = church?.nomTemple ?? church?.nomAffiche ?? '';
     final code = church?.code ?? '';
     final codeFidele = church?.codeFidele ?? '';
@@ -204,7 +205,11 @@ class MaquetteMenuState extends State<MaquetteMenu> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
-                MaquetteLogoEglise(logoUrl: church?.logoUrl, taille: 42),
+                MaquetteLogoEglise(
+                  logoUrl: church?.logoUrl,
+                  baseUrl: state.apiBaseUrl,
+                  taille: 42,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

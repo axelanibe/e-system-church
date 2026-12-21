@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
@@ -9,13 +9,14 @@ import { auditLog, basculeAutorisee, issueTokenForChurch, rotateRefreshTokenForC
 import { invalidInput } from "../crud.js";
 import { synchroniserParametresIdentite } from "../identite.js";
 import { lienWhatsappVisite } from "../bienvenue_adresse.js";
+import { logoUrlSchema } from "../logo_url.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 
 /**
  * Module 13 — Identité visuelle, présentation et simplicité.
  *
  * POST  /eglises/:id/logo        — téléversement du logo (PNG/JPG, ≤ 25 Mo),
- *                                   stocké côté serveur sous server/uploads/logos/.
+ *                                   stocké durablement en base, migration 111.
  * GET   /logos/:fichier          — service du fichier logo (public).
  * GET   /eglises/:code/presentation — page publique de l'église (par code unique).
  * PATCH /eglises/:id/profil      — nom, description, horaires, contacts, devise…
@@ -58,7 +59,7 @@ const profilSchema = z.object({
     .optional(),
   devise: z.string().trim().toUpperCase().regex(/^[A-Z]{3,4}$/, "Devise : code de 3 ou 4 lettres (FCFA, XOF, EUR, USD…).").optional(),
   fuseau_horaire: z.string().min(3).max(60).optional(),
-  logo_url: z.string().url().max(500).optional(),
+  logo_url: logoUrlSchema.optional(),
   // Bannière de l'église (migration 018) : emplacement seulement, fournie
   // par l'église, jamais inventée. URL externe ou /bannieres/ servi plus tard.
   banniere_url: z.string().url().max(500).optional(),
@@ -115,18 +116,39 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
             message: "Image non reconnue : PNG ou JPG uniquement.",
           });
         }
-        await mkdir(LOGOS_DIR, { recursive: true });
-        const filename = `${churchId}-${randomBytes(4).toString("hex")}.${ext}`;
-        await writeFile(join(LOGOS_DIR, filename), buffer);
+        const filename = `${churchId}-${randomBytes(8).toString("hex")}.${ext}`;
         const logoUrl = `/logos/${filename}`;
-        await db.query(`UPDATE churches SET logo_url = $2 WHERE id = $1`, [churchId, logoUrl]);
-        await synchroniserParametresIdentite(db, churchId, { logo_url: logoUrl });
-        await auditLog(db, {
-          churchId,
-          userId: req.session.userId,
-          action: "eglise.logo_televerse",
-          details: { logo_url: logoUrl, taille_octets: buffer.length },
-        });
+        const typeMime = ext === "png" ? "image/png" : "image/jpeg";
+        // Durable et atomique. Avant, fichier sur disque Render
+        // éphémère, logo perdu au redéploiement, URL orpheline.
+        const client = await db.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query(
+            `INSERT INTO eglise_logos (fichier, church_id, type_mime, octets)
+             VALUES ($1, $2, $3, $4)`,
+            [filename, churchId, typeMime, buffer],
+          );
+          await client.query(
+            `UPDATE churches SET logo_url = $2 WHERE id = $1`,
+            [churchId, logoUrl],
+          );
+          await synchroniserParametresIdentite(client, churchId, {
+            logo_url: logoUrl,
+          });
+          await auditLog(client, {
+            churchId,
+            userId: req.session.userId,
+            action: "eglise.logo_televerse",
+            details: { logo_url: logoUrl, taille_octets: buffer.length },
+          });
+          await client.query("COMMIT");
+        } catch (e) {
+          await client.query("ROLLBACK").catch(() => undefined);
+          throw e;
+        } finally {
+          client.release();
+        }
         return reply.send({ logo_url: logoUrl });
       } catch (e) {
         return dbError(reply, e);
@@ -142,9 +164,26 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
       return reply.code(400).send({ error: "invalid_input", message: "Nom de fichier invalide." });
     }
     try {
+      // Base d'abord, durable. Disque ensuite, anciens logos.
+      const { rows } = await db.query<{
+        type_mime: string;
+        octets: Buffer;
+      }>(
+        `SELECT type_mime, octets FROM eglise_logos WHERE fichier = $1`,
+        [fichier],
+      );
+      if (rows[0]) {
+        return reply
+          .header("cache-control", "public, max-age=31536000, immutable")
+          .type(rows[0].type_mime)
+          .send(rows[0].octets);
+      }
       const buffer = await readFile(join(LOGOS_DIR, fichier));
       const type = extname(fichier).toLowerCase() === ".png" ? "image/png" : "image/jpeg";
-      return reply.type(type).send(buffer);
+      return reply
+        .header("cache-control", "public, max-age=31536000, immutable")
+        .type(type)
+        .send(buffer);
     } catch {
       return reply.code(404).send({ error: "not_found", message: "Logo introuvable." });
     }

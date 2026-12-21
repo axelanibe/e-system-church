@@ -460,6 +460,97 @@ async function main() {
       postLogoAnnexe.texte,
     );
 
+    // Logo fictif seulement. Téléversement durable base, URL relative
+    // acceptée ensuite par paramètres, identité et profil.
+    const pngLogo =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    const postLogo = await appel('POST', `/eglises/${annexeId}/logo`, tokAnnexe, {
+      image_base64: pngLogo,
+      filename: 'logo-fictif.png',
+    });
+    const logoRelatif = postLogo.json?.logo_url;
+    verifier(
+      'POST logo admin propre église : 200, URL /logos relative',
+      postLogo.statut === 200 &&
+        typeof logoRelatif === 'string' &&
+        /^\/logos\/[A-Za-z0-9._-]+$/.test(logoRelatif),
+      postLogo.texte,
+    );
+    const logoBase = (
+      await direct.query(
+        `SELECT church_id, type_mime, octet_length(octets) AS taille
+           FROM eglise_logos WHERE fichier = $1`,
+        [String(logoRelatif).replace('/logos/', '')],
+      )
+    ).rows[0];
+    verifier(
+      'logo stocké durablement en base, migration 111',
+      logoBase?.church_id === annexeId &&
+        logoBase?.type_mime === 'image/png' &&
+        Number(logoBase?.taille) > 0,
+      JSON.stringify(logoBase),
+    );
+    const getLogo = await fetch(`${BASE}${logoRelatif}`);
+    const octetsLogo = Buffer.from(await getLogo.arrayBuffer());
+    verifier(
+      'GET logo base : 200, PNG, cache immuable',
+      getLogo.status === 200 &&
+        octetsLogo.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) &&
+        String(getLogo.headers.get('cache-control')).includes('immutable'),
+      `${getLogo.status} ${getLogo.headers.get('cache-control')}`,
+    );
+    const patchParamsRelatif = await appel('PATCH', '/parametres', tokAnnexe, {
+      logo_url: logoRelatif,
+    });
+    verifier(
+      'PATCH /parametres URL logo relative : 200',
+      patchParamsRelatif.statut === 200 &&
+        patchParamsRelatif.json?.logo_url === logoRelatif,
+      patchParamsRelatif.texte,
+    );
+    const patchIdentiteRelatif = await appel('PATCH', '/identite', tokAnnexe, {
+      logo_url: logoRelatif,
+    });
+    verifier(
+      'PATCH /identite URL logo relative : 200',
+      patchIdentiteRelatif.statut === 200 &&
+        patchIdentiteRelatif.json?.logo_url === logoRelatif,
+      patchIdentiteRelatif.texte,
+    );
+    const patchProfilRelatif = await appel(
+      'PATCH',
+      `/eglises/${annexeId}/profil`,
+      tokAnnexe,
+      { logo_url: logoRelatif },
+    );
+    verifier(
+      'PATCH profil URL logo relative : 200',
+      patchProfilRelatif.statut === 200,
+      patchProfilRelatif.texte,
+    );
+    const postLogoTresorier = await appel(
+      'POST',
+      `/eglises/${mereId}/logo`,
+      tokTresorier,
+      { image_base64: pngLogo, filename: 'logo-fictif.png' },
+    );
+    verifier(
+      'POST logo trésorier : 403, admin seulement',
+      postLogoTresorier.statut === 403,
+      postLogoTresorier.texte,
+    );
+    const postLogoAutreEglise = await appel(
+      'POST',
+      `/eglises/${mereId}/logo`,
+      tokAnnexe,
+      { image_base64: pngLogo, filename: 'logo-fictif.png' },
+    );
+    verifier(
+      'POST logo autre église : 403, isolation',
+      postLogoAutreEglise.statut === 403,
+      postLogoAutreEglise.texte,
+    );
+
     // --- 9. Synchronisations côté mère --------------------------------------
     const patchParamsMere = await appel('PATCH', '/parametres', tokMere, {
       logo_url: 'https://example.com/logo-sync.png',

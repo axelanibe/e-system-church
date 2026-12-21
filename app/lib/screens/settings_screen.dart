@@ -172,7 +172,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _saveParametres() async {
     setState(() => _savingParametres = true);
     try {
-      await context.read<AppState>().api.saveParametres(
+      final state = context.read<AppState>();
+      await state.api.saveParametres(
         adresse: _opt(_adresseController),
         ville: _opt(_villeController),
         telephone: _opt(_telephoneController),
@@ -183,6 +184,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         signataireNominations: _opt(_signataireNominationsController),
         signataireProcesVerbaux: _opt(_signataireProcesVerbauxController),
       );
+      final logoUrl = _opt(_logoUrlController);
+      if (logoUrl != null && state.church != null) {
+        state.appliquerLogoEglise(state.church!.id, logoUrl);
+      }
+      try {
+        await state.refreshMe();
+        if (logoUrl != null && state.church != null) {
+          state.appliquerLogoEglise(state.church!.id, logoUrl);
+        }
+      } catch (_) {}
       if (mounted) showSuccess(context, 'Paramètres enregistrés.');
       _parametresCharges = false;
       _refresh();

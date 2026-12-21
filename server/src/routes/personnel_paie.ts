@@ -881,7 +881,7 @@ export function registerPersonnelPaieRoutes(app: FastifyInstance, db: Pool): voi
         const retenues = lignesValides(lignes.retenues);
         const devise = String(pa.devise ?? "FCFA");
         const montant = (n: unknown) => `${formaterMontant(Number(n))} ${devise}`;
-        const logo = await chargerLogo((pa.eglise_logo_url as string | null) ?? null);
+        const logo = await chargerLogo((pa.eglise_logo_url as string | null) ?? null, db);
         const pdf = genererRapportPdf({
           titre: "Bulletin de paie",
           egliseNom: String(pa.eglise_nom),

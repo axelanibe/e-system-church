@@ -533,10 +533,26 @@ class HttpApiService implements ApiService {
     if (logoBase64 != null) {
       // Logo choisi à l'inscription : téléversé après la création,
       // comme dans Mon église (même route, même limite de 2 Mo).
-      await uploadLogo(
+      final logoUrl = await uploadLogo(
         churchId: result.church.id,
         base64: logoBase64,
         filename: logoFilename,
+      );
+      return AuthResult(
+        token: result.token,
+        refreshToken: result.refreshToken,
+        user: result.user,
+        church: result.church.avecLogo(logoUrl),
+        eglises: [
+          for (final appartenance in result.eglises)
+            appartenance.church.id == result.church.id
+                ? Membership(
+                  church: appartenance.church.avecLogo(logoUrl),
+                  role: appartenance.role,
+                )
+                : appartenance,
+        ],
+        rattachement: result.rattachement,
       );
     }
     return result;

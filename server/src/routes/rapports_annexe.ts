@@ -324,6 +324,7 @@ export function registerRapportsAnnexeRoutes(app: FastifyInstance, db: Pool) {
         const logo = await chargerLogo(
           (annexes[0] as { logo_url: string | null } | undefined)?.logo_url ??
             null,
+          db,
         );
         const resultat = await tenterEnvoiRapport(
           ligne,
@@ -405,6 +406,7 @@ export function registerRapportsAnnexeRoutes(app: FastifyInstance, db: Pool) {
         const logo = await chargerLogo(
           (annexes[0] as { logo_url: string | null } | undefined)?.logo_url ??
             null,
+          db,
         );
         const resultat = await tenterEnvoiRapport(
           ligne,
