@@ -462,8 +462,10 @@ async function main() {
 
     // Logo fictif seulement. Téléversement durable base, URL relative
     // acceptée ensuite par paramètres, identité et profil.
+    // PNG bleu 64x64. Base64 au-dessus du minimum serveur de 100
+    // caractères, un PNG 1x1 était rejeté en validation.
     const pngLogo =
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+      'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeklEQVR4nO3PUQkAIBTAwBfDpvY2gSH8OITBAtxm7fN1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWPHYBlQoRaVkWLsAAAAAASUVORK5CYII=';
     const postLogo = await appel('POST', `/eglises/${annexeId}/logo`, tokAnnexe, {
       image_base64: pngLogo,
       filename: 'logo-fictif.png',
