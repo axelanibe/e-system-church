@@ -14,6 +14,7 @@ import 'registres_sycebnl_screen.dart';
 import 'sycebnl_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/rapport_verrouille_maquette.dart';
 import '../config/icones_lucide.dart';
 
 /// Écran « Dépôt SYCEBNL » (tranche dépôt SYCEBNL, migration 043) :
@@ -40,10 +41,10 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   final Set<int> _anneesConnues = {};
 
   List<int> get _annees => anneesReelles(
-        anneesContributions: _anneesConnues,
-        anneeCourante: DateTime.now().year,
-        anneeSelectionnee: _annee,
-      );
+    anneesContributions: _anneesConnues,
+    anneeCourante: DateTime.now().year,
+    anneeSelectionnee: _annee,
+  );
   late Future<(DepotSycebnl, IdentiteInstitutionnelle)> _future;
 
   // Suivi : champs du formulaire, remplis à chaque chargement.
@@ -61,8 +62,9 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   }
 
   Future<void> _chargerAnnees() async {
-    final annees =
-        await chargerAnneesContributions(context.read<AppState>().api);
+    final annees = await chargerAnneesContributions(
+      context.read<AppState>().api,
+    );
     if (!mounted || annees.isEmpty) return;
     setState(() => _anneesConnues.addAll(annees));
   }
@@ -88,6 +90,44 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
         return (depot, v[1] as IdentiteInstitutionnelle);
       });
     });
+  }
+
+  String get _aujourdhui {
+    final j = DateTime.now();
+    return '${j.year}-${j.month.toString().padLeft(2, '0')}-${j.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _marquerDepose() async {
+    _statut = 'depose';
+    if (_dateDepotController.text.trim().isEmpty) {
+      _dateDepotController.text = _aujourdhui;
+    }
+    await _enregistrerSuivi();
+  }
+
+  Future<void> _annulerDepot() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Annuler le dépôt'),
+            content: const Text('Le décompte reprendra pour cet exercice.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Garder'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Annuler le dépôt'),
+              ),
+            ],
+          ),
+    );
+    if (ok != true || !mounted) return;
+    _statut = 'a_preparer';
+    _dateDepotController.clear();
+    await _enregistrerSuivi();
   }
 
   Future<void> _enregistrerSuivi() async {
@@ -293,12 +333,13 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                   SegmentsMaquette(
                     libelles: [for (final a in annees) '$a'],
                     // Quatre années par rangée, toutes gardées.
-                    rangees: annees.length <= 4
-                        ? const []
-                        : [
-                            for (var i = 0; i < annees.length; i += 4)
-                              (annees.length - i).clamp(0, 4),
-                          ],
+                    rangees:
+                        annees.length <= 4
+                            ? const []
+                            : [
+                              for (var i = 0; i < annees.length; i += 4)
+                                (annees.length - i).clamp(0, 4),
+                            ],
                     index: annees.indexOf(_annee).clamp(0, annees.length - 1),
                     onChanged: (i) {
                       setState(() {
@@ -307,6 +348,21 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                       });
                       _refresh();
                     },
+                  ),
+                  RapportVerrouilleMaquette(
+                    paysIso: context.watch<AppState>().church?.paysRapportIso,
+                    modeleCode:
+                        context.watch<AppState>().church?.modeleFinancier,
+                    exercice: _annee,
+                    rapportDepose: depot.suivi?.estDepose ?? false,
+                    deposeLe: depot.suivi?.dateDepot,
+                  ),
+                  const SizedBox(height: 12),
+                  BoutonRapportDepose(
+                    depose: depot.suivi?.estDepose ?? false,
+                    enCours: _enregistrement,
+                    onDepose: _marquerDepose,
+                    onAnnuler: _annulerDepot,
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -355,7 +411,10 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                         _ligne('Échéance', depot.echeanceAffichee),
                         _ligne(
                           'Statut',
-                          depot.suivi?.statutLibelle ?? 'À préparer',
+                          depot.suivi?.estDepose == true &&
+                                  depot.suivi?.dateDepot != null
+                              ? 'Déposé le ${depot.suivi!.dateDepot}'
+                              : depot.suivi?.statutLibelle ?? 'À préparer',
                         ),
                         _ligne(
                           'NCC',
@@ -472,11 +531,10 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                           label: 'Référence',
                         ),
                         const SizedBox(height: 8),
-                        FilledButton(
+                        OutlinedButton(
                           onPressed: _enregistrement ? null : _enregistrerSuivi,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: PaletteEsc.bleu,
-                            foregroundColor: PaletteEsc.blanc,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: PaletteEsc.bleu,
                             minimumSize: const Size(44, 52),
                           ),
                           child: const Text('Enregistrer'),
@@ -484,6 +542,31 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                       ],
                     ),
                   ),
+                  if (depot.historique.isNotEmpty) ...[
+                    const TitreSectionMaquette(titre: 'Historique', haut: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: PaletteEsc.blanc,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        children: [
+                          for (final h in depot.historique)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text('${h.exercice}, SYCEBNL'),
+                              subtitle: Text(
+                                h.estDepose && h.dateDepot != null
+                                    ? 'Déposé le ${h.dateDepot}'
+                                    : h.statutLibelle,
+                              ),
+                              trailing: Text(h.reference ?? ''),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             );

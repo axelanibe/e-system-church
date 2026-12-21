@@ -24,12 +24,20 @@ class RapportVerrouilleMaquette extends StatelessWidget {
   /// Jour courant injectable pour les tests du décompte.
   final DateTime? aujourdHui;
 
+  /// Rapport marqué déposé, décompte arrêté.
+  final bool rapportDepose;
+
+  /// Date de dépôt AAAA-MM-JJ, affichée quand déposé.
+  final String? deposeLe;
+
   const RapportVerrouilleMaquette({
     super.key,
     required this.paysIso,
     this.modeleCode,
     this.exercice,
     this.aujourdHui,
+    this.rapportDepose = false,
+    this.deposeLe,
   });
 
   /// Code du seul modèle permis pour ce pays.
@@ -78,6 +86,13 @@ class RapportVerrouilleMaquette extends StatelessWidget {
     return 'Échéance $date · échue depuis $retard ${retard == 1 ? 'jour' : 'jours'}';
   }
 
+  String _libelleDepose() {
+    final brut = (deposeLe ?? '').trim();
+    final date = DateTime.tryParse(brut);
+    if (date == null) return 'Rapport déposé';
+    return 'Rapport déposé le ${date.day} ${_mois[date.month - 1]} ${date.year}';
+  }
+
   static String nomPays(String? paysIso) {
     return switch ((paysIso ?? '').trim().toUpperCase()) {
       'CI' => 'Côte d’Ivoire',
@@ -105,7 +120,7 @@ class RapportVerrouilleMaquette extends StatelessWidget {
             ? modele.paysIso
             : (paysIso ?? '').trim().toUpperCase();
     final titre = code == 'sycebnl' ? '${nomPays(iso)}, SYCEBNL' : modele.titre;
-    final decompte = _decompte(modele, iso);
+    final decompte = rapportDepose ? _libelleDepose() : _decompte(modele, iso);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -219,6 +234,44 @@ class RapportVerrouilleMaquette extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Bouton direct Rapport déposé, annulation si erreur.
+class BoutonRapportDepose extends StatelessWidget {
+  final bool depose;
+  final bool enCours;
+  final VoidCallback onDepose;
+  final VoidCallback onAnnuler;
+  const BoutonRapportDepose({
+    super.key,
+    required this.depose,
+    required this.enCours,
+    required this.onDepose,
+    required this.onAnnuler,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (depose) {
+      return OutlinedButton(
+        onPressed: enCours ? null : onAnnuler,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(44, 52),
+          foregroundColor: PaletteEsc.bleu,
+        ),
+        child: const Text('Annuler le dépôt'),
+      );
+    }
+    return FilledButton(
+      onPressed: enCours ? null : onDepose,
+      style: FilledButton.styleFrom(
+        backgroundColor: PaletteEsc.bleu,
+        foregroundColor: PaletteEsc.blanc,
+        minimumSize: const Size(44, 52),
+      ),
+      child: Text(enCours ? 'Enregistrement' : 'Rapport déposé'),
     );
   }
 }

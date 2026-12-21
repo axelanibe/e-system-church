@@ -155,8 +155,9 @@ void main() {
       isNull,
     );
     expect(
-      modeleFinancierParCode('france_comptes')
-          .echeanceDepot(2026, paysIso: 'FR'),
+      modeleFinancierParCode(
+        'france_comptes',
+      ).echeanceDepot(2026, paysIso: 'FR'),
       isNull,
     );
     expect(modeleFinancierParCode('generique').echeanceDepot(2026), isNull);
@@ -207,6 +208,31 @@ void main() {
     expect(find.text('Côte d’Ivoire, SYCEBNL'), findsOneWidget);
     expect(find.text('Dépôt avant 30 mai 2027 · 160 jours'), findsOneWidget);
     expect(find.textContaining('🇨🇮'), findsOneWidget);
+  });
+  testWidgets('Canada déposé, décompte arrêté', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: RapportVerrouilleMaquette(
+              paysIso: 'CA',
+              exercice: 2026,
+              aujourdHui: DateTime(2026, 12, 21),
+              rapportDepose: true,
+              deposeLe: '2027-06-15',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Rapport déposé le 15 juin 2027'), findsOneWidget);
+    expect(find.textContaining('191 jours'), findsNothing);
+    expect(find.textContaining('Dépôt avant'), findsNothing);
   });
   testWidgets('Canada T3010 verrouillé 390', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

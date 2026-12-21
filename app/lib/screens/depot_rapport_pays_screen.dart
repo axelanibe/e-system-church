@@ -82,6 +82,44 @@ class _DepotRapportPaysScreenState extends State<DepotRapportPaysScreen> {
     });
   }
 
+  String get _aujourdhui {
+    final j = DateTime.now();
+    return '${j.year}-${j.month.toString().padLeft(2, '0')}-${j.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _marquerDepose() async {
+    _statut = 'depose';
+    if (_dateController.text.trim().isEmpty) {
+      _dateController.text = _aujourdhui;
+    }
+    await _enregistrer();
+  }
+
+  Future<void> _annulerDepot() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Annuler le dépôt'),
+            content: const Text('Le décompte reprendra pour cet exercice.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Garder'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Annuler le dépôt'),
+              ),
+            ],
+          ),
+    );
+    if (ok != true || !mounted) return;
+    _statut = 'a_preparer';
+    _dateController.clear();
+    await _enregistrer();
+  }
+
   Future<void> _enregistrer() async {
     if (_statut == 'depose' && _dateController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -98,12 +136,14 @@ class _DepotRapportPaysScreenState extends State<DepotRapportPaysScreen> {
       await context.read<AppState>().api.updateDepotSycebnl(
         annee: _annee,
         statut: _statut,
-        dateDepot: _dateController.text.trim().isEmpty
-            ? null
-            : _dateController.text.trim(),
-        reference: _referenceController.text.trim().isEmpty
-            ? null
-            : _referenceController.text.trim(),
+        dateDepot:
+            _dateController.text.trim().isEmpty
+                ? null
+                : _dateController.text.trim(),
+        reference:
+            _referenceController.text.trim().isEmpty
+                ? null
+                : _referenceController.text.trim(),
       );
       if (mounted) showSuccess(context, 'Suivi du dépôt enregistré.');
       _refresh();
@@ -136,6 +176,8 @@ class _DepotRapportPaysScreenState extends State<DepotRapportPaysScreen> {
                 onRetry: _refresh,
               );
             }
+            final depot = snapshot.data!;
+            final depose = depot.suivi?.estDepose ?? false;
             return RefreshIndicator(
               onRefresh: () async => _refresh(),
               child: ListView(
@@ -143,12 +185,13 @@ class _DepotRapportPaysScreenState extends State<DepotRapportPaysScreen> {
                 children: [
                   SegmentsMaquette(
                     libelles: [for (final a in annees) '$a'],
-                    rangees: annees.length <= 4
-                        ? const []
-                        : [
-                            for (var i = 0; i < annees.length; i += 4)
-                              (annees.length - i).clamp(0, 4),
-                          ],
+                    rangees:
+                        annees.length <= 4
+                            ? const []
+                            : [
+                              for (var i = 0; i < annees.length; i += 4)
+                                (annees.length - i).clamp(0, 4),
+                            ],
                     index: annees.indexOf(_annee).clamp(0, annees.length - 1),
                     onChanged: (i) {
                       setState(() {
@@ -163,6 +206,15 @@ class _DepotRapportPaysScreenState extends State<DepotRapportPaysScreen> {
                     paysIso: eglise?.paysRapportIso,
                     modeleCode: eglise?.modeleFinancier,
                     exercice: _annee,
+                    rapportDepose: depose,
+                    deposeLe: depot.suivi?.dateDepot,
+                  ),
+                  const SizedBox(height: 12),
+                  BoutonRapportDepose(
+                    depose: depose,
+                    enCours: _enregistrement,
+                    onDepose: _marquerDepose,
+                    onAnnuler: _annulerDepot,
                   ),
                   const TitreSectionMaquette(titre: 'Suivi', haut: 16),
                   Container(
@@ -182,8 +234,9 @@ class _DepotRapportPaysScreenState extends State<DepotRapportPaysScreen> {
                             'pret': 'Prêt',
                             'depose': 'Déposé',
                           },
-                          onChanged: (v) =>
-                              setState(() => _statut = v ?? 'a_preparer'),
+                          onChanged:
+                              (v) =>
+                                  setState(() => _statut = v ?? 'a_preparer'),
                         ),
                         dialogDateField(
                           context: context,
@@ -195,11 +248,10 @@ class _DepotRapportPaysScreenState extends State<DepotRapportPaysScreen> {
                           label: 'Référence',
                         ),
                         const SizedBox(height: 8),
-                        FilledButton(
+                        OutlinedButton(
                           onPressed: _enregistrement ? null : _enregistrer,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: PaletteEsc.bleu,
-                            foregroundColor: PaletteEsc.blanc,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: PaletteEsc.bleu,
                             minimumSize: const Size(44, 52),
                           ),
                           child: const Text('Enregistrer'),
@@ -207,6 +259,31 @@ class _DepotRapportPaysScreenState extends State<DepotRapportPaysScreen> {
                       ],
                     ),
                   ),
+                  if (depot.historique.isNotEmpty) ...[
+                    const TitreSectionMaquette(titre: 'Historique', haut: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: PaletteEsc.blanc,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        children: [
+                          for (final h in depot.historique)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text('${h.exercice}, ${modele.nomCourt}'),
+                              subtitle: Text(
+                                h.estDepose && h.dateDepot != null
+                                    ? 'Déposé le ${h.dateDepot}'
+                                    : h.statutLibelle,
+                              ),
+                              trailing: Text(h.reference ?? ''),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             );

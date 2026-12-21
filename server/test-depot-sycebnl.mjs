@@ -131,8 +131,10 @@ async function main() {
     (
       await direct.query(
         `INSERT INTO churches (code, code_fidele, name, parent_church_id, city, country,
+             pays, modele_financier,
              address, phone, email, status, devise, fuseau_horaire)
          VALUES ($1, $2, $3, $4, 'Abidjan', 'Côte d’Ivoire',
+           'CI', 'sycebnl',
            '12 rue de la Mère', '+2250102030405', 'mere43@example.com', 'active', 'FCFA', 'Africa/Abidjan')
          RETURNING id`,
         [code, `${code}-F`, nom, parent],
@@ -428,6 +430,14 @@ async function main() {
       depotApres.statut === 200 && depotApres.json?.suivi?.statut === 'depose',
       depotApres.texte.slice(0, 300),
     );
+    const depotHistorique = await appel('GET', `/sycebnl/depot?annee=${ANNEE}`, tokAdmin);
+    verifier(
+      'historique dépôt exercice gardé',
+      depotHistorique.json?.historique?.some(
+        (h) => h.exercice === ANNEE && h.statut === 'depose',
+      ),
+      depotHistorique.texte.slice(0, 300),
+    );
     const suiviMaj = await appel('PATCH', '/sycebnl/depot', tokAdmin, {
       annee: ANNEE,
       statut: 'pret',
@@ -436,6 +446,21 @@ async function main() {
       'PATCH /sycebnl/depot second : 200, statut mis à jour',
       suiviMaj.statut === 200 && suiviMaj.json?.statut === 'pret',
       suiviMaj.texte.slice(0, 300),
+    );
+    verifier(
+      'annulation dépôt, date effacée',
+      suiviMaj.json?.date_depot === null,
+      suiviMaj.texte.slice(0, 300),
+    );
+    const rappels = await direct.query(
+      `SELECT count(*)::int AS n FROM notifications
+        WHERE church_id = $1 AND type = 'rapport_depot'`,
+      [mereId],
+    );
+    verifier(
+      'rappels dépôt programmés admin trésorier',
+      rappels.rows[0].n >= 2,
+      `reçu ${rappels.rows[0].n}`,
     );
 
     // --- 9. NCC dans l'identité ---------------------------------------------
