@@ -67,6 +67,8 @@ const destination = await church("ESC-DEST01", "Église Source de Vie");
 const fraude = await church("ESC-FRA001", "Église Fraude Fictive");
 const danger = await church("ESC-DAN001", "Église Danger Fictif");
 const mereAnnul = await church("ESC-ANNUL1", "Église Annulation Fictive");
+const ordinaire = await church("ESC-ORD001", "Église Ordinaire Fictive");
+const annexeOrdinaire = await church("ESC-ORD002", "Annexe Ordinaire Fictive", ordinaire);
 const annexeAnnul = await church("ESC-ANNUL2", "Annexe Annulation Fictive", mereAnnul);
 const adminMere = await user("admin-mere@cycle.test", "Admin Mère", mere, "admin_eglise");
 await user("membre@cycle.test", "Membre Simple", mere, "membre");
@@ -78,7 +80,9 @@ await user("admin-destination@cycle.test", "Admin Destination", destination, "ad
 await user("admin-fraude@cycle.test", "Admin Fraude", fraude, "admin_eglise");
 await user("admin-danger@cycle.test", "Admin Danger", danger, "admin_eglise");
 await user("admin-annul@cycle.test", "Admin Annulation", mereAnnul, "admin_eglise");
-await user("super@cycle.test", "Super Admin", mere, "super_admin");
+const adminOrdinaire = await user("admin-ordinaire@cycle.test", "Admin Ordinaire", ordinaire, "admin_eglise");
+const superAdmin = await user("super@cycle.test", "Super Admin", mere, "super_admin");
+await q(`INSERT INTO church_users (user_id,church_id,role) VALUES ($1,$2,'super_admin')`, [superAdmin, ordinaire]);
 
 for (const [ch, nom] of [
   [mere, "Membre Mère"],
@@ -123,6 +127,12 @@ await q(
      (church_id,plan,plan_code,duree_annees,montant_fcfa,statut,date_debut,date_expiration)
    VALUES ($1,'annuel','mission',1,60000,'actif',CURRENT_DATE,CURRENT_DATE+365)`,
   [mereAnnul],
+);
+await q(
+  `INSERT INTO factures_abonnement
+     (church_id,numero,montant_fcfa,duree_annees,statut,payee_at)
+   VALUES ($1,'FAC-CYCLE-ORDINAIRE',60000,1,'payee',now())`,
+  [ordinaire],
 );
 await q(
   `INSERT INTO documents (church_id,titre,categorie,reference,fichier_url)
@@ -558,6 +568,78 @@ try {
     "facture danger anonymisée",
     (await count(`SELECT facture_id FROM factures_legales_archive WHERE numero='FAC-CYCLE-DANGER'`)) === 1,
   );
+
+  console.log("Plateforme suppression définitive ordinaire :");
+  tokSuper = await login("super@cycle.test", ordinaire, true);
+  r = await fetch(
+    `${BASE}/plateforme/eglises/${ordinaire}/suppression-definitive/apercu`,
+    { headers: H(tokSuper) },
+  );
+  d = await j(r);
+  check(
+    "aperçu définitif chiffres destination",
+    r.status === 200 &&
+      d.chiffres?.delai_grace_jours === 0 &&
+      d.chiffres?.annexes === 1 &&
+      d.suppression_definitive?.propre_rattachement === true &&
+      d.suppression_definitive?.destinations_rattachement?.some(
+        (x) => x.id === destination,
+      ),
+    `${r.status} ${JSON.stringify(d)}`,
+  );
+  r = await post(tokSuper, `/plateforme/eglises/${ordinaire}/suppression-definitive`, {
+    mot_de_passe: "Test1234!",
+    confirmation: true,
+    code_exact: "ESC-FAUX",
+    destination_rattachement_id: destination,
+  });
+  check("code exact faux 400", r.status === 400, `${r.status}`);
+  r = await post(tokSuper, `/plateforme/eglises/${ordinaire}/suppression-definitive`, {
+    mot_de_passe: "Test1234!",
+    confirmation: true,
+    code_exact: "ESC-ORD001",
+  });
+  check("destination rattachement requise 409", r.status === 409, `${r.status}`);
+  r = await post(tokSuper, `/plateforme/eglises/${ordinaire}/suppression-definitive`, {
+    mot_de_passe: "Test1234!",
+    confirmation: true,
+    code_exact: "ESC-ORD001",
+    destination_rattachement_id: destination,
+  });
+  d = await j(r);
+  check(
+    "suppression définitive ordinaire 200",
+    r.status === 200 && d.executee === true && d.delai_grace_jours === 0,
+    `${r.status} ${JSON.stringify(d)}`,
+  );
+  check("église ordinaire supprimée", (await count(`SELECT id FROM churches WHERE id='${ordinaire}'`)) === 0);
+  check(
+    "annexe ordinaire détachée gardée",
+    (await q(`SELECT parent_church_id FROM churches WHERE id=$1`, [annexeOrdinaire]))[0]
+      .parent_church_id === null,
+  );
+  check("compte personnel admin gardé", (await count(`SELECT id FROM users WHERE id='${adminOrdinaire}'`)) === 1);
+  check(
+    "facture ordinaire anonymisée",
+    (await count(`SELECT facture_id FROM factures_legales_archive WHERE numero='FAC-CYCLE-ORDINAIRE'`)) === 1,
+  );
+  check(
+    "rattachement super transféré",
+    (await count(
+      `SELECT user_id FROM church_users WHERE user_id='${superAdmin}' AND church_id='${destination}' AND role='super_admin'`,
+    )) === 1,
+  );
+  check(
+    "audit suppression définitive",
+    (await count(
+      `SELECT id FROM audit_logs WHERE action='plateforme.eglise_suppression_definitive' AND details->>'code'='ESC-ORD001'`,
+    )) === 1,
+  );
+  r = await fetch(
+    `${BASE}/plateforme/eglises/${destination}/suppression-definitive/apercu`,
+    { headers: H(d.token) },
+  );
+  check("nouvelle session super destination valide", r.status === 200, `${r.status}`);
 
   console.log("Dernier admin compte personnel :");
   r = await fetch(`${BASE}/moi/compte`, {

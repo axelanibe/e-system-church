@@ -173,12 +173,13 @@ async function donsConfirmes(
   const debut = `${annee}-01-01`;
   const fin = `${annee + 1}-01-01`;
   const { rows } = await client.query(
-    `SELECT c.created_at::date AS date, c.type, c.amount_fcfa
+    `SELECT coalesce(c.date_contribution, c.created_at::date) AS date, c.type, c.amount_fcfa
        FROM contributions c
       WHERE c.church_id = $1 AND c.member_id = $2 AND c.status = 'confirme'
         AND c.type IN ('dime', 'offrande', 'don')
-        AND c.created_at >= $3::date AND c.created_at < $4::date
-      ORDER BY c.created_at ASC, c.id ASC`,
+        AND coalesce(c.date_contribution, c.created_at::date) >= $3::date
+        AND coalesce(c.date_contribution, c.created_at::date) < $4::date
+      ORDER BY coalesce(c.date_contribution, c.created_at::date) ASC, c.created_at ASC, c.id ASC`,
     [churchId, memberId, debut, fin],
   );
   const dons: DonFige[] = rows.map((r) => ({
@@ -253,7 +254,8 @@ export function registerAttestationsRoutes(app: FastifyInstance, db: Pool) {
           `SELECT DISTINCT member_id FROM contributions
             WHERE church_id = $1 AND member_id IS NOT NULL
               AND status = 'confirme' AND type IN ('dime', 'offrande', 'don')
-              AND created_at >= $2::date AND created_at < $3::date`,
+              AND coalesce(date_contribution, created_at::date) >= $2::date
+              AND coalesce(date_contribution, created_at::date) < $3::date`,
           [req.session.churchId, `${annee}-01-01`, `${annee + 1}-01-01`],
         );
         const creees: unknown[] = [];

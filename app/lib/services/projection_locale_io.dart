@@ -596,3 +596,14 @@ Future<String?> ecrireFichierTemporaire(
   await File(chemin).writeAsBytes(octets, flush: true);
   return chemin;
 }
+
+Future<Uint8List?> lireFichierLocal(String? chemin) async {
+  if (chemin == null || chemin.isEmpty) return null;
+  try {
+    final fichier = File(chemin);
+    if (!await fichier.exists()) return null;
+    return await fichier.readAsBytes();
+  } catch (_) {
+    return null;
+  }
+}

@@ -61,11 +61,15 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     _commune = TextEditingController(
       text: eglise?.commune ?? eglise?.city ?? '',
     );
-    _paysIso = eglise?.paysIso ?? 'CI';
-    _paysFacturationIso = eglise?.paysFacturationIso ?? eglise?.paysIso ?? 'CI';
+    _paysIso = eglise?.paysRapportIso ?? 'CI';
+    _paysFacturationIso =
+        eglise?.paysFacturationIso ?? eglise?.paysRapportIso ?? 'CI';
     _paysFacturationDate = eglise?.paysFacturationDate;
     _prefereReduit = eglise?.prefereTempleReduit ?? false;
-    _modele = RapportVerrouilleMaquette.codeModelePourPays(_paysIso);
+    _modele = RapportVerrouilleMaquette.codeModelePourPays(
+      _paysIso,
+      eglise?.modeleFinancier,
+    );
     for (final c in [_nom, _temple, _reduit, _abreviation]) {
       c.addListener(() => setState(() {}));
     }
@@ -475,7 +479,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          RapportVerrouilleMaquette(paysIso: _paysIso),
+          RapportVerrouilleMaquette(paysIso: _paysIso, modeleCode: _modele),
           const SizedBox(height: 8),
           const SizedBox(height: 20),
           _sectionPaysFacturation(),

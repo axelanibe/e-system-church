@@ -55,6 +55,7 @@ export interface IdentiteInstitutionnelle {
   adresse: string | null;
   ville: string | null;
   pays: string | null;
+  pays_iso: string | null;
   telephone: string | null;
   email: string | null;
   site_web: string | null;
@@ -86,6 +87,7 @@ interface LigneEglise {
   parent_church_id: string | null;
   city: string | null;
   country: string | null;
+  pays: string | null;
   address: string | null;
   phone: string | null;
   email: string | null;
@@ -124,7 +126,7 @@ async function lireEglise(
   churchId: string,
 ): Promise<{ eglise: LigneEglise; parametres: LigneParametres } | null> {
   const { rows } = await db.query(
-    `SELECT c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.city, c.country,
+    `SELECT c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.city, c.country, c.pays,
             c.address, c.phone, c.email, c.logo_url, c.couleur_principale,
             c.devise, c.pays_facturation_iso,
             c.pays_facturation_date_effet::text AS pays_facturation_date_effet,
@@ -172,6 +174,7 @@ async function lireEglise(
     parent_church_id: r.parent_church_id ?? null,
     city: r.city ?? null,
     country: r.country ?? null,
+    pays: r.pays ?? null,
     address: r.address ?? null,
     phone: r.phone ?? null,
     email: r.email ?? null,
@@ -227,6 +230,7 @@ function resoudre(
     adresse: p.adresse ?? eglise.address,
     ville: p.ville ?? eglise.city,
     pays: eglise.country,
+    pays_iso: eglise.pays,
     telephone: p.telephone ?? eglise.phone,
     email: p.email ?? eglise.email,
     site_web: p.site_web,
@@ -255,32 +259,14 @@ export async function identiteInstitutionnelle(
   if (!propre) return null;
   const { eglise, parametres } = propre;
   const estAnnexe = eglise.parent_church_id !== null;
-  let mere: IdentiteInstitutionnelle["mere"] = null;
-  let statutMere: string | null = null;
+  const mere: IdentiteInstitutionnelle["mere"] = null;
+  const statutMere: string | null = null;
   const heritee = false;
   const champs = resoudre(eglise, parametres);
-  // Pays de facturation, migration 076 : seule la mère racine le
-  // porte, chaque annexe suit sa mère, à tous les niveaux. Le reste
-  // de l'identité reste propre à chaque église.
-  let sourceFacturation = eglise;
-  if (estAnnexe) {
-    const mereLue = await lireEglise(db, eglise.parent_church_id as string);
-    if (mereLue) {
-      mere = { id: mereLue.eglise.id, code: mereLue.eglise.code, nom: mereLue.eglise.name };
-      statutMere = mereLue.parametres.statut ?? "brouillon";
-      // Mère et tutelle, mêmes interfaces, chacune gère sa propre
-      // église : aucune identité héritée ne remplace la sienne.
-      sourceFacturation = mereLue.eglise;
-      let garde = 0;
-      while (sourceFacturation.parent_church_id !== null && garde < 20) {
-        const parent = await lireEglise(db, sourceFacturation.parent_church_id);
-        if (!parent) break;
-        sourceFacturation = parent.eglise;
-        garde += 1;
-      }
-    }
-  }
-  const deduit = deduirePaysFacturation(sourceFacturation.pays_facturation_iso);
+  const sourceFacturation = eglise;
+  const paysFacturationIso =
+    sourceFacturation.pays_facturation_iso ?? sourceFacturation.pays;
+  const deduit = deduirePaysFacturation(paysFacturationIso);
   return {
     eglise_id: eglise.id,
     eglise_code: eglise.code,
@@ -292,12 +278,12 @@ export async function identiteInstitutionnelle(
     statut: parametres.statut ?? "brouillon",
     statut_mere: statutMere,
     ...champs,
-    pays_facturation_iso: sourceFacturation.pays_facturation_iso,
+    pays_facturation_iso: paysFacturationIso,
     pays_facturation_date_effet: sourceFacturation.pays_facturation_date_effet,
     devise_facturation: deduit?.devise ?? null,
     modele_financier:
       sourceFacturation.modele_financier ?? deduit?.modele_financier ?? null,
-    pays_facturation_source: estAnnexe ? "mere" : "propre",
+    pays_facturation_source: "propre",
     // Coordonnées propres de l'annexe (jamais héritées) ; null pour une mère.
     adresse_locale: estAnnexe ? (parametres.adresse ?? eglise.address) : null,
     ville_locale: estAnnexe ? (parametres.ville ?? eglise.city) : null,

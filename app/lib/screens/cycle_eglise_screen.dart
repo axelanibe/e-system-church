@@ -398,6 +398,7 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
   final _motDePasse = TextEditingController();
   final _code2fa = TextEditingController();
   final _nomExact = TextEditingController();
+  final _codeExact = TextEditingController();
   final _motifContestation = TextEditingController();
   String? _erreur;
   bool _enCours = false;
@@ -416,6 +417,7 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
     _motDePasse.dispose();
     _code2fa.dispose();
     _nomExact.dispose();
+    _codeExact.dispose();
     _motifContestation.dispose();
     super.dispose();
   }
@@ -1689,10 +1691,14 @@ class _PlateformeCycleEgliseScreenState
   final _motDePasse = TextEditingController();
   final _code2fa = TextEditingController();
   final _nomExact = TextEditingController();
+  final _codeExact = TextEditingController();
   bool _dangerProuve = false;
   bool _enCours = false;
   String? _erreur;
   String? _succes;
+  Map<String, dynamic>? _apercuDefinitif;
+  String? _destinationRattachement;
+  bool _chargementApercu = true;
 
   @override
   void dispose() {
@@ -1700,7 +1706,98 @@ class _PlateformeCycleEgliseScreenState
     _motDePasse.dispose();
     _code2fa.dispose();
     _nomExact.dispose();
+    _codeExact.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _chargerApercu());
+  }
+
+  Future<void> _chargerApercu() async {
+    try {
+      final apercu = await context
+          .read<AppState>()
+          .api
+          .getPlateformeSuppressionDefinitiveApercu(widget.egliseId);
+      if (!mounted) return;
+      final detail = apercu['suppression_definitive'];
+      final destinations =
+          detail is Map ? detail['destinations_rattachement'] : null;
+      setState(() {
+        _apercuDefinitif = apercu;
+        _chargementApercu = false;
+        if (destinations is List && destinations.isNotEmpty) {
+          final premiere = destinations.first;
+          if (premiere is Map) {
+            _destinationRattachement = premiere['id']?.toString();
+          }
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _chargementApercu = false;
+        _erreur = messageErreurSimple(e);
+      });
+    }
+  }
+
+  Future<void> _supprimerDefinitivement() async {
+    if (_enCours) return;
+    if (_codeExact.text.trim() != widget.code) {
+      setState(() => _erreur = 'Code exact attendu : ${widget.code}.');
+      return;
+    }
+    if (_motDePasse.text.isEmpty) {
+      setState(() => _erreur = 'Mot de passe incorrect. Réessayez.');
+      return;
+    }
+    final detail = _apercuDefinitif?['suppression_definitive'];
+    final rattachements =
+        detail is Map
+            ? (detail['rattachements_plateforme'] as num?)?.toInt() ?? 0
+            : 0;
+    if (rattachements > 0 && _destinationRattachement == null) {
+      setState(
+        () =>
+            _erreur =
+                'Choisissez une église gardée pour le rattachement Plateforme.',
+      );
+      return;
+    }
+    setState(() {
+      _enCours = true;
+      _erreur = null;
+      _succes = null;
+    });
+    try {
+      final resultat = await context
+          .read<AppState>()
+          .api
+          .supprimerDefinitivementPlateforme(
+            widget.egliseId,
+            motDePasse: _motDePasse.text,
+            code2fa: _code2fa.text.isEmpty ? null : _code2fa.text,
+            codeExact: _codeExact.text.trim(),
+            destinationRattachementId: _destinationRattachement,
+          );
+      if (!mounted) return;
+      setState(() {
+        _succes =
+            'Suppression définitive exécutée. ${resultat['annexes_detachees'] ?? 0} annexe détachée, comptes personnels gardés.';
+      });
+      showSuccess(context, _succes!);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _erreur = messageErreurSimple(e));
+        showApiError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
   }
 
   Future<void> _executer(String action) async {
@@ -1914,6 +2011,69 @@ class _PlateformeCycleEgliseScreenState
             libelle: 'Tapez le nom exact de l’église',
             aide: widget.nom,
           ),
+          const Text(
+            'Suppression définitive ordinaire',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          if (_chargementApercu)
+            const _EncadreCycle(
+              'Chargement des conséquences…',
+              fond: _bleuDoux,
+              couleur: _bleuFonce,
+            )
+          else if (_apercuDefinitif != null)
+            _EncadreCycle(
+              'Aucun délai de grâce. '
+              '${(_apercuDefinitif!['chiffres'] as Map?)?['membres'] ?? 0} membres, '
+              '${(_apercuDefinitif!['chiffres'] as Map?)?['annexes'] ?? 0} annexes détachées, '
+              '${(_apercuDefinitif!['chiffres'] as Map?)?['factures_legales'] ?? 0} factures anonymisées. '
+              'Comptes personnels gardés.',
+              fond: _rougeDoux,
+              couleur: _rouge,
+            ),
+          if ((_apercuDefinitif?['suppression_definitive']
+                  as Map?)?['destinations_rattachement']
+              is List)
+            DropdownButtonFormField<String>(
+              initialValue: _destinationRattachement,
+              decoration: const InputDecoration(
+                labelText: 'Église gardée du rattachement Plateforme',
+                constraints: BoxConstraints(minHeight: 48),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                ),
+              ),
+              items: [
+                for (final destination
+                    in ((_apercuDefinitif!['suppression_definitive']
+                                as Map)['destinations_rattachement']
+                            as List)
+                        .whereType<Map>())
+                  DropdownMenuItem<String>(
+                    value: destination['id']?.toString(),
+                    child: Text(
+                      '${destination['nom']} · ${destination['code']}',
+                    ),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _destinationRattachement = v),
+            ),
+          const SizedBox(height: 12),
+          _ChampPlateforme(
+            controleur: _codeExact,
+            libelle: 'Tapez le code exact de l’église',
+            aide: widget.code,
+          ),
+          _BoutonCycle(
+            texte:
+                _enCours
+                    ? 'Suppression définitive…'
+                    : 'Supprimer définitivement',
+            fond: _rouge,
+            onPressed: _enCours ? null : _supprimerDefinitivement,
+          ),
+          const SizedBox(height: 16),
           Row(
             children: [
               const Expanded(

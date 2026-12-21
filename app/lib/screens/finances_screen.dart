@@ -108,8 +108,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
   }
 
   Future<void> _ouvrirNouvelleDepense() async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const NouvelleDepenseScreen()));
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const NouvelleDepenseScreen()));
     if (mounted) _rafraichirSections();
   }
 
@@ -162,31 +163,33 @@ class _FinancesScreenState extends State<FinancesScreen> {
   Future<void> _imprimer() async {
     final api = context.read<AppState>().api;
     final maintenant = DateTime.now();
-    final lignes = _section == 3
-        ? const [
-            ('pdf', 'PDF, SYCEBNL', 'file-text'),
-            ('excel', 'Excel, SYCEBNL', 'table'),
-          ]
-        : const [
-            ('rapport', 'Rapport', 'file-text'),
-            ('historique', 'Historique', 'clock'),
-            ('recus', 'Reçus', 'receipt'),
-          ];
+    final lignes =
+        _section == 3
+            ? const [
+              ('pdf', 'PDF, SYCEBNL', 'file-text'),
+              ('excel', 'Excel, SYCEBNL', 'table'),
+            ]
+            : const [
+              ('rapport', 'Rapport', 'file-text'),
+              ('historique', 'Historique', 'clock'),
+              ('recus', 'Reçus', 'receipt'),
+            ];
     final choix = await montrerFeuilleEsc<String>(
       context: context,
       titre: 'Imprimer',
-      builder: (sheetContext) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < lignes.length; i++)
-            LigneMaquette(
-              icone: lignes[i].$3,
-              titre: lignes[i].$2,
-              separateur: i < lignes.length - 1,
-              onTap: () => Navigator.of(sheetContext).pop(lignes[i].$1),
-            ),
-        ],
-      ),
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < lignes.length; i++)
+                LigneMaquette(
+                  icone: lignes[i].$3,
+                  titre: lignes[i].$2,
+                  separateur: i < lignes.length - 1,
+                  onTap: () => Navigator.of(sheetContext).pop(lignes[i].$1),
+                ),
+            ],
+          ),
     );
     if (!mounted || choix == null) return;
     switch (choix) {
@@ -199,8 +202,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
           'Historique des contributions',
         );
       case 'recus':
-        await Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => const RecusScreen()));
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const RecusScreen()));
         if (mounted) _rafraichirSections();
       case 'pdf':
         await _partagerPdf(
@@ -218,7 +222,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 XFile.fromData(
                   Uint8List.fromList(bytes),
                   name: 'sycebnl-${maintenant.year}.xlsx',
-                  mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                  mimeType:
+                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 ),
               ],
               subject: 'États financiers SYCEBNL ${maintenant.year}',
@@ -236,23 +241,24 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final choix = await montrerFeuilleEsc<String>(
       context: context,
       titre: 'Finances',
-      builder: (sheetContext) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (gestion)
-            LigneMaquette(
-              icone: 'save',
-              titre: 'Enregistrer',
-              onTap: () => Navigator.of(sheetContext).pop('enregistrer'),
-            ),
-          LigneMaquette(
-            icone: 'printer',
-            titre: 'Imprimer',
-            separateur: false,
-            onTap: () => Navigator.of(sheetContext).pop('imprimer'),
+      builder:
+          (sheetContext) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (gestion)
+                LigneMaquette(
+                  icone: 'save',
+                  titre: 'Enregistrer',
+                  onTap: () => Navigator.of(sheetContext).pop('enregistrer'),
+                ),
+              LigneMaquette(
+                icone: 'printer',
+                titre: 'Imprimer',
+                separateur: false,
+                onTap: () => Navigator.of(sheetContext).pop('imprimer'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (!mounted || choix == null) return;
     if (choix == 'enregistrer') {
@@ -389,12 +395,14 @@ class _DonneesVue {
   final ContributionPage page;
   final List<Contribution> toutes;
   final List<Promesse> promesses;
+  final List<String> periodes;
 
   const _DonneesVue({
     required this.chiffres,
     required this.page,
     required this.toutes,
     required this.promesses,
+    this.periodes = const [],
   });
 }
 
@@ -463,11 +471,18 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     // Cotisations du mois calculées depuis les contributions
     // confirmées du mois, sans dépendre du suivi des cotisations.
     // Si ce suivi échoue, la vue d’ensemble reste utilisable.
+    final bornes = bornesPeriodeFinancesMaquette(_periode);
     final results = await Future.wait<dynamic>([
       api.getContributions(),
       api.getCaisseSolde(),
       api.getCaisseMouvements(),
-      api.getContributions(type: _typeFilter, status: _statusFilter),
+      api.getContributions(
+        type: _typeFilter,
+        status: _statusFilter,
+        from: bornes.from,
+        to: bornes.to,
+        toutesPages: true,
+      ),
       _promessesOuVide(api.getPromesses()),
     ]);
     final toutes = (results[0] as ContributionPage).contributions;
@@ -508,6 +523,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
       page: results[3] as ContributionPage,
       toutes: toutes,
       promesses: results[4] as List<Promesse>,
+      periodes: (results[0] as ContributionPage).periodes,
     );
   }
 
@@ -535,8 +551,11 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
   Future<void> _ouvrir(Widget ecran) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) =>
-            Theme(data: AppTheme.themeAdmin(Theme.of(context)), child: ecran),
+        builder:
+            (context) => Theme(
+              data: AppTheme.themeAdmin(Theme.of(context)),
+              child: ecran,
+            ),
       ),
     );
     if (mounted) _refresh();
@@ -572,9 +591,10 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
       decoration: BoxDecoration(
-        border: separateur
-            ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
-            : null,
+        border:
+            separateur
+                ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
+                : null,
       ),
       child: Row(
         children: [
@@ -794,16 +814,16 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
             for (var i = 0; i < entree.value.length; i++)
               entree.value[i].promesse != null
                   ? _lignePromesse(
-                      entree.value[i].promesse!,
-                      entree.value[i].dateAffichee,
-                      devise,
-                      separateur: i < entree.value.length - 1,
-                    )
+                    entree.value[i].promesse!,
+                    entree.value[i].dateAffichee,
+                    devise,
+                    separateur: i < entree.value.length - 1,
+                  )
                   : _ligneContribution(
-                      entree.value[i].contribution!,
-                      devise,
-                      separateur: i < entree.value.length - 1,
-                    ),
+                    entree.value[i].contribution!,
+                    devise,
+                    separateur: i < entree.value.length - 1,
+                  ),
           ],
         ),
       ],
@@ -1043,18 +1063,23 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     return FutureBuilder<_DonneesVue>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const AppLoading();
         }
-        if (snapshot.hasError) {
+        if (snapshot.hasError && !snapshot.hasData) {
           return AppError(
             message: snapshot.error.toString(),
             onRetry: _refresh,
           );
         }
+        final chargement = snapshot.connectionState == ConnectionState.waiting;
         final d = snapshot.data!;
         final requete = normaliserSansAccentsMaquette(_requete.trim());
-        final optionsPeriode = optionsPeriodeFinancesMaquette(d.toutes);
+        final optionsPeriode = optionsPeriodeFinancesMaquette(
+          d.toutes,
+          periodesReelles: d.periodes,
+        );
         bool dansPeriode(DateTime? date) {
           if (_periode == periodeToutesMaquette) return true;
           if (date == null) return false;
@@ -1069,44 +1094,45 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
           return true;
         }
 
-        final contributions = d.page.contributions.where((c) {
-          if (_typeFilter == null && c.promesseId != null) return false;
-          if (!dansPeriode(c.dateAffichee)) return false;
-          if (requete.isEmpty) return true;
-          return normaliserSansAccentsMaquette(
-            '${c.typeLabel} ${c.membreNom ?? 'Collecte collective'} '
-            '${c.membreMatricule ?? ''} ${c.paymentLabel} ${c.lieuLabel} '
-            '${c.statusLabel} ${c.note ?? ''} '
-            '${_moisLibelle(c.dateAffichee)}',
-          ).contains(requete);
-        }).toList();
-        final promesses = (_typeFilter == null || _typeFilter == 'engagement')
-            ? d.promesses.where((promesse) {
-                final date = DateTime.tryParse(promesse.dateDebut);
-                if (!dansPeriode(date)) return false;
-                if (requete.isEmpty) return true;
-                return normaliserSansAccentsMaquette(
-                  'Engagement ${promesse.membreNom ?? 'Collecte collective'} '
-                  '${_moisLibelle(date)}',
-                ).contains(requete);
-              }).toList()
-            : const <Promesse>[];
-        final historique =
-            <_EntreeHistorique>[
-              for (final c in contributions) _EntreeHistorique.contribution(c),
-              for (final promesse in promesses)
-                _EntreeHistorique.promesse(
-                  promesse,
-                  DateTime.tryParse(promesse.dateDebut),
-                ),
-            ]..sort((a, b) {
-              final da = a.dateAffichee;
-              final db = b.dateAffichee;
-              if (da == null && db == null) return 0;
-              if (da == null) return 1;
-              if (db == null) return -1;
-              return db.compareTo(da);
-            });
+        final contributions =
+            d.page.contributions.where((c) {
+              if (_typeFilter == null && c.promesseId != null) return false;
+              if (!dansPeriode(c.dateAffichee)) return false;
+              if (requete.isEmpty) return true;
+              return normaliserSansAccentsMaquette(
+                '${c.typeLabel} ${c.membreNom ?? 'Collecte collective'} '
+                '${c.membreMatricule ?? ''} ${c.paymentLabel} ${c.lieuLabel} '
+                '${c.statusLabel} ${c.note ?? ''} '
+                '${_moisLibelle(c.dateAffichee)}',
+              ).contains(requete);
+            }).toList();
+        final promesses =
+            (_typeFilter == null || _typeFilter == 'engagement')
+                ? d.promesses.where((promesse) {
+                  final date = DateTime.tryParse(promesse.dateDebut);
+                  if (!dansPeriode(date)) return false;
+                  if (requete.isEmpty) return true;
+                  return normaliserSansAccentsMaquette(
+                    'Engagement ${promesse.membreNom ?? 'Collecte collective'} '
+                    '${_moisLibelle(date)}',
+                  ).contains(requete);
+                }).toList()
+                : const <Promesse>[];
+        final historique = <_EntreeHistorique>[
+          for (final c in contributions) _EntreeHistorique.contribution(c),
+          for (final promesse in promesses)
+            _EntreeHistorique.promesse(
+              promesse,
+              DateTime.tryParse(promesse.dateDebut),
+            ),
+        ]..sort((a, b) {
+          final da = a.dateAffichee;
+          final db = b.dateAffichee;
+          if (da == null && db == null) return 0;
+          if (da == null) return 1;
+          if (db == null) return -1;
+          return db.compareTo(da);
+        });
         final directEngagement = contributions
             .where((c) => c.type == 'engagement')
             .fold<int>(0, (total, c) => total + c.amountFcfa);
@@ -1122,9 +1148,8 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                 .where((c) => c.type != 'engagement')
                 .fold<int>(0, (total, c) => total + c.amountFcfa) +
             verse;
-        final libelleType = _types.entries
-            .firstWhere((e) => e.value == _typeFilter)
-            .key;
+        final libelleType =
+            _types.entries.firstWhere((e) => e.value == _typeFilter).key;
         final libellePeriode = libellePeriodeFinancesMaquette(
           _periode,
           optionsPeriode,
@@ -1138,10 +1163,11 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
               RechercheMaquette(
                 controller: _rechercheController,
                 libelleAccessible: 'Rechercher dans l’historique',
-                onChanged: (v) => setState(() {
-                  _requete = v.trim();
-                  _historiqueAffiche = _limiteHistorique;
-                }),
+                onChanged:
+                    (v) => setState(() {
+                      _requete = v.trim();
+                      _historiqueAffiche = _limiteHistorique;
+                    }),
               ),
               const SizedBox(height: 12),
               PaireFiltresDeroulantsMaquette<String?, String>(
@@ -1158,11 +1184,12 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                         libelle: entree.key,
                       ),
                   ],
-                  onChanged: (v) => setState(() {
-                    _typeFilter = v;
-                    _historiqueAffiche = _limiteHistorique;
-                    _future = _charger();
-                  }),
+                  onChanged:
+                      (v) => setState(() {
+                        _typeFilter = v;
+                        _historiqueAffiche = _limiteHistorique;
+                        _future = _charger();
+                      }),
                 ),
                 second: DescripteurFiltreMaquette<String>(
                   libelle: 'Mois / Année',
@@ -1170,16 +1197,26 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                   valeur: _periode,
                   valeurParDefaut: periodeToutesMaquette,
                   options: optionsPeriode,
-                  onChanged: (v) => setState(() {
-                    _periode = v;
-                    _historiqueAffiche = _limiteHistorique;
-                  }),
+                  onChanged:
+                      (v) => setState(() {
+                        _periode = v;
+                        _historiqueAffiche = _limiteHistorique;
+                        _future = _charger();
+                      }),
                 ),
               ),
+              if (chargement) ...[
+                const SizedBox(height: 10),
+                const LinearProgressIndicator(minHeight: 3),
+              ],
+              if (snapshot.hasError) ...[
+                const SizedBox(height: 10),
+                AppError(message: snapshot.error.toString(), onRetry: _refresh),
+              ],
               const SizedBox(height: 12),
               if (historique.isNotEmpty && _typeFilter == 'engagement')
                 _resumeEngagement(promis, verse, reste, state.devise)
-              else if (historique.isNotEmpty)
+              else
                 _resume(
                   _periode == periodeToutesMaquette
                       ? (_typeFilter == null ? 'Contributions' : libelleType)
@@ -1210,8 +1247,10 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                 PaginationEsc(
                   affichees: affichees.length,
                   total: historique.length,
-                  onPlus: () =>
-                      setState(() => _historiqueAffiche += _limiteHistorique),
+                  onPlus:
+                      () => setState(
+                        () => _historiqueAffiche += _limiteHistorique,
+                      ),
                 ),
               ],
             ],

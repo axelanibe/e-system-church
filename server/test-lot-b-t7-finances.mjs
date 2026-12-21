@@ -234,11 +234,47 @@ async function main() {
     });
     verifier('membre simple : POST /contributions 403', membrePost.statut === 403, membrePost.texte);
 
+    // Mois finances : date effective antidatée, filtre serveur.
+    const donAntidate = await appel('POST', '/contributions', jetonTresorier, {
+      type: 'don', amount_fcfa: 9000, payment_method: 'especes',
+      member_id: idA, date_contribution: '2025-11-15',
+    });
+    const idDonAntidate = donAntidate.json?.id;
+    await appel('PATCH', `/contributions/${idDonAntidate}/statut`, jetonAdmin, { status: 'confirme' });
+    const novembre = await appel(
+      'GET', '/contributions?from=2025-11-01&to=2025-11-30', jetonAdmin,
+    );
+    verifier(
+      'mois novembre 2025 : écriture antidatée trouvée, période réelle listée',
+      novembre.statut === 200 &&
+        novembre.json?.contributions?.some((c) => c.id === idDonAntidate) &&
+        novembre.json?.periodes?.includes('2025-11'),
+      novembre.texte,
+    );
+    const decembre = await appel(
+      'GET', '/contributions?from=2025-12-01&to=2025-12-31', jetonAdmin,
+    );
+    verifier(
+      'mois décembre 2025 : antidatée absente',
+      decembre.statut === 200 &&
+        !decembre.json?.contributions?.some((c) => c.id === idDonAntidate),
+      decembre.texte,
+    );
+    const rapport2025 = await appel('GET', '/finances/rapport?annee=2025', jetonAdmin);
+    verifier(
+      'rapport 2025 : antidatée au mois 2025-11',
+      rapport2025.statut === 200 &&
+        rapport2025.json?.par_mois?.some(
+          (l) => l.mois === '2025-11' && l.type === 'don' && l.total_fcfa >= 9000,
+        ),
+      rapport2025.texte,
+    );
+
     // Caisse écrite automatiquement à la confirmation (une seule source).
     const caisseAuto = await appel('GET', '/caisse-mouvements?source=contribution', jetonAdmin);
     verifier(
-      'caisse : 2 écritures automatiques (dîme + offrande), canal porté',
-      caisseAuto.statut === 200 && caisseAuto.json?.total === 2 &&
+      'caisse : 3 écritures automatiques, canal porté',
+      caisseAuto.statut === 200 && caisseAuto.json?.total === 3 &&
         caisseAuto.json.items.every((m) => m.source === 'contribution') &&
         caisseAuto.json.items.some((m) => m.canal === 'wave' && m.montant_fcfa === 5000 && m.reference === `REC-${annee}-0001`) &&
         caisseAuto.json.items.some((m) => m.canal === 'orange_money' && m.montant_fcfa === 7000),
@@ -317,10 +353,10 @@ async function main() {
     );
     const solde = await appel('GET', '/finances/caisse', jetonAdmin);
     verifier(
-      'solde de caisse : 15 000 entrées − 3 000 sorties = 12 000 (5 mouvements)',
-      solde.statut === 200 && solde.json?.entrees === 15000 &&
-        solde.json?.sorties === 3000 && solde.json?.solde === 12000 &&
-        solde.json?.mouvements === 5,
+      'solde de caisse : 24 000 entrées − 3 000 sorties = 21 000 (6 mouvements)',
+      solde.statut === 200 && solde.json?.entrees === 24000 &&
+        solde.json?.sorties === 3000 && solde.json?.solde === 21000 &&
+        solde.json?.mouvements === 6,
       solde.texte,
     );
 

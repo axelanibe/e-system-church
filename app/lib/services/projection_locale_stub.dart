@@ -60,3 +60,5 @@ Future<String?> ecrireFichierTemporaire(
   String nomFichier,
   Uint8List octets,
 ) async => null;
+
+Future<Uint8List?> lireFichierLocal(String? chemin) async => null;

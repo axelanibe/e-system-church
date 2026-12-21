@@ -219,6 +219,9 @@ class _ApiLot5 extends FauxApiService {
   Future<ContributionPage> getContributions({
     String? type,
     String? status,
+    String? from,
+    String? to,
+    bool toutesPages = false,
   }) async => const ContributionPage(
     contributions: [
       Contribution(
