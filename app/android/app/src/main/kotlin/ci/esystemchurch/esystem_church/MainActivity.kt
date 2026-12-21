@@ -15,6 +15,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        TelevisionIntelligentePlugin(applicationContext)
+            .enregistrer(flutterEngine)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "ci.esystemchurch/wifi_direct"
