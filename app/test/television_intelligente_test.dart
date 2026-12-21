@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/church.dart';
@@ -92,6 +93,7 @@ class _ServiceTelevision implements ServiceTelevisionIntelligente {
   String? erreurRevocation;
   Completer<void>? attenteRecherche;
   Completer<void>? attenteConnexion;
+  bool modeRoku = false;
   final List<String> actions = [];
   final List<ContenuTelevision> contenus = [];
 
@@ -104,6 +106,22 @@ class _ServiceTelevision implements ServiceTelevisionIntelligente {
     televisionNom: connectee ? 'TV Salle principale' : '',
     lecture: lecture,
     volume: volumeActuel,
+    protocole: modeRoku ? 'TCL Roku' : 'Chromecast',
+    capacites:
+        modeRoku
+            ? const {
+              'dial',
+              'dlna_lecture',
+              'envoi_video',
+              'envoi_audio',
+              'pause',
+              'airplay',
+            }
+            : capacitesTelevisionCast,
+    limite:
+        modeRoku
+            ? 'Media Assistant vidéo audio. Image via Roku Media Player.'
+            : '',
   );
 
   @override
@@ -112,6 +130,45 @@ class _ServiceTelevision implements ServiceTelevisionIntelligente {
     if (attenteRecherche != null) await attenteRecherche!.future;
     if (erreurRecherche != null) throw StateError(erreurRecherche!);
     if (!trouve) return const [];
+    if (modeRoku) {
+      return [
+        TelevisionDecouverte(
+          id: 'roku:test',
+          nom: 'TCL Roku TV',
+          description: 'TCL · 55S450G · Roku OS 14.1',
+          protocole: 'TCL Roku',
+          connectee: connectee,
+          volume: volumeActuel,
+          fabricant: 'TCL',
+          modele: '55S450G',
+          capacites: const {
+            'dial',
+            'dlna_lecture',
+            'envoi_video',
+            'envoi_audio',
+            'pause',
+            'airplay',
+          },
+          limite: 'Media Assistant vidéo audio. Image via Roku Media Player.',
+        ),
+        const TelevisionDecouverte(
+          id: 'dlna:test',
+          nom: 'Samsung Salle',
+          description: 'Samsung',
+          protocole: 'DLNA',
+          fabricant: 'Samsung',
+          capacites: {
+            'dlna_direct',
+            'envoi_image',
+            'envoi_video',
+            'envoi_audio',
+            'pause',
+            'volume',
+            'ecran_noir',
+          },
+        ),
+      ];
+    }
     return [
       TelevisionDecouverte(
         id: 'tv-1',
@@ -129,7 +186,30 @@ class _ServiceTelevision implements ServiceTelevisionIntelligente {
     if (attenteConnexion != null) await attenteConnexion!.future;
     if (erreurConnexion != null) throw StateError(erreurConnexion!);
     connectee = true;
-    return etat();
+    return EtatTelevisionIntelligente(
+      disponible: true,
+      connectee: true,
+      televisionId: televisionId,
+      televisionNom: modeRoku ? 'TCL Roku TV' : 'TV Salle principale',
+      lecture: lecture,
+      volume: volumeActuel,
+      protocole: modeRoku ? 'TCL Roku' : 'Chromecast',
+      capacites:
+          modeRoku
+              ? const {
+                'dial',
+                'dlna_lecture',
+                'envoi_video',
+                'envoi_audio',
+                'pause',
+                'airplay',
+              }
+              : capacitesTelevisionCast,
+      limite:
+          modeRoku
+              ? 'Media Assistant vidéo audio. Image via Roku Media Player.'
+              : '',
+    );
   }
 
   @override
@@ -169,6 +249,11 @@ class _ServiceTelevision implements ServiceTelevisionIntelligente {
     if (erreurRevocation != null) throw StateError(erreurRevocation!);
     connectee = false;
     lecture = false;
+  }
+
+  @override
+  Future<void> ouvrirAirPlay() async {
+    actions.add('airplay');
   }
 }
 
@@ -280,7 +365,7 @@ Future<void> _toucherAsync(WidgetTester testeur, Finder cible) async {
   await _voir(testeur, cible);
   await testeur.runAsync(() async {
     await testeur.tap(cible);
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await Future<void>.delayed(const Duration(seconds: 2));
   });
   await testeur.pumpAndSettle();
 }
@@ -382,7 +467,7 @@ void main() {
     );
 
     expect(find.text('DLNA indisponible'), findsOneWidget);
-    expect(find.text('AirPlay indisponible'), findsOneWidget);
+    expect(find.text('AirPlay à vérifier'), findsOneWidget);
     expect(
       testeur
           .widget<ActionChip>(
@@ -397,9 +482,9 @@ void main() {
             find.byKey(const ValueKey('television-protocole-airplay')),
           )
           .onPressed,
-      isNull,
+      isNotNull,
     );
-    expect(find.textContaining('DLNA et AirPlay désactivés'), findsOneWidget);
+    expect(find.textContaining('Capacités selon télévision'), findsOneWidget);
     await _toucher(
       testeur,
       find.byKey(const ValueKey('television-protocole-android-tv')),
@@ -477,7 +562,10 @@ void main() {
 
     await _toucher(testeur, find.byKey(const ValueKey('television-onglet-1')));
     await _toucher(testeur, find.byKey(const ValueKey('television-onglet-0')));
-    expect(find.textContaining('Jean 1:1 · Louis Segond 1910 prêt'), findsWidgets);
+    expect(
+      find.textContaining('Jean 1:1 · Louis Segond 1910 prêt'),
+      findsWidgets,
+    );
     await _toucher(testeur, find.byKey(const ValueKey('television-onglet-1')));
     await testeur.enterText(
       find.byKey(const ValueKey('television-chant-titre')),
@@ -974,7 +1062,10 @@ void main() {
       findsWidgets,
     );
     expect(find.textContaining('car la vie a été manifestée'), findsWidgets);
-    expect(find.textContaining('nous vous l’annonçons, à vous aussi'), findsNothing);
+    expect(
+      find.textContaining('nous vous l’annonçons, à vous aussi'),
+      findsNothing,
+    );
 
     await _toucher(
       testeur,
@@ -1018,6 +1109,76 @@ void main() {
           )
           .onPressed,
       isNull,
+    );
+  });
+
+  testWidgets('TCL Roku Samsung DLNA capacités réelles', (testeur) async {
+    await _taille(testeur);
+    final service = _ServiceTelevision()..modeRoku = true;
+    final api = _ApiTelevision();
+    await testeur.pumpWidget(_app(service, api));
+    await testeur.pumpAndSettle();
+    await _toucher(
+      testeur,
+      find.byKey(const ValueKey('television-rechercher')),
+    );
+    expect(find.text('TCL Roku TV'), findsOneWidget);
+    expect(find.text('Samsung Salle'), findsOneWidget);
+    expect(find.textContaining('TCL Roku'), findsWidgets);
+    await testeur.drag(find.byType(ListView), const Offset(0, 800));
+    await testeur.pumpAndSettle();
+    await expectLater(
+      find.byType(TelevisionIntelligenteScreen),
+      matchesGoldenFile('goldens/television_roku_recherche_390.png'),
+    );
+    await _toucher(testeur, find.byKey(const ValueKey('television-roku:test')));
+    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
+    expect(find.text('DLNA Media Player'), findsOneWidget);
+    expect(find.text('DIAL détecté'), findsOneWidget);
+    expect(find.text('AirPlay iPhone'), findsOneWidget);
+    expect(find.textContaining('Image via Roku Media Player'), findsWidgets);
+    await testeur.drag(find.byType(ListView), const Offset(0, 800));
+    await testeur.pumpAndSettle();
+    await expectLater(
+      find.byType(TelevisionIntelligenteScreen),
+      matchesGoldenFile('goldens/television_roku_appairage_390.png'),
+    );
+    await _toucher(
+      testeur,
+      find.byKey(const ValueKey('television-protocole-airplay')),
+    );
+    expect(service.actions, contains('airplay'));
+    await _toucher(
+      testeur,
+      find.byKey(const ValueKey('television-responsable-autoriser')),
+    );
+    expect(find.textContaining('Connecté · TCL Roku TV'), findsOneWidget);
+    expect(api.journaux.last['protocole'], 'roku');
+    expect(
+      testeur
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('television-ecran-noir')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(find.textContaining('Écran noir direct désactivé'), findsOneWidget);
+    await _voir(testeur, find.byKey(const ValueKey('television-volume')));
+    expect(
+      testeur
+          .widget<Slider>(find.byKey(const ValueKey('television-volume')))
+          .onChanged,
+      isNull,
+    );
+    expect(
+      find.text('Volume désactivé. Utilisez la télécommande.'),
+      findsOneWidget,
+    );
+    await testeur.drag(find.byType(ListView), const Offset(0, 1200));
+    await testeur.pumpAndSettle();
+    await expectLater(
+      find.byType(TelevisionIntelligenteScreen),
+      matchesGoldenFile('goldens/television_roku_controle_390.png'),
     );
   });
 }

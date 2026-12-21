@@ -32,8 +32,8 @@ class MediaTelevisionChoisi {
 }
 
 /// Contrôle télévision intelligente, entrée unique Menu Projection.
-/// Chromecast et Android TV réels sur Android.
-/// DLNA et AirPlay restent indisponibles tant que non prouvés.
+/// Chromecast Android, DLNA Samsung LG, TCL Roku, DIAL et AirPlay iOS.
+/// Capacités réelles affichées, télévision réelle reste preuve finale.
 class TelevisionIntelligenteScreen extends StatefulWidget {
   final ServiceTelevisionIntelligente service;
   final Future<MediaTelevisionChoisi?> Function()? choisirMediaTest;
@@ -41,7 +41,7 @@ class TelevisionIntelligenteScreen extends StatefulWidget {
 
   const TelevisionIntelligenteScreen({
     super.key,
-    this.service = const ServiceTelevisionIntelligenteNatif(),
+    this.service = const ServiceTelevisionIntelligenteCombine(),
     this.choisirMediaTest,
     this.scannerQrTest,
   });
@@ -198,8 +198,11 @@ class _TelevisionIntelligenteScreenState
       _selection = TelevisionDecouverte(
         id: _etat.televisionId,
         nom: _etat.televisionNom,
+        protocole: _etat.protocole,
         connectee: true,
         volume: _etat.volume,
+        capacites: _etat.capacites,
+        limite: _etat.limite,
       );
       _volume = _etat.volume ?? _volume;
       _lecture = _etat.lecture;
@@ -503,7 +506,13 @@ class _TelevisionIntelligenteScreenState
         'session_id': _sessionId,
         'action': action,
         'type_contenu': type,
-        'protocole': 'chromecast',
+        'protocole': switch (_selection?.protocole ?? _etat.protocole) {
+          final p when p.contains('Roku') => 'roku',
+          final p when p.contains('DLNA') => 'dlna',
+          final p when p.contains('DIAL') => 'dial',
+          final p when p.contains('AirPlay') => 'airplay',
+          _ => 'chromecast',
+        },
         'resultat': succes ? 'succes' : 'echec',
       });
       return true;
@@ -1107,6 +1116,22 @@ class _TelevisionIntelligenteScreenState
     }
   }
 
+  Future<void> _ouvrirAirPlay() async {
+    if (_action) return;
+    setState(() => _action = true);
+    try {
+      await widget.service.ouvrirAirPlay();
+      _message(
+        'Sélecteur AirPlay ouvert. Choisissez la télévision, '
+        'puis recopie écran pour verset et image.',
+      );
+    } catch (e) {
+      _message(_messageErreur(e), erreur: true);
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
   void _repliHdmi() {
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop(true);
@@ -1137,7 +1162,7 @@ class _TelevisionIntelligenteScreenState
             ),
             Text(
               _phase == _PhaseTelevision.controle && _selection != null
-                  ? '${_selection!.nom} · Chromecast'
+                  ? '${_selection!.nom} · ${_selection!.protocole}'
                   : 'Même Wi-Fi requis',
               style: const TextStyle(
                 fontSize: 13,
@@ -1300,7 +1325,7 @@ class _TelevisionIntelligenteScreenState
         ),
         const SizedBox(height: 6),
         const Text(
-          'Découverte automatique sur le réseau. Aucune adresse à taper.',
+          'Chromecast, Samsung, LG, TCL Roku. Aucune adresse à taper.',
         ),
         const SizedBox(height: 16),
         const Icon(Icons.cast_rounded, color: PaletteEsc.bleu, size: 64),
@@ -1339,7 +1364,11 @@ class _TelevisionIntelligenteScreenState
               leading: const Icon(Icons.tv_rounded, color: PaletteEsc.bleu),
               title: Text(television.nom),
               subtitle: Text(
-                '${television.description} · ${television.protocole}',
+                [
+                  if (television.description.isNotEmpty) television.description,
+                  television.protocole,
+                  if (television.limite.isNotEmpty) television.limite,
+                ].join(' · '),
               ),
               trailing:
                   _selection?.id == television.id
@@ -1429,7 +1458,12 @@ class _TelevisionIntelligenteScreenState
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
-          Text('${_selection?.nom ?? 'Télévision'} · Chromecast ou Android TV'),
+          Text(
+            '${_selection?.nom ?? 'Télévision'} · '
+            '${_selection?.protocole ?? 'Télévision'}',
+          ),
+          if ((_selection?.description ?? '').isNotEmpty)
+            Text(_selection!.description),
           const SizedBox(height: 14),
           const Text(
             'Protocole',
@@ -1440,38 +1474,96 @@ class _TelevisionIntelligenteScreenState
             spacing: 8,
             runSpacing: 8,
             children: [
+              if ((_selection?.protocole ?? '').contains('Chromecast') ||
+                  (_selection?.protocole ?? '').contains('Android TV')) ...[
+                ActionChip(
+                  key: const ValueKey('television-protocole-chromecast'),
+                  avatar: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Chromecast'),
+                  onPressed:
+                      _action ? null : () => _message('Chromecast choisi.'),
+                ),
+                ActionChip(
+                  key: const ValueKey('television-protocole-android-tv'),
+                  avatar: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Android TV'),
+                  onPressed:
+                      _action
+                          ? null
+                          : () =>
+                              _message('Android TV via Chromecast intégré.'),
+                ),
+              ],
+              if ((_selection?.protocole ?? '').contains('Roku'))
+                ActionChip(
+                  key: const ValueKey('television-protocole-roku'),
+                  avatar: const Icon(Icons.check_rounded, size: 18),
+                  label: Text(_selection!.protocole),
+                  onPressed:
+                      _action
+                          ? null
+                          : () => _message(
+                            'Roku détecté sur le même Wi-Fi. '
+                            'Capacités selon applications installées.',
+                          ),
+                ),
               ActionChip(
-                key: const ValueKey('television-protocole-chromecast'),
-                avatar: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Chromecast'),
+                key: const ValueKey('television-protocole-dlna'),
+                avatar:
+                    (_selection?.peut('dlna_direct') ?? false) ||
+                            (_selection?.peut('dlna_lecture') ?? false)
+                        ? const Icon(Icons.check_rounded, size: 18)
+                        : null,
+                label: Text(
+                  (_selection?.peut('dlna_direct') ?? false)
+                      ? 'DLNA direct'
+                      : (_selection?.peut('dlna_lecture') ?? false)
+                      ? 'DLNA Media Player'
+                      : 'DLNA indisponible',
+                ),
                 onPressed:
-                    _action ? null : () => _message('Chromecast choisi.'),
+                    (_selection?.peut('dlna_direct') ?? false) ||
+                            (_selection?.peut('dlna_lecture') ?? false)
+                        ? () => _message(
+                          (_selection?.peut('dlna_direct') ?? false)
+                              ? 'DLNA direct prêt.'
+                              : 'Contenu prêt dans Roku Media Player.',
+                        )
+                        : null,
               ),
+              if (_selection?.peut('dial') ?? false)
+                ActionChip(
+                  key: const ValueKey('television-protocole-dial'),
+                  avatar: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('DIAL détecté'),
+                  onPressed:
+                      _action
+                          ? null
+                          : () => _message(
+                            'DIAL détecté. Application compatible requise.',
+                          ),
+                ),
               ActionChip(
-                key: const ValueKey('television-protocole-android-tv'),
-                avatar: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Android TV'),
-                onPressed:
-                    _action
-                        ? null
-                        : () => _message('Android TV via Chromecast intégré.'),
-              ),
-              const ActionChip(
-                key: ValueKey('television-protocole-dlna'),
-                label: Text('DLNA indisponible'),
-                onPressed: null,
-              ),
-              const ActionChip(
-                key: ValueKey('television-protocole-airplay'),
-                label: Text('AirPlay indisponible'),
-                onPressed: null,
+                key: const ValueKey('television-protocole-airplay'),
+                avatar:
+                    (_selection?.peut('airplay') ?? false)
+                        ? const Icon(Icons.check_rounded, size: 18)
+                        : null,
+                label: Text(
+                  (_selection?.peut('airplay') ?? false)
+                      ? 'AirPlay iPhone'
+                      : 'AirPlay à vérifier',
+                ),
+                onPressed: _action ? null : _ouvrirAirPlay,
               ),
             ],
           ),
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'DLNA et AirPlay désactivés. Non prouvés sur matériel réel.',
+              (_selection?.limite ?? '').isNotEmpty
+                  ? _selection!.limite
+                  : 'Capacités selon télévision. Repli HDMI toujours disponible.',
             ),
           ),
           const SizedBox(height: 16),
@@ -1608,7 +1700,20 @@ class _TelevisionIntelligenteScreenState
               style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
-            const Text('Prêt à recevoir verset, chant, média, nom.'),
+            Text(
+              (_selection?.limite ?? '').isNotEmpty
+                  ? _selection!.limite
+                  : 'Prêt à recevoir verset, chant, média, nom.',
+            ),
+            if (_selection?.peut('airplay') ?? false) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const ValueKey('television-airplay'),
+                onPressed: _action ? null : _ouvrirAirPlay,
+                icon: const Icon(Icons.airplay_rounded),
+                label: const Text('Ouvrir AirPlay'),
+              ),
+            ],
             const SizedBox(height: 14),
             Wrap(
               spacing: 8,
@@ -1686,7 +1791,10 @@ class _TelevisionIntelligenteScreenState
               children: [
                 OutlinedButton.icon(
                   key: const ValueKey('television-ecran-noir'),
-                  onPressed: _action ? null : _basculerEcranNoir,
+                  onPressed:
+                      _action || !(_selection?.peut('ecran_noir') ?? false)
+                          ? null
+                          : _basculerEcranNoir,
                   icon: Icon(
                     _ecranNoir
                         ? Icons.light_mode_rounded
@@ -1698,6 +1806,7 @@ class _TelevisionIntelligenteScreenState
                   key: const ValueKey('television-lecture'),
                   onPressed:
                       _action ||
+                              !(_selection?.peut('pause') ?? false) ||
                               _dernierContenu == null ||
                               !(_dernierContenu!.mime.startsWith('video/') ||
                                   _dernierContenu!.mime.startsWith('audio/'))
@@ -1725,9 +1834,23 @@ class _TelevisionIntelligenteScreenState
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
-                'Source désactivée. Chromecast ne commande pas les entrées HDMI.',
+                'Source désactivée. Entrées HDMI par télécommande ou régie.',
               ),
             ),
+            if (!(_selection?.peut('pause') ?? false))
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'Pause désactivée. Capacité non annoncée par télévision.',
+                ),
+              ),
+            if (!(_selection?.peut('ecran_noir') ?? false))
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'Écran noir direct désactivé. Capacité image absente.',
+                ),
+              ),
             if (_dernierContenu == null ||
                 !(_dernierContenu!.mime.startsWith('video/') ||
                     _dernierContenu!.mime.startsWith('audio/')))
@@ -1741,7 +1864,9 @@ class _TelevisionIntelligenteScreenState
                 IconButton(
                   key: const ValueKey('television-volume-moins'),
                   onPressed:
-                      _action || _volume <= 0
+                      _action ||
+                              !(_selection?.peut('volume') ?? false) ||
+                              _volume <= 0
                           ? null
                           : () => _changerVolume(_volume - 5),
                   icon: const Icon(Icons.volume_down_rounded),
@@ -1756,12 +1881,12 @@ class _TelevisionIntelligenteScreenState
                     divisions: 20,
                     label: '$_volume',
                     onChanged:
-                        _action
+                        _action || !(_selection?.peut('volume') ?? false)
                             ? null
                             : (valeur) =>
                                 setState(() => _volume = valeur.round()),
                     onChangeEnd:
-                        _action
+                        _action || !(_selection?.peut('volume') ?? false)
                             ? null
                             : (valeur) => _changerVolume(valeur.round()),
                   ),
@@ -1769,7 +1894,9 @@ class _TelevisionIntelligenteScreenState
                 IconButton(
                   key: const ValueKey('television-volume-plus'),
                   onPressed:
-                      _action || _volume >= 100
+                      _action ||
+                              !(_selection?.peut('volume') ?? false) ||
+                              _volume >= 100
                           ? null
                           : () => _changerVolume(_volume + 5),
                   icon: const Icon(Icons.volume_up_rounded),
@@ -1781,6 +1908,8 @@ class _TelevisionIntelligenteScreenState
             Text(
               _action
                   ? 'Action en cours. Contrôles désactivés.'
+                  : !(_selection?.peut('volume') ?? false)
+                  ? 'Volume désactivé. Utilisez la télécommande.'
                   : _volume <= 0
                   ? 'Volume minimum atteint.'
                   : _volume >= 100
