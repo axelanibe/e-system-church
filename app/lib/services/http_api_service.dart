@@ -1289,6 +1289,17 @@ class HttpApiService implements ApiService {
   ) async => _call('GET', '/projection-tablette/demandes/$id/contenu');
 
   @override
+  Future<void> journalTelevisionIntelligente(
+    Map<String, dynamic> corps,
+  ) async {
+    await _call(
+      'POST',
+      '/projection-tablette/television/journal',
+      body: corps,
+    );
+  }
+
+  @override
   Future<TemoignagesPageData> getTemoignages() async =>
       TemoignagesPageData.fromJson(await _call('GET', '/temoignages'));
 

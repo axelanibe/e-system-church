@@ -194,6 +194,36 @@ try {
     contenu_base64: Buffer.from("FAUX").toString("base64"),
   });
   check("signature fausse refusée", r.status === 400, r.texte);
+  r = await appel("POST", "/projection-tablette/television/journal", accueil, {
+    session_id: sessionAccueil, action: "envoi", type_contenu: "nom",
+    protocole: "chromecast", resultat: "succes", nom: "Ne doit pas entrer",
+  });
+  check("journal télévision session autorisée", r.status === 200, r.texte);
+  r = await appel("POST", "/projection-tablette/television/journal", accueil2, {
+    session_id: sessionAccueil, action: "envoi", type_contenu: "nom",
+    protocole: "chromecast", resultat: "succes",
+  });
+  check("journal télévision autre utilisateur refusé", r.status === 403, r.texte);
+  r = await appel("POST", "/projection-tablette/television/journal", membre, {
+    session_id: sessionAccueil, action: "connexion", type_contenu: "aucun",
+    protocole: "chromecast", resultat: "succes",
+  });
+  check("journal télévision fidèle refusé", r.status === 403, r.texte);
+  r = await appel("POST", "/projection-tablette/television/journal", autre, {
+    session_id: sessionAccueil, action: "connexion", type_contenu: "aucun",
+    protocole: "chromecast", resultat: "succes",
+  });
+  check("journal télévision autre église refusé", r.status === 403, r.texte);
+  r = await appel("POST", "/projection-tablette/television/journal", accueil, {
+    session_id: sessionAccueil, action: "source", type_contenu: "aucun",
+    protocole: "dlna", resultat: "succes",
+  });
+  check("journal télévision protocole non prouvé refusé", r.status === 400, r.texte);
+
+  r = await appel("POST", `/projection-tablette/sessions/${sessionAccueil}/revoquer`, accueil2, {});
+  check("révocation session autre utilisateur refusée", r.status === 404, r.texte);
+  r = await appel("POST", `/projection-tablette/sessions/${sessionAccueil}/revoquer`, accueil, {});
+  check("révocation propre session télévision", r.status === 200, r.texte);
   r = await appel("POST", `/projection-tablette/sessions/${sessionAdmin}/revoquer`, regie, {});
   check("session révocable", r.status === 200, r.texte);
   r = await appel("POST", "/projection-tablette/demandes", admin, {
@@ -205,7 +235,7 @@ try {
   const journal = await q(
     `SELECT action FROM projection_tablette_journal WHERE church_id=$1`, [e1],
   );
-  check("journal gardé", journal.length >= 8, JSON.stringify(journal));
+  check("journal gardé", journal.length >= 9, JSON.stringify(journal));
   const audits = await q(
     `SELECT action FROM audit_logs WHERE church_id=$1 AND action LIKE 'projection_tablette.%'`, [e1],
   );
