@@ -44,9 +44,10 @@ extension _Lot3Ecrans on _BureauCoquilleState {
   }
 
   String _libelleModeleRapport(AppState etat) {
-    final iso = (etat.church?.paysRapportIso ?? '').trim().toUpperCase();
-    final code = RapportVerrouilleMaquette.codeModelePourPays(iso);
-    return code == 'sycebnl' ? 'SYCEBNL' : modeleFinancierParCode(code).titre;
+    return RapportVerrouilleMaquette.nomCourtModele(
+      etat.church?.paysRapportIso,
+      etat.church?.modeleFinancier,
+    );
   }
 
   int get _anneeSel => _anneeFinances ?? _maintenant.year;
@@ -1027,6 +1028,188 @@ extension _Lot3Ecrans on _BureauCoquilleState {
     ('Notes', 'Montants rattachés', r.montantsRattaches),
   ];
 
+  Widget _panneauDepotRapport(AppState etat) {
+    final annee = _anneeRapportSel;
+    return FutureBuilder<DepotRapport>(
+      key: ValueKey('depot-$annee-$_depotRapportVersion'),
+      future: etat.api.getDepotRapport(annee: annee),
+      builder: (context, snap) {
+        final d = snap.data;
+        final nom =
+            d?.nomCourt ??
+            RapportVerrouilleMaquette.nomCourtModele(
+              etat.church?.paysRapportIso,
+              etat.church?.modeleFinancier,
+            );
+        final depose = d?.estDepose ?? false;
+        final texte =
+            snap.hasError
+                ? 'Dépôt $nom, chargement impossible'
+                : d == null
+                ? 'Dépôt $nom, chargement'
+                : depose
+                ? 'Rapport déposé, ${d.suivi?.dateDepot ?? ''}'
+                : d.echeance == null
+                ? 'Dépôt $nom, fin exercice à indiquer'
+                : 'Échéance ${d.echeance}, ${d.joursRestants} jours restants';
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: _decorationPanneau(),
+          child: Row(
+            children: [
+              Icon(
+                depose ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                color: BureauCouleurs.bleu,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  texte,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              if (d != null && !depose && d.rappels.isNotEmpty)
+                Text(
+                  'Rappels ${d.rappels.join(', ')}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: BureauCouleurs.attenue,
+                  ),
+                ),
+              const SizedBox(width: 10),
+              if (!depose)
+                FilledButton(
+                  onPressed:
+                      d == null ? null : () => _marquerRapportDepose(etat),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BureauCouleurs.bleu,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text('Rapport déposé'),
+                )
+              else
+                OutlinedButton(
+                  onPressed: () => _annulerRapportDepose(etat),
+                  child: const Text('Annuler dépôt'),
+                ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: d == null ? null : () => _indiquerFinExercice(etat),
+                child: const Text('Fin exercice'),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: d == null ? null : () => _historiqueDepot(d),
+                child: const Text('Historique'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _marquerRapportDepose(AppState etat) async {
+    final date = TextEditingController(
+      text: _maintenant.toIso8601String().substring(0, 10),
+    );
+    final ref = TextEditingController();
+    final ok = await _dialogueFormulaire('Rapport déposé', [
+      _champ(date, 'Date dépôt AAAA-MM-JJ', requis: true),
+      _champ(ref, 'Référence'),
+    ], valider: 'Rapport déposé');
+    if (!ok || !mounted) return;
+    try {
+      await etat.api.updateDepotRapport(
+        annee: _anneeRapportSel,
+        statut: 'depose',
+        dateDepot: date.text.trim(),
+        reference: ref.text.trim().isEmpty ? null : ref.text.trim(),
+      );
+      _maj(() => _depotRapportVersion++);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Rapport déposé, décompte arrêté')),
+        );
+      }
+    } catch (e) {
+      await _erreur(e);
+    }
+  }
+
+  Future<void> _annulerRapportDepose(AppState etat) async {
+    final ok = await _dialogueFormulaire('Annuler dépôt', [
+      const Text('Décompte repris.'),
+    ], valider: 'Annuler dépôt');
+    if (!ok || !mounted) return;
+    try {
+      await etat.api.updateDepotRapport(
+        annee: _anneeRapportSel,
+        statut: 'a_preparer',
+      );
+      _maj(() => _depotRapportVersion++);
+    } catch (e) {
+      await _erreur(e);
+    }
+  }
+
+  Future<void> _indiquerFinExercice(AppState etat) async {
+    final fin = TextEditingController(text: '$_anneeRapportSel-12-31');
+    final ok = await _dialogueFormulaire('Fin exercice', [
+      _champ(fin, 'Fin exercice AAAA-MM-JJ', requis: true),
+    ], valider: 'Enregistrer');
+    if (!ok || !mounted) return;
+    try {
+      await etat.api.updateDepotRapport(
+        annee: _anneeRapportSel,
+        statut: 'a_preparer',
+        finExercice: fin.text.trim(),
+      );
+      _maj(() => _depotRapportVersion++);
+    } catch (e) {
+      await _erreur(e);
+    }
+  }
+
+  Future<void> _historiqueDepot(DepotRapport d) async {
+    await showDialog<void>(
+      context: context,
+      builder:
+          (dialog) => AlertDialog(
+            title: Text('Historique ${d.annee}, ${d.nomCourt}'),
+            content: SizedBox(
+              width: 480,
+              child:
+                  d.historique.isEmpty
+                      ? const Text('Aucun historique.')
+                      : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final h in d.historique)
+                            ListTile(
+                              dense: true,
+                              title: Text('${h['statut']}'),
+                              subtitle: Text(
+                                '${h['date_depot'] ?? ''} ${h['modele_code'] ?? ''}',
+                              ),
+                            ),
+                        ],
+                      ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Retour'),
+              ),
+            ],
+          ),
+    );
+  }
+
   Widget _pageRapports(AppState etat, double marge, double rail) {
     final iso = (etat.church?.paysRapportIso ?? '').trim().toUpperCase();
     final code = RapportVerrouilleMaquette.codeModelePourPays(
@@ -1080,6 +1263,8 @@ extension _Lot3Ecrans on _BureauCoquilleState {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          _panneauDepotRapport(etat),
           const SizedBox(height: 12),
           Expanded(
             child: Row(
@@ -1435,7 +1620,7 @@ extension _Lot3Ecrans on _BureauCoquilleState {
         annee: _anneeRapportSel,
       );
       await _choisirImprimerOuEnregistrer(
-        'sycebnl-bilan-$_anneeRapportSel.pdf',
+        'rapport-bilan-$_anneeRapportSel.pdf',
         octets,
       );
     } catch (e) {
@@ -1479,8 +1664,16 @@ extension _Lot3Ecrans on _BureauCoquilleState {
       fluxFinancement: r.fluxFinancement,
     );
     await _enregistrerFichier(
-      'sycebnl-${r.annee}.xlsx',
-      Uint8List.fromList(construireClasseurSycebnl(etats)),
+      'rapport-${r.annee}.xlsx',
+      Uint8List.fromList(
+        construireClasseurSycebnl(
+          etats,
+          nomModele: RapportVerrouilleMaquette.nomCourtModele(
+            etat.church?.paysRapportIso,
+            etat.church?.modeleFinancier,
+          ),
+        ),
+      ),
       'xlsx',
     );
   }

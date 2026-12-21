@@ -5,27 +5,25 @@ import '../models/sycebnl.dart';
 /// Classeur Excel des quatre états SYCEBNL : une feuille par état, mêmes
 /// chiffres que l'écran et que l'export PDF (tranche P6, correctif).
 /// Même librairie `excel` que l'import de membres, aucune autre ajoutée.
-List<int> construireClasseurSycebnl(EtatsSycebnl etats) {
+List<int> construireClasseurSycebnl(
+  EtatsSycebnl etats, {
+  String nomModele = 'SYCEBNL',
+}) {
   final excel = Excel.createExcel();
   excel.rename('Sheet1', 'Bilan');
-  _feuille(
-    excel['Bilan'],
-    'Bilan SYCEBNL',
-    etats.annee,
-    [
-      ('Actif immobilisé', etats.actifImmobilise),
-      ('Actif circulant', etats.actifCirculant),
-      ('Trésorerie actif', etats.tresorerieActif),
-      ('Fonds propres', etats.fondsPropres),
-      ('Dettes', etats.dettes),
-      ('Trésorerie passif', etats.tresoreriePassif),
-      ('Total de l\'actif', etats.totalActif),
-      ('Total du passif', etats.totalPassif),
-    ],
-  );
+  _feuille(excel['Bilan'], 'Bilan $nomModele', etats.annee, [
+    ('Actif immobilisé', etats.actifImmobilise),
+    ('Actif circulant', etats.actifCirculant),
+    ('Trésorerie actif', etats.tresorerieActif),
+    ('Fonds propres', etats.fondsPropres),
+    ('Dettes', etats.dettes),
+    ('Trésorerie passif', etats.tresoreriePassif),
+    ('Total de l\'actif', etats.totalActif),
+    ('Total du passif', etats.totalPassif),
+  ]);
   _feuille(
     excel['Compte de résultat'],
-    'Compte de résultat SYCEBNL',
+    'Compte de résultat $nomModele',
     etats.annee,
     [
       ('Produits d\'exploitation', etats.produitsExploitation),
@@ -39,7 +37,7 @@ List<int> construireClasseurSycebnl(EtatsSycebnl etats) {
   );
   _feuille(
     excel['Flux de trésorerie'],
-    'Tableau des flux de trésorerie SYCEBNL',
+    'Tableau des flux de trésorerie $nomModele',
     etats.annee,
     [
       ('Flux des activités opérationnelles', etats.fluxOperationnelles),
@@ -50,15 +48,10 @@ List<int> construireClasseurSycebnl(EtatsSycebnl etats) {
       ('Variation de trésorerie', etats.variationTresorerie),
     ],
   );
-  _feuille(
-    excel['Notes annexes'],
-    'Notes annexes SYCEBNL',
-    etats.annee,
-    [
-      ('Notes rédigées', etats.notesRedigees),
-      ('Montants rattachés', etats.montantsRattaches),
-    ],
-  );
+  _feuille(excel['Notes annexes'], 'Notes annexes $nomModele', etats.annee, [
+    ('Notes rédigées', etats.notesRedigees),
+    ('Montants rattachés', etats.montantsRattaches),
+  ]);
   return excel.encode() ?? [];
 }
 
@@ -68,19 +61,19 @@ void _feuille(
   int annee,
   List<(String, int)> lignes,
 ) {
-  feuille.insertRowIterables(
-    [TextCellValue(titre), TextCellValue('Exercice $annee')],
-    0,
-  );
-  feuille.insertRowIterables(
-    [TextCellValue('Poste'), TextCellValue('Montant (FCFA)')],
-    1,
-  );
+  feuille.insertRowIterables([
+    TextCellValue(titre),
+    TextCellValue('Exercice $annee'),
+  ], 0);
+  feuille.insertRowIterables([
+    TextCellValue('Poste'),
+    TextCellValue('Montant (FCFA)'),
+  ], 1);
   for (var i = 0; i < lignes.length; i++) {
     final (label, montant) = lignes[i];
-    feuille.insertRowIterables(
-      [TextCellValue(label), IntCellValue(montant)],
-      i + 2,
-    );
+    feuille.insertRowIterables([
+      TextCellValue(label),
+      IntCellValue(montant),
+    ], i + 2);
   }
 }

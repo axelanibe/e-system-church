@@ -1376,6 +1376,15 @@ abstract class ApiService {
     String? reference,
   });
 
+  Future<DepotRapport> getDepotRapport({required int annee});
+  Future<SuiviDepotSycebnl> updateDepotRapport({
+    required int annee,
+    required String statut,
+    String? dateDepot,
+    String? reference,
+    String? finExercice,
+  });
+
   Future<List<OrdreCulteItem>> getOrdreCulte(String culteId);
 
   Future<OrdreCulteItem> createOrdreCulteItem({

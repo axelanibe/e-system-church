@@ -145,8 +145,8 @@ void main() {
       ),
     );
     expect(find.textContaining('Japon, personne morale'), findsOneWidget);
-    expect(find.textContaining('Échéance'), findsOneWidget);
-    expect(find.textContaining('Dépôt officiel'), findsOneWidget);
+    expect(find.textContaining('Échéance'), findsNothing);
+    expect(find.textContaining('Dépôt officiel'), findsNothing);
     expect(tester.takeException(), isNull);
   });
   testWidgets('Finances drapeau CI SYCEBNL 390', (tester) async {
@@ -190,6 +190,10 @@ void main() {
       ),
     );
     expect(find.text('Canada, T3010'), findsOneWidget);
+    expect(find.textContaining('SYCEBNL'), findsNothing);
+    expect(RapportVerrouilleMaquette.nomCourtModele('CA'), 'T3010');
+    expect(RapportVerrouilleMaquette.nomCourtModele('CI'), 'SYCEBNL');
+    expect(modeleFinancierPropose('SN'), 'generique');
     expect(find.textContaining('générique'), findsNothing);
     expect(tester.takeException(), isNull);
   });

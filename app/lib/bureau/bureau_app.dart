@@ -13,6 +13,7 @@ import '../screens/personnel_paie_screen.dart';
 import '../screens/centre_accueil_screen.dart';
 import '../screens/projection_tablette_screen.dart';
 import '../models/sycebnl.dart';
+import '../models/depot_sycebnl.dart';
 import '../models/cultes.dart';
 import '../models/qr_presence.dart';
 import '../services/api_service.dart';
@@ -583,6 +584,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   int? _anneeRapport;
   BureauResumeSycebnl? _sycebnlRapport;
   bool _sycebnlEnCours = false;
+  int _depotRapportVersion = 0;
   BureauDonnees _donnees = const BureauDonnees();
   bool _chargement = true;
   bool _premierChargement = true;

@@ -15,6 +15,7 @@ import '../utils/format.dart';
 import '../utils/periodes.dart';
 import '../utils/sycebnl_excel.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
+import '../maquette/rapport_verrouille_maquette.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/finances_periode_maquette.dart';
 import '../maquette/membres_maquette.dart';
@@ -163,11 +164,15 @@ class _FinancesScreenState extends State<FinancesScreen> {
   Future<void> _imprimer() async {
     final api = context.read<AppState>().api;
     final maintenant = DateTime.now();
+    final nomCourt = RapportVerrouilleMaquette.nomCourtModele(
+      context.read<AppState>().church?.paysRapportIso,
+      context.read<AppState>().church?.modeleFinancier,
+    );
     final lignes =
         _section == 3
-            ? const [
-              ('pdf', 'PDF, SYCEBNL', 'file-text'),
-              ('excel', 'Excel, SYCEBNL', 'table'),
+            ? [
+              ('pdf', 'PDF, $nomCourt', 'file-text'),
+              ('excel', 'Excel, $nomCourt', 'table'),
             ]
             : const [
               ('rapport', 'Rapport', 'file-text'),
@@ -209,24 +214,24 @@ class _FinancesScreenState extends State<FinancesScreen> {
       case 'pdf':
         await _partagerPdf(
           () => api.exporterSycebnlPdf(etat: 'bilan', annee: maintenant.year),
-          'sycebnl-bilan-${maintenant.year}.pdf',
-          'Bilan SYCEBNL ${maintenant.year}',
+          'rapport-bilan-${maintenant.year}.pdf',
+          'Bilan $nomCourt ${maintenant.year}',
         );
       case 'excel':
         try {
           final etats = await api.getDonneesSycebnl(annee: maintenant.year);
-          final bytes = construireClasseurSycebnl(etats);
+          final bytes = construireClasseurSycebnl(etats, nomModele: nomCourt);
           await SharePlus.instance.share(
             ShareParams(
               files: [
                 XFile.fromData(
                   Uint8List.fromList(bytes),
-                  name: 'sycebnl-${maintenant.year}.xlsx',
+                  name: 'rapport-${maintenant.year}.xlsx',
                   mimeType:
                       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 ),
               ],
-              subject: 'États financiers SYCEBNL ${maintenant.year}',
+              subject: 'Rapport $nomCourt ${maintenant.year}',
             ),
           );
           if (mounted) showSuccess(context, 'Export partagé.');

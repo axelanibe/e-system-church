@@ -11,6 +11,7 @@ import '../widgets/en_tete_esc.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/finances_maquette.dart';
+import '../maquette/rapport_verrouille_maquette.dart';
 import '../config/icones_lucide.dart';
 
 /// Écran « Registres SYCEBNL » (tranche dépôt SYCEBNL, migration 043) :
@@ -23,14 +24,18 @@ class RegistresSycebnlScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final nom = RapportVerrouilleMaquette.nomCourtModele(
+      context.watch<AppState>().church?.paysRapportIso,
+      context.watch<AppState>().church?.modeleFinancier,
+    );
     return Theme(
       data: AppTheme.themeAdmin(Theme.of(context)),
-      child: const DefaultTabController(
+      child: DefaultTabController(
         length: 4,
         child: Scaffold(
           appBar: AppBarMaquette(
-            title: Text('Registres SYCEBNL'),
-            bottom: TabBar(
+            title: Text('Registres $nom'),
+            bottom: const TabBar(
               isScrollable: true,
               tabs: [
                 Tab(text: 'Immobilisations'),
@@ -40,7 +45,7 @@ class RegistresSycebnlScreen extends StatelessWidget {
               ],
             ),
           ),
-          body: TabBarView(
+          body: const TabBarView(
             children: [
               _OngletImmobilisations(),
               _OngletDettes(),

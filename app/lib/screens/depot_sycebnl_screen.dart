@@ -13,6 +13,7 @@ import 'identite_institutionnelle_screen.dart';
 import 'registres_sycebnl_screen.dart';
 import 'sycebnl_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../maquette/rapport_verrouille_maquette.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../config/icones_lucide.dart';
 
@@ -40,10 +41,10 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   final Set<int> _anneesConnues = {};
 
   List<int> get _annees => anneesReelles(
-        anneesContributions: _anneesConnues,
-        anneeCourante: DateTime.now().year,
-        anneeSelectionnee: _annee,
-      );
+    anneesContributions: _anneesConnues,
+    anneeCourante: DateTime.now().year,
+    anneeSelectionnee: _annee,
+  );
   late Future<(DepotSycebnl, IdentiteInstitutionnelle)> _future;
 
   // Suivi : champs du formulaire, remplis à chaque chargement.
@@ -61,8 +62,9 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   }
 
   Future<void> _chargerAnnees() async {
-    final annees =
-        await chargerAnneesContributions(context.read<AppState>().api);
+    final annees = await chargerAnneesContributions(
+      context.read<AppState>().api,
+    );
     if (!mounted || annees.isEmpty) return;
     setState(() => _anneesConnues.addAll(annees));
   }
@@ -293,12 +295,13 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                   SegmentsMaquette(
                     libelles: [for (final a in annees) '$a'],
                     // Quatre années par rangée, toutes gardées.
-                    rangees: annees.length <= 4
-                        ? const []
-                        : [
-                            for (var i = 0; i < annees.length; i += 4)
-                              (annees.length - i).clamp(0, 4),
-                          ],
+                    rangees:
+                        annees.length <= 4
+                            ? const []
+                            : [
+                              for (var i = 0; i < annees.length; i += 4)
+                                (annees.length - i).clamp(0, 4),
+                            ],
                     index: annees.indexOf(_annee).clamp(0, annees.length - 1),
                     onChanged: (i) {
                       setState(() {
@@ -486,6 +489,114 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                   ),
                 ],
               ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Dépôt rapport modèle pays, hors SYCEBNL. Décompte arrêté déposé.
+class DepotRapportScreen extends StatefulWidget {
+  const DepotRapportScreen({super.key});
+  @override
+  State<DepotRapportScreen> createState() => _DepotRapportScreenState();
+}
+
+class _DepotRapportScreenState extends State<DepotRapportScreen> {
+  int _annee = DateTime.now().year;
+  int _version = 0;
+  Future<void> _action(String statut) async {
+    final api = context.read<AppState>().api;
+    await api.updateDepotRapport(
+      annee: _annee,
+      statut: statut,
+      dateDepot:
+          statut == 'depose'
+              ? DateTime.now().toIso8601String().substring(0, 10)
+              : null,
+      finExercice: statut == 'pret' ? '$_annee-12-31' : null,
+    );
+    if (mounted) setState(() => _version++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nom = RapportVerrouilleMaquette.nomCourtModele(
+      context.watch<AppState>().church?.paysRapportIso,
+      context.watch<AppState>().church?.modeleFinancier,
+    );
+    return Theme(
+      data: AppTheme.themeAdmin(Theme.of(context)),
+      child: Scaffold(
+        backgroundColor: PaletteEsc.surface,
+        appBar: AppBarMaquette(title: Text('Dépôt $nom')),
+        body: FutureBuilder<DepotRapport>(
+          key: ValueKey('$_annee-$_version'),
+          future: context.read<AppState>().api.getDepotRapport(annee: _annee),
+          builder: (context, snap) {
+            final d = snap.data;
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                SegmentsMaquette(
+                  libelles: ['${_annee - 1}', '$_annee'],
+                  index: 1,
+                  onChanged:
+                      (i) =>
+                          setState(() => _annee = i == 0 ? _annee - 1 : _annee),
+                ),
+                const SizedBox(height: 16),
+                if (snap.hasError)
+                  AppError(
+                    message: '${snap.error}',
+                    onRetry: () => setState(() => _version++),
+                  )
+                else if (d == null)
+                  const Center(child: CircularProgressIndicator())
+                else ...[
+                  Text(
+                    d.estDepose
+                        ? 'Rapport déposé, ${d.suivi?.dateDepot ?? ''}'
+                        : d.echeance == null
+                        ? 'Fin exercice à indiquer'
+                        : 'Échéance ${d.echeance}, ${d.joursRestants} jours restants',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (!d.estDepose && d.rappels.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('Rappels ${d.rappels.join(', ')}'),
+                    ),
+                  const SizedBox(height: 16),
+                  if (!d.estDepose)
+                    FilledButton(
+                      onPressed: () => _action('depose'),
+                      child: const Text('Rapport déposé'),
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: () => _action('a_preparer'),
+                      child: const Text('Annuler dépôt'),
+                    ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () => _action('pret'),
+                    child: const Text('Fin exercice 31 décembre'),
+                  ),
+                  const SizedBox(height: 16),
+                  for (final h in d.historique)
+                    ListTile(
+                      title: Text('${h['statut']}'),
+                      subtitle: Text('${h['date_depot'] ?? ''}'),
+                    ),
+                ],
+              ],
             );
           },
         ),

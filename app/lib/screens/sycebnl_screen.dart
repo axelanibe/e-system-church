@@ -10,6 +10,7 @@ import '../models/gouvernance.dart';
 import '../models/sycebnl.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/modeles_financiers.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/finances_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
@@ -139,8 +140,18 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     final etats = _etats;
     if (etats == null) return;
     final annee = _annee;
-    final bytes = construireClasseurSycebnl(etats);
-    final nom = 'sycebnl-$annee.xlsx';
+    final bytes = construireClasseurSycebnl(
+      etats,
+      nomModele: RapportVerrouilleMaquette.nomCourtModele(
+        context.read<AppState>().church?.paysRapportIso,
+        context.read<AppState>().church?.modeleFinancier,
+      ),
+    );
+    final code = RapportVerrouilleMaquette.codeModelePourPays(
+      context.read<AppState>().church?.paysRapportIso,
+      context.read<AppState>().church?.modeleFinancier,
+    );
+    final nom = 'rapport-$code-$annee.xlsx';
     await SharePlus.instance.share(
       ShareParams(
         files: [
@@ -151,7 +162,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           ),
         ],
-        subject: 'États financiers SYCEBNL $annee',
+        subject: 'Rapport $annee',
       ),
     );
     if (mounted) showSuccess(context, 'Export Excel partagé.');
@@ -394,7 +405,14 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
               ),
               const SizedBox(width: 5),
               Text(
-                sycebnl ? '$pays, SYCEBNL' : pays,
+                sycebnl
+                    ? '$pays, SYCEBNL'
+                    : modeleFinancierParCode(
+                      RapportVerrouilleMaquette.codeModelePourPays(
+                        eglise?.paysRapportIso,
+                        eglise?.modeleFinancier,
+                      ),
+                    ).titre,
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 12.5,
@@ -540,12 +558,23 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
             const TitreSectionMaquette(titre: 'Dépôt et registres', haut: 8),
             LigneValeurEsc(
               icone: 'scroll-text',
-              titre: 'Dépôt SYCEBNL',
-              onTap: () => _ouvrir(const DepotSycebnlScreen()),
+              titre:
+                  'Dépôt ${RapportVerrouilleMaquette.nomCourtModele(context.watch<AppState>().church?.paysRapportIso, context.watch<AppState>().church?.modeleFinancier)}',
+              onTap:
+                  () => _ouvrir(
+                    RapportVerrouilleMaquette.codeModelePourPays(
+                              context.read<AppState>().church?.paysRapportIso,
+                              context.read<AppState>().church?.modeleFinancier,
+                            ) ==
+                            'sycebnl'
+                        ? const DepotSycebnlScreen()
+                        : const DepotRapportScreen(),
+                  ),
             ),
             LigneValeurEsc(
               icone: 'folder',
-              titre: 'Registres SYCEBNL',
+              titre:
+                  'Registres ${RapportVerrouilleMaquette.nomCourtModele(context.watch<AppState>().church?.paysRapportIso, context.watch<AppState>().church?.modeleFinancier)}',
               separateur: false,
               onTap: () => _ouvrir(const RegistresSycebnlScreen()),
             ),

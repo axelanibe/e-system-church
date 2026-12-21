@@ -34,6 +34,14 @@ class RapportVerrouilleMaquette extends StatelessWidget {
         : 'generique';
   }
 
+  static String nomCourtModele(String? paysIso, [String? modeleCode]) {
+    final code = codeModelePourPays(paysIso, modeleCode);
+    if (code == 'sycebnl') return 'SYCEBNL';
+    final titre = modeleFinancierParCode(code).titre;
+    final i = titre.indexOf(', ');
+    return i < 0 ? titre : titre.substring(i + 2);
+  }
+
   static String nomPays(String? paysIso) {
     return switch ((paysIso ?? '').trim().toUpperCase()) {
       'CI' => 'Côte d’Ivoire',
@@ -165,23 +173,6 @@ class RapportVerrouilleMaquette extends StatelessWidget {
             ],
           ),
         ),
-        if (modele.autorite.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
-            child: Text(
-              '${modele.type} · ${modele.autorite}\n'
-              'Échéance, ${modele.echeance}\n'
-              'Conditions, ${modele.conditions}\n'
-              'Champs, ${modele.champs}\n'
-              'Dépôt officiel par l’église.',
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                height: 1.35,
-                color: PaletteEsc.texteSecondaire,
-              ),
-            ),
-          ),
       ],
     );
   }

@@ -10,6 +10,7 @@ import {
   type SectionRapport,
 } from "../pdf.js";
 import { chargerLogo, type LogoPdf } from "../logo_pdf.js";
+import { modeleEglise } from "../modele_pays.js";
 
 /**
  * Tranche C — Exports PDF (finances, cultes, rapports consolidés).
@@ -604,6 +605,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
       const year = annee ?? new Date().getFullYear();
       try {
         const egliseNom = await nomEglise(db, req.session.churchId);
+        const modele = await modeleEglise(db, req.session.churchId);
         const logo = await logoEglise(db, req.session.churchId);
         const {
           produits,
@@ -625,10 +627,10 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
         const pied =
           "À produire depuis votre comptabilité, aucun formulaire officiel à remplir.";
         const titres: Record<string, string> = {
-          bilan: "Bilan SYCEBNL",
-          compte_resultat: "Compte de résultat SYCEBNL",
-          flux: "Tableau des flux de trésorerie SYCEBNL",
-          notes: "Notes annexes SYCEBNL",
+          bilan: `Bilan ${modele.nomCourt}`,
+          compte_resultat: `Compte de résultat ${modele.nomCourt}`,
+          flux: `Tableau des flux de trésorerie ${modele.nomCourt}`,
+          notes: `Notes annexes ${modele.nomCourt}`,
         };
         const sections: SectionRapport[] =
           etat === "bilan"
@@ -739,7 +741,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
                     },
                   ];
         const pdf = genererRapportPdf({
-          titre: titres[etat] ?? "État SYCEBNL",
+          titre: titres[etat] ?? `État ${modele.nomCourt}`,
           egliseNom,
           logo,
           lignesMeta: [
@@ -755,7 +757,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
           action: "export.pdf.sycebnl",
           details: { etat, annee: year },
         });
-        envoyerPdf(reply, pdf, nomFichier(`sycebnl-${etat}`));
+        envoyerPdf(reply, pdf, nomFichier(`rapport-${etat}`));
       } catch (e) {
         return dbError(reply, e);
       }

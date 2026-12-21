@@ -307,7 +307,7 @@ Widget _app({bool mere = true, _SourceLot3? source, String pays = 'CI'}) {
     devise: 'FCFA',
   );
   final etat = AppState.pourTests(
-    api: FauxApiService(),
+    api: FauxApiService()..paysRapportTest = pays,
     user: const AppUser(
       id: 'u1',
       fullName: 'Bureau Exemple',
@@ -538,13 +538,26 @@ void main() {
     expect(find.text('déc.'), findsWidgets);
     expect(find.text('janv.'), findsNothing);
     expect(find.text('mars'), findsNothing);
-    expect(find.text('Rapports Canada, T3010'), findsOneWidget);
+    expect(find.text('Rapports T3010'), findsOneWidget);
     expect(find.text('Rapports SYCEBNL'), findsNothing);
     await tester.tap(find.text('nov.').first);
     await tester.pumpAndSettle();
     expect(find.text('Jean Exemple'), findsWidgets);
     expect(tester.takeException(), isNull);
     await _capture(tester, 'bureau_lot3_mois_reels_canada_1440.png');
+    await tester.tap(find.text('Rapports dirigeants').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Canada, T3010'), findsWidgets);
+    expect(find.textContaining('SYCEBNL'), findsNothing);
+    expect(find.text('Rapport déposé'), findsOneWidget);
+    expect(find.textContaining('Dépôt T3010'), findsOneWidget);
+    await tester.tap(find.text('Rapport déposé'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rapport déposé').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Rapport déposé,'), findsWidgets);
+    expect(find.text('Annuler dépôt'), findsOneWidget);
+    await _capture(tester, 'bureau_lot3_rapports_canada_1440.png');
   });
 
   testWidgets('reçu et SYCEBNL, impression directe ou PDF', (tester) async {
@@ -575,7 +588,7 @@ void main() {
     expect(find.text('Enregistrer le PDF'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Imprimer'));
     await tester.pumpAndSettle();
-    expect(nomsImprimes.last, startsWith('sycebnl-bilan-'));
+    expect(nomsImprimes.last, startsWith('rapport-bilan-'));
     expect(tester.takeException(), isNull);
   });
 }
