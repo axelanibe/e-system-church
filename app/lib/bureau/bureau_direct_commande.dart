@@ -184,8 +184,6 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
     '60',
     '-keyint_min',
     '60',
-    '-sc_threshold',
-    '0',
     '-pix_fmt',
     'yuv420p',
     '-c:a',
