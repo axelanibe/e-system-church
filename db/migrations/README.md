@@ -60,7 +60,6 @@ toute migration « 001bis » casserait la traçabilité.
 |---|---|
 | 017 | Trou historique dans la numérotation (aucun fichier 017). |
 | 038 | Réservé à la phase 3 du module identité (modèles de carte, émissions, modèles de document, documents générés). |
-| 103 | Réservé à la sécurité authentification et sessions, migration parallèle avant 104 révocations fonctions tutelle. |
 
 Les numéros 090 (personnel et paie, PR 269) et 091 (QR intelligent de présence, PR 268) sont présents, aucun trou entre eux.
 
