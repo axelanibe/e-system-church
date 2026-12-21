@@ -189,5 +189,12 @@ class ContributionPage {
   final List<Contribution> contributions;
   final Map<String, ContributionTotals> totaux;
 
-  const ContributionPage({required this.contributions, required this.totaux});
+  /// Mois réels présents en base, format AAAA-MM, décroissants.
+  final List<String> periodes;
+
+  const ContributionPage({
+    required this.contributions,
+    required this.totaux,
+    this.periodes = const [],
+  });
 }

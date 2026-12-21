@@ -260,6 +260,8 @@ CREATE TABLE contributions (
     recu_numero    TEXT,
     recu_emis_le   TIMESTAMPTZ,
     valide_par     UUID REFERENCES users (id) ON DELETE SET NULL,
+    -- Migration 054 : date effective, antidatée possible.
+    date_contribution DATE,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_contributions_church ON contributions (church_id, created_at);

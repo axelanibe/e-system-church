@@ -48,8 +48,9 @@ class MaquettePastille extends StatelessWidget {
       decoration: BoxDecoration(
         color: MaquetteTokens.bleu,
         borderRadius: BorderRadius.circular(99),
-        border:
-            bordure ? Border.all(color: MaquetteTokens.blanc, width: 2) : null,
+        border: bordure
+            ? Border.all(color: MaquetteTokens.blanc, width: 2)
+            : null,
       ),
       alignment: Alignment.center,
       child: Text(
@@ -89,8 +90,7 @@ class MaquetteBoutonEntete extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label:
-          action.badge > 0
+      label: action.badge > 0
               ? '${action.libelle}, ${maquetteBadge(action.badge)}'
               : action.libelle,
       child: Tooltip(
@@ -204,8 +204,7 @@ class MaquetteLogoEglise extends StatelessWidget {
     return Image.asset(
       MaquetteTokens.logoAsset,
       fit: BoxFit.contain,
-      errorBuilder:
-          (_, _, _) => const Center(
+      errorBuilder: (_, _, _) => const Center(
             child: IconeLucide(
               nom: 'church',
               taille: 20,
@@ -228,8 +227,7 @@ class MaquetteLogoEglise extends StatelessWidget {
         shape: BoxShape.circle,
       ),
       clipBehavior: Clip.antiAlias,
-      child:
-          url.isEmpty
+      child: url.isEmpty
               ? _repli()
               : Image.network(
                 url,
@@ -437,14 +435,12 @@ class MaquetteAvatar extends StatelessWidget {
       width: taille,
       height: taille,
       decoration: BoxDecoration(
-        color:
-            surBleu
+        color: surBleu
                 ? MaquetteTokens.blanc.withValues(alpha: 0.18)
                 : MaquetteTokens.bleu.withValues(alpha: 0.14),
         shape: BoxShape.circle,
         border: Border.all(
-          color:
-              actif
+          color: actif
                   ? MaquetteTokens.bleu
                   : MaquetteTokens.blanc.withValues(alpha: 0.8),
           width: 2,
@@ -452,8 +448,7 @@ class MaquetteAvatar extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
-      child:
-          photo != null && photo.isNotEmpty
+      child: photo != null && photo.isNotEmpty
               ? Image.network(
                 photo,
                 width: taille,
@@ -578,8 +573,7 @@ class MaquettePilule extends StatelessWidget {
                     Expanded(
                       child: _zone(
                         cle: 'onglet-Menu',
-                        libelle:
-                            avatarBadge > 0
+                        libelle: avatarBadge > 0
                                 ? 'Menu, ${maquetteBadge(avatarBadge)}'
                                 : 'Menu',
                         actif: menuActif,
@@ -619,8 +613,7 @@ class MaquettePilule extends StatelessWidget {
     final actif = indexActif == index;
     return _zone(
       cle: 'onglet-${onglet.libelle}',
-      libelle:
-          onglet.badge > 0
+      libelle: onglet.badge > 0
               ? '${onglet.libelle}, ${onglet.badge}'
               : onglet.libelle,
       actif: actif,
@@ -670,8 +663,7 @@ class MaquettePilule extends StatelessWidget {
                 width: 58,
                 height: 50,
                 decoration: BoxDecoration(
-                  color:
-                      actif
+                  color: actif
                           ? MaquetteTokens.bleu.withValues(alpha: 0.16)
                           : Colors.transparent,
                   borderRadius: BorderRadius.circular(999),
@@ -803,8 +795,7 @@ class MaquetteGrilleActions extends StatelessWidget {
   Widget _tuile(MaquetteActionTuile action) {
     return Semantics(
       button: true,
-      label:
-          action.badge > 0
+      label: action.badge > 0
               ? '${action.libelle}, ${maquetteBadge(action.badge)}'
               : action.libelle,
       child: Material(
@@ -986,8 +977,7 @@ class MaquetteLigneMenu extends StatelessWidget {
               if (favori != null)
                 Semantics(
                   button: true,
-                  label:
-                      favori!
+                  label: favori!
                           ? 'Retirer $titre des favoris'
                           : 'Ajouter $titre aux favoris',
                   child: Material(
@@ -1002,8 +992,7 @@ class MaquetteLigneMenu extends StatelessWidget {
                           child: IconeLucide(
                             nom: favori! ? 'star-pleine' : 'star',
                             taille: 20,
-                            couleur:
-                                favori!
+                            couleur: favori!
                                     ? MaquetteTokens.bleu
                                     : MaquetteTokens.gris,
                           ),
@@ -1068,11 +1057,16 @@ class _MaquetteGroupeMenuState extends State<MaquetteGroupeMenu> {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          Material(
+          Semantics(
+            button: !widget.fixe,
+            expanded: widget.fixe ? null : _ouvert,
+            label: widget.titre,
+            child: Material(
             color: MaquetteTokens.blanc,
             child: InkWell(
-              onTap:
-                  widget.fixe ? null : () => setState(() => _ouvert = !_ouvert),
+                onTap: widget.fixe
+                    ? null
+                    : () => setState(() => _ouvert = !_ouvert),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 52),
                 padding: const EdgeInsets.symmetric(
@@ -1120,10 +1114,19 @@ class _MaquetteGroupeMenuState extends State<MaquetteGroupeMenu> {
                       const SizedBox(width: 8),
                     if (widget.badge > 0)
                       MaquettePastille(valeur: widget.badge, bordure: false),
+                      if (!widget.fixe) ...[
+                        const SizedBox(width: 8),
+                        IconeLucide(
+                          nom: _ouvert ? 'chevron-up' : 'chevron-down',
+                          taille: 22,
+                          couleur: MaquetteTokens.gris,
+                        ),
+                      ],
                   ],
                 ),
               ),
             ),
+          ),
           ),
           if (widget.fixe || _ouvert)
             for (var i = 0; i < widget.lignes.length; i++) ...[
@@ -1266,8 +1269,7 @@ class _MaquetteActivitesHorizontalesState
               builder: (context, contraintes) {
                 final largeurUtile = contraintes.maxWidth;
                 final largeurCarte = (largeurUtile - 16) * 0.82 + 12;
-                final fraction =
-                    largeurUtile > 0
+                final fraction = largeurUtile > 0
                         ? (largeurCarte / largeurUtile).clamp(0.5, 1.0)
                         : 0.82;
                 if (_controleur == null ||
@@ -1368,8 +1370,9 @@ class _MaquetteActivitesHorizontalesState
                 width: i == _page ? 20 : 7,
                 height: 7,
                 decoration: BoxDecoration(
-                  color:
-                      i == _page ? MaquetteTokens.bleu : MaquetteTokens.ligne,
+                  color: i == _page
+                      ? MaquetteTokens.bleu
+                      : MaquetteTokens.ligne,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),

@@ -8,6 +8,7 @@ import '../services/messagerie_lecture_service.dart';
 import '../services/route_fragment.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/route_introuvable.dart';
 import 'bible_fidele_screen.dart';
 import 'cultes_screen.dart';
 import 'finances_screen.dart';
@@ -57,7 +58,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _pont = widget.pontRoute ?? pontRouteFragment;
-    final route = RouteFragment.analyser(_pont.lire());
+    final fragmentInitial = _pont.lire();
+    final route = RouteFragment.analyser(fragmentInitial);
     if (route != null && route.role == RoleRouteFragment.eglise) {
       _index = route.onglet;
       _segment = route.segment;
@@ -67,6 +69,14 @@ class _HomeScreenState extends State<HomeScreen> {
       _index = 0;
     }
     _arreterEcoute = _pont.ecouter(_surFragment);
+    if (fragmentRouteNonVide(fragmentInitial) &&
+        (route == null || route.role != RoleRouteFragment.eglise)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        signalerRouteIntrouvable(context);
+        _ecrireRoute(remplacer: true);
+      });
+    }
     _chargerCompteurs();
   }
 
@@ -95,7 +105,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _surFragment(String fragment) {
     final route = RouteFragment.analyser(fragment);
-    if (!mounted || route == null || route.role != RoleRouteFragment.eglise) {
+    if (!mounted) return;
+    if (route == null || route.role != RoleRouteFragment.eglise) {
+      if (fragmentRouteNonVide(fragment)) {
+        signalerRouteIntrouvable(context);
+        _ecrireRoute(remplacer: true);
+      }
       return;
     }
     if (route == _routeActuelle) return;
@@ -142,8 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final conversations = await api.getConversationsMessagerie();
       if (!mounted) return;
       setState(
-        () =>
-            _messagesNonLus = MessagerieLectureService.instance
+        () => _messagesNonLus = MessagerieLectureService.instance
                 .compterConversationsNonLues(conversations),
       );
     } catch (_) {
@@ -168,8 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _aller(int index) {
     setState(() {
       _index = index;
-      _segment =
-          (index == 1 || index == 2 || index == 3)
+      _segment = (index == 1 || index == 2 || index == 3)
               ? (_segments[index] ?? (index == 3 ? 3 : 0))
               : null;
       if (index != 5) _ecranMenu = null;
@@ -346,8 +359,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        bottomNavigationBar:
-            wide
+        bottomNavigationBar: wide
                 ? null
                 : MaquettePilule(
                   onglets: [
@@ -363,8 +375,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                   indexActif: courant,
                   onTap: _aller,
-                  avatarNom:
-                      state.user?.fullName ?? church?.nomAffiche ?? 'ESC',
+                avatarNom: state.user?.fullName ?? church?.nomAffiche ?? 'ESC',
                   avatarPhotoUrl: state.user?.photoUrl,
                 ),
       ),

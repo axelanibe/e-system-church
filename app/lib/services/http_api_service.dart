@@ -1289,14 +1289,8 @@ class HttpApiService implements ApiService {
   ) async => _call('GET', '/projection-tablette/demandes/$id/contenu');
 
   @override
-  Future<void> journalTelevisionIntelligente(
-    Map<String, dynamic> corps,
-  ) async {
-    await _call(
-      'POST',
-      '/projection-tablette/television/journal',
-      body: corps,
-    );
+  Future<void> journalTelevisionIntelligente(Map<String, dynamic> corps) async {
+    await _call('POST', '/projection-tablette/television/journal', body: corps);
   }
 
   @override
@@ -2288,6 +2282,40 @@ class HttpApiService implements ApiService {
       if (nomExact != null && nomExact.isNotEmpty) 'nom_exact': nomExact,
     },
   );
+
+  @override
+  Future<Map<String, dynamic>> getPlateformeSuppressionDefinitiveApercu(
+    String egliseId,
+  ) async => _call(
+    'GET',
+    '/plateforme/eglises/$egliseId/suppression-definitive/apercu',
+  );
+
+  @override
+  Future<Map<String, dynamic>> supprimerDefinitivementPlateforme(
+    String egliseId, {
+    required String motDePasse,
+    String? code2fa,
+    required String codeExact,
+    String? destinationRattachementId,
+  }) async {
+    final resultat = await _call(
+      'POST',
+      '/plateforme/eglises/$egliseId/suppression-definitive',
+      body: {
+        ..._corpsCycle(motDePasse, code2fa),
+        'confirmation': true,
+        'code_exact': codeExact,
+        if (destinationRattachementId != null)
+          'destination_rattachement_id': destinationRattachementId,
+      },
+    );
+    final nouveauToken = resultat['token'];
+    if (nouveauToken is String && nouveauToken.isNotEmpty) {
+      _token = nouveauToken;
+    }
+    return resultat;
+  }
 
   @override
   Future<Map<String, dynamic>> plateformeDecisionContestation(
@@ -4200,25 +4228,53 @@ class HttpApiService implements ApiService {
   Future<ContributionPage> getContributions({
     String? type,
     String? status,
+    String? from,
+    String? to,
+    bool toutesPages = false,
   }) async {
-    final data = await _call(
-      'GET',
-      '/contributions',
-      query: {
-        if (type != null) 'type': type,
-        if (status != null) 'status': status,
-      },
-    );
-    final totaux = <String, ContributionTotals>{};
-    (data['totaux'] as Map<String, dynamic>).forEach((key, value) {
-      totaux[key] = ContributionTotals.fromJson(value as Map<String, dynamic>);
-    });
-    return ContributionPage(
-      contributions:
+    // Période filtrée côté serveur sur la date effective.
+    // Toutes pages enchaîne les pages de 100, aucun mois tronqué.
+    final contributions = <Contribution>[];
+    var totaux = <String, ContributionTotals>{};
+    var periodes = <String>[];
+    var offset = 0;
+    while (true) {
+      final data = await _call(
+        'GET',
+        '/contributions',
+        query: {
+          if (type != null) 'type': type,
+          if (status != null) 'status': status,
+          if (from != null) 'from': from,
+          if (to != null) 'to': to,
+          'limit': '100',
+          'offset': '$offset',
+        },
+      );
+      final page =
           (data['contributions'] as List<dynamic>)
               .map((e) => Contribution.fromJson(e as Map<String, dynamic>))
-              .toList(),
+              .toList();
+      contributions.addAll(page);
+      if (offset == 0) {
+        totaux = <String, ContributionTotals>{};
+        (data['totaux'] as Map<String, dynamic>).forEach((key, value) {
+          totaux[key] = ContributionTotals.fromJson(
+            value as Map<String, dynamic>,
+          );
+        });
+        periodes = [
+          for (final p in (data['periodes'] as List<dynamic>? ?? const []))
+            '$p',
+        ];
+      }
+      if (!toutesPages || page.length < 100) break;
+      offset += page.length;
+    }
+    return ContributionPage(
+      contributions: contributions,
       totaux: totaux,
+      periodes: periodes,
     );
   }
 

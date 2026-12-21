@@ -37,7 +37,6 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   static const _bordure = Color(0xFFD8E2EC);
 
   int _onglet = 0;
-  int _etape = 0;
   CentreAccueilData? _data;
   bool _chargement = true;
   String? _erreur;
@@ -48,6 +47,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   bool _envoi = false;
   bool _qrEnCours = false;
   String? _erreurNom;
+  String? _erreurAjout;
   String? _clientUuidEnCours;
   final Set<String> _actionsEnCours = {};
   final List<DemandeCentreAccueil> _enAttenteLocale = [];
@@ -111,16 +111,20 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   bool _actionEnCours(DemandeCentreAccueil d) =>
       _actionsEnCours.any((cle) => cle.startsWith('${d.id}:'));
 
-  Future<void> _ajouter() async {
-    if (_envoi) return;
+  Future<bool> _ajouter() async {
+    if (_envoi) return false;
     if (_nom.text.trim().length < 2) {
-      setState(() => _erreurNom = 'Écrivez le nom de la personne.');
-      _message('Écrivez le nom de la personne.');
-      return;
+      setState(() {
+        _erreurNom = 'Nom requis';
+        _erreurAjout = 'Nom requis';
+      });
+      _message('Nom requis');
+      return false;
     }
     final etat = context.read<AppState>();
     // Identifiant stable jusqu'au succès, doublon impossible au rejeu.
-    final clientUuid = _clientUuidEnCours ??=
+    final clientUuid =
+        _clientUuidEnCours ??=
         'centre-${DateTime.now().microsecondsSinceEpoch}-${_nom.text.hashCode.abs()}';
     final corps = <String, dynamic>{
       'type': _type,
@@ -131,7 +135,8 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
           _afficherNom &&
           (_type == 'temoignage' || _type == 'nouvelle_personne'),
       'partager_contact': _partagerContact,
-      'telephone': _partagerContact && _telephone.text.trim().isNotEmpty
+      'telephone':
+          _partagerContact && _telephone.text.trim().isNotEmpty
           ? _telephone.text.trim()
           : null,
       'client_uuid': clientUuid,
@@ -139,6 +144,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
     setState(() {
       _envoi = true;
       _erreurNom = null;
+      _erreurAjout = null;
     });
     try {
       await etat.api.creerDemandeCentreAccueil(corps);
@@ -151,7 +157,9 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
         _partagerContact = false;
       });
       await _charger();
-      _message('Demande ajoutée à la file.');
+      if (mounted) setState(() => _onglet = 1);
+      _message('Ajoutée à la file');
+      return true;
     } on ApiException catch (e) {
       if (e.code == 'hors_ligne' && etat.user != null) {
         await FileHorsLigneService().ajouter(
@@ -179,15 +187,20 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
         _nom.clear();
         _motif.clear();
         _telephone.clear();
-        _message('Hors ligne. Demande gardée, envoi automatique.');
+        if (mounted) setState(() => _onglet = 1);
+        _message('Hors ligne · en file');
+        return true;
       } else {
+        if (mounted) setState(() => _erreurAjout = e.message);
         _message(e.message);
       }
     } catch (_) {
-      _message('Ajout impossible. Réessayez dans un instant.');
+      if (mounted) setState(() => _erreurAjout = 'Ajout impossible');
+      _message('Ajout impossible');
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
+    return false;
   }
 
   Future<void> _maj(
@@ -228,7 +241,8 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   Future<void> _confirmerEcarter(DemandeCentreAccueil d) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dialogue) => AlertDialog(
+      builder:
+          (dialogue) => AlertDialog(
         title: const Text('Écarter cette demande ?'),
         content: Text('${d.nom} sortira de la file.'),
         actions: [
@@ -254,10 +268,8 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
     if (_qrEnCours) return;
     setState(() => _qrEnCours = true);
     try {
-      final session = await context
-          .read<AppState>()
-          .api
-          .creerSessionQrCentreAccueil();
+      final session =
+          await context.read<AppState>().api.creerSessionQrCentreAccueil();
       if (mounted) setState(() => _sessionQr = session);
       _message('QR du culte prêt.');
     } on ApiException catch (e) {
@@ -331,8 +343,6 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                 else if (data != null) ...[
                   _chiffres(data),
                   const SizedBox(height: 14),
-                  _parcours(),
-                  const SizedBox(height: 14),
                   _onglets(data),
                   const SizedBox(height: 18),
                   switch (_onglet) {
@@ -366,18 +376,12 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Centre Accueil culte',
+                'Centre Accueil',
                 style: TextStyle(
                   color: _texte,
                   fontSize: 34,
                   fontWeight: FontWeight.w800,
                 ),
-              ),
-              SizedBox(height: 6),
-              Text(
-                'Une seule file intelligente. Témoignage, nouvelle personne, '
-                'prière, assistance. Personne oubliée pendant le culte.',
-                style: TextStyle(color: _doux, fontSize: 16, height: 1.35),
               ),
             ],
           ),
@@ -395,7 +399,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
               const Icon(Icons.circle, size: 10, color: Color(0xFFD64545)),
               const SizedBox(width: 8),
               Text(
-                'Culte en direct. $heure',
+                'En direct · $heure',
                 style: const TextStyle(
                   color: _texte,
                   fontWeight: FontWeight.w700,
@@ -420,22 +424,10 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
 
   Widget _chiffres(CentreAccueilData data) {
     final items = [
-      (
-        data.chiffre('en_attente'),
-        'Demandes en attente de validation',
-        const Color(0xFFB7791F),
-      ),
-      (data.chiffre('validees'), 'Validées. Prêtes à passer', _bleu),
-      (
-        data.chiffre('nouvelles_a_saluer'),
-        'Nouvelles personnes à saluer',
-        const Color(0xFF0E7C66),
-      ),
-      (
-        data.chiffre('urgences'),
-        'Urgences discrètes en cours',
-        const Color(0xFFC0392B),
-      ),
+      (data.chiffre('en_attente'), 'Attente', const Color(0xFFB7791F)),
+      (data.chiffre('validees'), 'Validées', _bleu),
+      (data.chiffre('nouvelles_a_saluer'), 'À saluer', const Color(0xFF0E7C66)),
+      (data.chiffre('urgences'), 'Urgences', const Color(0xFFC0392B)),
     ];
     return LayoutBuilder(
       builder: (context, c) {
@@ -478,114 +470,12 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
     );
   }
 
-  Widget _parcours() {
-    const etapes = [
-      ('Main levée ou QR', 'La personne signale son besoin'),
-      ('Accueil saisit', 'Nom, type, accord'),
-      ('Responsable valide', 'Ordre et bon moment'),
-      ('Régie projette', 'Nom seulement'),
-      ('Suivi doux', 'Saluée, puis accompagnée'),
-    ];
-    const details = [
-      'Étape 1. Main levée dans la salle ou QR scanné sur la télévision. '
-          'La personne reste à sa place. Aucune file devant la scène.',
-      'Étape 2. L’accueil saisit le nom, le type et les accords. '
-          'Rien ne part à la télévision sans validation.',
-      'Étape 3. Le responsable valide, reporte ou écarte. '
-          'Urgence discrète toujours en premier.',
-      'Étape 4. La régie reçoit le nom validé seulement. '
-          'Jamais le téléphone, jamais le motif privé.',
-      'Étape 5. Chaque nouvelle personne est saluée. '
-          'Message demain, appel dans trois jours, sans pression.',
-    ];
-    return _carte(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Parcours d’une demande. Touchez une étape.',
-            style: TextStyle(
-              color: _texte,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, c) {
-              final colonnes = c.maxWidth >= 900 ? 5 : 2;
-              final largeur = (c.maxWidth - (colonnes - 1) * 10) / colonnes;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (var i = 0; i < etapes.length; i++)
-                    SizedBox(
-                      width: i == 4 && colonnes == 2 ? c.maxWidth : largeur,
-                      child: InkWell(
-                        key: ValueKey('centre-etape-$i'),
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => setState(() => _etape = i),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: _etape == i
-                                ? const Color(0xFFE3EEF9)
-                                : const Color(0xFFF4F8FB),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: _etape == i ? _bleu : _bordure,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              CircleAvatar(
-                                radius: 13,
-                                backgroundColor: _bleu,
-                                child: Text(
-                                  '${i + 1}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                etapes[i].$1,
-                                style: const TextStyle(
-                                  color: _texte,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                etapes[i].$2,
-                                style: const TextStyle(color: _doux),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          Text(details[_etape], style: const TextStyle(color: _doux)),
-        ],
-      ),
-    );
-  }
-
   Widget _onglets(CentreAccueilData data) {
     final tous = [
       ('Accueil', Icons.person_add_alt_1_rounded, 0),
-      ('Responsable', Icons.list_alt_rounded, data.chiffre('en_attente')),
-      ('Régie TV', Icons.monitor_rounded, 0),
-      ('Après le culte', Icons.check_rounded, 0),
+      ('File', Icons.list_alt_rounded, data.chiffre('en_attente')),
+      ('Régie', Icons.monitor_rounded, 0),
+      ('Après', Icons.check_rounded, 0),
     ];
     final indices = switch (_role) {
       'regie_culte' => const [2],
@@ -670,39 +560,83 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
           fontWeight: FontWeight.w800,
         ),
       ),
-      const SizedBox(height: 4),
-      Text(sousTitre, style: const TextStyle(color: _doux, fontSize: 15)),
-      const SizedBox(height: 14),
+      const SizedBox(height: 10),
     ],
   );
 
-  Widget _choix(
-    String valeur,
-    String libelle,
-    IconData icone,
-    String actuel,
-    ValueChanged<String> onTap,
-  ) {
-    final actif = valeur == actuel;
-    return ChoiceChip(
-      key: ValueKey('centre-choix-$valeur'),
-      selected: actif,
-      onSelected: (_) => onTap(valeur),
-      avatar: Icon(icone, size: 17, color: actif ? _bleu : _doux),
-      label: Text(libelle),
-      selectedColor: const Color(0xFFE3EEF9),
-      side: BorderSide(color: actif ? _bleu : _bordure),
-      labelStyle: TextStyle(
-        color: actif ? _bleu : _texte,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-  }
+  Future<void> _ouvrirTiroir() async {
+    if (!_peutAccueil) {
+      _message('Accueil ou responsable seulement');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder:
+          (contexte) => StatefulBuilder(
+            builder: (contexte, maj) {
+              void choisir(VoidCallback action) {
+                setState(action);
+                maj(() {});
+              }
 
-  Widget _accueil(CentreAccueilData data) {
-    final formulaire = _carte(
+              Widget grille(List<Widget> enfants, int colonnes) =>
+                  LayoutBuilder(
+                    builder: (contexte, c) {
+                      final largeur =
+                          (c.maxWidth - (colonnes - 1) * 8) / colonnes;
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final e in enfants)
+                            SizedBox(width: largeur, child: e),
+                        ],
+                      );
+                    },
+                  );
+              Widget choixPlein(
+                String valeur,
+                String libelle,
+                IconData icone,
+                String actuel,
+                ValueChanged<String> onTap,
+              ) {
+                final actif = valeur == actuel;
+                return OutlinedButton.icon(
+                  key: ValueKey('centre-choix-$valeur'),
+                  onPressed: () => choisir(() => onTap(valeur)),
+                  icon: Icon(icone, size: 17),
+                  label: Text(
+                    libelle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: actif ? _bleu : _texte,
+                    backgroundColor:
+                        actif ? const Color(0xFFE3EEF9) : Colors.white,
+                    side: BorderSide(color: actif ? _bleu : _bordure),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                );
+              }
+
+              final projetable =
+                  _type == 'temoignage' || _type == 'nouvelle_personne';
+              return SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    4,
+                    16,
+                    16 + MediaQuery.of(contexte).viewInsets.bottom,
+                  ),
+                  child: SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
         children: [
           const Text(
             'Nouvelle demande',
@@ -712,174 +646,155 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
               fontWeight: FontWeight.w800,
             ),
           ),
-          const Text(
-            'Choisissez le type. Écrivez le nom. Ajoutez à la file.',
-            style: TextStyle(color: _doux),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Type de demande',
-            style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _choix(
+                        const SizedBox(height: 12),
+                        grille([
+                          choixPlein(
                 'temoignage',
                 'Témoignage',
                 Icons.mic_rounded,
                 _type,
-                (v) => setState(() => _type = v),
+                            (v) => _type = v,
               ),
-              _choix(
+                          choixPlein(
                 'nouvelle_personne',
-                'Nouvelle personne',
+                            'Nouvelle',
                 Icons.person_add_alt_1_rounded,
                 _type,
-                (v) => setState(() => _type = v),
+                            (v) => _type = v,
               ),
-              _choix(
+                          choixPlein(
                 'priere',
                 'Prière',
                 Icons.favorite_rounded,
                 _type,
-                (v) => setState(() => _type = v),
+                            (v) => _type = v,
               ),
-              _choix(
+                          choixPlein(
                 'assistance',
                 'Assistance',
                 Icons.help_rounded,
                 _type,
-                (v) => setState(() => _type = v),
+                            (v) => _type = v,
               ),
-              _choix(
+                          choixPlein(
                 'urgence_discrete',
-                'Urgence discrète',
+                            'Urgence',
                 Icons.warning_amber_rounded,
                 _type,
-                (v) => setState(() => _type = v),
-              ),
-            ],
+                            (v) => _type = v,
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Nom de la personne',
-            style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
+                        ], 2),
+                        const SizedBox(height: 12),
           TextField(
             key: const ValueKey('centre-nom'),
             controller: _nom,
+                          autofocus: true,
             onChanged: (_) {
-              if (_erreurNom != null) setState(() => _erreurNom = null);
+                            if (_erreurNom != null || _erreurAjout != null) {
+                              choisir(() {
+                                _erreurNom = null;
+                                _erreurAjout = null;
+                              });
+                            }
             },
             decoration: InputDecoration(
-              hintText: 'Exemple. Marie K.',
+                            labelText: 'Nom',
               border: const OutlineInputBorder(),
               errorText: _erreurNom,
             ),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Source de la demande',
-            style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _choix(
+                        const SizedBox(height: 10),
+                        grille([
+                          choixPlein(
                 'main_levee',
                 'Main levée',
                 Icons.back_hand_rounded,
                 _source,
-                (v) => setState(() => _source = v),
+                            (v) => _source = v,
               ),
-              _choix(
+                          choixPlein(
                 'qr_television',
-                'QR télévision',
+                            'QR TV',
                 Icons.qr_code_rounded,
                 _source,
-                (v) => setState(() => _source = v),
+                            (v) => _source = v,
               ),
-              _choix(
+                          choixPlein(
                 'accueil',
                 'Accueil',
                 Icons.door_front_door_rounded,
                 _source,
-                (v) => setState(() => _source = v),
-              ),
-            ],
+                            (v) => _source = v,
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Motif court. Visible par le responsable seulement',
-            style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
+                        ], 3),
+                        const SizedBox(height: 10),
           TextField(
             key: const ValueKey('centre-motif'),
             controller: _motif,
-            maxLines: 3,
             decoration: const InputDecoration(
-              hintText: 'Exemple. Guérison reçue cette semaine',
+                            labelText: 'Motif',
               border: OutlineInputBorder(),
             ),
           ),
           SwitchListTile(
             key: const ValueKey('centre-afficher-nom'),
             contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Afficher le nom à la télévision',
-              style: TextStyle(fontWeight: FontWeight.w800, color: _texte),
-            ),
-            subtitle: Text(
-              (_type == 'temoignage' || _type == 'nouvelle_personne')
-                  ? 'Masqué par défaut. Activé seulement avec accord clair de la personne.'
-                  : 'Jamais projeté pour ce type de demande.',
-            ),
-            value: _afficherNom,
-            onChanged: (_type == 'temoignage' || _type == 'nouvelle_personne')
-                ? (v) => setState(() => _afficherNom = v)
+                          dense: true,
+                          title: const Text('Nom TV'),
+                          value: projetable && _afficherNom,
+                          onChanged:
+                              projetable
+                                  ? (v) => choisir(() => _afficherNom = v)
                 : null,
           ),
           SwitchListTile(
             key: const ValueKey('centre-partager-contact'),
             contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Partager le contact avec l’accueil',
-              style: TextStyle(fontWeight: FontWeight.w800, color: _texte),
-            ),
-            subtitle: const Text(
-              'Pour saluer et suivre après le culte. Jamais montré à la régie.',
-            ),
+                          dense: true,
+                          title: const Text('Contact accueil'),
             value: _partagerContact,
-            onChanged: (v) => setState(() => _partagerContact = v),
+                          onChanged: (v) => choisir(() => _partagerContact = v),
           ),
           if (_partagerContact) ...[
-            const Text(
-              'Téléphone de la personne',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
             TextField(
               key: const ValueKey('centre-telephone'),
               controller: _telephone,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
-                hintText: '07 00 00 00 00',
+                              labelText: 'Téléphone',
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 12),
+                          const SizedBox(height: 10),
+                        ],
+                        if (_erreurAjout != null) ...[
+                          Text(
+                            _erreurAjout!,
+                            key: const ValueKey('centre-erreur-ajout'),
+                            style: const TextStyle(
+                              color: Color(0xFFB3261E),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
           ],
           FilledButton.icon(
             key: const ValueKey('centre-ajouter'),
-            onPressed: _peutAccueil && !_envoi ? _ajouter : null,
-            icon: _envoi
+                          onPressed:
+                              _envoi
+                                  ? null
+                                  : () async {
+                                    maj(() {});
+                                    final ok = await _ajouter();
+                                    if (!contexte.mounted) return;
+                                    if (ok) {
+                                      Navigator.of(contexte).pop();
+                                    } else {
+                                      maj(() {});
+                                    }
+                                  },
+                          icon:
+                              _envoi
                 ? const SizedBox(
                     width: 18,
                     height: 18,
@@ -889,98 +804,121 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                     ),
                   )
                 : const Icon(Icons.add_rounded),
-            label: Text(_envoi ? 'Ajout en cours' : 'Ajouter à la file'),
-            style: FilledButton.styleFrom(
-              backgroundColor: _bleu,
-              padding: const EdgeInsets.symmetric(vertical: 15),
+                          label: Text(_envoi ? 'Ajout…' : 'Ajouter à la file'),
             ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+    );
+  }
+
+  Widget _accueil(CentreAccueilData data) {
+    final file =
+        data.demandes
+            .where((d) => d.statut != 'terminee' && d.statut != 'ecartee')
+            .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          key: const ValueKey('centre-nouvelle-demande'),
+          onPressed: _peutAccueil ? _ouvrirTiroir : null,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Nouvelle demande'),
           ),
           if (!_peutAccueil) ...[
             const SizedBox(height: 8),
             const Text(
-              'Votre rôle ne peut pas ajouter. Accueil ou responsable seulement.',
-              style: TextStyle(color: _doux),
-            ),
-          ],
-          if (_enAttenteLocale.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            const Text(
-              'En attente d’envoi',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            for (final d in _enAttenteLocale)
-              ListTile(
-                key: ValueKey('centre-locale-${d.id}'),
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.schedule_rounded, color: _bleu),
-                title: Text(d.nom),
-                subtitle: Text('${d.libelleType}. Envoi automatique.'),
+            'Accueil ou responsable seulement',
+            style: TextStyle(color: _doux, fontWeight: FontWeight.w700),
               ),
           ],
-        ],
-      ),
-    );
-    final qr = _carte(
+        const SizedBox(height: 14),
+        _carte(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'QR sur la télévision',
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'File',
             style: TextStyle(
               color: _texte,
-              fontSize: 19,
+                        fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const Text(
-            'La personne scanne depuis sa place. Elle choisit sa demande sur son téléphone.',
-            style: TextStyle(color: _doux),
           ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  border: Border.all(color: _bordure),
-                  borderRadius: BorderRadius.circular(14),
+                  Text(
+                    '${file.length + _enAttenteLocale.length}',
+                    style: const TextStyle(
+                      color: _bleu,
+                      fontWeight: FontWeight.w800,
                 ),
-                child: QrImageView(
-                  key: const ValueKey('centre-qr-tv'),
-                  data: _urlQr,
-                  size: 112,
                 ),
+                ],
               ),
-              const SizedBox(width: 14),
-              const Expanded(
+              const SizedBox(height: 8),
+              if (file.isEmpty && _enAttenteLocale.isEmpty)
+                const Text('Aucune demande', style: TextStyle(color: _doux)),
+              for (final d in [..._enAttenteLocale, ...file].take(6))
+                ListTile(
+                  key: ValueKey('centre-file-${d.id}'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(_iconeType(d.type), color: _bleu),
+                  title: Text(
+                    d.nom,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${d.libelleType} · ${_statutLibelle(d)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: IconButton(
+                    key: ValueKey('centre-file-voir-${d.id}'),
+                    tooltip: 'Voir',
+                    onPressed: () => setState(() => _onglet = 1),
+                    icon: const Icon(Icons.list_alt_rounded),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        _carte(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Aperçu du code affiché',
+              const Text(
+                'QR TV',
                       style: TextStyle(
                         color: _texte,
+                  fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Témoignage. Nouvelle personne. Prière. Assistance. '
-                      'La demande arrive directement dans la file.',
-                      style: TextStyle(color: _doux, height: 1.35),
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 12),
+              Center(
+                child: QrImageView(
+                  key: const ValueKey('centre-qr-tv'),
+                  data: _urlQr,
+                  size: 132,
               ),
-            ],
           ),
-          const SizedBox(height: 14),
+              const SizedBox(height: 12),
           FilledButton.icon(
             key: const ValueKey('centre-creer-qr'),
-            style: FilledButton.styleFrom(backgroundColor: _bleu),
             onPressed: _peutAccueil && !_qrEnCours ? _creerQr : null,
-            icon: _qrEnCours
+                icon:
+                    _qrEnCours
                 ? const SizedBox(
                     width: 18,
                     height: 18,
@@ -992,98 +930,18 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                 : const Icon(Icons.qr_code_rounded),
             label: Text(
               _qrEnCours
-                  ? 'QR en cours'
+                      ? 'QR…'
                   : _sessionQr == null
-                  ? 'Créer le QR du culte'
-                  : 'Renouveler le QR du culte',
-            ),
+                      ? 'Créer QR'
+                      : 'Nouveau QR',
           ),
-          if (!_peutAccueil) ...[
-            const SizedBox(height: 8),
-            const Text(
-              'Votre rôle ne peut pas créer le QR. Accueil ou responsable seulement.',
-              style: TextStyle(color: _doux),
             ),
-          ],
           if (_sessionQr != null) ...[
             const SizedBox(height: 8),
             SelectableText(_urlQr, style: const TextStyle(color: _doux)),
           ],
         ],
       ),
-    );
-    final regles = _carte(
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Règles de confiance',
-            style: TextStyle(
-              color: _texte,
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(
-            'La personne garde le contrôle de ses informations.',
-            style: TextStyle(color: _doux),
-          ),
-          SizedBox(height: 12),
-          _Regle(
-            'Jamais de projection surprise',
-            'Le responsable valide chaque passage avant la télévision.',
-          ),
-          _Regle(
-            'Nom affiché seulement avec accord',
-            'Le nom du témoignage reste optionnel. Afficher ou masquer en un toucher.',
-          ),
-          _Regle(
-            'Coordonnées pour l’accueil seulement',
-            'La régie reçoit le nom. Jamais le téléphone.',
-          ),
-          _Regle(
-            'Aucun compte sans accord',
-            'La nouvelle personne est saluée. Elle choisit la suite.',
-          ),
-        ],
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _titreSection(
-          'Accueil. Saisie rapide',
-          'Main levée dans la salle. L’accueil saisit en quelques secondes. '
-              'Rien ne part à la télévision sans validation.',
-        ),
-        LayoutBuilder(
-          builder: (context, c) {
-            if (c.maxWidth < 900) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  formulaire,
-                  const SizedBox(height: 14),
-                  qr,
-                  const SizedBox(height: 14),
-                  regles,
-                ],
-              );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 3, child: formulaire),
-                const SizedBox(width: 14),
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    children: [qr, const SizedBox(height: 14), regles],
-                  ),
-                ),
-              ],
-            );
-          },
         ),
       ],
     );
@@ -1107,11 +965,9 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
 
   String _statutLibelle(DemandeCentreAccueil d) => switch (d.statut) {
     'en_attente' =>
-      d.type == 'urgence_discrete'
-          ? 'Priorité discrète · En attente de validation'
-          : 'En attente de validation',
-    'validee' => 'Validée par le responsable',
-    'en_cours' => 'En cours maintenant',
+      d.type == 'urgence_discrete' ? 'Urgence · Attente' : 'Attente',
+    'validee' => 'Validée',
+    'en_cours' => 'En cours',
     'terminee' => 'Terminée',
     'reportee' => 'Reportée',
     _ => 'Écartée',
@@ -1127,19 +983,19 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
       : Icon(icone, size: 18);
 
   Widget _responsable(CentreAccueilData data) {
-    final demandes = data.demandes
-        .where((d) => d.statut != 'terminee' && d.statut != 'ecartee')
-        .toList();
+    final demandes = [
+      ..._enAttenteLocale,
+      ...data.demandes.where(
+        (d) => d.statut != 'terminee' && d.statut != 'ecartee',
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _titreSection(
-          'Responsable. File de validation',
-          'Urgence discrète toujours en premier. Validez, puis appelez la personne au bon moment.',
-        ),
+        _titreSection('File', ''),
         if (!_peutValider) ...[
           const Text(
-            'Lecture seule. Validation par le responsable seulement.',
+            'Lecture seule',
             style: TextStyle(color: _doux, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
@@ -1148,8 +1004,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
           _carteDemande(demandes[i], i + 1),
           const SizedBox(height: 12),
         ],
-        if (demandes.isEmpty)
-          _carte(child: const Text('Aucune demande en cours.')),
+        if (demandes.isEmpty) _carte(child: const Text('Aucune demande')),
       ],
     );
   }
@@ -1210,13 +1065,12 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                 label: Text(
                   projetable
                       ? d.afficherNomTv
-                            ? 'Nom affiché à la télévision'
-                            : 'Nom masqué à la télévision'
-                      : 'Jamais projeté à la télévision',
+                          ? 'Nom TV'
+                          : 'Nom masqué'
+                      : 'Hors TV',
                 ),
               ),
-              if (d.partagerContact)
-                const Chip(label: Text('Contact partagé avec l’accueil')),
+              if (d.partagerContact) const Chip(label: Text('Contact accueil')),
             ],
           ),
           const SizedBox(height: 12),
@@ -1227,7 +1081,8 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
               if (d.statut == 'en_attente' || d.statut == 'reportee')
                 FilledButton.icon(
                   key: ValueKey('centre-valider-${d.id}'),
-                  onPressed: _peutValider && !_actionEnCours(d)
+                  onPressed:
+                      _peutValider && !_actionEnCours(d)
                       ? () => _maj(d, {
                           'statut': 'validee',
                         }, succes: 'Demande validée.')
@@ -1238,53 +1093,54 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
               if (d.statut == 'validee') ...[
                 FilledButton.icon(
                   key: ValueKey('centre-appeler-${d.id}'),
-                  onPressed: _peutValider && !_actionEnCours(d)
+                  onPressed:
+                      _peutValider && !_actionEnCours(d)
                       ? () => _maj(d, {
                           'statut': 'en_cours',
                         }, succes: 'Personne appelée.')
                       : null,
                   icon: _iconeAction(d, Icons.campaign_rounded),
-                  label: Text(
-                    _actionEnCours(d) ? 'En cours' : 'Appeler maintenant',
-                  ),
+                  label: Text(_actionEnCours(d) ? 'En cours' : 'Appeler'),
                 ),
                 OutlinedButton(
                   key: ValueKey('centre-monter-${d.id}'),
-                  onPressed: _peutValider && !_actionEnCours(d)
+                  onPressed:
+                      _peutValider && !_actionEnCours(d)
                       ? () => _maj(d, {
                           'monter': true,
                         }, succes: 'Ordre de passage mis à jour.')
                       : null,
-                  child: const Text('Monter dans l’ordre'),
+                  child: const Text('Monter'),
                 ),
               ],
               if (d.statut == 'en_cours')
                 FilledButton.icon(
                   key: ValueKey('centre-terminer-${d.id}'),
-                  onPressed: _peutValider && !_actionEnCours(d)
+                  onPressed:
+                      _peutValider && !_actionEnCours(d)
                       ? () => _maj(d, {
                           'statut': 'terminee',
                         }, succes: 'Passage terminé.')
                       : null,
                   icon: _iconeAction(d, Icons.done_all_rounded),
-                  label: Text(
-                    _actionEnCours(d) ? 'En cours' : 'Terminer ce passage',
-                  ),
+                  label: Text(_actionEnCours(d) ? 'En cours' : 'Terminer'),
                 ),
               if (projetable && d.afficherNomTv)
                 OutlinedButton(
                   key: ValueKey('centre-masquer-${d.id}'),
-                  onPressed: _peutValider && !_actionEnCours(d)
+                  onPressed:
+                      _peutValider && !_actionEnCours(d)
                       ? () => _maj(d, {
                           'afficher_nom_tv': false,
                         }, succes: 'Nom masqué à la télévision.')
                       : null,
-                  child: const Text('Masquer le nom à la TV'),
+                  child: const Text('Masquer nom'),
                 ),
               if (d.statut != 'en_cours') ...[
                 OutlinedButton(
                   key: ValueKey('centre-reporter-${d.id}'),
-                  onPressed: _peutValider && !_actionEnCours(d)
+                  onPressed:
+                      _peutValider && !_actionEnCours(d)
                       ? () => _maj(d, {
                           'statut': 'reportee',
                         }, succes: 'Demande reportée.')
@@ -1293,7 +1149,8 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                 ),
                 TextButton(
                   key: ValueKey('centre-ecarter-${d.id}'),
-                  onPressed: _peutValider && !_actionEnCours(d)
+                  onPressed:
+                      _peutValider && !_actionEnCours(d)
                       ? () => _confirmerEcarter(d)
                       : null,
                   child: const Text('Écarter'),
@@ -1307,7 +1164,8 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   }
 
   Widget _regie(CentreAccueilData data) {
-    final file = data.demandes
+    final file =
+        data.demandes
         .where(
           (d) =>
               (d.type == 'temoignage' || d.type == 'nouvelle_personne') &&
@@ -1316,19 +1174,16 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
         .toList();
     final actuelle = file.isEmpty ? null : file.first;
     final suivante = file.length > 1 ? file[1] : null;
-    final titre = actuelle?.type == 'nouvelle_personne'
-        ? 'Bienvenue'
-        : 'Témoignage';
-    final sousTitre = actuelle?.type == 'nouvelle_personne'
+    final titre =
+        actuelle?.type == 'nouvelle_personne' ? 'Bienvenue' : 'Témoignage';
+    final sousTitre =
+        actuelle?.type == 'nouvelle_personne'
         ? 'Nous sommes heureux de vous accueillir.'
         : 'Dieu agit encore';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _titreSection(
-          'Régie. Aperçu télévision',
-          'La régie voit le nom seulement. Le programme reste fluide, sans surprise à l’écran.',
-        ),
+        _titreSection('Régie TV', ''),
         Container(
           key: const ValueKey('centre-apercu-tv'),
           constraints: const BoxConstraints(minHeight: 360),
@@ -1372,7 +1227,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
               const SizedBox(height: 14),
               Text(
                 actuelle == null
-                    ? 'Écran neutre. Aucune demande validée.'
+                    ? 'Prête'
                     : actuelle.type == 'nouvelle_personne'
                     ? 'Bienvenue parmi nous.'
                     : 'Écoutons ce que Dieu a fait.',
@@ -1384,7 +1239,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
         const SizedBox(height: 12),
         if (suivante != null)
           Text(
-            'Suivant validé. ${suivante.nom} · ${suivante.libelleType}',
+            'Suivant · ${suivante.nom} · ${suivante.libelleType}',
             style: const TextStyle(color: _texte, fontWeight: FontWeight.w700),
           ),
         const SizedBox(height: 12),
@@ -1395,17 +1250,19 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
             if (actuelle != null && actuelle.afficherNomTv)
               OutlinedButton(
                 key: const ValueKey('centre-regie-masquer'),
-                onPressed: _actionEnCours(actuelle)
+                onPressed:
+                    _actionEnCours(actuelle)
                     ? null
                     : () => _maj(actuelle, {
                         'afficher_nom_tv': false,
                       }, succes: 'Nom masqué à la télévision.'),
-                child: const Text('Masquer le nom'),
+                child: const Text('Masquer nom'),
               ),
             if (actuelle != null)
               FilledButton.icon(
                 key: const ValueKey('centre-envoyer-regie'),
-                onPressed: _actionEnCours(actuelle)
+                onPressed:
+                    _actionEnCours(actuelle)
                     ? null
                     : () async {
                         if (widget.onEnvoyerRegie != null) {
@@ -1421,28 +1278,21 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                       },
                 icon: _iconeAction(actuelle, Icons.monitor_rounded),
                 label: Text(
-                  _actionEnCours(actuelle)
-                      ? 'Envoi en cours'
-                      : 'Envoyer le nom à la régie',
+                  _actionEnCours(actuelle) ? 'Envoi…' : 'Envoyer régie',
                 ),
               ),
             if (actuelle != null)
               FilledButton.tonal(
                 key: const ValueKey('centre-regie-terminer'),
-                onPressed: _actionEnCours(actuelle)
+                onPressed:
+                    _actionEnCours(actuelle)
                     ? null
                     : () => _maj(actuelle, {
                         'statut': 'terminee',
                       }, succes: 'Passage terminé.'),
-                child: const Text('Terminer. Personne suivante'),
+                child: const Text('Terminer'),
               ),
           ],
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Assistance et urgence discrète jamais projetées. '
-          'L’écran garde un visuel neutre. L’équipe accueil agit en silence dans la salle.',
-          style: TextStyle(color: _doux),
         ),
         const SizedBox(height: 16),
         _carte(
@@ -1450,16 +1300,12 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Ce que voit la régie',
+                'File régie',
                 style: TextStyle(
                   color: _texte,
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
-              ),
-              const Text(
-                'Ordre de passage validé. Nom seulement. Aucun téléphone, aucun motif privé.',
-                style: TextStyle(color: _doux),
               ),
               const SizedBox(height: 10),
               for (final d in file)
@@ -1480,16 +1326,16 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   }
 
   Widget _apres(CentreAccueilData data) {
-    final nouvelles = data.demandes
-        .where((d) => d.type == 'nouvelle_personne' && d.statut != 'ecartee')
+    final nouvelles =
+        data.demandes
+            .where(
+              (d) => d.type == 'nouvelle_personne' && d.statut != 'ecartee',
+            )
         .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _titreSection(
-          'Après le culte. Suivi doux',
-          'Chaque nouvelle personne est saluée. Le suivi avance pas à pas, sans pression.',
-        ),
+        _titreSection('Après culte', ''),
         for (final d in nouvelles) ...[
           _carte(
             child: Column(
@@ -1511,8 +1357,8 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                 const SizedBox(height: 8),
                 Text(
                   d.partagerContact && d.telephone != null
-                      ? 'Contact accueil. ${d.telephone}'
-                      : 'Contact non partagé. Saluer sur place seulement.',
+                      ? 'Contact · ${d.telephone}'
+                      : 'Contact non partagé',
                   style: const TextStyle(color: _texte),
                 ),
                 const SizedBox(height: 12),
@@ -1523,8 +1369,9 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                     FilterChip(
                       key: ValueKey('centre-saluee-${d.id}'),
                       selected: d.saluee,
-                      label: const Text('Saluée aujourd’hui'),
-                      onSelected: _actionEnCours(d)
+                      label: const Text('Saluée'),
+                      onSelected:
+                          _actionEnCours(d)
                           ? null
                           : (v) => _maj(d, {
                               'saluee': v,
@@ -1533,8 +1380,9 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                     FilterChip(
                       key: ValueKey('centre-message-${d.id}'),
                       selected: d.messageEnvoye,
-                      label: const Text('Message demain'),
-                      onSelected: _actionEnCours(d)
+                      label: const Text('Message'),
+                      onSelected:
+                          _actionEnCours(d)
                           ? null
                           : (v) => _maj(d, {
                               'message_envoye': v,
@@ -1543,20 +1391,15 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                     FilterChip(
                       key: ValueKey('centre-appel-${d.id}'),
                       selected: d.appelFait,
-                      label: const Text('Appel dans trois jours'),
-                      onSelected: _actionEnCours(d)
+                      label: const Text('Appel'),
+                      onSelected:
+                          _actionEnCours(d)
                           ? null
                           : (v) => _maj(d, {
                               'appel_fait': v,
                             }, succes: 'Suivi mis à jour.'),
                     ),
                   ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Bouton Salué après la rencontre · Mot doux de bienvenue · '
-                  'Invitation au prochain culte',
-                  style: TextStyle(color: _doux),
                 ),
               ],
             ),
@@ -1568,7 +1411,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Résumé du culte',
+                'Résumé',
                 style: TextStyle(
                   color: _texte,
                   fontSize: 19,
@@ -1577,11 +1420,9 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                '${data.chiffre('terminees')} demande traitée pendant le culte. '
-                '${data.chiffre('temoignages_termines')} témoignage terminé. '
-                '${data.chiffre('nouvelles_saluees')} nouvelle personne saluée '
-                'sur ${data.chiffre('nouvelles_total')}.',
-                style: const TextStyle(color: _doux, height: 1.4),
+                '${data.chiffre('terminees')} terminées · '
+                '${data.chiffre('nouvelles_saluees')}/${data.chiffre('nouvelles_total')} saluées',
+                style: const TextStyle(color: _doux),
               ),
             ],
           ),
@@ -1589,39 +1430,6 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
       ],
     );
   }
-}
-
-class _Regle extends StatelessWidget {
-  final String titre;
-  final String texte;
-  const _Regle(this.titre, this.texte);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(Icons.check_circle_rounded, color: Color(0xFF0B5CAD)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                titre,
-                style: const TextStyle(
-                  color: Color(0xFF102A43),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(texte, style: const TextStyle(color: Color(0xFF5B7186))),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 /// Formulaire public ouvert par le QR télévision, sans compte.
@@ -1679,20 +1487,23 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
     if (_nom.text.trim().length < 2) {
       setState(() => _erreurNom = 'Écrivez votre nom.');
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Écrivez votre nom.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Écrivez votre nom.')));
       return;
     }
     setState(() {
       _envoi = true;
       _erreurNom = null;
     });
-    final clientUuid = _clientUuidEnCours ??=
+    final clientUuid =
+        _clientUuidEnCours ??=
         'qr-${DateTime.now().microsecondsSinceEpoch}-${_nom.text.hashCode.abs()}';
     try {
-      await context.read<AppState>().api.envoyerDemandeCentreAccueilPublic(
-        widget.jeton,
-        {
+      await context
+          .read<AppState>()
+          .api
+          .envoyerDemandeCentreAccueilPublic(widget.jeton, {
           'type': _type,
           'nom': _nom.text.trim(),
           'motif': _motif.text.trim().isEmpty ? null : _motif.text.trim(),
@@ -1700,19 +1511,20 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
               _afficherNom &&
               (_type == 'temoignage' || _type == 'nouvelle_personne'),
           'partager_contact': _partagerContact,
-          'telephone': _partagerContact && _telephone.text.trim().isNotEmpty
+            'telephone':
+                _partagerContact && _telephone.text.trim().isNotEmpty
               ? _telephone.text.trim()
               : null,
           'client_uuid': clientUuid,
-        },
-      );
+          });
       _clientUuidEnCours = null;
       if (mounted) setState(() => _recu = true);
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (_) {
       if (mounted) {
@@ -1737,17 +1549,16 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
           padding: const EdgeInsets.all(18),
           children: [
             const Text(
-              'Centre Accueil culte',
+              'Centre Accueil',
               style: TextStyle(
                 color: Color(0xFF102A43),
                 fontSize: 32,
                 fontWeight: FontWeight.w800,
               ),
             ),
+            if (_eglise.isNotEmpty)
             Text(
-              _eglise.isEmpty
-                  ? 'Votre demande arrive directement dans la file.'
-                  : '$_eglise. Votre demande arrive directement dans la file.',
+                _eglise,
               style: const TextStyle(color: Color(0xFF5B7186), fontSize: 16),
             ),
             const SizedBox(height: 18),
@@ -1764,7 +1575,7 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
                       ),
                       SizedBox(height: 12),
                       Text(
-                        'Demande reçue. L’accueil va vous accompagner.',
+                        'Demande reçue',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 19,
@@ -1783,7 +1594,7 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Text(
-                        'Votre demande',
+                        'Demande',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
@@ -1805,8 +1616,8 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
                               key: ValueKey('centre-public-choix-${item.$1}'),
                               selected: _type == item.$1,
                               label: Text(item.$2),
-                              onSelected: (_) =>
-                                  setState(() => _type = item.$1),
+                              onSelected:
+                                  (_) => setState(() => _type = item.$1),
                             ),
                         ],
                       ),
@@ -1820,7 +1631,7 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
                           }
                         },
                         decoration: InputDecoration(
-                          labelText: 'Nom de la personne',
+                          labelText: 'Nom',
                           border: const OutlineInputBorder(),
                           errorText: _erreurNom,
                         ),
@@ -1830,20 +1641,14 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
                         controller: _motif,
                         maxLines: 3,
                         decoration: const InputDecoration(
-                          labelText: 'Motif court, responsable seulement',
+                          labelText: 'Motif',
                           border: OutlineInputBorder(),
                         ),
                       ),
                       SwitchListTile(
                         key: const ValueKey('centre-public-afficher-nom'),
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Afficher le nom à la télévision'),
-                        subtitle: Text(
-                          (_type == 'temoignage' ||
-                                  _type == 'nouvelle_personne')
-                              ? 'Masqué par défaut, seulement avec votre accord.'
-                              : 'Jamais projeté pour ce type de demande.',
-                        ),
+                        title: const Text('Nom TV'),
                         value: _afficherNom,
                         onChanged:
                             (_type == 'temoignage' ||
@@ -1854,8 +1659,7 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
                       SwitchListTile(
                         key: const ValueKey('centre-public-partager-contact'),
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Partager le contact avec l’accueil'),
-                        subtitle: const Text('Jamais montré à la régie.'),
+                        title: const Text('Contact accueil'),
                         value: _partagerContact,
                         onChanged: (v) => setState(() => _partagerContact = v),
                       ),
@@ -1872,7 +1676,8 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
                       FilledButton.icon(
                         key: const ValueKey('centre-public-envoyer'),
                         onPressed: _envoi ? null : _envoyer,
-                        icon: _envoi
+                        icon:
+                            _envoi
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
@@ -1882,9 +1687,7 @@ class _CentreAccueilPublicScreenState extends State<CentreAccueilPublicScreen> {
                                 ),
                               )
                             : const Icon(Icons.send_rounded),
-                        label: Text(
-                          _envoi ? 'Envoi en cours' : 'Envoyer ma demande',
-                        ),
+                        label: Text(_envoi ? 'Envoi…' : 'Envoyer'),
                       ),
                     ],
                   ),

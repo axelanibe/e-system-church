@@ -457,8 +457,22 @@ export function registerAbonnementsRoutes(
                   publication_enseignements, duree_annees, montant_fcfa, statut,
                   date_debut, date_expiration,
                   ${LECTURE_SEULE_SQL} AS lecture_seule
-             FROM abonnements WHERE church_id = $2`,
-          [String(reglages.grace_jours), mere.id],
+             FROM abonnements
+            WHERE church_id IN ($2, $3)
+            ORDER BY CASE
+              -- La ligne Gratuit créée à l'inscription d'une annexe ne
+              -- masque pas la couverture Base de sa mère. Une ligne
+              -- propre payée ou une annulation propre reste prioritaire.
+              WHEN church_id = $3 AND (
+                annulation_demandee_at IS NOT NULL
+                OR COALESCE(plan_code, 'gratuit') <> 'gratuit'
+                OR statut NOT IN ('gratuit', 'essai')
+              ) THEN 0
+              WHEN church_id = $2 THEN 1
+              ELSE 2
+            END
+            LIMIT 1`,
+          [String(reglages.grace_jours), mere.id, req.session.churchId],
         );
         const ligne = rows[0] as
           | {
@@ -476,7 +490,7 @@ export function registerAbonnementsRoutes(
         const android = estClientAndroid(req.headers);
         return reply.send({
           est_annexe: estAnnexe,
-          eglise_mere_nom: mere.name,
+          eglise_mere_nom: null,
           // Android, aucun prix, aucune recommandation achat.
           ...(android ? {} : { tarifs_fcfa: tarifs }),
           plans: plans.map((plan) =>
@@ -846,9 +860,10 @@ export function registerAbonnementsRoutes(
       } finally { client.release(); }
     });
 
-  // -- Annulation église mère, confirmation fin de période.
+  // -- Annulation propre église, confirmation fin de période.
+  //    Mère, indépendante, annexe, tutelle, même parcours.
   //    Accès gardé jusqu'à date_expiration. Grâce 5 jours.
-  //    Ensuite lecture seule, données gardées, jamais effacées.
+  //    Ensuite lecture seule, données gardées, aucun remboursement.
   const annulationSchema = z.object({
     confirmation: z.literal(true),
     motif: z.string().max(500).optional(),
@@ -862,21 +877,81 @@ export function registerAbonnementsRoutes(
       }
       try {
         const mere = await racineMere(req.session.churchId);
-        if (!mere || mere.id !== req.session.churchId) {
-          return reply.code(403).send({ error: "mere_seulement", message: "Seule l'église mère peut annuler son abonnement." });
-        }
         const reglages = await lireReglages(db);
         const { rows } = await db.query(
-          `UPDATE abonnements SET statut = 'annule',
-                  annulation_demandee_at = now(),
-                  annulation_motif = $2, updated_at = now()
-            WHERE church_id = $1
+          `INSERT INTO abonnements
+             (church_id, plan, plan_code, duree_annees, montant_fcfa, statut,
+              date_debut, date_expiration, membres_max, annexes_max,
+              stockage_octets, publication_enseignements,
+              annulation_demandee_at, annulation_motif)
+           SELECT $1,
+                  COALESCE(a.plan, 'gratuit'),
+                  COALESCE(a.plan_code, 'gratuit'),
+                  COALESCE(a.duree_annees, 1),
+                  COALESCE(a.montant_fcfa, 0),
+                  'annule',
+                  COALESCE(a.date_debut, CURRENT_DATE),
+                  COALESCE(a.date_expiration, CURRENT_DATE),
+                  a.membres_max, a.annexes_max,
+                  a.stockage_octets,
+                  COALESCE(a.publication_enseignements, false),
+                  now(), $3
+             FROM (SELECT 1) base
+             LEFT JOIN abonnements a ON a.church_id = $2
+           ON CONFLICT (church_id) DO UPDATE SET
+             -- Une annexe possède déjà sa ligne Gratuit d'inscription.
+             -- Son annulation propre copie alors plan et échéance de la
+             -- couverture mère, sans modifier la ligne de la mère. Une
+             -- ligne propre déjà payée garde ses propres valeurs.
+             plan = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.plan ELSE abonnements.plan END,
+             plan_code = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.plan_code ELSE abonnements.plan_code END,
+             duree_annees = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.duree_annees ELSE abonnements.duree_annees END,
+             montant_fcfa = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.montant_fcfa ELSE abonnements.montant_fcfa END,
+             date_debut = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.date_debut ELSE abonnements.date_debut END,
+             membres_max = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.membres_max ELSE abonnements.membres_max END,
+             annexes_max = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.annexes_max ELSE abonnements.annexes_max END,
+             stockage_octets = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.stockage_octets ELSE abonnements.stockage_octets END,
+             publication_enseignements = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.publication_enseignements
+               ELSE abonnements.publication_enseignements END,
+             statut = 'annule',
+             annulation_demandee_at = now(),
+             annulation_motif = $3,
+             date_expiration = CASE
+               WHEN COALESCE(abonnements.plan_code, 'gratuit') = 'gratuit'
+                    AND abonnements.annulation_demandee_at IS NULL
+               THEN EXCLUDED.date_expiration
+               ELSE COALESCE(abonnements.date_expiration, CURRENT_DATE) END,
+             updated_at = now()
            RETURNING statut, date_expiration, annulation_demandee_at`,
-          [mere.id, parsed.data.motif ?? null],
+          [req.session.churchId, mere?.id ?? req.session.churchId, parsed.data.motif ?? null],
         );
-        if (!rows[0]) {
-          return reply.code(404).send({ error: "not_found", message: "Abonnement introuvable." });
-        }
         const fin = rows[0].date_expiration as string | null;
         return reply.send({
           statut: "annule",
@@ -884,6 +959,7 @@ export function registerAbonnementsRoutes(
           grace_jours: reglages.grace_jours,
           lecture_seule_apres_grace: !estClientIos(req.headers),
           donnees_gardees: true,
+          remboursement: false,
         });
       } catch (e) { return dbError(reply, e); }
     });
