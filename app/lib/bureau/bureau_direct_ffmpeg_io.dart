@@ -13,6 +13,7 @@ class BureauMoteurDirect {
   StreamSubscription<String>? _erreur;
   BureauProgressionDirect? _progression;
   String _dernierJournal = '';
+  final List<String> _lignesErreur = [];
   String? _encodeur;
   List<String> _secrets = const [];
 
@@ -135,6 +136,7 @@ class BureauMoteurDirect {
     ];
     _progression = null;
     _dernierJournal = '';
+    _lignesErreur.clear();
     final processus = await Process.start(
       executable,
       argumentsFfmpegDirect(configReelle),
@@ -147,6 +149,12 @@ class BureauMoteurDirect {
       final propre = expurgerJournalDirect(brut, _secrets).trim();
       if (propre.isEmpty) return;
       _dernierJournal = propre;
+      // Garder causes, pas seulement dernière ligne.
+      // Stats exclues, clés déjà expurgées.
+      if (!propre.contains('frame=')) {
+        _lignesErreur.add(propre);
+        if (_lignesErreur.length > 20) _lignesErreur.removeAt(0);
+      }
       final progression = BureauProgressionDirect.depuisLigne(propre);
       if (progression != null) {
         _progression = progression;
@@ -167,7 +175,9 @@ class BureauMoteurDirect {
       if (identical(_processus, processus)) {
         _processus = null;
         surStatut(
-          code == 0 ? 'Direct arrêté.' : 'Direct interrompu. $_dernierJournal',
+          code == 0
+              ? 'Direct arrêté.'
+              : 'Direct interrompu. ${_lignesErreur.join(' ')}',
         );
       }
     }());
@@ -175,7 +185,9 @@ class BureauMoteurDirect {
     await Future<void>.delayed(const Duration(milliseconds: 900));
     if (_processus == null) {
       throw StateError(
-        _dernierJournal.isEmpty ? 'Direct refusé par FFmpeg.' : _dernierJournal,
+        _lignesErreur.isEmpty
+            ? 'Direct refusé par FFmpeg.'
+            : _lignesErreur.join(' '),
       );
     }
   }
