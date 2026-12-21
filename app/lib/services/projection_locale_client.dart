@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'projection_locale_chiffrement.dart';
 import 'projection_locale_crypto.dart';
 
 enum PrioriteProjectionLocale {
@@ -70,7 +71,7 @@ class ClientProjectionLocale {
   SessionLocaleChiffree? _session;
   Timer? _pouls;
   bool _poulsEnCours = false;
-  bool _dernierPoulsOk = false;
+  DateTime? _dernierPoulsOk;
   double _latenceMs = 0;
   double _debitMbps = 0;
   int _reprises = 0;
@@ -83,6 +84,9 @@ class ClientProjectionLocale {
 
   SessionLocaleChiffree? get session => _session;
   bool get appaire => _session != null && !_session!.expire;
+  bool get poulsRecentOk =>
+      _dernierPoulsOk != null &&
+      DateTime.now().difference(_dernierPoulsOk!) < const Duration(seconds: 20);
   MesuresProjectionLocale get mesures => MesuresProjectionLocale(
     latenceMs: _latenceMs,
     debitMbps: _debitMbps,
@@ -197,7 +201,7 @@ class ClientProjectionLocale {
     final session = _session;
     if (session == null || session.expire) return false;
     // Test déjà en cours, dernier résultat réel gardé.
-    if (_poulsEnCours) return _dernierPoulsOk;
+    if (_poulsEnCours) return poulsRecentOk;
     _poulsEnCours = true;
     try {
       final debut = DateTime.now();
@@ -208,11 +212,12 @@ class ClientProjectionLocale {
           )
           .timeout(const Duration(seconds: 3));
       _mesurerLatence(DateTime.now().difference(debut));
-      _dernierPoulsOk = reponse.statusCode == 200;
-      return _dernierPoulsOk;
+      final ok = reponse.statusCode == 200;
+      _dernierPoulsOk = ok ? DateTime.now() : null;
+      return ok;
     } catch (_) {
       _echecs++;
-      _dernierPoulsOk = false;
+      _dernierPoulsOk = null;
       return false;
     } finally {
       _poulsEnCours = false;
@@ -430,18 +435,28 @@ class ClientProjectionLocale {
         'x-projection-requete': requeteId,
       });
       var index = 0;
+      // Chiffrement parallèle borné, ordre réseau inchangé.
+      // Deux cadres maximum, mémoire maîtrisée, reprise par index.
+      final cadresEnCours = <Future<Uint8List>>[];
+      Future<void> viderUnCadre() async {
+        if (cadresEnCours.isEmpty) return;
+        requete.sink.add(await cadresEnCours.removeAt(0));
+      }
+
       Future<void> ajouter(int type, List<int> clair) async {
         final cadreIndex = index++;
         if (cadreIndex < debutIndex) return;
-        final cadre = await chiffrerCadreLocal(
-          cle: session.cle,
-          sessionId: session.sessionId,
-          requeteId: requeteId,
-          type: type,
-          index: cadreIndex,
-          clair: clair,
+        cadresEnCours.add(
+          chiffrerCadreLocalRapide(
+            cle: session.cle,
+            sessionId: session.sessionId,
+            requeteId: requeteId,
+            type: type,
+            index: cadreIndex,
+            clair: clair is Uint8List ? clair : Uint8List.fromList(clair),
+          ),
         );
-        requete.sink.add(cadre.encoder());
+        if (cadresEnCours.length >= 2) await viderUnCadre();
       }
 
       final envoi = _http.send(requete).timeout(const Duration(seconds: 90));
@@ -459,23 +474,20 @@ class ClientProjectionLocale {
         surProgression?.call(
           octets.isEmpty ? 0.99 : min(0.99, envoyes / octets.length),
         );
-        // Céder la main, interface fluide pendant gros média.
         await Future<void>.delayed(Duration.zero);
       }
-      await ajouter(
-        2,
-        utf8.encode(
-          jsonEncode({
-            'taille': octets.length,
-            'sha256': await empreinteSha256(octets),
-          }),
-        ),
-      );
+      // AEAD vérifie chaque cadre, ordre et session. Empreinte
+      // globale redondante retirée, taille finale gardée.
+      await ajouter(2, utf8.encode(jsonEncode({'taille': octets.length})));
+      while (cadresEnCours.isNotEmpty) {
+        await viderUnCadre();
+      }
       await requete.sink.close();
       final reponse = await envoi;
       await reponse.stream.drain<void>();
       final ok = reponse.statusCode == 200;
       if (ok) {
+        _dernierPoulsOk = DateTime.now();
         _mesurerDebit(octetsEnvoyes, DateTime.now().difference(debut));
         surProgression?.call(1);
       }

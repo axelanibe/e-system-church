@@ -208,8 +208,7 @@ class BureauRenduDiapo extends StatelessWidget {
                               contraintes.maxWidth * 0.18,
                               math.max(
                                 compact ? 10.0 : 24.0,
-                                contraintes.maxWidth *
-                                    (compact ? 0.06 : 0.08),
+                                contraintes.maxWidth * (compact ? 0.06 : 0.08),
                               ),
                             );
                     final margeV = math.min(
@@ -439,10 +438,11 @@ class BureauRenduDiapo extends StatelessWidget {
                                   color: paletteEglise(reglages).accentClair,
                                   // Référence complète, retour ligne,
                                   // taille selon hauteur moniteur.
-                                  fontSize: compact
-                                      ? (contraintes.maxHeight * 0.075)
-                                            .clamp(8.0, 13.0)
-                                      : math.max(18.0, tailleTexte * 0.52),
+                                  fontSize:
+                                      compact
+                                          ? (contraintes.maxHeight * 0.075)
+                                              .clamp(8.0, 13.0)
+                                          : math.max(18.0, tailleTexte * 0.52),
                                   fontWeight: FontWeight.w800,
                                   height: 1.15,
                                 ),
@@ -1418,9 +1418,9 @@ class BureauRegieProjection extends StatefulWidget {
     this.afficherNomInitial = false,
     this.momentInitial = '',
     this.mediaTablette,
+    this.actif = true,
     this.mode = BureauModeRegie.projection,
     this.onOuvrirTablette,
-    this.actif = true,
   });
 
   final String eglise;
@@ -1508,6 +1508,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   String _groupeAnimation = 'Début';
   Timer? _diaporama;
   bool _ouvertureSortieEnCours = false;
+  int _sequenceMediaTablette = -1;
+  Timer? _reessaiSortie;
+  int _essaisSortieAuto = 0;
   bool _envoiSortieEnCours = false;
   bool _envoiSortieEnAttente = false;
   final ValueNotifier<BureauEtatSortie?> _sortieLocale = ValueNotifier(null);
@@ -1579,10 +1582,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   bool _logoPrecharge = false;
+  bool _demarre = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (widget.actif) _prechargerLogo();
+  }
+
+  void _prechargerLogo() {
     if (_logoPrecharge) return;
     _logoPrecharge = true;
     unawaited(
@@ -1599,7 +1607,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     HardwareKeyboard.instance.addHandler(_clavierGlobal);
     _appliquerNomInitial();
     _appliquerMediaTablette();
-    _demarrer();
+    if (widget.actif) {
+      _demarre = true;
+      _demarrer();
+    }
     if (widget.mediaTablette != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _apresMediaTablette();
@@ -1610,6 +1621,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   @override
   void didUpdateWidget(BureauRegieProjection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.actif && !_demarre) {
+      _demarre = true;
+      _prechargerLogo();
+      _demarrer();
+    }
     if (widget.actif && !oldWidget.actif && !_enSaisie) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && widget.actif) _focus.requestFocus();
@@ -1621,16 +1637,18 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       _appliquerNomInitial();
       _envoyerFenetre();
     }
-    // Média tablette reçu pendant régie déjà montée.
-    // Aperçu, programme, TV mis à jour sans recréer écran.
-    if (!identical(widget.mediaTablette, oldWidget.mediaTablette) &&
-        widget.mediaTablette != null) {
-      setState(_appliquerMediaTablette);
+    final media = widget.mediaTablette;
+    if (media != null &&
+        (media.sequence != oldWidget.mediaTablette?.sequence ||
+            media.sequence != _sequenceMediaTablette)) {
+      _appliquerMediaTablette();
       _apresMediaTablette();
     }
   }
 
   void _apresMediaTablette() {
+    final media = widget.mediaTablette;
+    if (media == null || !_mediaDirect(media)) return;
     _sequenceDirect++;
     _pause = false;
     _envoyerFenetre();
@@ -1639,9 +1657,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _preparerSuivante();
-      // TV secondaire détectée, sortie ouverte automatiquement.
-      // Un seul écran, aperçu programme logiciel seulement.
-      if (_fenetre == null) unawaited(_ouvrirSortie(silencieux: true));
+      unawaited(_ouvrirSortieAutomatique());
     });
   }
 
@@ -1661,8 +1677,16 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _synchroniserNomTemoignage();
   }
 
+  bool _mediaDirect(MediaProjectionTablette media) =>
+      media.direct ||
+      media.statut == 'validee' ||
+      media.statut == 'projetee' ||
+      media.type == 'noir';
+
   @override
   void dispose() {
+    _reessaiSortie?.cancel();
+    unawaited(_fenetre?.fermer() ?? Future<void>.value());
     unawaited(_moteurDirect.arreter());
     unawaited(_fenetreProgrammeDirect?.fermer() ?? Future<void>.value());
     HardwareKeyboard.instance.removeHandler(_clavierGlobal);
@@ -1689,7 +1713,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   void _appliquerMediaTablette() {
     final media = widget.mediaTablette;
-    if (media == null) return;
+    if (media == null || media.sequence == _sequenceMediaTablette) return;
+    _sequenceMediaTablette = media.sequence;
     final diapo = switch (media.type) {
       'noir' => BureauDiapo.noir,
       'video' => BureauDiapo(
@@ -1709,54 +1734,66 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         dureeSecondes: 0,
       ),
     };
-    if (_estProjection) {
-      // Projection classique, média plein écran, aucun calque.
-      // Aperçu et programme TV même média, file programme gardée.
-      _apercu = diapo;
-      _direct = diapo;
-      _pagesDirect = [diapo];
-      _pageDirect = 0;
-      if (diapo.type != BureauDiapoType.noir) {
-        final index = _programme.indexWhere(
-          (d) =>
-              d.titre == diapo.titre &&
-              d.cheminMedia == diapo.cheminMedia &&
-              d.texte == diapo.texte,
-        );
-        if (index >= 0) {
-          _indexDirect = index;
-        } else {
-          _programme = [..._programme, diapo];
-          _indexDirect = _programme.length - 1;
-        }
+    final direct = _mediaDirect(media);
+    void appliquer() {
+      // Programme automatique, même média jamais doublé.
+      final existe = _programme.any(
+        (d) =>
+            d.titre == diapo.titre &&
+            d.cheminMedia == diapo.cheminMedia &&
+            d.texte == diapo.texte,
+      );
+      if (!existe && media.type != 'noir') {
+        final position = (_indexDirect + 1).clamp(0, _programme.length);
+        _programme = [..._programme]..insert(position, diapo);
       }
-      _calquesApercu = const [];
-      _calquesDirect = const [];
-      _calqueChoisi = null;
-      return;
+      if (_estProjection) {
+        _apercu = diapo;
+        if (direct) {
+          _direct = diapo;
+          _pagesDirect = paginerDiapo(diapo);
+          _pageDirect = 0;
+          _pause = false;
+          _sequenceDirect++;
+        }
+        _calquesApercu = const [];
+        if (direct) _calquesDirect = const [];
+        _calqueChoisi = null;
+      } else {
+        _apercu = BureauDiapo.noir;
+        if (direct) _direct = BureauDiapo.noir;
+        final (x, y, largeur, hauteur) = switch (media.place) {
+          'bas_ecran' => (0.08, 0.62, 0.84, 0.32),
+          'cote_droit' => (0.58, 0.08, 0.38, 0.84),
+          _ => (0.0, 0.0, 1.0, 1.0),
+        };
+        final calque = BureauCalqueMelangeur(
+          id: 'tablette-${media.demandeId}-${media.sequence}',
+          diapo: diapo,
+          nom: media.titre,
+          x: x,
+          y: y,
+          largeur: largeur,
+          hauteur: hauteur,
+        );
+        _calquesApercu = [calque];
+        if (direct) _calquesDirect = [calque];
+        _calqueChoisi = calque.id;
+      }
+      _message =
+          direct
+              ? 'Reçu · télévision automatique'
+              : 'Reçu · aperçu prêt, validation régie';
     }
-    // Fond noir neutre, image seulement dans calque place choisie.
-    // Évite doublon plein écran derrière bas écran et côté droit.
-    _apercu = BureauDiapo.noir;
-    _direct = BureauDiapo.noir;
-    // Place mélangeur, plein écran, bas écran, côté droit.
-    final (x, y, largeur, hauteur) = switch (media.place) {
-      'bas_ecran' => (0.08, 0.62, 0.84, 0.32),
-      'cote_droit' => (0.58, 0.08, 0.38, 0.84),
-      _ => (0.0, 0.0, 1.0, 1.0),
-    };
-    final calque = BureauCalqueMelangeur(
-      id: 'tablette-${media.titre.hashCode}',
-      diapo: diapo,
-      nom: media.titre,
-      x: x,
-      y: y,
-      largeur: largeur,
-      hauteur: hauteur,
-    );
-    _calquesApercu = [calque];
-    _calquesDirect = [calque];
-    _calqueChoisi = calque.id;
+
+    if (mounted) {
+      setState(appliquer);
+    } else {
+      appliquer();
+    }
+    if (direct) _envoyerFenetre();
+    unawaited(_sauverCache());
+    _preparerSuivante();
   }
 
   Future<void> _demarrer() async {
@@ -1892,6 +1929,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         _versionParallele = json['version_parallele']?.toString() ?? '';
         _apercu = _programme.first;
         _direct = _programme.first;
+        _sequenceMediaTablette = -1;
         _appliquerMediaTablette();
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3259,17 +3297,44 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     }
   }
 
-  Future<void> _ouvrirSortie({bool silencieux = false}) async {
-    if (_ouvertureSortieEnCours || _fenetre != null) return;
+  Future<void> _ouvrirSortieAutomatique() async {
+    if (_fenetre != null) {
+      _envoyerFenetre();
+      return;
+    }
+    await _ouvrirSortie(silencieux: true, directApercu: false);
+    if (mounted && _fenetre == null && _essaisSortieAuto++ < 20) {
+      _reessaiSortie?.cancel();
+      _reessaiSortie = Timer(const Duration(seconds: 3), () {
+        if (mounted) unawaited(_ouvrirSortieAutomatique());
+      });
+    }
+  }
+
+  Future<void> _ouvrirSortie({
+    bool silencieux = false,
+    bool directApercu = true,
+  }) async {
+    if (_ouvertureSortieEnCours) return;
+    if (_fenetre != null) {
+      _envoyerFenetre();
+      return;
+    }
     _ouvertureSortieEnCours = true;
     try {
-      await _ouvrirSortieInterne(silencieux: silencieux);
+      await _ouvrirSortieInterne(
+        silencieux: silencieux,
+        directApercu: directApercu,
+      );
     } finally {
       _ouvertureSortieEnCours = false;
     }
   }
 
-  Future<void> _ouvrirSortieInterne({bool silencieux = false}) async {
+  Future<void> _ouvrirSortieInterne({
+    bool silencieux = false,
+    bool directApercu = true,
+  }) async {
     await _chargerEcrans();
     if (!mounted) return;
     final secondaire = _ecrans.where((e) => !e.principal).firstOrNull;
@@ -3285,9 +3350,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       return;
     }
     final ecran = _ecranChoisi?.principal == false ? _ecranChoisi! : secondaire;
-    // Ouverture manuelle, aperçu part en direct.
-    // Automatique tablette, direct déjà média reçu, aucun reset.
-    if (!silencieux) _mettreDirect(_apercu);
+    // Bouton manuel, aperçu en direct. Automatique, direct déjà posé,
+    // aucun média en attente ne contourne validation régie.
+    if (directApercu) _mettreDirect(_apercu);
     try {
       final fenetre = await ouvrirFenetreSortie(ecran, _etatSortie);
       if (!mounted) {
@@ -3322,6 +3387,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   Future<void> _fermerSortie() async {
+    _reessaiSortie?.cancel();
     _renvoiSortie?.cancel();
     _diaporama?.cancel();
     await _fenetre?.fermer();
@@ -4987,147 +5053,144 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         final contenu = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  style: const TextStyle(fontSize: 13, color: BureauCouleurs.texte),
-                  value: _versionChoisie,
-                  items: [
-                    const DropdownMenuItem(
-                      value: 'lsg1910',
-                      child: Text(
-                        'Louis Segond 1910',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const DropdownMenuItem(
-                      value: 'kjv',
-                      child: Text(
-                        'King James Version',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    for (final v in _versionsImportees)
-                      DropdownMenuItem(
-                        value: v.code,
-                        child: Text(v.nom, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v == null || v == _versionChoisie) return;
-                    unawaited(_changerVersionBible(v));
-                  },
-                ),
-              ),
-              IconButton(
-                tooltip:
-                    _anglaisBible
-                        ? 'Import a Bible version'
-                        : 'Importer une version Bible',
-                onPressed: () => _importerFichier(true),
-                icon: const Icon(Icons.file_upload_rounded, size: 19),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: DropdownButton<String>(
-            key: const ValueKey('deuxieme-version-bible'),
-            isExpanded: true,
-            style: const TextStyle(fontSize: 13, color: BureauCouleurs.texte),
-            value: _versionParallele,
-            items: [
-              DropdownMenuItem(
-                value: '',
-                child: Text(
-                  _anglaisBible
-                      ? 'No second version'
-                      : 'Aucune 2e version',
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              for (final option in _optionsDeuxiemeVersion)
-                DropdownMenuItem(
-                  value: option.code,
-                  child: Text(
-                    '${_anglaisBible ? 'Second version' : 'Deuxième version'}, '
-                    '${option.nom}'
-                    '${option.aTelecharger ? (_anglaisBible ? ' · download' : ' · télécharger') : ''}',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged:
-                _telechargementDeuxiemeVersion
-                    ? null
-                    : (v) => unawaited(_changerDeuxiemeVersion(v)),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-          child: LayoutBuilder(
-            builder: (context, contraintes) {
-              // Panneau étroit, recherche pleine largeur non coupée,
-              // bouton dessous. Large, rangée habituelle gardée.
-              final champ = BureauChampReferenceBible(
-                  controller: _recherche,
-                  livres: _livres,
-                  anglais: _anglaisBible,
-                  hintText:
-                      _anglaisBible
-                          ? '1 John 1:9'
-                          : '1 Jean 1:9',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                onSubmitted: (_) => _chercher(),
-                onReferenceComplete: (_) => _chercher(),
-              );
-              final bouton = FilledButton(
-                onPressed: _chargementBible ? null : _chercher,
-                child: Text(
-                  _anglaisBible ? 'Search' : 'Chercher',
-                  softWrap: true,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white),
-                ),
-              );
-              if (contraintes.maxWidth < 280) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    champ,
-                    const SizedBox(height: 8),
-                    bouton,
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+              child: Row(
                 children: [
-                  Expanded(child: champ),
-                  const SizedBox(width: 8),
-                  SizedBox(width: 96, child: bouton),
+                  Expanded(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: BureauCouleurs.texte,
+                      ),
+                      value: _versionChoisie,
+                      items: [
+                        const DropdownMenuItem(
+                          value: 'lsg1910',
+                          child: Text(
+                            'Louis Segond 1910',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const DropdownMenuItem(
+                          value: 'kjv',
+                          child: Text(
+                            'King James Version',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        for (final v in _versionsImportees)
+                          DropdownMenuItem(
+                            value: v.code,
+                            child: Text(v.nom, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v == null || v == _versionChoisie) return;
+                        unawaited(_changerVersionBible(v));
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    tooltip:
+                        _anglaisBible
+                            ? 'Import a Bible version'
+                            : 'Importer une version Bible',
+                    onPressed: () => _importerFichier(true),
+                    icon: const Icon(Icons.file_upload_rounded, size: 19),
+                  ),
                 ],
-              );
-            },
-          ),
-        ),
-        if (_message.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-            child: Text(
-              _message,
-              style: const TextStyle(
-                fontSize: 12,
-                color: BureauCouleurs.rouge,
-                fontWeight: FontWeight.w700,
               ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: DropdownButton<String>(
+                key: const ValueKey('deuxieme-version-bible'),
+                isExpanded: true,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: BureauCouleurs.texte,
+                ),
+                value: _versionParallele,
+                items: [
+                  DropdownMenuItem(
+                    value: '',
+                    child: Text(
+                      _anglaisBible ? 'No second version' : 'Aucune 2e version',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  for (final option in _optionsDeuxiemeVersion)
+                    DropdownMenuItem(
+                      value: option.code,
+                      child: Text(
+                        '${_anglaisBible ? 'Second version' : 'Deuxième version'}, '
+                        '${option.nom}'
+                        '${option.aTelecharger ? (_anglaisBible ? ' · download' : ' · télécharger') : ''}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged:
+                    _telechargementDeuxiemeVersion
+                        ? null
+                        : (v) => unawaited(_changerDeuxiemeVersion(v)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+              child: LayoutBuilder(
+                builder: (context, contraintes) {
+                  // Panneau étroit, recherche pleine largeur non coupée,
+                  // bouton dessous. Large, rangée habituelle gardée.
+                  final champ = BureauChampReferenceBible(
+                    controller: _recherche,
+                    livres: _livres,
+                    anglais: _anglaisBible,
+                    hintText: _anglaisBible ? '1 John 1:9' : '1 Jean 1:9',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                    onSubmitted: (_) => _chercher(),
+                    onReferenceComplete: (_) => _chercher(),
+                  );
+                  final bouton = FilledButton(
+                    onPressed: _chargementBible ? null : _chercher,
+                    child: Text(
+                      _anglaisBible ? 'Search' : 'Chercher',
+                      softWrap: true,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  );
+                  if (contraintes.maxWidth < 280) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [champ, const SizedBox(height: 8), bouton],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: champ),
+                      const SizedBox(width: 8),
+                      SizedBox(width: 96, child: bouton),
+                    ],
+                  );
+                },
+              ),
+            ),
+            if (_message.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: Text(
+                  _message,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: BureauCouleurs.rouge,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             if (petit)
               SizedBox(
                 height: 230,
@@ -6661,8 +6724,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         builder: (context, contraintes) {
           final petit = contraintes.maxHeight < 560;
           final reserve =
-              ((_estProjection ? 196.0 : 330.0) *
-                      (petit ? 0.72 : 1.0)) +
+              ((_estProjection ? 196.0 : 330.0) * (petit ? 0.72 : 1.0)) +
               (_message.isEmpty ? 0.0 : 30.0);
           final largeurDisponible = math.max(
             120.0,
@@ -6670,12 +6732,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           );
           // Petit écran, moniteur pleine largeur, aperçu au défilement.
           // Jamais moniteur miniature aux écritures coupées.
-          final largeurMoniteur = petit
-              ? largeurDisponible
-              : ((contraintes.maxHeight - reserve) / 2 * 16 / 9).clamp(
-                  120.0,
-                  largeurDisponible,
-                );
+          final largeurMoniteur =
+              petit
+                  ? largeurDisponible
+                  : ((contraintes.maxHeight - reserve) / 2 * 16 / 9).clamp(
+                    120.0,
+                    largeurDisponible,
+                  );
           return ColoredBox(
             color: const Color(0xFFE7EDF6),
             child: SingleChildScrollView(
@@ -7077,38 +7140,44 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                                     ).width >=
                                                     1400)
                                                   IconButton(
-                                                  tooltip: 'Monter',
-                                                  visualDensity:
-                                                      VisualDensity.compact,
-                                                  onPressed:
-                                                      i == 0
-                                                          ? null
-                                                          : () =>
-                                                              _deplacer(i, -1),
-                                                  icon: const Icon(
-                                                    Icons.arrow_upward_rounded,
-                                                    size: 16,
+                                                    tooltip: 'Monter',
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    onPressed:
+                                                        i == 0
+                                                            ? null
+                                                            : () => _deplacer(
+                                                              i,
+                                                              -1,
+                                                            ),
+                                                    icon: const Icon(
+                                                      Icons
+                                                          .arrow_upward_rounded,
+                                                      size: 16,
+                                                    ),
                                                   ),
-                                                ),
                                                 if (MediaQuery.sizeOf(
                                                       context,
                                                     ).width >=
                                                     1400)
                                                   IconButton(
-                                                  tooltip: 'Descendre',
-                                                  visualDensity:
-                                                      VisualDensity.compact,
-                                                  onPressed:
-                                                      i == _programme.length - 1
-                                                          ? null
-                                                          : () =>
-                                                              _deplacer(i, 1),
-                                                  icon: const Icon(
-                                                    Icons
-                                                        .arrow_downward_rounded,
-                                                    size: 16,
+                                                    tooltip: 'Descendre',
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    onPressed:
+                                                        i ==
+                                                                _programme
+                                                                        .length -
+                                                                    1
+                                                            ? null
+                                                            : () =>
+                                                                _deplacer(i, 1),
+                                                    icon: const Icon(
+                                                      Icons
+                                                          .arrow_downward_rounded,
+                                                      size: 16,
+                                                    ),
                                                   ),
-                                                ),
                                                 IconButton(
                                                   tooltip: 'Retirer',
                                                   visualDensity:
