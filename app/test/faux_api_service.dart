@@ -11925,4 +11925,366 @@ class FauxApiService implements ApiService {
     }
     return {'id': id, 'statut': statut};
   }
+
+  // -- Comptabilité mondiale, données Exemple de test seulement ----------
+  bool comptaPlanInstalleTest = true;
+  final List<Map<String, dynamic>> comptaComptesTest = [
+    {
+      'id': 'c-caisse',
+      'code': '57',
+      'libelle': 'Caisse',
+      'classe': 5,
+      'nature': 'actif',
+      'sens_normal': 'debit',
+      'role': 'caisse',
+      'actif': true,
+    },
+    {
+      'id': 'c-banque',
+      'code': '52',
+      'libelle': 'Banque',
+      'classe': 5,
+      'nature': 'actif',
+      'sens_normal': 'debit',
+      'role': 'banque',
+      'actif': true,
+    },
+    {
+      'id': 'c-dime',
+      'code': '70',
+      'libelle': 'Dîmes',
+      'classe': 7,
+      'nature': 'produit',
+      'sens_normal': 'credit',
+      'role': 'dime',
+      'actif': true,
+    },
+    {
+      'id': 'c-charge',
+      'code': '69',
+      'libelle': 'Autres charges',
+      'classe': 6,
+      'nature': 'charge',
+      'sens_normal': 'debit',
+      'role': 'autre_charge',
+      'actif': true,
+    },
+  ];
+  final List<Map<String, dynamic>> comptaPeriodesTest = [
+    {
+      'id': 'p-2026-11',
+      'annee': 2026,
+      'mois': 11,
+      'debut': '2026-11-01',
+      'fin': '2026-11-30',
+      'statut': 'ouverte',
+      'ecritures': 2,
+    },
+    {
+      'id': 'p-2026-12',
+      'annee': 2026,
+      'mois': 12,
+      'debut': '2026-12-01',
+      'fin': '2026-12-31',
+      'statut': 'ouverte',
+      'ecritures': 1,
+    },
+  ];
+  final List<Map<String, dynamic>> comptaJournalTest = [
+    {
+      'id': 'e1',
+      'numero': 'REP-2026-000001',
+      'date_ecriture': '2026-11-02',
+      'libelle': 'Reprise contribution dime',
+      'source': 'contribution',
+      'devise': 'FCFA',
+      'periode_statut': 'ouverte',
+      'lignes': [
+        {
+          'id': 'l1',
+          'compte_id': 'c-caisse',
+          'code': '57',
+          'compte': 'Caisse',
+          'debit': 50000,
+          'credit': 0,
+        },
+        {
+          'id': 'l2',
+          'compte_id': 'c-dime',
+          'code': '70',
+          'compte': 'Dîmes',
+          'debit': 0,
+          'credit': 50000,
+        },
+      ],
+    },
+    {
+      'id': 'e2',
+      'numero': 'EC-2026-000002',
+      'date_ecriture': '2026-12-01',
+      'libelle': 'Don Exemple décembre',
+      'source': 'manuelle',
+      'devise': 'FCFA',
+      'periode_statut': 'ouverte',
+      'lignes': [
+        {
+          'id': 'l3',
+          'compte_id': 'c-banque',
+          'code': '52',
+          'compte': 'Banque',
+          'debit': 10000,
+          'credit': 0,
+        },
+        {
+          'id': 'l4',
+          'compte_id': 'c-dime',
+          'code': '70',
+          'compte': 'Dîmes',
+          'debit': 0,
+          'credit': 10000,
+        },
+      ],
+    },
+  ];
+
+  @override
+  Future<Map<String, dynamic>> comptaMondialeEtat() async => {
+    'modele_financier': 'sycebnl',
+    'devise': 'FCFA',
+    'pays': 'CI',
+    'comptes': comptaPlanInstalleTest ? comptaComptesTest.length : 0,
+    'periodes': comptaPeriodesTest.length,
+    'ecritures': comptaJournalTest.length,
+    'total_debit': 60000,
+    'total_credit': 60000,
+    'equilibre': true,
+    'plan_installe': comptaPlanInstalleTest,
+  };
+  @override
+  Future<Map<String, dynamic>> comptaMondialeInstallerPlan() async {
+    comptaPlanInstalleTest = true;
+    return {'modele_financier': 'sycebnl', 'comptes': comptaComptesTest.length};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> comptaMondialeComptes() async =>
+      comptaPlanInstalleTest
+          ? [for (final c in comptaComptesTest) Map.of(c)]
+          : [];
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCreerCompte(
+    Map<String, dynamic> champs,
+  ) async {
+    final compte = {'id': 'c-${champs['code']}', ...champs, 'actif': true};
+    comptaComptesTest.add(compte);
+    return Map.of(compte);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> comptaMondialePeriodes() async => [
+    for (final p in comptaPeriodesTest) Map.of(p),
+  ];
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCreerPeriode({
+    required int annee,
+    required int mois,
+  }) async {
+    final periode = {
+      'id': 'p-$annee-$mois',
+      'annee': annee,
+      'mois': mois,
+      'debut': '$annee-${mois.toString().padLeft(2, '0')}-01',
+      'fin': '$annee-${mois.toString().padLeft(2, '0')}-28',
+      'statut': 'ouverte',
+      'ecritures': 0,
+    };
+    comptaPeriodesTest.add(periode);
+    return Map.of(periode);
+  }
+
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCloturerPeriode(String id) async {
+    final i = comptaPeriodesTest.indexWhere((p) => p['id'] == id);
+    if (i >= 0) {
+      comptaPeriodesTest[i] = {...comptaPeriodesTest[i], 'statut': 'cloturee'};
+    }
+    return i >= 0
+        ? Map.of(comptaPeriodesTest[i])
+        : {'id': id, 'statut': 'cloturee'};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> comptaMondialeJournal({
+    int? annee,
+  }) async => [for (final e in comptaJournalTest) Map.of(e)];
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCreerEcriture(
+    Map<String, dynamic> champs,
+  ) async {
+    final ecriture = {
+      'id': 'e-${comptaJournalTest.length + 1}',
+      'numero': 'EC-2026-00000${comptaJournalTest.length + 1}',
+      'source': 'manuelle',
+      'devise': 'FCFA',
+      'periode_statut': 'ouverte',
+      ...champs,
+    };
+    comptaJournalTest.insert(0, ecriture);
+    return Map.of(ecriture);
+  }
+
+  @override
+  Future<Map<String, dynamic>> comptaMondialeContrepasser(
+    String id, {
+    String? dateEcriture,
+  }) async => {
+    'id': 'e-contre-$id',
+    'numero': 'EC-2026-000099',
+    'date_ecriture': dateEcriture ?? '2026-12-02',
+    'libelle': 'Contrepassation Exemple',
+    'source': 'contrepassation',
+    'contrepassation_de': id,
+  };
+  @override
+  Future<Map<String, dynamic>> comptaMondialeRepriseAncien() async => {
+    'contributions_reprises': 0,
+    'depenses_reprises': 0,
+    'sautes_periode_cloturee': 0,
+    'modele_financier': 'sycebnl',
+    'devise': 'FCFA',
+  };
+  @override
+  Future<Map<String, dynamic>> comptaMondialeBalance({int? annee}) async => {
+    'items': [
+      {
+        'compte_id': 'c-caisse',
+        'code': '57',
+        'libelle': 'Caisse',
+        'nature': 'actif',
+        'debit': 50000,
+        'credit': 0,
+        'solde_debiteur': 50000,
+        'solde_crediteur': 0,
+      },
+      {
+        'compte_id': 'c-banque',
+        'code': '52',
+        'libelle': 'Banque',
+        'nature': 'actif',
+        'debit': 10000,
+        'credit': 0,
+        'solde_debiteur': 10000,
+        'solde_crediteur': 0,
+      },
+      {
+        'compte_id': 'c-dime',
+        'code': '70',
+        'libelle': 'Dîmes',
+        'nature': 'produit',
+        'debit': 0,
+        'credit': 60000,
+        'solde_debiteur': 0,
+        'solde_crediteur': 60000,
+      },
+    ],
+    'total_debit': 60000,
+    'total_credit': 60000,
+  };
+  @override
+  Future<Map<String, dynamic>> comptaMondialeGrandLivre(
+    String compteId, {
+    int? annee,
+  }) async => {
+    'compte': {'id': compteId, 'code': '52', 'libelle': 'Banque'},
+    'items': [
+      {
+        'id': 'l3',
+        'numero': 'EC-2026-000002',
+        'date_ecriture': '2026-12-01',
+        'libelle': 'Don Exemple décembre',
+        'debit': 10000,
+        'credit': 0,
+        'solde': 10000,
+      },
+    ],
+  };
+  @override
+  Future<Map<String, dynamic>> comptaMondialeRapports({int? annee}) async => {
+    'modele_financier': 'sycebnl',
+    'devise': 'FCFA',
+    'annee': annee,
+    'bilan': {
+      'actif': 60000,
+      'passif': 0,
+      'capitaux': 0,
+      'resultat_exercice': 60000,
+      'passif_capitaux_resultat': 60000,
+      'equilibre': true,
+      'ecart': 0,
+    },
+    'resultat': {'produits': 60000, 'charges': 0, 'resultat': 60000},
+    'note': 'Préparation Exemple, dépôt officiel par l’église.',
+  };
+  @override
+  Future<List<Map<String, dynamic>>> comptaMondialeReleves() async => [
+    {
+      'id': 'r1',
+      'compte_id': 'c-banque',
+      'compte_code': '52',
+      'compte': 'Banque',
+      'libelle': 'Relevé Exemple décembre',
+      'date_debut': '2026-12-01',
+      'date_fin': '2026-12-31',
+      'solde_initial': 0,
+      'solde_final': 10000,
+      'devise': 'FCFA',
+      'lignes': 1,
+      'rapprochees': 0,
+      'a_rapprocher': 1,
+    },
+  ];
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCreerReleve(
+    Map<String, dynamic> champs,
+  ) async => {'id': 'r-nouveau', ...champs};
+  @override
+  Future<Map<String, dynamic>> comptaMondialeReleve(String id) async => {
+    'releve': {
+      'id': id,
+      'libelle': 'Relevé Exemple décembre',
+      'compte': 'Banque',
+      'solde_initial': 0,
+      'solde_final': 10000,
+    },
+    'items': [
+      {
+        'id': 'rl1',
+        'date_ligne': '2026-12-01',
+        'libelle': 'Don Exemple',
+        'montant': 10000,
+        'statut': 'a_rapprocher',
+        'ligne_id': null,
+        'suggestions': [
+          {
+            'ligne_id': 'l3',
+            'numero': 'EC-2026-000002',
+            'date_ecriture': '2026-12-01',
+            'libelle': 'Don Exemple décembre',
+            'debit': 10000,
+            'credit': 0,
+          },
+        ],
+      },
+    ],
+  };
+  @override
+  Future<Map<String, dynamic>> comptaMondialeRapprocher(
+    String releveLigneId,
+    String ligneId,
+  ) async => {'id': releveLigneId, 'statut': 'rapprochee', 'ligne_id': ligneId};
+  @override
+  Future<Map<String, dynamic>> comptaMondialeStatutReleveLigne(
+    String id,
+    String statut,
+  ) async => {'id': id, 'statut': statut, 'ligne_id': null};
 }

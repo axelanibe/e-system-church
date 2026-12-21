@@ -38,6 +38,7 @@ import { registerAnnoncesRoutes } from "./routes/annonces.js";
 import { registerCultesRoutes } from "./routes/cultes.js";
 import { registerPresencesRoutes } from "./routes/presences.js";
 import { registerFinancesRoutes } from "./routes/finances.js";
+import { registerComptabiliteMondialeRoutes } from "./routes/comptabilite_mondiale.js";
 import { registerPrieresRoutes } from "./routes/prieres.js";
 import { registerChainePriereRoutes } from "./routes/chaine_priere.js";
 import { registerInvitationsGroupeRoutes } from "./routes/invitations_groupe.js";
@@ -221,6 +222,7 @@ export function buildApp(db: Pool) {
   registerCultesRoutes(app, db);
   registerPresencesRoutes(app, db);
   registerFinancesRoutes(app, db);
+  registerComptabiliteMondialeRoutes(app, db);
   registerPrieresRoutes(app, db);
   registerChainePriereRoutes(app, db);
   registerInvitationsGroupeRoutes(app, db);

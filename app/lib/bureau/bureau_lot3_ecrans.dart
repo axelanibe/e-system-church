@@ -398,23 +398,48 @@ extension _Lot3Ecrans on _BureauCoquilleState {
             ],
           ),
           const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _chipChoix(
-                  'Tous les mois',
-                  _moisFinances == 0,
-                  () => _maj(() => _moisFinances = 0),
-                ),
-                for (final m in _moisReels)
-                  _chipChoix(
-                    _moisCourts[m - 1],
-                    _moisFinances == m,
-                    () => _maj(() => _moisFinances = m),
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _chipChoix(
+                        'Tous les mois',
+                        _moisFinances == 0,
+                        () => _maj(() => _moisFinances = 0),
+                      ),
+                      for (final m in _moisReels)
+                        _chipChoix(
+                          _moisCourts[m - 1],
+                          _moisFinances == m,
+                          () => _maj(() => _moisFinances = m),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed:
+                    etat.canReadFinances
+                        ? () => ouvrirComptabiliteMondiale(
+                          context,
+                          api: etat.api,
+                          peutEcrire: etat.canManageFinances,
+                        )
+                        : null,
+                icon: const Icon(Icons.public_rounded, size: 16),
+                label: const Text('Comptabilité mondiale'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: BureauCouleurs.bleuFonce,
+                  side: const BorderSide(color: BureauCouleurs.bordure),
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1008,9 +1033,10 @@ extension _Lot3Ecrans on _BureauCoquilleState {
       iso,
       etat.church?.modeleFinancier,
     );
-    final titreModele = code == 'sycebnl'
-        ? '${RapportVerrouilleMaquette.nomPays(iso)}, SYCEBNL'
-        : modeleFinancierParCode(code).titre;
+    final titreModele =
+        code == 'sycebnl'
+            ? '${RapportVerrouilleMaquette.nomPays(iso)}, SYCEBNL'
+            : modeleFinancierParCode(code).titre;
     final annees = anneesDisponibles(
       _fin.ecritures,
       anneeCourante: _maintenant.year,
