@@ -1518,7 +1518,13 @@ abstract class ApiService {
   });
 
   // -- Finances (contributions, existant) ------------------------------------
-  Future<ContributionPage> getContributions({String? type, String? status});
+  Future<ContributionPage> getContributions({
+    String? type,
+    String? status,
+    String? from,
+    String? to,
+    bool toutesPages = false,
+  });
 
   Future<Contribution> getReceipt(String id);
 

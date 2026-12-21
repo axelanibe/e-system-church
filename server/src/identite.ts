@@ -55,6 +55,7 @@ export interface IdentiteInstitutionnelle {
   adresse: string | null;
   ville: string | null;
   pays: string | null;
+  pays_iso: string | null;
   telephone: string | null;
   email: string | null;
   site_web: string | null;
@@ -86,6 +87,7 @@ interface LigneEglise {
   parent_church_id: string | null;
   city: string | null;
   country: string | null;
+  pays: string | null;
   address: string | null;
   phone: string | null;
   email: string | null;
@@ -124,7 +126,7 @@ async function lireEglise(
   churchId: string,
 ): Promise<{ eglise: LigneEglise; parametres: LigneParametres } | null> {
   const { rows } = await db.query(
-    `SELECT c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.city, c.country,
+    `SELECT c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.city, c.country, c.pays,
             c.address, c.phone, c.email, c.logo_url, c.couleur_principale,
             c.devise, c.pays_facturation_iso,
             c.pays_facturation_date_effet::text AS pays_facturation_date_effet,
@@ -172,6 +174,7 @@ async function lireEglise(
     parent_church_id: r.parent_church_id ?? null,
     city: r.city ?? null,
     country: r.country ?? null,
+    pays: r.pays ?? null,
     address: r.address ?? null,
     phone: r.phone ?? null,
     email: r.email ?? null,
@@ -227,6 +230,7 @@ function resoudre(
     adresse: p.adresse ?? eglise.address,
     ville: p.ville ?? eglise.city,
     pays: eglise.country,
+    pays_iso: eglise.pays,
     telephone: p.telephone ?? eglise.phone,
     email: p.email ?? eglise.email,
     site_web: p.site_web,

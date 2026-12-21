@@ -90,12 +90,11 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       } catch (_) {}
       try {
         final page = await api.getContributions(status: 'confirme');
-        final annees = <int>{
-          DateTime.now().year - 2,
-          DateTime.now().year - 1,
-          DateTime.now().year,
-          annee,
-        };
+        final annees = <int>{DateTime.now().year, annee};
+        for (final periode in page.periodes) {
+          final anneePeriode = int.tryParse(periode.substring(0, 4));
+          if (anneePeriode != null) annees.add(anneePeriode);
+        }
         for (final c in page.contributions) {
           final date = c.dateAffichee?.toLocal();
           if (date != null) annees.add(date.year);
@@ -255,13 +254,16 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       0,
       (total, bien) => total + (bien.valeurFcfa ?? 0),
     );
-    final pays = RapportVerrouilleMaquette.nomPays(eglise?.paysIso);
+    final pays = RapportVerrouilleMaquette.nomPays(eglise?.paysRapportIso);
     final sousTitre = [
       if ((eglise?.nomTemple ?? '').trim().isNotEmpty) eglise!.nomTemple!,
       if ((eglise?.commune ?? '').trim().isNotEmpty) eglise!.commune!,
     ].join(', ');
     final sycebnl =
-        RapportVerrouilleMaquette.codeModelePourPays(eglise?.paysIso) ==
+        RapportVerrouilleMaquette.codeModelePourPays(
+          eglise?.paysRapportIso,
+          eglise?.modeleFinancier,
+        ) ==
         'sycebnl';
     return Container(
       margin: const EdgeInsets.only(top: 12),
@@ -521,7 +523,8 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
               const LinearProgressIndicator(minHeight: 3),
             ],
             RapportVerrouilleMaquette(
-              paysIso: context.watch<AppState>().church?.paysIso,
+              paysIso: context.watch<AppState>().church?.paysRapportIso,
+              modeleCode: context.watch<AppState>().church?.modeleFinancier,
             ),
             const SizedBox(height: 12),
             if (_erreur != null) AppError(message: _erreur!, onRetry: _generer),

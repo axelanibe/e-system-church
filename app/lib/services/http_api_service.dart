@@ -4228,25 +4228,53 @@ class HttpApiService implements ApiService {
   Future<ContributionPage> getContributions({
     String? type,
     String? status,
+    String? from,
+    String? to,
+    bool toutesPages = false,
   }) async {
-    final data = await _call(
-      'GET',
-      '/contributions',
-      query: {
-        if (type != null) 'type': type,
-        if (status != null) 'status': status,
-      },
-    );
-    final totaux = <String, ContributionTotals>{};
-    (data['totaux'] as Map<String, dynamic>).forEach((key, value) {
-      totaux[key] = ContributionTotals.fromJson(value as Map<String, dynamic>);
-    });
-    return ContributionPage(
-      contributions:
+    // Période filtrée côté serveur sur la date effective.
+    // Toutes pages enchaîne les pages de 100, aucun mois tronqué.
+    final contributions = <Contribution>[];
+    var totaux = <String, ContributionTotals>{};
+    var periodes = <String>[];
+    var offset = 0;
+    while (true) {
+      final data = await _call(
+        'GET',
+        '/contributions',
+        query: {
+          if (type != null) 'type': type,
+          if (status != null) 'status': status,
+          if (from != null) 'from': from,
+          if (to != null) 'to': to,
+          'limit': '100',
+          'offset': '$offset',
+        },
+      );
+      final page =
           (data['contributions'] as List<dynamic>)
               .map((e) => Contribution.fromJson(e as Map<String, dynamic>))
-              .toList(),
+              .toList();
+      contributions.addAll(page);
+      if (offset == 0) {
+        totaux = <String, ContributionTotals>{};
+        (data['totaux'] as Map<String, dynamic>).forEach((key, value) {
+          totaux[key] = ContributionTotals.fromJson(
+            value as Map<String, dynamic>,
+          );
+        });
+        periodes = [
+          for (final p in (data['periodes'] as List<dynamic>? ?? const []))
+            '$p',
+        ];
+      }
+      if (!toutesPages || page.length < 100) break;
+      offset += page.length;
+    }
+    return ContributionPage(
+      contributions: contributions,
       totaux: totaux,
+      periodes: periodes,
     );
   }
 

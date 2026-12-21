@@ -27,10 +27,23 @@ String? paysRapportIsoResolu({
   String? paysIso,
   String? paysFacturationIso,
   String? country,
+  String? modeleFinancier,
 }) {
   for (final v in [paysIso, paysFacturationIso]) {
     final iso = (v ?? '').trim().toUpperCase();
     if (RegExp(r'^[A-Z]{2}$').hasMatch(iso)) return iso;
+    final depuisNom = isoDepuisNomPays(v);
+    if (depuisNom != null) return depuisNom;
   }
-  return isoDepuisNomPays(country);
+  final depuisCountry = isoDepuisNomPays(country);
+  if (depuisCountry != null) return depuisCountry;
+  // Modèle stocké seul, pays perdu dans une ancienne réponse.
+  // SYCEBNL couvre plusieurs pays, aucun ISO inventé ici.
+  return switch ((modeleFinancier ?? '').trim()) {
+    'canada_t3010' => 'CA',
+    'france_comptes' => 'FR',
+    'royaume_uni_annual_return' => 'GB',
+    'etats_unis_eglise' => 'US',
+    _ => null,
+  };
 }

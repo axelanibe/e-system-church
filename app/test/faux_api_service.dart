@@ -7108,18 +7108,44 @@ class FauxApiService implements ApiService {
   Future<ContributionPage> getContributions({
     String? type,
     String? status,
+    String? from,
+    String? to,
+    bool toutesPages = false,
   }) async {
     await _latence();
     _requireAuth();
-    var list = _data.contributionsOf(_churchId);
+    final toutes = _data.contributionsOf(_churchId);
+    var list = toutes;
     if (type != null && type.isNotEmpty) {
       list = list.where((c) => c.type == type).toList();
     }
     if (status != null && status.isNotEmpty) {
       list = list.where((c) => c.status == status).toList();
     }
+    final debut = from == null ? null : DateTime.tryParse(from);
+    final fin = to == null ? null : DateTime.tryParse(to);
+    if (debut != null || fin != null) {
+      list =
+          list.where((c) {
+            final date = c.dateAffichee?.toLocal();
+            if (date == null) return false;
+            final jour = DateTime(date.year, date.month, date.day);
+            if (debut != null && jour.isBefore(debut)) return false;
+            if (fin != null && jour.isAfter(fin)) return false;
+            return true;
+          }).toList();
+    }
+    final periodes =
+        <String>{
+            for (final c in toutes)
+              if (c.dateAffichee != null)
+                '${c.dateAffichee!.toLocal().year}-'
+                    '${c.dateAffichee!.toLocal().month.toString().padLeft(2, '0')}',
+          }.toList()
+          ..sort((a, b) => b.compareTo(a));
     return ContributionPage(
       contributions: List.unmodifiable(list),
+      periodes: periodes,
       totaux: _totaux(
         _data.contributionsOf(_churchId),
         depensesBudget: _depensesBudget(_churchId),

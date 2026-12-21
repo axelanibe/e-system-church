@@ -266,7 +266,9 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
              id, code, code_fidele, name, parent_church_id, city, country, address, phone, email, status,
              logo_url, banniere_url, couleur_principale, devise, fuseau_horaire,
              description, horaires_cultes, nom_temple, temple_reduit,
-             abreviation, commune, pays, prefere_temple_reduit, modele_financier`,
+             abreviation, commune, pays, prefere_temple_reduit, modele_financier,
+             pays_facturation_iso,
+             pays_facturation_date_effet::text AS pays_facturation_date_effet`,
           values,
         );
         if (rows.length === 0) {

@@ -226,8 +226,12 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
                    WHERE enfant.parent_church_id = churches.id
                 ) AS a_des_annexes,
                 city, country, phone, email, status,
-                logo_url, couleur_principale, devise, fuseau_horaire,
-                description, horaires_cultes
+                logo_url, banniere_url, couleur_principale, devise,
+                fuseau_horaire, description, horaires_cultes,
+                nom_temple, temple_reduit, abreviation, commune, pays,
+                prefere_temple_reduit, modele_financier,
+                pays_facturation_iso,
+                pays_facturation_date_effet::text AS pays_facturation_date_effet
            FROM churches WHERE id = $1`,
         [req.session.churchId],
       );
@@ -247,8 +251,12 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
                    WHERE enfant.parent_church_id = c.id
                 ) AS a_des_annexes,
                 c.status,
-                c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
-                c.description, c.horaires_cultes
+                c.logo_url, c.banniere_url, c.couleur_principale, c.devise,
+                c.fuseau_horaire, c.description, c.horaires_cultes,
+                c.nom_temple, c.temple_reduit, c.abreviation, c.commune,
+                c.pays, c.country, c.prefere_temple_reduit,
+                c.modele_financier, c.pays_facturation_iso,
+                c.pays_facturation_date_effet::text AS pays_facturation_date_effet
            FROM church_users cu
            JOIN churches c ON c.id = cu.church_id
           WHERE cu.user_id = $1
@@ -277,6 +285,16 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
             fuseau_horaire: m.fuseau_horaire,
             description: m.description,
             horaires_cultes: m.horaires_cultes,
+            nom_temple: m.nom_temple,
+            temple_reduit: m.temple_reduit,
+            abreviation: m.abreviation,
+            commune: m.commune,
+            pays: m.pays,
+            country: m.country,
+            prefere_temple_reduit: m.prefere_temple_reduit,
+            modele_financier: m.modele_financier,
+            pays_facturation_iso: m.pays_facturation_iso,
+            pays_facturation_date_effet: m.pays_facturation_date_effet,
           },
         })),
       });
@@ -349,9 +367,19 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
         values,
       );
       const { rows: memberships } = await db.query(
-        `SELECT cu.role, c.id, c.code, c.name, c.parent_church_id, c.status,
-                c.city, c.logo_url, c.couleur_principale, c.devise,
-                c.fuseau_horaire, c.description, c.horaires_cultes
+        `SELECT cu.role, c.id, c.code, c.code_fidele, c.name,
+                c.parent_church_id,
+                EXISTS (
+                  SELECT 1 FROM churches enfant
+                   WHERE enfant.parent_church_id = c.id
+                ) AS a_des_annexes,
+                c.status, c.city, c.logo_url, c.banniere_url,
+                c.couleur_principale, c.devise, c.fuseau_horaire,
+                c.description, c.horaires_cultes, c.nom_temple,
+                c.temple_reduit, c.abreviation, c.commune, c.pays,
+                c.country, c.prefere_temple_reduit, c.modele_financier,
+                c.pays_facturation_iso,
+                c.pays_facturation_date_effet::text AS pays_facturation_date_effet
            FROM church_users cu
            JOIN churches c ON c.id = cu.church_id
           ${where}
@@ -365,16 +393,29 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
           church: {
             id: m.id,
             code: m.code,
+            code_fidele: m.code_fidele,
             name: m.name,
             city: m.city,
             parent_church_id: m.parent_church_id,
+            a_des_annexes: m.a_des_annexes === true,
             status: m.status,
             logo_url: m.logo_url,
+            banniere_url: m.banniere_url,
             couleur_principale: m.couleur_principale,
             devise: m.devise,
             fuseau_horaire: m.fuseau_horaire,
             description: m.description,
             horaires_cultes: m.horaires_cultes,
+            nom_temple: m.nom_temple,
+            temple_reduit: m.temple_reduit,
+            abreviation: m.abreviation,
+            commune: m.commune,
+            pays: m.pays,
+            country: m.country,
+            prefere_temple_reduit: m.prefere_temple_reduit,
+            modele_financier: m.modele_financier,
+            pays_facturation_iso: m.pays_facturation_iso,
+            pays_facturation_date_effet: m.pays_facturation_date_effet,
           },
         })),
         total: Number(total.rows[0]?.n ?? 0),

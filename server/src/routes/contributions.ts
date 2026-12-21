@@ -320,13 +320,15 @@ export function registerContributionsRoutes(app: FastifyInstance, db: Pool) {
           values.push(member_id);
           conditions.push(`c.member_id = $${values.length}`);
         }
+        // Date effective unique, antidatée comprise.
+        const dateEffective = `coalesce(c.date_contribution, c.created_at::date)`;
         if (from) {
           values.push(from);
-          conditions.push(`c.created_at >= $${values.length}::date`);
+          conditions.push(`${dateEffective} >= $${values.length}::date`);
         }
         if (to) {
           values.push(to);
-          conditions.push(`c.created_at < ($${values.length}::date + interval '1 day')`);
+          conditions.push(`${dateEffective} <= $${values.length}::date`);
         }
         const where = `WHERE ${conditions.join(" AND ")}`;
 
@@ -340,7 +342,7 @@ export function registerContributionsRoutes(app: FastifyInstance, db: Pool) {
              FROM contributions c
              LEFT JOIN members m ON m.id = c.member_id
              ${where}
-            ORDER BY c.created_at DESC
+            ORDER BY coalesce(c.date_contribution, c.created_at::date) DESC, c.created_at DESC
             LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
           [...values, limit, offset],
         );
@@ -384,7 +386,20 @@ export function registerContributionsRoutes(app: FastifyInstance, db: Pool) {
             nombre: precedent.nombre + Number(depRows[0].nombre),
           };
         }
-        return reply.send({ contributions: rows, totaux });
+        const { rows: periodesRows } = await db.query(
+          `SELECT DISTINCT to_char(
+                    coalesce(date_contribution, created_at::date), 'YYYY-MM'
+                  ) AS periode
+             FROM contributions
+            WHERE church_id = $1
+            ORDER BY periode DESC`,
+          [req.session.churchId],
+        );
+        return reply.send({
+          contributions: rows,
+          totaux,
+          periodes: periodesRows.map((r) => r.periode as string),
+        });
       } catch (e) {
         return dbError(reply, e);
       }

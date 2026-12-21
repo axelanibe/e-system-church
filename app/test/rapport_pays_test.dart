@@ -4,29 +4,142 @@ import 'package:esystem_church/utils/pays_nom_iso.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Church eglise({String? pays, String? facturation, String? country}) => Church(
-      id: '1', code: 'ESC-0001', name: 'Église Exemple', status: 'active',
-      paysIso: pays, paysFacturationIso: facturation, country: country);
+Church eglise({
+  String? pays,
+  String? facturation,
+  String? country,
+  String? modele,
+}) => Church(
+  id: '1',
+  code: 'ESC-0001',
+  name: 'Église Exemple',
+  status: 'active',
+  paysIso: pays,
+  paysFacturationIso: facturation,
+  country: country,
+  modeleFinancier: modele,
+);
 
 void main() {
   test('repli rapport pays ordonné', () {
     expect(eglise(country: 'Côte d’Ivoire').paysRapportIso, 'CI');
-    expect(eglise(facturation: 'CA', country: 'Côte d’Ivoire').paysRapportIso, 'CA');
+    expect(
+      eglise(facturation: 'CA', country: 'Côte d’Ivoire').paysRapportIso,
+      'CA',
+    );
     expect(eglise(pays: 'FR', facturation: 'CA').paysRapportIso, 'FR');
     expect(eglise(country: 'Bingerville').paysRapportIso, isNull);
     expect(isoDepuisNomPays('Canada'), 'CA');
+    // CP Canada, ancienne réponse actualisation sans pays.
+    // Modèle stocké seul garde Canada T3010, jamais générique.
+    final restauree = eglise(modele: 'canada_t3010');
+    expect(restauree.paysRapportIso, 'CA');
+    expect(
+      RapportVerrouilleMaquette.codeModelePourPays(
+        restauree.paysRapportIso,
+        restauree.modeleFinancier,
+      ),
+      'canada_t3010',
+    );
+    expect(eglise(modele: 'france_comptes').paysRapportIso, 'FR');
+    expect(eglise(modele: 'royaume_uni_annual_return').paysRapportIso, 'GB');
+    expect(eglise(modele: 'etats_unis_eglise').paysRapportIso, 'US');
+    expect(eglise(modele: 'sycebnl').paysRapportIso, isNull);
+    expect(
+      RapportVerrouilleMaquette.codeModelePourPays(null, 'sycebnl'),
+      'sycebnl',
+    );
+    // Pays connu prioritaire sur modèle stocké périmé.
+    expect(
+      RapportVerrouilleMaquette.codeModelePourPays('CA', 'generique'),
+      'canada_t3010',
+    );
+  });
+
+  test('lecture session Canada, connexion puis actualisation', () {
+    final connexion = Church.fromJson({
+      'id': '1',
+      'code': 'ESC-0304',
+      'name': 'CP CANADA',
+      'status': 'active',
+      'pays': 'CA',
+      'country': 'Canada',
+      'modele_financier': 'canada_t3010',
+      'pays_facturation_iso': 'CA',
+    });
+    final actualisation = Church.fromJson({
+      'id': '1',
+      'code': 'ESC-0304',
+      'name': 'CP CANADA',
+      'status': 'active',
+      'pays': 'CA',
+      'country': 'Canada',
+      'modele_financier': 'canada_t3010',
+      'pays_facturation_iso': 'CA',
+      'pays_facturation_date_effet': '2026-12-21',
+    });
+    final identite = Church.fromJson({
+      'eglise_id': '1',
+      'eglise_code': 'ESC-0304',
+      'eglise_nom': 'CP CANADA',
+      'statut': 'active',
+      'pays': 'Canada',
+      'pays_iso': 'CA',
+      'modele_financier': 'canada_t3010',
+    });
+    for (final e in [connexion, actualisation, identite]) {
+      expect(e.paysRapportIso, 'CA');
+      expect(
+        RapportVerrouilleMaquette.codeModelePourPays(
+          e.paysRapportIso,
+          e.modeleFinancier,
+        ),
+        'canada_t3010',
+      );
+    }
   });
   testWidgets('Finances drapeau CI SYCEBNL 390', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Padding(
-      padding: const EdgeInsets.all(16),
-      child: RapportVerrouilleMaquette(
-          paysIso: eglise(country: 'Côte d’Ivoire').paysRapportIso)))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: RapportVerrouilleMaquette(
+              paysIso: eglise(country: 'Côte d’Ivoire').paysRapportIso,
+            ),
+          ),
+        ),
+      ),
+    );
     expect(find.text('Côte d’Ivoire, SYCEBNL'), findsOneWidget);
     expect(find.textContaining('🇨🇮'), findsOneWidget);
-    await expectLater(find.byType(RapportVerrouilleMaquette),
-        matchesGoldenFile('goldens/rapport_pays_finances_390.png'));
+    await expectLater(
+      find.byType(RapportVerrouilleMaquette),
+      matchesGoldenFile('goldens/rapport_pays_finances_390.png'),
+    );
+  });
+  testWidgets('Canada T3010 verrouillé 390', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: RapportVerrouilleMaquette(
+              paysIso: null,
+              modeleCode: 'canada_t3010',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Canada, T3010'), findsOneWidget);
+    expect(find.textContaining('générique'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

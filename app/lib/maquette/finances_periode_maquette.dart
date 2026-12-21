@@ -9,22 +9,49 @@ import 'filtre_deroulant_maquette.dart';
 /// Combinable avec le filtre Type, total de la période affichée.
 const String periodeToutesMaquette = 'tous';
 
+/// Bornes serveur de la période, premier et dernier jour.
+/// Toutes les périodes donne des bornes nulles.
+({String? from, String? to}) bornesPeriodeFinancesMaquette(String periode) {
+  String jour(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+  if (periode.startsWith('y')) {
+    final annee = int.tryParse(periode.substring(1));
+    if (annee == null) return (from: null, to: null);
+    return (from: jour(DateTime(annee)), to: jour(DateTime(annee, 12, 31)));
+  }
+  if (periode.startsWith('m')) {
+    final parties = periode.substring(1).split('-');
+    final annee = int.tryParse(parties.first);
+    final mois = parties.length > 1 ? int.tryParse(parties[1]) : null;
+    if (annee == null || mois == null) return (from: null, to: null);
+    return (
+      from: jour(DateTime(annee, mois)),
+      to: jour(DateTime(annee, mois + 1, 0)),
+    );
+  }
+  return (from: null, to: null);
+}
+
 /// Options Mois / Année depuis les dates réelles des écritures.
 /// Années décroissantes, mois décroissants dans chaque année.
+/// Mois courant toujours proposé, aucun mois inventé.
 List<OptionFiltreMaquette<String>> optionsPeriodeFinancesMaquette(
-  Iterable<Contribution> contributions,
-) {
+  Iterable<Contribution> contributions, {
+  Iterable<String> periodesReelles = const [],
+}) {
   final annees = <String>{};
   final moisParAnnee = <String, Set<String>>{};
-  // Mois et années toujours proposés, même sans écriture.
   final maintenant = DateTime.now();
-  for (var decalage = 0; decalage < 3; decalage++) {
-    final annee = '${maintenant.year - decalage}';
+  final moisCourant =
+      '${maintenant.year}-${maintenant.month.toString().padLeft(2, '0')}';
+  annees.add('${maintenant.year}');
+  moisParAnnee['${maintenant.year}'] = {moisCourant};
+  for (final periode in periodesReelles) {
+    if (!RegExp(r'^\d{4}-\d{2}$').hasMatch(periode)) continue;
+    final annee = periode.substring(0, 4);
     annees.add(annee);
-    moisParAnnee[annee] = {
-      for (var mois = 1; mois <= 12; mois++)
-        '$annee-${mois.toString().padLeft(2, '0')}',
-    };
+    moisParAnnee.putIfAbsent(annee, () => <String>{}).add(periode);
   }
   for (final contribution in contributions) {
     final date = contribution.dateAffichee?.toLocal();
