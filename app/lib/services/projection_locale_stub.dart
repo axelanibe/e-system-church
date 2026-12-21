@@ -31,6 +31,30 @@ class DemandeLocaleRecue {
   });
 }
 
+class MesuresReceptionProjection {
+  const MesuresReceptionProjection({
+    this.enCours = 0,
+    this.recues = 0,
+    this.prechargees = 0,
+    this.activationsCache = 0,
+    this.reprises = 0,
+    this.octetsRecus = 0,
+    this.debitMbps = 0,
+    this.progression,
+    this.cacheOctets = 0,
+  });
+  final int enCours;
+  final int recues;
+  final int prechargees;
+  final int activationsCache;
+  final int reprises;
+  final int octetsRecus;
+  final double debitMbps;
+  final double? progression;
+  final int cacheOctets;
+  String get libelle => 'Réception permanente';
+}
+
 class InterfaceLocaleProjection {
   const InterfaceLocaleProjection({
     required this.nom,
@@ -49,9 +73,12 @@ class ServeurProjectionLocale {
   AppairageLocalQr? get appairage => null;
   List<InterfaceLocaleProjection> get interfaces => const [];
   bool get appaire => false;
+  MesuresReceptionProjection get mesures =>
+      const MesuresReceptionProjection();
   Future<bool> demarrer(
-    void Function(DemandeLocaleRecue demande) surDemande,
-  ) async => false;
+    void Function(DemandeLocaleRecue demande) surDemande, {
+    void Function(MesuresReceptionProjection mesures)? surMesures,
+  }) async => false;
   Future<void> renouvelerAppairage({String? adresse}) async {}
   Future<void> arreter() async {}
 }
@@ -62,3 +89,12 @@ Future<String?> ecrireFichierTemporaire(
 ) async => null;
 
 Future<Uint8List?> lireFichierLocal(String? chemin) async => null;
+
+Future<String?> ecrireFichierCacheProjection(
+  String cle,
+  String nomFichier,
+  Uint8List octets,
+) async => null;
+
+Future<String?> cheminCacheProjection(String cle, String nomFichier) async =>
+    null;

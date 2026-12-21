@@ -1,3 +1,4 @@
+import AVKit
 import CoreLocation
 import Flutter
 import UIKit
@@ -5,6 +6,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var baliseEntree: BaliseEntree?
+  private var selecteurAirPlay: AVRoutePickerView?
 
   override func application(
     _ application: UIApplication,
@@ -15,6 +17,21 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "TelevisionIntelligente"
+    ) {
+      let canal = FlutterMethodChannel(
+        name: "ci.esystemchurch.esystem_church/television_intelligente",
+        binaryMessenger: registrar.messenger()
+      )
+      canal.setMethodCallHandler { [weak self] call, result in
+        guard call.method == "ouvrirAirPlay" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        self?.ouvrirAirPlay(result: result)
+      }
+    }
     // Balise entrée iBeacon, premier plan seulement.
     // CoreBluetooth ne livre pas les annonces iBeacon sur iOS,
     // CoreLocation range la balise pendant utilisation.
@@ -32,6 +49,64 @@ import UIKit
         }
         let arguments = call.arguments as? [String: Any] ?? [:]
         balise.chercher(arguments: arguments, result: result)
+      }
+    }
+  }
+  private func ouvrirAirPlay(result: @escaping FlutterResult) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self,
+        let fenetre = UIApplication.shared.connectedScenes
+          .compactMap({ $0 as? UIWindowScene })
+          .flatMap({ $0.windows })
+          .first(where: { $0.isKeyWindow }),
+        let vue = fenetre.rootViewController?.view
+      else {
+        result(
+          FlutterError(
+            code: "indisponible",
+            message: "Sélecteur AirPlay indisponible. Utilisez la régie HDMI.",
+            details: nil
+          )
+        )
+        return
+      }
+      let selecteur = AVRoutePickerView(
+        frame: CGRect(x: 0, y: 0, width: 44, height: 44)
+      )
+      selecteur.prioritizesVideoDevices = true
+      selecteur.alpha = 0.01
+      vue.addSubview(selecteur)
+      self.selecteurAirPlay = selecteur
+      func bouton(dans vue: UIView) -> UIButton? {
+        if let bouton = vue as? UIButton {
+          return bouton
+        }
+        for sousVue in vue.subviews {
+          if let bouton = bouton(dans: sousVue) {
+            return bouton
+          }
+        }
+        return nil
+      }
+      guard let bouton = bouton(dans: selecteur) else {
+        selecteur.removeFromSuperview()
+        self.selecteurAirPlay = nil
+        result(
+          FlutterError(
+            code: "indisponible",
+            message: "Sélecteur AirPlay indisponible. Utilisez la régie HDMI.",
+            details: nil
+          )
+        )
+        return
+      }
+      bouton.sendActions(for: .touchUpInside)
+      result(nil)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+        selecteur.removeFromSuperview()
+        if self?.selecteurAirPlay === selecteur {
+          self?.selecteurAirPlay = nil
+        }
       }
     }
   }

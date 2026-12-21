@@ -87,6 +87,18 @@
 	<string>Vérifier si tu es près de l’église et t’inviter à scanner le QR de présence. Position jamais envoyée, aucun suivi.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Chercher la balise d’entrée de l’église et t’inviter à scanner le QR de présence.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Chercher la télévision de l’église sur le même Wi-Fi et envoyer verset, chant, média ou nom consenti.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_airplay._tcp</string>
+		<string>_raop._tcp</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Enregistrer des messages vocaux dans la messagerie de ton église.</string>
 	<!-- Pas de chiffrement propre à l'application, seulement

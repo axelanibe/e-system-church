@@ -6497,8 +6497,10 @@ class FauxApiService implements ApiService {
     final suivi = SuiviDepotSycebnl(
       exercice: annee,
       statut: statut,
-      dateDepot: dateDepot ?? _depot.suivi?.dateDepot,
-      reference: reference ?? _depot.suivi?.reference,
+      dateDepot: statut == 'depose'
+          ? dateDepot ?? _depot.suivi?.dateDepot
+          : dateDepot,
+      reference: reference,
     );
     _data.suiviDepot = suivi;
     _depot = DepotSycebnl(
@@ -6508,6 +6510,11 @@ class FauxApiService implements ApiService {
       requis: _depot.requis,
       echeance: _depot.echeance,
       suivi: suivi,
+      historique: [
+        suivi,
+        for (final h in _depot.historique)
+          if (h.exercice != annee) h,
+      ],
     );
     return suivi;
   }
