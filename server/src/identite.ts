@@ -264,7 +264,9 @@ export async function identiteInstitutionnelle(
   const heritee = false;
   const champs = resoudre(eglise, parametres);
   const sourceFacturation = eglise;
-  const deduit = deduirePaysFacturation(sourceFacturation.pays_facturation_iso);
+  const paysFacturationIso =
+    sourceFacturation.pays_facturation_iso ?? sourceFacturation.pays;
+  const deduit = deduirePaysFacturation(paysFacturationIso);
   return {
     eglise_id: eglise.id,
     eglise_code: eglise.code,
@@ -276,7 +278,7 @@ export async function identiteInstitutionnelle(
     statut: parametres.statut ?? "brouillon",
     statut_mere: statutMere,
     ...champs,
-    pays_facturation_iso: sourceFacturation.pays_facturation_iso,
+    pays_facturation_iso: paysFacturationIso,
     pays_facturation_date_effet: sourceFacturation.pays_facturation_date_effet,
     devise_facturation: deduit?.devise ?? null,
     modele_financier:

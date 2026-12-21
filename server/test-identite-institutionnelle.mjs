@@ -395,7 +395,7 @@ async function main() {
         getAnnexePropre.json?.nom_officiel === 'Annexe de Yopougon' &&
         getAnnexePropre.json?.logo_url === '/logos/annexe-churches.png' &&
         getAnnexePropre.json?.couleur_principale === '#3D0073' &&
-        getAnnexePropre.json?.statut_mere === 'brouillon',
+        getAnnexePropre.json?.statut_mere === null,
       getAnnexePropre.texte.slice(0, 500),
     );
     // On republie pour la suite (les gardes n'en dépendent pas, mais

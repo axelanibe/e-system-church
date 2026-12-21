@@ -220,8 +220,10 @@ async function main() {
     verifier(
       "GET identité annexe : pays propre, mère non révélée",
       getAnnexe.statut === 200 &&
-        getAnnexe.json?.pays_facturation_iso === "CI" &&
-        getAnnexe.json?.devise_facturation === "FCFA" &&
+        getAnnexe.json?.pays_facturation_iso === "CA" &&
+        getAnnexe.json?.devise_facturation === "CAD" &&
+        getAnnexe.json?.modele_financier === "canada_t3010" &&
+        getAnnexe.json?.mere === null &&
         getAnnexe.json?.pays_facturation_source === "propre",
       getAnnexe.texte.slice(0, 300),
     );
