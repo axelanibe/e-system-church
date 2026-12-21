@@ -17,6 +17,7 @@ class DemandeProjectionTablette {
 
   /// Chemin local bureau, envoi même Wi-Fi seulement.
   final String cheminLocal;
+  final String clientUuid;
 
   const DemandeProjectionTablette({
     required this.id,
@@ -34,6 +35,7 @@ class DemandeProjectionTablette {
     this.aContenu = false,
     this.creeLe,
     this.cheminLocal = '',
+    this.clientUuid = '',
   });
 
   String get libelleType => switch (type) {
@@ -59,24 +61,29 @@ class DemandeProjectionTablette {
         : '${(taille / 1024).round()} Ko';
   }
 
-  DemandeProjectionTablette copie({String? statut, String? place}) =>
-      DemandeProjectionTablette(
-        id: id,
-        type: type,
-        titre: titre,
-        nomFichier: nomFichier,
-        mime: mime,
-        taille: taille,
-        place: place ?? this.place,
-        statut: statut ?? this.statut,
-        direct: direct,
-        transport: transport,
-        envoyeurNom: envoyeurNom,
-        envoyeurRole: envoyeurRole,
-        aContenu: aContenu,
-        creeLe: creeLe,
-        cheminLocal: cheminLocal,
-      );
+  DemandeProjectionTablette copie({
+    String? statut,
+    String? place,
+    String? cheminLocal,
+    bool? direct,
+  }) => DemandeProjectionTablette(
+    id: id,
+    type: type,
+    titre: titre,
+    nomFichier: nomFichier,
+    mime: mime,
+    taille: taille,
+    place: place ?? this.place,
+    statut: statut ?? this.statut,
+    direct: direct ?? this.direct,
+    transport: transport,
+    envoyeurNom: envoyeurNom,
+    envoyeurRole: envoyeurRole,
+    aContenu: aContenu,
+    creeLe: creeLe,
+    cheminLocal: cheminLocal ?? this.cheminLocal,
+    clientUuid: clientUuid,
+  );
 
   factory DemandeProjectionTablette.fromJson(Map<String, dynamic> j) =>
       DemandeProjectionTablette(
@@ -94,6 +101,7 @@ class DemandeProjectionTablette {
         envoyeurRole: '${j['envoyeur_role'] ?? ''}',
         aContenu: j['a_contenu'] == true,
         creeLe: DateTime.tryParse('${j['cree_le'] ?? ''}'),
+        clientUuid: '${j['client_uuid'] ?? ''}',
       );
 }
 

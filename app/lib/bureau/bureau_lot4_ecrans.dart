@@ -1400,6 +1400,7 @@ class BureauRegieProjection extends StatefulWidget {
     this.afficherNomInitial = false,
     this.momentInitial = '',
     this.mediaTablette,
+    this.actif = true,
     this.mode = BureauModeRegie.projection,
     this.onOuvrirTablette,
   });
@@ -1424,6 +1425,7 @@ class BureauRegieProjection extends StatefulWidget {
   final bool afficherNomInitial;
   final String momentInitial;
   final MediaProjectionTablette? mediaTablette;
+  final bool actif;
   final BureauModeRegie mode;
   final VoidCallback? onOuvrirTablette;
 
@@ -1485,6 +1487,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   String _groupeAnimation = 'Début';
   Timer? _diaporama;
   bool _ouvertureSortieEnCours = false;
+  int _sequenceMediaTablette = -1;
+  Timer? _reessaiSortie;
+  int _essaisSortieAuto = 0;
   bool _envoiSortieEnCours = false;
   bool _envoiSortieEnAttente = false;
   final ValueNotifier<BureauEtatSortie?> _sortieLocale = ValueNotifier(null);
@@ -1577,6 +1582,12 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _appliquerNomInitial();
     _appliquerMediaTablette();
     _demarrer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final media = widget.mediaTablette;
+      if (mounted && media != null && _mediaDirect(media)) {
+        unawaited(_ouvrirSortieAutomatique());
+      }
+    });
   }
 
   void _appliquerNomInitial() {
@@ -1596,7 +1607,37 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   @override
+  void didUpdateWidget(covariant BureauRegieProjection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.nomInitial != oldWidget.nomInitial ||
+        widget.momentInitial != oldWidget.momentInitial ||
+        widget.afficherNomInitial != oldWidget.afficherNomInitial) {
+      setState(_appliquerNomInitial);
+    }
+    final media = widget.mediaTablette;
+    if (media != null &&
+        (media.sequence != oldWidget.mediaTablette?.sequence ||
+            media.sequence != _sequenceMediaTablette)) {
+      _appliquerMediaTablette();
+      if (_mediaDirect(media)) {
+        _essaisSortieAuto = 0;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_ouvrirSortieAutomatique());
+        });
+      }
+    }
+  }
+
+  bool _mediaDirect(MediaProjectionTablette media) =>
+      media.direct ||
+      media.statut == 'validee' ||
+      media.statut == 'projetee' ||
+      media.type == 'noir';
+
+  @override
   void dispose() {
+    _reessaiSortie?.cancel();
+    unawaited(_fenetre?.fermer() ?? Future<void>.value());
     unawaited(_moteurDirect.arreter());
     unawaited(_fenetreProgrammeDirect?.fermer() ?? Future<void>.value());
     HardwareKeyboard.instance.removeHandler(_clavierGlobal);
@@ -1623,7 +1664,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   void _appliquerMediaTablette() {
     final media = widget.mediaTablette;
-    if (media == null) return;
+    if (media == null || media.sequence == _sequenceMediaTablette) return;
+    _sequenceMediaTablette = media.sequence;
     final diapo = switch (media.type) {
       'noir' => BureauDiapo.noir,
       'video' => BureauDiapo(
@@ -1643,37 +1685,66 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         dureeSecondes: 0,
       ),
     };
-    if (_estProjection) {
-      // Projection classique, média plein écran, aucun calque.
-      _apercu = diapo;
-      _direct = diapo;
-      _calquesApercu = const [];
-      _calquesDirect = const [];
-      _calqueChoisi = null;
-      return;
+    final direct = _mediaDirect(media);
+    void appliquer() {
+      // Programme automatique, même média jamais doublé.
+      final existe = _programme.any(
+        (d) =>
+            d.titre == diapo.titre &&
+            d.cheminMedia == diapo.cheminMedia &&
+            d.texte == diapo.texte,
+      );
+      if (!existe && media.type != 'noir') {
+        final position = (_indexDirect + 1).clamp(0, _programme.length);
+        _programme = [..._programme]..insert(position, diapo);
+      }
+      if (_estProjection) {
+        _apercu = diapo;
+        if (direct) {
+          _direct = diapo;
+          _pagesDirect = paginerDiapo(diapo);
+          _pageDirect = 0;
+          _pause = false;
+          _sequenceDirect++;
+        }
+        _calquesApercu = const [];
+        if (direct) _calquesDirect = const [];
+        _calqueChoisi = null;
+      } else {
+        _apercu = BureauDiapo.noir;
+        if (direct) _direct = BureauDiapo.noir;
+        final (x, y, largeur, hauteur) = switch (media.place) {
+          'bas_ecran' => (0.08, 0.62, 0.84, 0.32),
+          'cote_droit' => (0.58, 0.08, 0.38, 0.84),
+          _ => (0.0, 0.0, 1.0, 1.0),
+        };
+        final calque = BureauCalqueMelangeur(
+          id: 'tablette-${media.demandeId}-${media.sequence}',
+          diapo: diapo,
+          nom: media.titre,
+          x: x,
+          y: y,
+          largeur: largeur,
+          hauteur: hauteur,
+        );
+        _calquesApercu = [calque];
+        if (direct) _calquesDirect = [calque];
+        _calqueChoisi = calque.id;
+      }
+      _message =
+          direct
+              ? 'Reçu · télévision automatique'
+              : 'Reçu · aperçu prêt, validation régie';
     }
-    // Fond noir neutre, image seulement dans calque place choisie.
-    // Évite doublon plein écran derrière bas écran et côté droit.
-    _apercu = BureauDiapo.noir;
-    _direct = BureauDiapo.noir;
-    // Place mélangeur, plein écran, bas écran, côté droit.
-    final (x, y, largeur, hauteur) = switch (media.place) {
-      'bas_ecran' => (0.08, 0.62, 0.84, 0.32),
-      'cote_droit' => (0.58, 0.08, 0.38, 0.84),
-      _ => (0.0, 0.0, 1.0, 1.0),
-    };
-    final calque = BureauCalqueMelangeur(
-      id: 'tablette-${media.titre.hashCode}',
-      diapo: diapo,
-      nom: media.titre,
-      x: x,
-      y: y,
-      largeur: largeur,
-      hauteur: hauteur,
-    );
-    _calquesApercu = [calque];
-    _calquesDirect = [calque];
-    _calqueChoisi = calque.id;
+
+    if (mounted) {
+      setState(appliquer);
+    } else {
+      appliquer();
+    }
+    if (direct) _envoyerFenetre();
+    unawaited(_sauverCache());
+    _preparerSuivante();
   }
 
   Future<void> _demarrer() async {
@@ -1809,6 +1880,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         _versionParallele = json['version_parallele']?.toString() ?? '';
         _apercu = _programme.first;
         _direct = _programme.first;
+        _sequenceMediaTablette = -1;
         _appliquerMediaTablette();
       });
       if (_versionChoisie != versionAvant) {
@@ -3170,17 +3242,35 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     }
   }
 
-  Future<void> _ouvrirSortie() async {
-    if (_ouvertureSortieEnCours || _fenetre != null) return;
+  Future<void> _ouvrirSortieAutomatique() async {
+    if (_fenetre != null) {
+      _envoyerFenetre();
+      return;
+    }
+    await _ouvrirSortie(directApercu: false);
+    if (mounted && _fenetre == null && _essaisSortieAuto++ < 20) {
+      _reessaiSortie?.cancel();
+      _reessaiSortie = Timer(const Duration(seconds: 3), () {
+        if (mounted) unawaited(_ouvrirSortieAutomatique());
+      });
+    }
+  }
+
+  Future<void> _ouvrirSortie({bool directApercu = true}) async {
+    if (_ouvertureSortieEnCours) return;
+    if (_fenetre != null) {
+      _envoyerFenetre();
+      return;
+    }
     _ouvertureSortieEnCours = true;
     try {
-      await _ouvrirSortieInterne();
+      await _ouvrirSortieInterne(directApercu: directApercu);
     } finally {
       _ouvertureSortieEnCours = false;
     }
   }
 
-  Future<void> _ouvrirSortieInterne() async {
+  Future<void> _ouvrirSortieInterne({bool directApercu = true}) async {
     await _chargerEcrans();
     if (!mounted) return;
     final secondaire = _ecrans.where((e) => !e.principal).firstOrNull;
@@ -3194,8 +3284,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       return;
     }
     final ecran = _ecranChoisi?.principal == false ? _ecranChoisi! : secondaire;
-    // Le texte en aperçu part en direct sur la télévision.
-    _mettreDirect(_apercu);
+    // Bouton manuel, aperçu en direct. Automatique, direct déjà posé,
+    // aucun média en attente ne contourne validation régie.
+    if (directApercu) _mettreDirect(_apercu);
     try {
       final fenetre = await ouvrirFenetreSortie(ecran, _etatSortie);
       if (!mounted) {
@@ -3225,6 +3316,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }
 
   Future<void> _fermerSortie() async {
+    _reessaiSortie?.cancel();
     _renvoiSortie?.cancel();
     _diaporama?.cancel();
     await _fenetre?.fermer();
@@ -3257,7 +3349,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     if (evenement is! KeyDownEvent && evenement is! KeyRepeatEvent) {
       return false;
     }
-    if (!mounted) return false;
+    if (!mounted || !widget.actif) return false;
     final touche = evenement.logicalKey;
     if (_enSaisie) {
       if (touche == LogicalKeyboardKey.escape) {
@@ -6533,9 +6625,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: boite('Composition', 'Calques', 1, _panneauCalques()),
-        ),
+        Expanded(child: boite('Composition', 'Calques', 1, _panneauCalques())),
         const SizedBox(width: 12),
         Expanded(
           child: boite(

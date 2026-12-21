@@ -8,6 +8,7 @@ import 'package:esystem_church/bureau/bureau_source.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/services/bible_hors_ligne_service.dart';
 import 'package:esystem_church/models/church.dart';
+import 'package:esystem_church/screens/projection_tablette_screen.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -896,6 +897,60 @@ void main() {
     await _attendre(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
     await _capture(tester, 'bureau_deux_versions_1280.png');
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('régie vivante, média tablette aperçu programme direct auto', (
+    tester,
+  ) async {
+    await _taille(tester, const Size(1440, 900));
+    MediaProjectionTablette? media;
+    late StateSetter maj;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: BureauApp.theme,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            maj = setState;
+            return Scaffold(
+              body: BureauRegieProjection(
+                eglise: 'Église Exemple',
+                cleCache: 'test_projection_auto',
+                heureFixe: DateTime(2026, 12, 21, 10),
+                mediaTablette: media,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await _stabiliser(tester);
+    maj(() {
+      media = const MediaProjectionTablette(
+        titre: 'Annonce reçue',
+        type: 'presentation',
+        texte: 'Bienvenue Shalom',
+        demandeId: 'pt-auto',
+        statut: 'en_attente',
+        sequence: 1,
+      );
+    });
+    await _stabiliser(tester);
+    expect(find.textContaining('Annonce reçue'), findsWidgets);
+    expect(find.textContaining('aperçu prêt'), findsWidgets);
+    maj(() {
+      media = const MediaProjectionTablette(
+        titre: 'Annonce reçue',
+        type: 'presentation',
+        texte: 'Bienvenue Shalom',
+        demandeId: 'pt-auto',
+        statut: 'projetee',
+        direct: true,
+        sequence: 2,
+      );
+    });
+    await _stabiliser(tester);
+    expect(find.textContaining('télévision automatique'), findsWidgets);
+    expect(find.textContaining('Bienvenue Shalom'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

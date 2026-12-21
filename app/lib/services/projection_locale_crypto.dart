@@ -275,70 +275,111 @@ Future<List<int>> dechiffrerCadreLocal({
 }
 
 /// Décodeur flux, borné, aucun cadre géant accepté.
+/// Tampon par morceaux, concaténation seulement cadre complet.
+/// Évite copies quadratiques sur gros média.
 class DecodeurCadresLocaux {
   DecodeurCadresLocaux({this.tailleMaxCadre = 2 * 1024 * 1024});
 
   final int tailleMaxCadre;
-  final BytesBuilder _tampon = BytesBuilder(copy: false);
+  final List<Uint8List> _morceaux = [];
+  int _debutPremier = 0;
   int _longueur = 0;
+  int? _longueurCadre;
+
+  int _octet(int index) {
+    var reste = index;
+    for (var i = 0; i < _morceaux.length; i++) {
+      final debut = i == 0 ? _debutPremier : 0;
+      final taille = _morceaux[i].length - debut;
+      if (reste < taille) return _morceaux[i][debut + reste];
+      reste -= taille;
+    }
+    throw RangeError.index(index, this, 'index');
+  }
+
+  int _uint32(int debut) =>
+      (_octet(debut) << 24) |
+      (_octet(debut + 1) << 16) |
+      (_octet(debut + 2) << 8) |
+      _octet(debut + 3);
+
+  int? _mesurerCadre() {
+    if (_longueur < 11) return null;
+    if (_octet(0) != 0x45 ||
+        _octet(1) != 0x53 ||
+        _octet(2) != 0x50 ||
+        _octet(3) != 0x32) {
+      throw const FormatException('Cadre local illisible.');
+    }
+    final tailleNonce = _octet(9);
+    if (tailleNonce < 8 || tailleNonce > 32) {
+      throw const FormatException('Nonce local invalide.');
+    }
+    final debutMacTaille = 10 + tailleNonce;
+    if (_longueur <= debutMacTaille) return null;
+    final tailleMac = _octet(debutMacTaille);
+    if (tailleMac < 8 || tailleMac > 32) {
+      throw const FormatException('Mac local invalide.');
+    }
+    final debutLongueur = debutMacTaille + 1 + tailleMac;
+    if (_longueur < debutLongueur + 4) return null;
+    final tailleChiffre = _uint32(debutLongueur);
+    if (tailleChiffre > tailleMaxCadre) {
+      throw const FormatException('Cadre local trop grand.');
+    }
+    return debutLongueur + 4 + tailleChiffre;
+  }
+
+  Uint8List _extraire(int longueur) {
+    final sortie = Uint8List(longueur);
+    var ecrit = 0;
+    while (ecrit < longueur) {
+      final premier = _morceaux.first;
+      final disponible = premier.length - _debutPremier;
+      final prendre = min(disponible, longueur - ecrit);
+      sortie.setRange(ecrit, ecrit + prendre, premier, _debutPremier);
+      ecrit += prendre;
+      _debutPremier += prendre;
+      _longueur -= prendre;
+      if (_debutPremier == premier.length) {
+        _morceaux.removeAt(0);
+        _debutPremier = 0;
+      }
+    }
+    return sortie;
+  }
 
   List<CadreLocalChiffre> ajouter(List<int> morceau) {
-    _tampon.add(morceau);
-    _longueur += morceau.length;
+    if (morceau.isNotEmpty) {
+      _morceaux.add(
+        morceau is Uint8List ? morceau : Uint8List.fromList(morceau),
+      );
+      _longueur += morceau.length;
+    }
     if (_longueur > tailleMaxCadre + 64) {
       throw const FormatException('Cadre local trop grand.');
     }
-    final octets = _tampon.toBytes();
     final cadres = <CadreLocalChiffre>[];
-    var debut = 0;
     while (true) {
-      final reste = octets.length - debut;
-      if (reste < 11) break;
-      if (octets[debut] != 0x45 ||
-          octets[debut + 1] != 0x53 ||
-          octets[debut + 2] != 0x50 ||
-          octets[debut + 3] != 0x32) {
-        throw const FormatException('Cadre local illisible.');
-      }
-      final type = octets[debut + 4];
-      final index = _lireUint32(octets, debut + 5);
-      final tailleNonce = octets[debut + 9];
-      if (tailleNonce < 8 || tailleNonce > 32) {
-        throw const FormatException('Nonce local invalide.');
-      }
-      final debutMacTaille = debut + 10 + tailleNonce;
-      if (octets.length <= debutMacTaille) break;
+      _longueurCadre ??= _mesurerCadre();
+      final longueur = _longueurCadre;
+      if (longueur == null || _longueur < longueur) break;
+      final octets = _extraire(longueur);
+      _longueurCadre = null;
+      final tailleNonce = octets[9];
+      final debutMacTaille = 10 + tailleNonce;
       final tailleMac = octets[debutMacTaille];
-      if (tailleMac < 8 || tailleMac > 32) {
-        throw const FormatException('Mac local invalide.');
-      }
       final debutLongueur = debutMacTaille + 1 + tailleMac;
-      if (octets.length < debutLongueur + 4) break;
-      final tailleChiffre = _lireUint32(octets, debutLongueur);
-      if (tailleChiffre > tailleMaxCadre) {
-        throw const FormatException('Cadre local trop grand.');
-      }
       final debutChiffre = debutLongueur + 4;
-      final fin = debutChiffre + tailleChiffre;
-      if (octets.length < fin) break;
       cadres.add(
         CadreLocalChiffre(
-          type: type,
-          index: index,
-          nonce: octets.sublist(debut + 10, debut + 10 + tailleNonce),
+          type: octets[4],
+          index: _lireUint32(octets, 5),
+          nonce: octets.sublist(10, 10 + tailleNonce),
           mac: octets.sublist(debutMacTaille + 1, debutLongueur),
-          chiffre: octets.sublist(debutChiffre, fin),
+          chiffre: octets.sublist(debutChiffre),
         ),
       );
-      debut = fin;
-    }
-    _tampon.clear();
-    if (debut < octets.length) {
-      final reste = octets.sublist(debut);
-      _tampon.add(reste);
-      _longueur = reste.length;
-    } else {
-      _longueur = 0;
     }
     return cadres;
   }

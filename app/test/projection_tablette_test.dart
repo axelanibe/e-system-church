@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
+
 import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/models/church.dart';
@@ -35,6 +37,8 @@ class _ApiProjectionControle extends FauxApiService {
   final List<String> statuts = [];
   bool direct = true;
   bool revoquee = false;
+  List<DemandeProjectionTablette> demandesExtra = [];
+  Map<String, Uint8List> contenus = {};
 
   @override
   Future<ProjectionTabletteData> getProjectionTablette() async {
@@ -44,6 +48,7 @@ class _ApiProjectionControle extends FauxApiService {
     }
     return ProjectionTabletteData(
       demandes: [
+        ...demandesExtra,
         DemandeProjectionTablette(
           id: 'pt-annonce',
           type: 'image',
@@ -126,6 +131,27 @@ class _ApiProjectionControle extends FauxApiService {
       aContenu: corps.containsKey('contenu_base64'),
     );
   }
+
+  @override
+  Future<DemandeProjectionTablette> creerDemandeProjectionTabletteBinaire(
+    Map<String, dynamic> corps,
+    Uint8List octets, {
+    void Function(double progression)? surProgression,
+  }) async {
+    surProgression?.call(1);
+    return creerDemandeProjectionTablette({
+      ...corps,
+      'taille': octets.length,
+      'contenu_base64': 'binaire',
+    });
+  }
+
+  @override
+  Future<Uint8List> contenuBinaireDemandeProjectionTablette(String id) async =>
+      contenus[id] ??
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+      );
 
   @override
   Future<DemandeProjectionTablette> majDemandeProjectionTablette(
@@ -249,15 +275,10 @@ void main() {
   ) async {
     await _taille(testeur, const Size(820, 1180));
     final api = _ApiProjectionControle();
-    await testeur.pumpWidget(
-      _app(const ProjectionTabletteScreen(), api: api),
-    );
+    await testeur.pumpWidget(_app(const ProjectionTabletteScreen(), api: api));
     await testeur.pumpAndSettle();
     expect(find.byKey(const ValueKey('projection-code')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('projection-scanner-qr')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('projection-scanner-qr')), findsOneWidget);
     expect(find.text('Code 6 chiffres'), findsOneWidget);
     await _voir(testeur, find.byKey(const ValueKey('projection-code')));
     await testeur.enterText(
@@ -1002,6 +1023,196 @@ void main() {
     await testeur.pump(const Duration(milliseconds: 600));
     expect(find.byType(ProjectionTabletteScreen), findsOneWidget);
     expect(find.text('Régie HDMI active'), findsWidgets);
+    expect(testeur.takeException(), isNull);
+  });
+  testWidgets('bureau arrière-plan, nouvelle demande aperçu automatique', (
+    testeur,
+  ) async {
+    await _taille(testeur, const Size(1440, 900));
+    final api = _ApiProjectionControle();
+    final automatiques = <MediaProjectionTablette>[];
+    final directs = <MediaProjectionTablette>[];
+    await testeur.pumpWidget(
+      _app(
+        ProjectionTabletteScreen(
+          bureau: true,
+          onMediaAutomatique: automatiques.add,
+          onProjeter: directs.add,
+        ),
+        api: api,
+        role: 'regie_culte',
+      ),
+    );
+    await testeur.pumpAndSettle();
+    expect(automatiques, isEmpty);
+    api.demandesExtra = [
+      DemandeProjectionTablette(
+        id: 'pt-nouvelle-auto',
+        type: 'image',
+        titre: 'Nouvelle annonce',
+        nomFichier: 'nouvelle.png',
+        statut: 'en_attente',
+        aContenu: true,
+        creeLe: DateTime.now(),
+        clientUuid: 'client-auto-1',
+        cheminLocal: '/tmp/nouvelle.png',
+      ),
+    ];
+    await testeur.pump(const Duration(milliseconds: 900));
+    await testeur.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
+    await testeur.pump();
+    expect(automatiques.single.titre, 'Nouvelle annonce');
+    expect(automatiques.single.statut, 'en_attente');
+    expect(automatiques.single.direct, isFalse);
+    expect(directs, isEmpty);
+    expect(
+      find.byKey(const ValueKey('projection-reception-etat')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('aperçu prêt'), findsWidgets);
+    expect(testeur.takeException(), isNull);
+  });
+
+  testWidgets('bureau arrière-plan, direct pasteur télévision automatique', (
+    testeur,
+  ) async {
+    await _taille(testeur, const Size(1440, 900));
+    final api = _ApiProjectionControle();
+    final directs = <MediaProjectionTablette>[];
+    await testeur.pumpWidget(
+      _app(
+        ProjectionTabletteScreen(bureau: true, onProjeter: directs.add),
+        api: api,
+      ),
+    );
+    await testeur.pumpAndSettle();
+    api.demandesExtra = [
+      DemandeProjectionTablette(
+        id: 'pt-direct-auto',
+        type: 'video',
+        titre: 'Vidéo directe',
+        nomFichier: 'directe.mp4',
+        statut: 'validee',
+        direct: true,
+        aContenu: true,
+        creeLe: DateTime.now(),
+        clientUuid: 'client-direct-1',
+        cheminLocal: '/tmp/directe.mp4',
+      ),
+    ];
+    await testeur.pump(const Duration(milliseconds: 900));
+    await testeur.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
+    await testeur.pump();
+    expect(directs.single.titre, 'Vidéo directe');
+    expect(directs.single.type, 'video');
+    expect(directs.single.direct, isTrue);
+    expect(api.statuts, contains('projetee'));
+    expect(testeur.takeException(), isNull);
+  });
+
+  testWidgets('bureau types image vidéo présentation aperçu automatique', (
+    testeur,
+  ) async {
+    await _taille(testeur, const Size(1440, 900));
+    final api = _ApiProjectionControle();
+    final archive =
+        Archive()..addFile(
+          ArchiveFile.string(
+            'ppt/slides/slide1.xml',
+            '<p><a:t>Bienvenue</a:t><a:t>Shalom</a:t></p>',
+          ),
+        );
+    final fichierPres = File('/tmp/accueil-auto.pptx')
+      ..writeAsBytesSync(ZipEncoder().encode(archive)!);
+    addTearDown(() => fichierPres.deleteSync());
+    final automatiques = <MediaProjectionTablette>[];
+    await testeur.pumpWidget(
+      _app(
+        ProjectionTabletteScreen(
+          bureau: true,
+          onMediaAutomatique: automatiques.add,
+          onProjeter: (_) {},
+        ),
+        api: api,
+        role: 'responsable_culte',
+      ),
+    );
+    await testeur.pumpAndSettle();
+    api.demandesExtra = [
+      DemandeProjectionTablette(
+        id: 'pt-pres-auto',
+        type: 'presentation',
+        titre: 'Présentation accueil',
+        nomFichier: 'accueil.pptx',
+        statut: 'en_attente',
+        aContenu: true,
+        creeLe: DateTime.now(),
+        cheminLocal: fichierPres.path,
+      ),
+      DemandeProjectionTablette(
+        id: 'pt-video-auto',
+        type: 'video',
+        titre: 'Vidéo accueil',
+        nomFichier: 'accueil.mp4',
+        statut: 'en_attente',
+        aContenu: true,
+        creeLe: DateTime.now(),
+        cheminLocal: '/tmp/accueil.mp4',
+      ),
+    ];
+    await testeur.pump(const Duration(milliseconds: 900));
+    await testeur.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 800)),
+    );
+    await testeur.pump();
+    expect(
+      automatiques.map((m) => m.type),
+      containsAll(['presentation', 'video']),
+    );
+    expect(
+      automatiques.firstWhere((m) => m.type == 'presentation').texte,
+      contains('Bienvenue'),
+    );
+    expect(testeur.takeException(), isNull);
+  });
+  testWidgets('capture bureau réception automatique 1440', (testeur) async {
+    await _taille(testeur, const Size(1440, 900));
+    final api = _ApiProjectionControle();
+    await testeur.pumpWidget(
+      _app(
+        ProjectionTabletteScreen(
+          bureau: true,
+          onMediaAutomatique: (_) {},
+          onProjeter: (_) {},
+        ),
+        api: api,
+        role: 'regie_culte',
+      ),
+    );
+    await testeur.pumpAndSettle();
+    api.demandesExtra = [
+      DemandeProjectionTablette(
+        id: 'pt-capture-auto',
+        type: 'image',
+        titre: 'Annonce reçue automatiquement',
+        nomFichier: 'annonce.png',
+        statut: 'en_attente',
+        aContenu: true,
+        creeLe: DateTime.now(),
+        cheminLocal: '/tmp/annonce.png',
+      ),
+    ];
+    await testeur.pump(const Duration(milliseconds: 900));
+    await testeur.pump();
+    expect(find.textContaining('aperçu prêt'), findsWidgets);
+    await expectLater(
+      find.byType(ProjectionTabletteScreen),
+      matchesGoldenFile('goldens/projection_reception_auto_1440.png'),
+    );
     expect(testeur.takeException(), isNull);
   });
 }

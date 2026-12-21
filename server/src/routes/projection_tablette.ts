@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
@@ -167,6 +167,7 @@ function formaterDemande(d: Record<string, any>) {
     statut: d.statut,
     direct: d.direct === true,
     transport: d.transport,
+    client_uuid: d.client_uuid ?? "",
     a_contenu: Boolean(d.chemin_stockage || d.contenu),
     cree_le: d.cree_le,
     maj_le: d.maj_le,
@@ -175,6 +176,12 @@ function formaterDemande(d: Record<string, any>) {
 
 export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool) {
   const auth = requireAuth(db);
+  // Média Internet binaire, aucun base64, morceaux reprenables.
+  app.addContentTypeParser(
+    "application/octet-stream",
+    { parseAs: "buffer" },
+    (_req, body, done) => done(null, body),
+  );
 
   app.get(
     "/projection-tablette",
@@ -430,18 +437,12 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
   );
 
   // Envoi internet secours, ou trace d'un envoi local déjà reçu bureau.
-  app.post(
-    "/projection-tablette/demandes",
-    {
-      preHandler: [auth, requireRole(...ROLES_PROJECTION_ENVOI)],
-      bodyLimit: 95 * 1024 * 1024,
-    },
-    async (req, reply) => {
-      const parsed = demandeSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return reply.code(400).send({ error: "invalid", message: "Demande invalide." });
-      }
-      const data = parsed.data;
+  async function creerDemande(
+    req: any,
+    reply: any,
+    data: z.infer<typeof demandeSchema>,
+    contenuBinaire: Buffer | null = null,
+  ) {
       const limite = LIMITES_PROJECTION[data.type];
       if (data.taille > limite) {
         return reply.code(413).send({
@@ -479,13 +480,13 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
             message: "Session tablette expirée ou révoquée. Appairez à nouveau.",
           });
         }
-        if (data.transport === "internet" && !data.contenu_base64) {
+        if (data.transport === "internet" && !data.contenu_base64 && !contenuBinaire) {
           return reply.code(400).send({ error: "invalid", message: "Contenu requis en envoi internet." });
         }
         // Contenu prouvé et stocké avant insertion de la demande.
-        if (data.contenu_base64) {
-          const contenu = Buffer.from(
-            data.contenu_base64.replace(/^data:[^;]+;base64,/, ""),
+        if (data.contenu_base64 || contenuBinaire) {
+          const contenu = contenuBinaire ?? Buffer.from(
+            data.contenu_base64!.replace(/^data:[^;]+;base64,/, ""),
             "base64",
           );
           if (contenu.length === 0 || contenu.length > limite) {
@@ -575,6 +576,163 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
         if (chemin) await unlink(chemin).catch(() => {});
         return dbError(reply, e);
       }
+  }
+
+
+  app.post(
+    "/projection-tablette/demandes",
+    {
+      preHandler: [auth, requireRole(...ROLES_PROJECTION_ENVOI)],
+      bodyLimit: 95 * 1024 * 1024,
+    },
+    async (req, reply) => {
+      const parsed = demandeSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid", message: "Demande invalide." });
+      }
+      return creerDemande(req, reply, parsed.data);
+    },
+  );
+
+  function metadonneesMorceaux(req: any) {
+    const brut = String(req.headers["x-projection-metadata"] ?? "");
+    if (!brut || brut.length > 4096) return null;
+    try {
+      const json = JSON.parse(Buffer.from(brut, "base64url").toString("utf8"));
+      const parsed = demandeSchema.safeParse({ ...json, contenu_base64: undefined });
+      return parsed.success ? parsed.data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function dossierMorceaux(churchId: string, clientUuid: string) {
+    if (!/^[A-Za-z0-9_-]{8,120}$/.test(clientUuid)) return null;
+    return join(
+      dirname(fileURLToPath(import.meta.url)), "..", "uploads",
+      "projection-tablette-morceaux", churchId, clientUuid,
+    );
+  }
+
+  async function sessionMorceauxValide(req: any, data: z.infer<typeof demandeSchema>) {
+    const { churchId, userId } = req.session;
+    const session = await db.query(
+      `SELECT id FROM projection_tablette_sessions
+        WHERE id = $1 AND church_id = $2 AND appaire_user = $3
+          AND revoquee = FALSE AND session_expire_le > now()`,
+      [data.session_id, churchId, userId],
+    );
+    return Boolean(session.rows[0]);
+  }
+
+  // Morceaux Internet 1 Mio, deux en parallèle client, reprise exacte.
+  // Aucun base64, qualité originale, session et signature vérifiées.
+  app.post(
+    "/projection-tablette/demandes/morceaux",
+    {
+      preHandler: [auth, requireRole(...ROLES_PROJECTION_ENVOI)],
+      bodyLimit: 2 * 1024 * 1024,
+    },
+    async (req, reply) => {
+      const data = metadonneesMorceaux(req);
+      const index = Number(req.headers["x-projection-index"]);
+      const total = Number(req.headers["x-projection-total"]);
+      const morceau = req.body as Buffer;
+      if (!data || !data.client_uuid || data.transport !== "internet" ||
+          !Number.isInteger(index) || !Number.isInteger(total) ||
+          index < 0 || total < 1 || total > 128 || index >= total ||
+          !Buffer.isBuffer(morceau) || morceau.length === 0 ||
+          morceau.length > 1024 * 1024) {
+        return reply.code(400).send({ error: "invalid", message: "Morceau invalide." });
+      }
+      const limite = LIMITES_PROJECTION[data.type];
+      const ext = extname(data.nom_fichier).toLowerCase();
+      if (data.taille <= 0 || data.taille > limite ||
+          total !== Math.ceil(data.taille / (1024 * 1024)) ||
+          !EXTENSIONS[data.type].includes(ext)) {
+        return reply.code(413).send({ error: "too_large", message: "Média trop grand ou format refusé." });
+      }
+      const attendu = index === total - 1
+        ? data.taille - index * 1024 * 1024
+        : 1024 * 1024;
+      if (morceau.length !== attendu) {
+        return reply.code(400).send({ error: "invalid", message: "Taille morceau invalide." });
+      }
+      if (index === 0 && !signatureValide(ext, morceau)) {
+        return reply.code(400).send({ error: "invalid", message: "Contenu incohérent avec le format annoncé." });
+      }
+      try {
+        if (!(await sessionMorceauxValide(req, data))) {
+          return reply.code(403).send({ error: "forbidden", message: "Session tablette expirée ou révoquée. Appairez à nouveau." });
+        }
+        const dossier = dossierMorceaux(req.session.churchId, data.client_uuid);
+        if (!dossier) return reply.code(400).send({ error: "invalid", message: "Identifiant envoi invalide." });
+        await mkdir(dossier, { recursive: true });
+        await writeFile(join(dossier, "metadata.json"), JSON.stringify(data));
+        await writeFile(join(dossier, `${index}.part`), morceau);
+        return { ok: true, index, total };
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.get(
+    "/projection-tablette/demandes/morceaux/:clientUuid",
+    { preHandler: [auth, requireRole(...ROLES_PROJECTION_ENVOI)] },
+    async (req, reply) => {
+      const { clientUuid } = req.params as { clientUuid: string };
+      const dossier = dossierMorceaux(req.session.churchId, clientUuid);
+      if (!dossier) return reply.code(400).send({ error: "invalid", message: "Identifiant envoi invalide." });
+      try {
+        const info = await stat(dossier).catch(() => null);
+        if (!info) return { recus: [] };
+        if (Date.now() - info.mtimeMs > 6 * 60 * 60 * 1000) {
+          await rm(dossier, { recursive: true, force: true });
+          return { recus: [] };
+        }
+        const fichiers = await readdir(dossier);
+        const recus = fichiers
+          .filter((f) => /^\d+\.part$/.test(f))
+          .map((f) => Number(f.replace(".part", "")))
+          .sort((a, b) => a - b);
+        return { recus };
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.post(
+    "/projection-tablette/demandes/morceaux/finaliser",
+    { preHandler: [auth, requireRole(...ROLES_PROJECTION_ENVOI)] },
+    async (req, reply) => {
+      const parsed = demandeSchema.safeParse(req.body);
+      if (!parsed.success || !parsed.data.client_uuid) {
+        return reply.code(400).send({ error: "invalid", message: "Demande invalide." });
+      }
+      const data = parsed.data;
+      const dossier = dossierMorceaux(req.session.churchId, data.client_uuid!);
+      if (!dossier) return reply.code(400).send({ error: "invalid", message: "Identifiant envoi invalide." });
+      try {
+        const total = Math.ceil(data.taille / (1024 * 1024));
+        const morceaux: Buffer[] = [];
+        for (let i = 0; i < total; i++) {
+          morceaux.push(await readFile(join(dossier, `${i}.part`)));
+        }
+        const contenu = Buffer.concat(morceaux);
+        if (contenu.length !== data.taille) {
+          return reply.code(400).send({ error: "invalid", message: "Média incomplet, reprise requise." });
+        }
+        const resultat = await creerDemande(req, reply, data, contenu);
+        await rm(dossier, { recursive: true, force: true }).catch(() => {});
+        return resultat;
+      } catch (e: any) {
+        if (e?.code === "ENOENT") {
+          return reply.code(409).send({ error: "conflict", message: "Morceaux manquants, reprise automatique." });
+        }
+        return dbError(reply, e);
+      }
     },
   );
 
@@ -614,6 +772,49 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
           mime: mimeDepuisNom(rows[0].nom_fichier ?? "", rows[0].mime ?? ""),
           contenu_base64: contenu.toString("base64"),
         };
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+
+  // Contenu binaire régie, aucun base64, qualité originale.
+  app.get(
+    "/projection-tablette/demandes/:id/contenu-binaire",
+    { preHandler: [auth, requireRole(...ROLES_PROJECTION_ENVOI)] },
+    async (req, reply) => {
+      try {
+        const { churchId, userId, role } = req.session;
+        const { id } = req.params as { id: string };
+        if (!uuid.safeParse(id).success) {
+          return reply.code(404).send({ error: "not_found", message: "Contenu introuvable." });
+        }
+        const { rows } = await db.query(
+          `SELECT chemin_stockage, contenu, mime, nom_fichier, statut, envoyeur
+             FROM projection_tablette_demandes
+            WHERE id = $1 AND church_id = $2`,
+          [id, churchId],
+        );
+        if (rows[0] && !ROLES_REGIE.includes(role) && rows[0].envoyeur !== userId) {
+          return reply.code(404).send({ error: "not_found", message: "Contenu introuvable." });
+        }
+        if ((!rows[0]?.chemin_stockage && !rows[0]?.contenu) ||
+            ["refusee", "terminee"].includes(rows[0].statut)) {
+          return reply.code(404).send({ error: "not_found", message: "Contenu local bureau ou absent." });
+        }
+        let contenu: Buffer;
+        try {
+          contenu = rows[0].contenu ?? (await readFile(rows[0].chemin_stockage));
+        } catch {
+          return reply.code(404).send({ error: "not_found", message: "Contenu absent du stockage." });
+        }
+        await auditLog(db, { churchId, userId, action: "projection_tablette.contenu_lu", details: { demande_id: id } });
+        return reply
+          .header("Content-Type", mimeDepuisNom(rows[0].nom_fichier ?? "", rows[0].mime ?? ""))
+          .header("Content-Length", String(contenu.length))
+          .header("Cache-Control", "private, no-store")
+          .send(contenu);
       } catch (e) {
         return dbError(reply, e);
       }

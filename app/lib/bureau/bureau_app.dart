@@ -1749,6 +1749,58 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     double marge,
     double rail,
   ) {
+    final tutelle = etat.church?.isMere == false;
+    final accesTablette = accesModuleBureau(
+      etat.role,
+      BureauModule.projectionTablette,
+      estTutelle: tutelle,
+    );
+    final accesProjection = accesModuleBureau(
+      etat.role,
+      BureauModule.projection,
+      estTutelle: tutelle,
+    );
+    final tabletteVisible = _module == BureauModule.projectionTablette;
+    final projectionVisible = _module == BureauModule.projection;
+    // Récepteur et régie vivants arrière-plan. Réception, aperçu,
+    // programme, télévision automatiques sans entrer Projection.
+    // Un seul serveur local, un seul sondage, état préservé.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _contenuPrincipal(etat, modules, marge, rail),
+        if (accesTablette)
+          Offstage(
+            offstage: !tabletteVisible,
+            child: TickerMode(
+              enabled: tabletteVisible,
+              child: ExcludeFocus(
+                excluding: !tabletteVisible,
+                child: _pageProjectionTablette(marge),
+              ),
+            ),
+          ),
+        if (accesProjection)
+          Offstage(
+            offstage: !projectionVisible,
+            child: TickerMode(
+              enabled: projectionVisible,
+              child: ExcludeFocus(
+                excluding: !projectionVisible,
+                child: _pageProjection(marge, actif: projectionVisible),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _contenuPrincipal(
+    AppState etat,
+    List<BureauModule> modules,
+    double marge,
+    double rail,
+  ) {
     if (_chargement && _premierChargement) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -1766,10 +1818,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (_module == BureauModule.centreAccueil) {
       return _pageCentreAccueil(marge);
     }
-    if (_module == BureauModule.projectionTablette) {
-      return _pageProjectionTablette(marge);
+    if (_module == BureauModule.projectionTablette ||
+        _module == BureauModule.projection) {
+      return const SizedBox.expand();
     }
-    if (_module == BureauModule.projection) return _pageProjection(marge);
     if (_module == BureauModule.melangeurDirect) {
       return _pageProjection(marge, melangeur: true);
     }
@@ -3503,6 +3555,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
       child: ProjectionTabletteScreen(
         bureau: true,
+        onMediaAutomatique: (media) {
+          if (!mounted) return;
+          setState(() => _mediaTablette = media);
+        },
         onProjeter: (media) {
           setState(() {
             _mediaTablette = media;
@@ -3511,9 +3567,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         },
         onEcranNoir: () {
           setState(() {
-            _mediaTablette = const MediaProjectionTablette(
+            _mediaTablette = MediaProjectionTablette(
               titre: 'Écran noir',
               type: 'noir',
+              statut: 'projetee',
+              direct: true,
+              sequence: DateTime.now().microsecondsSinceEpoch,
             );
             _module = BureauModule.projection;
           });
@@ -3522,7 +3581,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     );
   }
 
-  Widget _pageProjection(double marge, {bool melangeur = false}) {
+  Widget _pageProjection(
+    double marge, {
+    bool melangeur = false,
+    bool actif = true,
+  }) {
     final etat = context.read<AppState>();
     final eglise = etat.church;
     return Padding(
@@ -3554,7 +3617,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               nomInitial: _nomCentreAccueil,
               afficherNomInitial: _afficherNomCentreAccueil,
               momentInitial: _momentCentreAccueil,
-              mediaTablette: _mediaTablette,
+              mediaTablette: melangeur ? null : _mediaTablette,
+              actif: actif,
               nomsMembres: [
                 for (final nom
                     in _donnees.membresLot2
