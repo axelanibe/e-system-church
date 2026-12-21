@@ -225,13 +225,11 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
       }
       const parent = cibleRows[0].parent_church_id;
       const autorise =
-        (req.session.role === "admin_eglise" && churchId === req.session.churchId) ||
-        (req.session.role === "admin_eglise" && parent === req.session.churchId) ||
-        (req.session.role === "super_admin" && parent !== null);
+        req.session.role === "admin_eglise" && churchId === req.session.churchId;
       if (!autorise) {
         return reply.code(403).send({
           error: "forbidden",
-          message: "On ne modifie que le profil de sa propre église ou d'une de ses annexes directes.",
+          message: "Profil de sa propre église seulement.",
         });
       }
       const parsed = profilSchema.safeParse(req.body);
@@ -283,14 +281,12 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
         if (data.city !== undefined) syncChamps.ville = data.city;
         if (data.phone !== undefined) syncChamps.telephone = data.phone;
         if (data.email !== undefined) syncChamps.email = data.email;
-        if (parent === null) {
-          if (data.logo_url !== undefined) syncChamps.logo_url = data.logo_url;
-          if (data.couleur_principale !== undefined) {
-            syncChamps.couleurs = { principale: data.couleur_principale };
-          }
-          if (data.devise !== undefined) syncChamps.devise = data.devise;
-          if (data.fuseau_horaire !== undefined) syncChamps.fuseau_horaire = data.fuseau_horaire;
+        if (data.logo_url !== undefined) syncChamps.logo_url = data.logo_url;
+        if (data.couleur_principale !== undefined) {
+          syncChamps.couleurs = { principale: data.couleur_principale };
         }
+        if (data.devise !== undefined) syncChamps.devise = data.devise;
+        if (data.fuseau_horaire !== undefined) syncChamps.fuseau_horaire = data.fuseau_horaire;
         await synchroniserParametresIdentite(db, churchId, syncChamps);
         await auditLog(db, {
           churchId,

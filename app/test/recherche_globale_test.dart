@@ -27,6 +27,12 @@ class _EtatFaux extends AppState {
 
   @override
   bool get isAdmin => true;
+
+  @override
+  String? get role => 'admin_eglise';
+
+  @override
+  bool get isMembre => false;
 }
 
 Future<(AppState, FauxApiService)> _pomper(
@@ -60,6 +66,18 @@ Future<(AppState, FauxApiService)> _pomper(
 }
 
 void main() {
+  testWidgets('recherche admin trouve Projection', (tester) async {
+    await _pomper(tester, const RechercheGlobaleScreen());
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Rechercher'),
+      'Projection',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Projection'), findsWidgets);
+    expect(find.text('Rien trouvé'), findsNothing);
+  });
+
   group('normaliserRecherche', () {
     test('minuscules et accents repliés', () {
       expect(normaliserRecherche('Église'), 'eglise');

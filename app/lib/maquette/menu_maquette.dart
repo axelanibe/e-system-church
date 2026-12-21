@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../config/icones_lucide.dart';
 import '../models/church.dart';
-import '../models/rapport_annexe.dart';
 import '../screens/abonnement_screen.dart';
 import '../screens/activites_screen.dart';
 import '../screens/annexes_screen.dart';
@@ -32,7 +31,6 @@ import 'tokens.dart';
 /// Titre Menu 24, carte code bleue, ligne nom, recherche
 /// blanche, trois groupes ouverts, aucune ligne hors maquette.
 /// Garde racine, tutelle sans Mes annexes ni Passer sous tutelle.
-/// Mon église mère reste en lecture seule.
 class MaquetteMenu extends StatefulWidget {
   const MaquetteMenu({
     super.key,
@@ -88,7 +86,6 @@ class MaquetteMenuState extends State<MaquetteMenu> {
       'conseil' => const ReunionsConseilScreen(),
       'mes-annexes' => const AnnexesScreen(),
       'passer-sous-tutelle' => const RattachementsScreen(),
-      'mon-eglise-mere' => const MaquetteEgliseMere(),
       'patrimoine' => const PatrimoineScreen(),
       'personnel-paie' => const PersonnelPaieScreen(),
       'priere' => const PrieresScreen(),
@@ -441,15 +438,6 @@ class MaquetteMenuState extends State<MaquetteMenu> {
                 route: 'passer-sous-tutelle',
                 badgeTexte: _tutelleEnAttente ? 'En attente' : null,
               ),
-            if (!estMere)
-              _ligne(
-                context,
-                'church',
-                'Mon église mère',
-                const MaquetteEgliseMere(),
-                route: 'mon-eglise-mere',
-                etiquette: 'Lecture seule',
-              ),
             _ligne(
               context,
               'building-2',
@@ -563,124 +551,6 @@ class MaquetteMenuState extends State<MaquetteMenu> {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// Mon église mère, lecture seule pour une annexe.
-/// Données réelles de l'API, aucune écriture explicative.
-class MaquetteEgliseMere extends StatefulWidget {
-  const MaquetteEgliseMere({super.key});
-
-  @override
-  State<MaquetteEgliseMere> createState() => _MaquetteEgliseMereState();
-}
-
-class _MaquetteEgliseMereState extends State<MaquetteEgliseMere> {
-  late Future<EgliseMereContact> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = context.read<AppState>().api.getMaMere();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: MaquetteTokens.surface,
-      body: Column(
-        children: [
-          MaquetteBarreRetour(
-            titre: 'Mon église mère',
-            onRetour: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: FutureBuilder<EgliseMereContact>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(
-                      color: MaquetteTokens.bleu,
-                    ),
-                  );
-                }
-                if (snapshot.hasError || snapshot.data == null) {
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: MaquetteTokens.blanc,
-                          borderRadius: BorderRadius.circular(
-                            MaquetteTokens.rayon,
-                          ),
-                        ),
-                        child: Text(
-                          'Église mère non lisible.',
-                          style: MaquetteTokens.texte(
-                            taille: 14,
-                            couleur: MaquetteTokens.gris,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                }
-                final mere = snapshot.data!;
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: MaquetteTokens.blanc,
-                        borderRadius: BorderRadius.circular(
-                          MaquetteTokens.rayon,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const MaquetteLogo(taille: 44),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                MaquetteNomUneLigne(
-                                  texte: mere.nom,
-                                  style: MaquetteTokens.texte(
-                                    taille: 16,
-                                    poids: FontWeight.w700,
-                                  ),
-                                ),
-                                if ((mere.email ?? '').isNotEmpty) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    mere.email!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: MaquetteTokens.texte(
-                                      taille: 13.5,
-                                      couleur: MaquetteTokens.gris,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

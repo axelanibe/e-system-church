@@ -119,9 +119,8 @@ class ServeurProjectionLocale {
           final type = entete('x-projection-type');
           final nomFichier = entete('x-projection-fichier');
           final point = nomFichier.lastIndexOf('.');
-          final ext = point < 0
-              ? ''
-              : nomFichier.substring(point).toLowerCase();
+          final ext =
+              point < 0 ? '' : nomFichier.substring(point).toLowerCase();
           if (!_limites.containsKey(type) ||
               !_extensions[type]!.contains(ext)) {
             requete.response.statusCode = 400;
@@ -201,4 +200,15 @@ Future<String?> ecrireFichierTemporaire(
       '${dossier.path}/${DateTime.now().microsecondsSinceEpoch}-$propre';
   await File(chemin).writeAsBytes(octets, flush: true);
   return chemin;
+}
+
+Future<Uint8List?> lireFichierLocal(String? chemin) async {
+  if (chemin == null || chemin.isEmpty) return null;
+  try {
+    final fichier = File(chemin);
+    if (!await fichier.exists()) return null;
+    return await fichier.readAsBytes();
+  } catch (_) {
+    return null;
+  }
 }

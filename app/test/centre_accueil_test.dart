@@ -64,12 +64,20 @@ void main() {
       _app(CentreAccueilScreen(heureFixe: DateTime(2026, 12, 19, 10, 15))),
     );
     await testeur.pumpAndSettle();
-    expect(find.text('Centre Accueil culte'), findsOneWidget);
+    expect(find.text('Centre Accueil'), findsOneWidget);
     await expectLater(
       find.byType(CentreAccueilScreen),
       matchesGoldenFile('goldens/centre_accueil_telephone_390.png'),
     );
-    await _voir(testeur, find.byKey(const ValueKey('centre-nom')));
+    await _voir(
+      testeur,
+      find.byKey(const ValueKey('centre-nouvelle-demande')),
+    );
+    await testeur.tap(
+      find.byKey(const ValueKey('centre-nouvelle-demande')),
+    );
+    await testeur.pumpAndSettle();
+    expect(find.byKey(const ValueKey('centre-nom')), findsOneWidget);
     await testeur.enterText(
       find.byKey(const ValueKey('centre-nom')),
       'Marie K.',
@@ -77,7 +85,11 @@ void main() {
     await _voir(testeur, find.byKey(const ValueKey('centre-ajouter')));
     await testeur.tap(find.byKey(const ValueKey('centre-ajouter')));
     await testeur.pumpAndSettle();
-    expect(find.text('Demande ajoutée à la file.'), findsOneWidget);
+    expect(find.text('Ajoutée à la file'), findsOneWidget);
+    expect(find.text('Marie K.'), findsWidgets);
+    await _voir(testeur, find.byKey(const ValueKey('centre-onglet-0')));
+    await testeur.tap(find.byKey(const ValueKey('centre-onglet-0')));
+    await testeur.pumpAndSettle();
     await _voir(testeur, find.byKey(const ValueKey('centre-creer-qr')));
     await testeur.tap(find.byKey(const ValueKey('centre-creer-qr')));
     await testeur.pumpAndSettle();
@@ -116,7 +128,7 @@ void main() {
     await _voir(testeur, find.byKey(const ValueKey('centre-onglet-3')));
     await testeur.tap(find.byKey(const ValueKey('centre-onglet-3')));
     await testeur.pumpAndSettle();
-    expect(find.text('Résumé du culte'), findsOneWidget);
+    expect(find.text('Résumé'), findsOneWidget);
     await _voir(testeur, find.byKey(const ValueKey('centre-saluee-ca-jean')));
     await testeur.tap(find.byKey(const ValueKey('centre-saluee-ca-jean')));
     await testeur.pumpAndSettle();
@@ -205,6 +217,11 @@ Future<void> _montrer(WidgetTester t, Finder cible) async {
   await t.pumpAndSettle();
 }
 
+Future<void> _ouvrirTiroir(WidgetTester t) async {
+  await _tap(t, find.byKey(const ValueKey('centre-nouvelle-demande')));
+  expect(find.byKey(const ValueKey('centre-ajouter')), findsOneWidget);
+}
+
 Future<void> _tap(WidgetTester t, Finder cible) async {
   await _montrer(t, cible);
   await t.tap(cible);
@@ -223,10 +240,10 @@ void _testsBoutons() {
       ),
     );
     await t.pumpAndSettle();
-    await _montrer(t, find.byKey(const ValueKey('centre-nom')));
+    await _ouvrirTiroir(t);
     await t.enterText(find.byKey(const ValueKey('centre-nom')), 'Nadia T.');
     await _tap(t, find.byKey(const ValueKey('centre-ajouter')));
-    expect(find.text('Demande ajoutée à la file.'), findsOneWidget);
+    expect(find.text('Ajoutée à la file'), findsOneWidget);
     expect(api.creationsCentreAccueil, 1);
     await _tap(t, find.byKey(const ValueKey('centre-onglet-1')));
     await _tap(t, find.byKey(const ValueKey('centre-valider-ca-aicha')));
@@ -240,8 +257,10 @@ void _testsBoutons() {
       _app(CentreAccueilScreen(heureFixe: DateTime(2026, 12, 20, 10, 15))),
     );
     await t.pumpAndSettle();
+    await _ouvrirTiroir(t);
     await _tap(t, find.byKey(const ValueKey('centre-ajouter')));
-    expect(find.text('Écrivez le nom de la personne.'), findsWidgets);
+    expect(find.text('Nom requis'), findsWidgets);
+    expect(find.byKey(const ValueKey('centre-ajouter')), findsOneWidget);
   });
 
   testWidgets('chaque choix, étape, onglet répond', (t) async {
@@ -250,10 +269,11 @@ void _testsBoutons() {
       _app(CentreAccueilScreen(heureFixe: DateTime(2026, 12, 20, 10, 15))),
     );
     await t.pumpAndSettle();
-    for (var i = 0; i < 5; i++) {
-      await _tap(t, find.byKey(ValueKey('centre-etape-$i')));
-    }
-    expect(find.textContaining('Étape 5'), findsOneWidget);
+    await _ouvrirTiroir(t);
+    await expectLater(
+      find.byType(BottomSheet),
+      matchesGoldenFile('goldens/centre_accueil_tiroir_390.png'),
+    );
     for (final type in [
       'nouvelle_personne',
       'priere',
@@ -269,6 +289,8 @@ void _testsBoutons() {
     await _tap(t, find.byKey(const ValueKey('centre-afficher-nom')));
     await _tap(t, find.byKey(const ValueKey('centre-partager-contact')));
     expect(find.byKey(const ValueKey('centre-telephone')), findsOneWidget);
+    await t.tapAt(const Offset(10, 10));
+    await t.pumpAndSettle();
     for (final onglet in [1, 2, 3, 0]) {
       await _tap(t, find.byKey(ValueKey('centre-onglet-$onglet')));
     }
@@ -376,7 +398,7 @@ void _testsBoutons() {
       ),
     );
     await t.pumpAndSettle();
-    await _montrer(t, find.byKey(const ValueKey('centre-nom')));
+    await _ouvrirTiroir(t);
     await t.enterText(find.byKey(const ValueKey('centre-nom')), 'Double D.');
     await _montrer(t, find.byKey(const ValueKey('centre-ajouter')));
     await t.tap(find.byKey(const ValueKey('centre-ajouter')));
@@ -413,8 +435,18 @@ void _testsBoutons() {
       ),
     );
     await t.pumpAndSettle();
-    await _montrer(t, find.byKey(const ValueKey('centre-ajouter')));
-    expect(find.textContaining('ne peut pas ajouter'), findsOneWidget);
+    await _montrer(
+      t,
+      find.byKey(const ValueKey('centre-nouvelle-demande')),
+    );
+    expect(
+      find.text('Accueil ou responsable seulement'),
+      findsOneWidget,
+    );
+    final boutonNouvelle = t.widget<FilledButton>(
+      find.byKey(const ValueKey('centre-nouvelle-demande')),
+    );
+    expect(boutonNouvelle.onPressed, isNull);
   });
 
   testWidgets('QR créer puis renouveler répond', (t) async {
@@ -425,7 +457,7 @@ void _testsBoutons() {
     await t.pumpAndSettle();
     await _tap(t, find.byKey(const ValueKey('centre-creer-qr')));
     expect(find.text('QR du culte prêt.'), findsOneWidget);
-    expect(find.text('Renouveler le QR du culte'), findsOneWidget);
+    expect(find.text('Nouveau QR'), findsOneWidget);
     await _tap(t, find.byKey(const ValueKey('centre-creer-qr')));
     expect(find.text('QR du culte prêt.'), findsOneWidget);
   });
@@ -496,14 +528,10 @@ void _testsBoutons() {
       ),
     );
     await t.pumpAndSettle();
-    await _montrer(t, find.byKey(const ValueKey('centre-nom')));
+    await _ouvrirTiroir(t);
     await t.enterText(find.byKey(const ValueKey('centre-nom')), 'Hors L.');
     await _tap(t, find.byKey(const ValueKey('centre-ajouter')));
-    expect(
-      find.text('Hors ligne. Demande gardée, envoi automatique.'),
-      findsOneWidget,
-    );
-    expect(find.text('En attente d’envoi'), findsOneWidget);
+    expect(find.text('Hors ligne · en file'), findsOneWidget);
     expect(find.text('Hors L.'), findsOneWidget);
     expect(valeurs.values.join(), contains('centre_accueil.creer'));
     expect(t.takeException(), isNull);

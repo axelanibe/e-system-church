@@ -334,9 +334,10 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
           `cu.role IN ('admin_eglise', 'tresorier', 'responsable_culte') AND c.parent_church_id IS NULL`,
         );
       } else {
-        values.push(parentActuel);
+        // Tutelle autonome, sélecteur limité à sa propre église.
+        values.push(req.session.churchId);
         conditions.push(
-          `(cu.role IN ('admin_eglise', 'tresorier', 'responsable_culte') AND c.parent_church_id = $${values.length})`,
+          `(cu.role IN ('admin_eglise', 'tresorier', 'responsable_culte', 'regie_culte', 'accueil_culte') AND c.id = $${values.length})`,
         );
       }
       const where = `WHERE ${conditions.join(" AND ")}`;

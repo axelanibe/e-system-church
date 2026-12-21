@@ -476,7 +476,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
 
   Future<bool> _charger({bool silencieux = false}) async {
     if (!_peutEnvoyer && !widget.bureau) {
-      if (mounted) {
+      try {
+        await context.read<AppState>().api.getSante();
+        if (!mounted) return false;
         setState(() {
           _data = const ProjectionTabletteData();
           _chargement = false;
@@ -484,8 +486,18 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
           _internetOk = true;
           _majEtatReseau();
         });
-      }
       return true;
+      } catch (e) {
+        if (!mounted) return false;
+        setState(() {
+          _data = const ProjectionTabletteData();
+          _chargement = false;
+          _erreur = null;
+          _internetOk = false;
+          _majEtatReseau();
+        });
+        return false;
+      }
     }
     try {
       final data = await context.read<AppState>().api.getProjectionTablette();
@@ -754,14 +766,33 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _message('Aucun média choisi');
         return;
       }
-      if (fichier.bytes == null || fichier.bytes!.isEmpty) {
+      final octets =
+          fichier.bytes != null && fichier.bytes!.isNotEmpty
+              ? fichier.bytes
+              : await lireFichierLocal(fichier.path);
+      if (!mounted) return;
+      if (octets == null || octets.isEmpty) {
         setState(
           () => _erreurEnvoi = 'Média illisible. Choisissez un autre fichier.',
         );
         return;
       }
+      final typeChoisi = _typeDepuisNom(fichier.name);
+      final limiteMo = switch (typeChoisi) {
+        'video' => 60,
+        'pdf' || 'presentation' => 30,
+        _ => 15,
+      };
+      if (octets.length > limiteMo * 1024 * 1024) {
+        setState(
+          () =>
+              _erreurEnvoi =
+                  'Média trop lourd. Maximum $limiteMo Mo pour ce type.',
+        );
+        return;
+      }
       setState(() {
-        _octets = fichier.bytes;
+        _octets = octets;
         _nomFichier = fichier.name;
         _titre = fichier.name.replaceAll(RegExp(r'\.[^.]+$'), '');
         _type = _typeDepuisNom(fichier.name);
@@ -1838,9 +1869,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                                       ),
                                       Text(
                                         _sessionId.isEmpty
-                                            ? 'À appairer'
+                                            ? 'À appairer${_dernierTestReseau == null ? '' : ' · test ${_dernierTestReseau!.hour.toString().padLeft(2, '0')}:${_dernierTestReseau!.minute.toString().padLeft(2, '0')}:${_dernierTestReseau!.second.toString().padLeft(2, '0')}'}'
                                             : _sessionVerifiee
-                                            ? 'Session vérifiée${_dernierTestReseau == null ? '' : ' · test fait'}'
+                                            ? 'Session vérifiée${_dernierTestReseau == null ? '' : ' · test ${_dernierTestReseau!.hour.toString().padLeft(2, '0')}:${_dernierTestReseau!.minute.toString().padLeft(2, '0')}:${_dernierTestReseau!.second.toString().padLeft(2, '0')}'}'
                                             : 'Session gardée, test requis',
                                         style: const TextStyle(
                                           color: _doux,
@@ -1858,7 +1889,11 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                                       _testReseauEnCours
                                           ? null
                                           : () async {
-                                            await _testerReseau();
+                                            final test = _testerReseau();
+                                            if (sheet.mounted) {
+                                              setSheet(() {});
+                                            }
+                                            await test;
                                             if (sheet.mounted) {
                                               setSheet(() {});
                                             }
@@ -2439,10 +2474,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         onTap: () {
           if (_envoi) {
             _message(_phaseEnvoi);
-          } else if (!connecte) {
-            setState(() => _erreurAppairage = 'Code régie ou QR requis.');
-            _codeFocus.requestFocus();
-            _message('Appairage requis');
           } else {
             _choisirFichier();
           }
@@ -2498,7 +2529,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                             _choixEnCours
                                 ? 'Choix média…'
                                 : !connecte
-                                ? 'Connecter la régie'
+                                ? 'Choisir un média'
                                 : _octets == null
                                 ? 'Choisir un média'
                                 : _titrePropre(_titre),
@@ -2516,7 +2547,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                             !connecte
                                 ? 'QR ou code'
                                 : _octets == null
-                                ? 'Photo · Vidéo · PDF · Présentation'
+                                ? ''
                                 : '$_typeLibelle · $_tailleMedia',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -2866,17 +2897,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         ],
       );
     }
-    if (_sessionId.isEmpty) {
-      return FilledButton.icon(
-        key: const ValueKey('projection-action-appairer'),
-        onPressed: () {
-          _codeFocus.requestFocus();
-          _message('Code régie requis');
-        },
-        icon: const Icon(Icons.qr_code_scanner_rounded),
-        label: const Text('Appairer'),
-      );
-    }
     if (_octets == null) {
       return FilledButton.icon(
         key: const ValueKey('projection-choisir-media'),
@@ -3014,11 +3034,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         ],
         const SizedBox(height: 12),
         _apercu(),
-        if (!connecte) ...[
           const SizedBox(height: 12),
           Row(
             children: [
-              if (!kIsWeb) ...[
                 IconButton.filledTonal(
                   key: const ValueKey('projection-scanner-qr'),
                   tooltip: 'Scanner QR',
@@ -3033,16 +3051,18 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                           : const Icon(Icons.qr_code_scanner_rounded),
                 ),
                 const SizedBox(width: 8),
-              ],
               Expanded(
                 child: TextField(
                   key: const ValueKey('projection-code'),
                   controller: _code,
                   focusNode: _codeFocus,
-                  onChanged: (_) {
+                onChanged: (valeur) {
                     if (_erreurAppairage != null) {
                       setState(() => _erreurAppairage = null);
                     }
+                  if (valeur.trim().length == 6 && !_appairageEnCours) {
+                    _appairer();
+                  }
                   },
                   onSubmitted: (_) => _appairer(),
                   keyboardType: TextInputType.number,
@@ -3054,7 +3074,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                     letterSpacing: 4,
                   ),
                   decoration: const InputDecoration(
-                    labelText: 'Code régie',
+                  labelText: 'Code 6 chiffres',
                     counterText: '',
                     border: OutlineInputBorder(),
                   ),
@@ -3075,11 +3095,16 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                           ),
                         )
                         : const Icon(Icons.link_rounded, size: 18),
-                label: Text(_appairageEnCours ? 'Appairage…' : 'Appairer'),
+              label: Text(
+                _appairageEnCours
+                    ? 'Appairage…'
+                    : connecte
+                    ? 'Reconnecter'
+                    : 'Appairer',
               ),
-            ],
           ),
         ],
+        ),
         if (_erreurAppairage != null) ...[
           const SizedBox(height: 10),
           Container(
@@ -3152,10 +3177,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
             ],
           ),
         ],
-        if (_octets != null) ...[
           const SizedBox(height: 12),
           _actionPrincipale(data),
-        ],
         if (_file.isNotEmpty) ...[
           const SizedBox(height: 14),
           _fileSection(data),
@@ -3705,12 +3728,6 @@ class _ScannerQrProjectionState extends State<_ScannerQrProjection> {
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Autorisez la caméra ou utilisez le code.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white70),
                         ),
                         const SizedBox(height: 16),
                         FilledButton.icon(

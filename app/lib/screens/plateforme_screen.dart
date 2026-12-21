@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import 'cycle_eglise_screen.dart';
+
 import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
@@ -25,6 +27,7 @@ import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/code_copiable_esc.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/logo_app.dart';
+import '../widgets/route_introuvable.dart';
 import '../widgets/vitrine_esc.dart';
 import 'a_propos_screen.dart';
 import 'langue_donnees_screen.dart';
@@ -129,9 +132,7 @@ class _SelecteurPeriodePlateforme extends StatelessWidget {
         child: InkWell(
           key: ValueKey('periode-$cle'),
           borderRadius: BorderRadius.circular(999),
-          onTap:
-              () =>
-                  cle == 'personnalise'
+          onTap: () => cle == 'personnalise'
                       ? _personnalise(context)
                       : onChanged(_PeriodePlateforme.preset(cle)),
           child: Container(
@@ -428,7 +429,8 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
   void initState() {
     super.initState();
     _pont = widget.pontRoute ?? pontRouteFragment;
-    final route = RouteFragment.analyser(_pont.lire());
+    final fragmentInitial = _pont.lire();
+    final route = RouteFragment.analyser(fragmentInitial);
     if (route != null && route.role == RoleRouteFragment.plateforme) {
       if (_superAdmin || route.onglet == 0 || route.onglet == 5) {
         _index = route.onglet == 5 ? _indexMenu : route.onglet;
@@ -436,6 +438,16 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
       }
     }
     _arreterEcoute = _pont.ecouter(_surFragment);
+    if (fragmentRouteNonVide(fragmentInitial) &&
+        (route == null ||
+            route.role != RoleRouteFragment.plateforme ||
+            (!_superAdmin && route.onglet != 0 && route.onglet != 5))) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        signalerRouteIntrouvable(context);
+        _ecrireRoute();
+      });
+    }
     _future = _demanderChiffres();
     if (_superAdmin) _eglisesRecentes = _demanderEglisesRecentes();
   }
@@ -462,12 +474,19 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
 
   void _surFragment(String fragment) {
     final route = RouteFragment.analyser(fragment);
-    if (!mounted ||
-        route == null ||
-        route.role != RoleRouteFragment.plateforme) {
+    if (!mounted) return;
+    if (route == null || route.role != RoleRouteFragment.plateforme) {
+      if (fragmentRouteNonVide(fragment)) {
+        signalerRouteIntrouvable(context);
+        _ecrireRoute();
+      }
       return;
     }
-    if (!_superAdmin && route.onglet != 0 && route.onglet != 5) return;
+    if (!_superAdmin && route.onglet != 0 && route.onglet != 5) {
+      signalerRouteIntrouvable(context);
+      _ecrireRoute();
+      return;
+    }
     if (route == _routeActuelle) return;
     _applicationFragment = true;
     try {
@@ -520,8 +539,8 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
   /// Églises clientes récentes, tri création décroissant, trois.
   Future<List<Map<String, dynamic>>> _demanderEglisesRecentes() async {
     final toutes = await context.read<AppState>().api.getEglisesPlateforme();
-    final meres =
-        toutes.where((e) => e['parent_church_id'] == null).toList()..sort(
+    final meres = toutes.where((e) => e['parent_church_id'] == null).toList()
+      ..sort(
           (a, b) =>
               '${b['created_at'] ?? ''}'.compareTo('${a['created_at'] ?? ''}'),
         );
@@ -637,8 +656,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder:
-          (sheetContext) => SafeArea(
+      builder: (sheetContext) => SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
               child: Column(
@@ -647,17 +665,13 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                 children: [
                   Text(
                     'Notifications',
-                    style: MaquetteTokens.texte(
-                      taille: 20,
-                      poids: FontWeight.w800,
-                    ),
+                style: MaquetteTokens.texte(taille: 20, poids: FontWeight.w800),
                   ),
                   const SizedBox(height: 12),
                   _LigneNotificationPlateforme(
                     icone: 'message-circle',
                     titre: 'Assistance',
-                    sousTitre:
-                        assistance == 0
+                sousTitre: assistance == 0
                             ? 'Aucun nouveau message'
                             : assistance == 1
                             ? '1 nouveau message'
@@ -669,8 +683,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                   _LigneNotificationPlateforme(
                     icone: 'clock',
                     titre: 'Expirations proches',
-                    sousTitre:
-                        expirations == 1
+                sousTitre: expirations == 1
                             ? '1 église, 30 jours ou moins'
                             : '$expirations églises, 30 jours ou moins',
                     badge: expirations,
@@ -841,11 +854,9 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                 _BoutonActionPlateforme(
                                   cle: const ValueKey('accueil-pare-feu'),
                                   libelle: 'Pare-feu',
-                                  onTap:
-                                      () => Navigator.of(context).push(
+                                  onTap: () => Navigator.of(context).push(
                                         MaterialPageRoute<void>(
-                                          builder:
-                                              (_) =>
+                                      builder: (_) =>
                                                   const PlateformePareFeuScreen(),
                                         ),
                                       ),
@@ -870,8 +881,7 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                           _ChiffresAccueilPlateforme(
                             chiffres: chiffres,
                             libelleRevenus: _periode.libelleRevenus,
-                            onCarte:
-                                superAdmin
+                            onCarte: superAdmin
                                     ? (carte) {
                                       switch (carte) {
                                         case 0:
@@ -898,8 +908,8 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
           if (superAdmin) ...[
             _EglisesPlateformeSection(
               filtre: _filtreEglises,
-              onFiltreChanged:
-                  (valeur) => setState(() => _filtreEglises = valeur),
+              onFiltreChanged: (valeur) =>
+                  setState(() => _filtreEglises = valeur),
               onChangement: _rechargerChiffres,
             ),
             _CodesPromoSection(key: _cleCodes),
@@ -1325,8 +1335,7 @@ Future<Map<String, dynamic>?> _prolongerEglisePlateforme(
             return _LigneListePlateforme(
               icone: 'clock',
               titre: libelle,
-              trailing:
-                  actif
+              trailing: actif
                       ? Container(
                         width: 28,
                         height: 28,
@@ -1396,8 +1405,9 @@ Future<Map<String, dynamic>?> _prolongerEglisePlateforme(
                   ),
                   const SizedBox(height: 8),
                   TextButton(
-                    onPressed:
-                        envoi ? null : () => Navigator.of(sheetContext).pop(),
+                    onPressed: envoi
+                        ? null
+                        : () => Navigator.of(sheetContext).pop(),
                     child: const Text('Annuler'),
                   ),
                 ],
@@ -1534,7 +1544,6 @@ class _DetailEglisePlateformeScreenState
     }
   }
 
-
   bool _estFactureEglise(Map<String, dynamic> facture) {
     final code = '${_eglise['code'] ?? ''}';
     if (code.isNotEmpty && '${facture['eglise_code'] ?? ''}' == code) {
@@ -1606,8 +1615,7 @@ class _DetailEglisePlateformeScreenState
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder:
-          (sheetContext) => SafeArea(
+      builder: (sheetContext) => SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
               child: SingleChildScrollView(
@@ -1710,8 +1718,7 @@ class _DetailEglisePlateformeScreenState
               Navigator.of(context).pop();
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder:
-                      (_) => PlateformeCycleEgliseScreen(
+                  builder: (_) => PlateformeCycleEgliseScreen(
                         egliseId: '${_eglise['id']}',
                         nom: nom,
                         code: code,
@@ -1893,8 +1900,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
     try {
       final cree = await context.read<AppState>().api.creerAccesPlateforme(
         email: email,
-        nom:
-            _nomController.text.trim().isEmpty
+        nom: _nomController.text.trim().isEmpty
                 ? null
                 : _nomController.text.trim(),
         droits: _droits.toList(),
@@ -1923,8 +1929,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
   Future<void> _revoquer(AccesPlateforme acces) async {
     final confirme = await showDialog<bool>(
       context: context,
-      builder:
-          (context) => AlertDialog(
+      builder: (context) => AlertDialog(
             title: const Text(
               'Révoquer cet accès ?',
               style: TextStyle(fontSize: 17),
@@ -1992,8 +1997,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
               );
             }
             final q = _requete.trim().toLowerCase();
-            final acces =
-                snapshot.data!
+            final acces = snapshot.data!
                     .where(
                       (a) =>
                           q.isEmpty ||
@@ -2011,8 +2015,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
                 icone: icone,
                 titre: titre,
                 sousTitre: a.nom,
-                trailing:
-                    a.estSuperAdmin
+                trailing: a.estSuperAdmin
                         ? null
                         : IconButton(
                           icon: const IconeLucide(
@@ -2095,8 +2098,7 @@ class _AccesPlateformeSectionState extends State<_AccesPlateformeSection> {
             onPressed: _creation ? null : _creer,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child:
-                  _creation
+              child: _creation
                       ? const SizedBox(
                         width: 20,
                         height: 20,
@@ -2208,8 +2210,9 @@ class _CreationEgliseMereSectionState
       if (!mounted) return;
       final eglise = resultat['eglise'] as Map?;
       setState(() {
-        _egliseCreee =
-            eglise == null ? null : Map<String, dynamic>.from(eglise);
+        _egliseCreee = eglise == null
+            ? null
+            : Map<String, dynamic>.from(eglise);
         _lienInvitation = resultat['lien_invitation'] as String?;
       });
       showSuccess(context, 'Église créée.');
@@ -2310,9 +2313,10 @@ class _CreationEgliseMereSectionState
 
 /// Codes promo programmés, espace smart compact.
 /// Essentiel visible, détails repliés, petits boutons 44.
-String _clePromo(Object? valeur) => _normaliserCodePromo(
-  '${valeur ?? ''}',
-).toLowerCase().replaceAll(RegExp(r'[\s-]+'), '_');
+String _clePromo(Object? valeur) =>
+    _normaliserCodePromo('${valeur ?? ''}')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\s-]+'), '_');
 
 DateTime? _datePromo(Object? valeur, {bool finJour = false}) {
   final brut = '${valeur ?? ''}'.trim();
@@ -2431,8 +2435,7 @@ List<String> _listePromo(Object? valeur) {
   if (valeur is List) {
     return valeur
         .map(
-          (e) =>
-              e is Map
+          (e) => e is Map
                   ? '${e['nom'] ?? e['nom_temple'] ?? e['id'] ?? ''}'
                   : '$e',
         )
@@ -2508,14 +2511,12 @@ class _PetitBoutonPromo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fond =
-        principal
+    final fond = principal
             ? MaquetteTokens.bleu
             : danger
             ? const Color(0xFFFEE2E2)
             : PaletteEsc.bleuPale;
-    final couleur =
-        principal
+    final couleur = principal
             ? MaquetteTokens.blanc
             : danger
             ? const Color(0xFF991B1B)
@@ -2678,8 +2679,7 @@ class _SectionRepliablePromo extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: MaquetteTokens.texte(
                               taille: 12,
-                              couleur:
-                                  erreur
+                              couleur: erreur
                                       ? PaletteEsc.rouge
                                       : MaquetteTokens.gris,
                               hauteur: 1.2,
@@ -2911,8 +2911,7 @@ class _CodesPromoSectionState extends State<_CodesPromoSection> {
             }
             final tous = snap.data ?? const <Map<String, dynamic>>[];
             final requete = _requete.trim().toLowerCase();
-            final codes =
-                tous.where((promo) {
+            final codes = tous.where((promo) {
                   final etat = _etatCodePromo(promo);
                   final filtreOk = switch (_filtre) {
                     'programmes' => etat == 'programme',
@@ -3070,11 +3069,8 @@ class _DetailCodePromoScreenState extends State<_DetailCodePromoScreen> {
       titre: titre,
       resume: resume,
       ouvert: _ouvertes.contains(cle),
-      onBasculer:
-          () => setState(() {
-            _ouvertes.contains(cle)
-                ? _ouvertes.remove(cle)
-                : _ouvertes.add(cle);
+      onBasculer: () => setState(() {
+        _ouvertes.contains(cle) ? _ouvertes.remove(cle) : _ouvertes.add(cle);
           }),
       child: child,
     );
@@ -3097,8 +3093,7 @@ class _DetailCodePromoScreenState extends State<_DetailCodePromoScreen> {
 
   void _ajouterHistoriqueLocal(String action) {
     final brut = _promo['historique'];
-    final liste =
-        brut is List
+    final liste = brut is List
             ? brut
                 .whereType<Map>()
                 .map((e) => Map<String, dynamic>.from(e))
@@ -3170,8 +3165,7 @@ class _DetailCodePromoScreenState extends State<_DetailCodePromoScreen> {
     final (debut, fin) = _periodePromo(_promo);
     final eglises = _listePromo(_promo['eglises_cibles']);
     final historiqueBrut = _promo['historique'];
-    final historique =
-        historiqueBrut is List
+    final historique = historiqueBrut is List
             ? historiqueBrut.whereType<Map>().toList()
             : const <Map>[];
     final notification = _promo['notification_active'] == true;
@@ -3389,7 +3383,8 @@ class _DetailCodePromoScreenState extends State<_DetailCodePromoScreen> {
                             children: [
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       _historiqueLibelle(entree['action']),
@@ -3404,7 +3399,8 @@ class _DetailCodePromoScreenState extends State<_DetailCodePromoScreen> {
                                         .isNotEmpty)
                                       Text(
                                         entree['details'] is Map
-                                            ? (entree['details'] as Map).values
+                                              ? (entree['details'] as Map)
+                                                    .values
                                                 .join(', ')
                                             : '${entree['details']}',
                                         style: MaquetteTokens.texte(
@@ -3542,8 +3538,7 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
   String? get _erreurPlans =>
       _plans.isEmpty ? 'Choisissez au moins un plan.' : null;
 
-  String? get _erreurCible =>
-      _cible == 'choisir' && _eglisesChoisies.isEmpty
+  String? get _erreurCible => _cible == 'choisir' && _eglisesChoisies.isEmpty
           ? 'Choisissez au moins une église.'
           : null;
 
@@ -3778,8 +3773,7 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                   ),
                   _PetitBoutonPromo(
                     libelle: 'Réessayer',
-                    onTap:
-                        () => setState(() {
+                    onTap: () => setState(() {
                           _eglisesFuture = null;
                           _chargerEglises();
                         }),
@@ -3787,13 +3781,11 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                 ],
               );
             }
-            final racines =
-                (snap.data ?? const <Map<String, dynamic>>[])
+            final racines = (snap.data ?? const <Map<String, dynamic>>[])
                     .where((e) => e['parent_church_id'] == null)
                     .toList();
             final q = _rechercheEglise.text.trim().toLowerCase();
-            final visibles =
-                racines.where((e) {
+            final visibles = racines.where((e) {
                   if (q.isEmpty) return true;
                   return '${_nomEglisePlateforme(e)} ${e['ville'] ?? ''} '
                           '${e['commune'] ?? ''} ${e['code'] ?? ''}'
@@ -3822,15 +3814,14 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                   final eglise = visibles[index];
                   final id = '${eglise['id']}';
                   final choisi = _eglisesChoisies.contains(id);
-                  final ville =
-                      '${eglise['ville'] ?? eglise['commune'] ?? ''}'.trim();
+                  final ville = '${eglise['ville'] ?? eglise['commune'] ?? ''}'
+                      .trim();
                   return Material(
                     color: Colors.transparent,
                     child: InkWell(
                       key: ValueKey('promo-eglise-$id'),
                       borderRadius: BorderRadius.circular(10),
-                      onTap:
-                          () => setState(() {
+                      onTap: () => setState(() {
                             choisi
                                 ? _eglisesChoisies.remove(id)
                                 : _eglisesChoisies.add(id);
@@ -3842,8 +3833,7 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                           children: [
                             Checkbox(
                               value: choisi,
-                              onChanged:
-                                  (_) => setState(() {
+                              onChanged: (_) => setState(() {
                                     choisi
                                         ? _eglisesChoisies.remove(id)
                                         : _eglisesChoisies.add(id);
@@ -3930,22 +3920,21 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
         .join(', ');
   }
 
-  String get _cibleResume =>
-      _cible == 'choisir'
+  String get _cibleResume => _cible == 'choisir'
           ? '${_eglisesChoisies.length} église${_eglisesChoisies.length > 1 ? 's' : ''} choisie${_eglisesChoisies.length > 1 ? 's' : ''}'
           : _cibleLibellePromo(_cible);
 
   Widget _apercu() {
     final code = _codeNormalise.isEmpty ? 'CODE' : _codeNormalise;
     final valeur = _valeurNombre;
-    final reduction =
-        valeur == null
+    final reduction = valeur == null
             ? 'réduction à saisir'
             : _pourcentage
             ? '$valeur %'
             : formatFcfa(valeur);
-    final etat =
-        DateTime.now().isBefore(_debut) ? 'Programmé' : 'Actif au départ';
+    final etat = DateTime.now().isBefore(_debut)
+        ? 'Programmé'
+        : 'Actif au départ';
     final moment = _avantJours == 0 ? 'au début' : '$_avantJours jours avant';
     return Container(
       key: const ValueKey('apercu-code-promo'),
@@ -3996,11 +3985,14 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
         utilisationsMax: _utilisationsNombre,
         debutAt: _debut,
         finAt: _fin,
-        plansCibles:
-            _plansPromo.map((plan) => plan.$1).where(_plans.contains).toList(),
+        plansCibles: _plansPromo
+            .map((plan) => plan.$1)
+            .where(_plans.contains)
+            .toList(),
         cibleEglises: _cible,
-        eglisesCibles:
-            _cible == 'choisir' ? _eglisesChoisies.toList() : const [],
+        eglisesCibles: _cible == 'choisir'
+            ? _eglisesChoisies.toList()
+            : const [],
         utilisationsMaxParEglise: _parEgliseNombre,
         repetitionAnnuelle: _repetition,
         notificationActive: _notification,
@@ -4104,8 +4096,9 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                 const SizedBox(height: 10),
                 ChampEsc(
                   controller: _valeur,
-                  libelle:
-                      _pourcentage ? 'Réduction, pour cent' : 'Réduction, FCFA',
+                  libelle: _pourcentage
+                      ? 'Réduction, pour cent'
+                      : 'Réduction, FCFA',
                   aide: _pourcentage ? '10' : '10000',
                   clavier: TextInputType.number,
                   action: TextInputAction.next,
@@ -4152,8 +4145,7 @@ class _NouveauCodePromoScreenState extends State<_NouveauCodePromoScreen> {
                         cle: ValueKey('promo-plan-$valeur'),
                         libelle: libelle,
                         actif: _plans.contains(valeur),
-                        onTap:
-                            () => setState(() {
+                        onTap: () => setState(() {
                               _plans.contains(valeur)
                                   ? _plans.remove(valeur)
                                   : _plans.add(valeur);
@@ -4490,15 +4482,12 @@ class _FacturesPlateformeSectionState
         final chargement =
             snap.connectionState == ConnectionState.waiting && !snap.hasData;
         final toutes = snap.data ?? const <Map<String, dynamic>>[];
-        final factures =
-            toutes.where(_dansPeriode).where((f) {
+        final factures = toutes.where(_dansPeriode).where((f) {
               if (_filtreStatut == 'payees' && !_payee(f)) return false;
               if (_filtreStatut == 'attente' && _payee(f)) return false;
               final q = _requete.trim().toLowerCase();
               if (q.isEmpty) return true;
-              return '${f['numero']} ${f['eglise_nom']}'.toLowerCase().contains(
-                q,
-              );
+          return '${f['numero']} ${f['eglise_nom']}'.toLowerCase().contains(q);
             }).toList();
         final revenus = factures
             .where(_payee)
@@ -4516,8 +4505,7 @@ class _FacturesPlateformeSectionState
                 cle: const ValueKey('factures-imprimer'),
                 icone: 'printer',
                 libelle: 'Imprimer',
-                onTap:
-                    chargement || snap.hasError
+                onTap: chargement || snap.hasError
                         ? null
                         : () => _imprimer(factures, revenus),
               ),
@@ -4632,8 +4620,7 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
   Future<void> _nettoyer(int total) async {
     final confirme = await showDialog<bool>(
       context: context,
-      builder:
-          (context) => AlertDialog(
+      builder: (context) => AlertDialog(
             title: const Text(
               'Nettoyer les comptes TEST ?',
               style: TextStyle(fontSize: 17),
@@ -4657,8 +4644,10 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
     if (confirme != true || !mounted) return;
     setState(() => _nettoyage = true);
     try {
-      final resultat =
-          await context.read<AppState>().api.executerNettoyageTest();
+      final resultat = await context
+          .read<AppState>()
+          .api
+          .executerNettoyageTest();
       if (!mounted) return;
       showSuccess(context, '${resultat.total} élément(s) TEST supprimé(s).');
       _refresh();
@@ -4743,8 +4732,7 @@ class _NettoyageTestSectionState extends State<_NettoyageTestSection> {
                   ),
               const SizedBox(height: 16),
               FilledButton(
-                onPressed:
-                    _nettoyage || apercu.total == 0
+                onPressed: _nettoyage || apercu.total == 0
                         ? null
                         : () => _nettoyer(apercu.total),
                 child: const Text(
@@ -4828,8 +4816,7 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
     final membres = (eglise['membres_actifs'] as num?)?.toInt() ?? 0;
     final duree = (eglise['abonnement_duree_annees'] as num?)?.toInt();
     final statut = _statutEglise(eglise);
-    final detail =
-        statut == 'Essai'
+    final detail = statut == 'Essai'
             ? 'Essai gratuit'
             : duree != null && duree > 0
             ? duree == 1
@@ -4938,8 +4925,7 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
         }
 
         final q = normaliserSansAccentsMaquette(_requete.trim());
-        final eglises =
-            toutes.where((e) {
+        final eglises = toutes.where((e) {
               if (!_correspondFiltre(e)) return false;
               if (q.isEmpty) return true;
               final texte =
@@ -4991,10 +4977,8 @@ class _EglisesPlateformeSectionState extends State<_EglisesPlateformeSection> {
                   clipBehavior: Clip.antiAlias,
                   child: IconButton(
                     tooltip: 'Créer une église mère',
-                    onPressed:
-                        () => setState(
-                          () => _creationOuverte = !_creationOuverte,
-                        ),
+                    onPressed: () =>
+                        setState(() => _creationOuverte = !_creationOuverte),
                     icon: const IconeLucide(nom: 'plus', taille: 24),
                   ),
                 ),
@@ -5196,8 +5180,7 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
       future: _accesFuture,
       builder: (context, snapshot) {
         final acces = snapshot.data ?? const <AccesPlateforme>[];
-        final responsables =
-            acces
+        final responsables = acces
                 .where(
                   (a) =>
                       a.estSuperAdmin ||
@@ -5252,16 +5235,13 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
             snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData;
         final toutes = snapshot.data ?? const <Map<String, dynamic>>[];
-        final demandes =
-            toutes.where((d) {
+        final demandes = toutes.where((d) {
               final repondue = d['statut'] == 'repondue';
               if (_filtre == 'nouvelles' && repondue) return false;
               if (_filtre == 'repondues' && !repondue) return false;
               final q = _requete.trim().toLowerCase();
               if (q.isEmpty) return true;
-              return '${d['sujet']} ${d['eglise_nom']}'.toLowerCase().contains(
-                q,
-              );
+          return '${d['sujet']} ${d['eglise_nom']}'.toLowerCase().contains(q);
             }).toList();
         return ListView(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
@@ -5296,8 +5276,7 @@ class _SupportPlateformeSectionState extends State<_SupportPlateformeSection> {
                       titre: '${demande['sujet'] ?? ''}',
                       sousTitre: '${demande['eglise_nom'] ?? ''}',
                       trailing: _PastilleStatutPlateforme(
-                        texte:
-                            demande['statut'] == 'repondue'
+                        texte: demande['statut'] == 'repondue'
                                 ? 'Répondu'
                                 : 'Nouveau',
                       ),
@@ -5662,8 +5641,7 @@ class _BoutonPrimairePlateforme extends StatelessWidget {
           ),
         ),
         onPressed: onTap,
-        icon:
-            icone == null
+        icon: icone == null
                 ? null
                 : IconeLucide(
                   nom: icone!,
@@ -6065,8 +6043,7 @@ class _ParametresPlateformeScreenState
                 icone: 'lock',
                 titre: 'Sécurité',
                 sousTitre: sousTitreVerrouillage(verrouillage),
-                onTap:
-                    () => _ouvrir(
+                onTap: () => _ouvrir(
                       context,
                       ecranReglagesVerrouillage(verrouillage),
                       route: 'securite',
@@ -6075,8 +6052,7 @@ class _ParametresPlateformeScreenState
               _LigneListePlateforme(
                 icone: 'users',
                 titre: 'Rôles et responsables',
-                onTap:
-                    () => _ouvrir(
+                onTap: () => _ouvrir(
                       context,
                       _RolesPlateformeScreen(superAdmin: widget.superAdmin),
                       route: 'roles',
@@ -6085,8 +6061,7 @@ class _ParametresPlateformeScreenState
               _LigneListePlateforme(
                 icone: 'sliders-horizontal',
                 titre: 'Réglages plateforme',
-                onTap:
-                    () => _ouvrir(
+                onTap: () => _ouvrir(
                       context,
                       _ReglagesPlateformeScreen(superAdmin: widget.superAdmin),
                       route: 'reglages',
@@ -6095,19 +6070,14 @@ class _ParametresPlateformeScreenState
               _LigneListePlateforme(
                 icone: 'church',
                 titre: 'À propos',
-                onTap:
-                    () => _ouvrir(
-                      context,
-                      const AProposScreen(),
-                      route: 'a-propos',
-                    ),
+                onTap: () =>
+                    _ouvrir(context, const AProposScreen(), route: 'a-propos'),
               ),
               _LigneListePlateforme(
                 icone: 'book-open',
                 titre: 'Langue',
                 sousTitre: 'Français, English',
-                onTap:
-                    () => _ouvrir(
+                onTap: () => _ouvrir(
                       context,
                       const LangueDonneesScreen(),
                       route: 'langue',
@@ -6138,8 +6108,7 @@ class _RolesPlateformeScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: MaquetteTokens.surface,
       appBar: _barreRetourPlateforme('Rôles et responsables'),
-      body:
-          superAdmin
+      body: superAdmin
               ? const SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(14, 14, 14, 96),
                 child: _AccesPlateformeSection(afficherTitre: false),
@@ -6311,8 +6280,7 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
                   PlanAbonnement(
                     code: plan.code,
                     nom: plan.nom,
-                    membresMax:
-                        plan.membresMax == null
+                    membresMax: plan.membresMax == null
                             ? null
                             : _nombre(_membresPlans[plan.code]!),
                     annexesMax: plan.annexesMax,
@@ -6454,20 +6422,13 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
                   MaquetteLigneMenu(
                     icone: 'trash-2',
                     titre: 'Nettoyage des comptes TEST',
-                    onTap:
-                        () => Navigator.of(context).push(
+                    onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder:
-                                (_) => Scaffold(
+                        builder: (_) => Scaffold(
                                   backgroundColor: MaquetteTokens.surface,
                                   appBar: _barreRetourPlateforme('Nettoyage'),
                                   body: const SingleChildScrollView(
-                                    padding: EdgeInsets.fromLTRB(
-                                      14,
-                                      14,
-                                      14,
-                                      96,
-                                    ),
+                            padding: EdgeInsets.fromLTRB(14, 14, 14, 96),
                                     child: _NettoyageTestSection(),
                                   ),
                                 ),

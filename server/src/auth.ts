@@ -632,7 +632,7 @@ export async function registerChurch(
   db: Pool,
   rawInput: unknown,
 ): Promise<
-  | { ok: true; token: string; refreshToken: string; user: { id: string; full_name: string; email: string }; church: ChurchSummary; rattachement: { id: string; status: string; parent_church_id: string; parent_nom: string; origine: string } | null; pack_capacite: { taille_go: number; statut: string } | null }
+  | { ok: true; token: string; refreshToken: string; user: { id: string; full_name: string; email: string }; church: ChurchSummary & { role: "admin_eglise" }; eglises: Membership[]; rattachement: { id: string; status: string; parent_church_id: string; parent_nom: string; origine: string } | null; pack_capacite: { taille_go: number; statut: string } | null }
   | { ok: false; reason: "invalid_input" | "email_taken" | "phone_taken" | "invalid_parent_code" | "quota_indisponible" }
   | { ok: false; reason: "pare_feu_ministere"; pare_feu: BlocagePareFeu }
 > {
@@ -893,7 +893,17 @@ export async function registerChurch(
       channel,
     );
     const refreshToken = await createRefreshToken(db, user.id, church.id, channel, 0);
-    return { ok: true, token, refreshToken, user, church, rattachement, pack_capacite: packCapacite };
+    const churchAdmin = { ...church, role: "admin_eglise" as const };
+    return {
+      ok: true,
+      token,
+      refreshToken,
+      user,
+      church: churchAdmin,
+      eglises: [{ church: churchAdmin, role: "admin_eglise" }],
+      rattachement,
+      pack_capacite: packCapacite,
+    };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw e;
@@ -1349,7 +1359,8 @@ export function basculeAutorisee(
   const espaceCible = espaceDe(cible.role, cible.parentChurchId);
   if (espaceActuel !== espaceCible) return false;
   if (espaceActuel === "annexe") {
-    return actuel.parentChurchId === cible.parentChurchId;
+    // Tutelle autonome, ni mère ni sœurs depuis son espace.
+    return actuel.churchId === cible.churchId;
   }
   if (espaceActuel === "membre") {
     return (
@@ -1365,6 +1376,31 @@ export const ROLES_ADMIN_EGLISE = ["admin_eglise", "tresorier", "responsable_cul
 
 /** Rôles de la Plateforme (accès spécial, hors églises). */
 export const ROLES_PLATEFORME = ["super_admin", "aide_plateforme"] as const;
+
+/**
+ * Église ouverte par défaut à la connexion normale.
+ * Créateur admin d'une église indépendante jamais réduit à une
+ * ancienne appartenance fidèle. Choix explicite church_id inchangé.
+ * Isolation inchangée, candidates appartiennent déjà à l'utilisateur.
+ */
+export function choisirAppartenanceConnexion(
+  candidates: Membership[],
+): Membership | undefined {
+  const priorites = [
+    (e: Membership) =>
+      e.role === "admin_eglise" && e.church.parent_church_id === null,
+    (e: Membership) => e.role === "admin_eglise",
+    (e: Membership) => e.role === "responsable_culte",
+    (e: Membership) => e.role === "tresorier",
+    (e: Membership) => e.role === "regie_culte",
+    (e: Membership) => e.role === "accueil_culte",
+  ];
+  for (const priorite of priorites) {
+    const trouvee = candidates.find(priorite);
+    if (trouvee) return trouvee;
+  }
+  return candidates[0];
+}
 
 // ---------------------------------------------------------------------------
 // Connexion : argon2id + verrouillage après 5 échecs → 15 min.
@@ -1490,7 +1526,7 @@ export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
         candidates[0])
       : plateforme === true
         ? (candidates.find((e) => e.role === "super_admin") ?? candidates[0])
-        : candidates[0];
+        : choisirAppartenanceConnexion(candidates);
   if (church_id) {
     chosen = candidates.find((e) => e.church.id === church_id);
     if (!chosen) return { ok: false, reason: "invalid_church" };

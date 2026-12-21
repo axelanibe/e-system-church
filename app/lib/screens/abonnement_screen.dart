@@ -22,7 +22,6 @@ import '../widgets/en_tete_esc.dart';
 import '../widgets/pack_espace_selection.dart';
 import '../widgets/paiement_paypal_sheet.dart';
 import '../widgets/plan_abonnement_smart.dart';
-import 'offrir_abonnement_screen.dart';
 
 /// Mon abonnement, maquette exacte. Hero bleu profond, anneau des
 /// jours, avantages en carte blanche, offres en lignes basses,
@@ -436,8 +435,6 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                             'mission')
                                     : abonnement.planCode;
                           }
-                          final vueAnnexe =
-                              widget.vueAnnexe || abonnement.estAnnexe;
                           return SingleChildScrollView(
                             padding: const EdgeInsets.fromLTRB(14, 2, 14, 104),
                             child: Center(
@@ -451,11 +448,6 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                                         : _sansAchat
                                         ? _VueAndroidStatut(
                                           abonnement: abonnement,
-                                        )
-                                        : vueAnnexe
-                                        ? _VueAnnexe(
-                                          egliseMereNom:
-                                              abonnement.egliseMereNom,
                                         )
                                         : _VueMere(
                                           abonnement: abonnement,
@@ -1065,14 +1057,12 @@ class _FactureDetailScreen extends StatelessWidget {
 class _HeroAbonnement extends StatelessWidget {
   final List<String> pastilles;
   final String titre;
-  final String? sousTitre;
   final int? jours;
   final int totalJours;
   final String? pied;
   const _HeroAbonnement({
     required this.pastilles,
     required this.titre,
-    this.sousTitre,
     this.jours,
     this.totalJours = 365,
     this.pied,
@@ -1155,18 +1145,6 @@ class _HeroAbonnement extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (sousTitre != null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              sousTitre!,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13.5,
-                                height: 1.35,
-                                color: PaletteEsc.blanc.withValues(alpha: 0.92),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -1927,17 +1905,6 @@ class _VueAndroidStatut extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (abonnement.estAnnexe) ...[
-          _HeroAbonnement(
-            pastilles: const ['Couverte', 'Église mère'],
-            titre: 'Annexe couverte',
-            sousTitre:
-                abonnement.egliseMereNom == null
-                    ? 'Annexes incluses'
-                    : 'Couverte par ${abonnement.egliseMereNom}',
-          ),
-          const SizedBox(height: 12),
-        ],
         PlanAbonnementSmart(
           actuel: plan,
           usage: abonnement.usage,
@@ -2489,10 +2456,10 @@ class _AnnulationSupportSectionState extends State<_AnnulationSupportSection> {
                       'Android et le site passent en lecture seule après 5 jours de grâce. '
                       'Vos données sont gardées, rien n’est effacé.'
                   : 'Accès gardé jusqu’au $_finAcces. '
-                      'Annexes couvertes jusqu’à la fin. '
+                      'Aucun remboursement. '
                       'Ensuite 5 jours de grâce. '
                       'Après la grâce, lecture seule. '
-                      'Vos données sont gardées, rien n’est effacé.',
+                      'Vos données sont gardées, rien n’est effacé. Aucun remboursement.',
             ),
             actions: [
               TextButton(
@@ -2765,54 +2732,6 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Annexe couverte, hero bleu, avantages, Offrir. Aucun prix,
-/// aucun jour ni échéance de la mère.
-class _VueAnnexe extends StatelessWidget {
-  final String? egliseMereNom;
-  const _VueAnnexe({this.egliseMereNom});
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _HeroAbonnement(
-          pastilles: const ['Couverte', 'Église mère'],
-          titre: 'Annexe couverte',
-          sousTitre:
-              egliseMereNom == null
-                  ? 'Annexes incluses'
-                  : 'Couverte par $egliseMereNom',
-        ),
-        const _PacksEspaceSection(),
-        _avantages(),
-        if (!surMobileSansAchat) ...[
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed:
-                () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const OffrirAbonnementScreen(),
-                  ),
-                ),
-            style: FilledButton.styleFrom(
-              backgroundColor: PaletteEsc.bleu,
-              foregroundColor: PaletteEsc.blanc,
-              minimumSize: const Size(44, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: const Text(
-              'Offrir l’abonnement',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
