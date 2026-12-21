@@ -1,9 +1,10 @@
 $ErrorActionPreference = 'Continue'
 function Etape($nom) {
-  Write-Host "ETAPE $nom"
+  Write-Host "::notice::ETAPE $nom"
   if ($env:GITHUB_STEP_SUMMARY) { Add-Content $env:GITHUB_STEP_SUMMARY "ETAPE $nom" }
 }
 trap {
+  Write-Host "::error::TRAP $_"
   if ($env:GITHUB_STEP_SUMMARY) { Add-Content $env:GITHUB_STEP_SUMMARY "ERREUR $_" }
   throw
 }
@@ -64,7 +65,7 @@ $tee = "[f=flv:flvflags=no_duration_filesize:onfail=ignore:use_fifo=1:fifo_optio
 $sortieDirect = & $ffmpeg -hide_banner -loglevel warning -y -f lavfi -i 'testsrc2=size=1280x720:rate=30' -f lavfi -i 'anullsrc=channel_layout=stereo:sample_rate=44100' -t 2 -filter_complex '[0:v]fps=30,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v];[1:a]aresample=44100:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo[a]' -map '[v]' -map '[a]' -r 30 -c:v h264_mf -hw_encoding 0 -b:v 4000k -minrate 4000k -maxrate 4000k -bufsize 8000k -g 60 -keyint_min 60 -sc_threshold 0 -pix_fmt yuv420p -c:a aac -b:a 128k -ar 44100 -ac 2 -f tee $tee 2>&1 | Out-String
 Write-Host $sortieDirect
 if ($env:GITHUB_STEP_SUMMARY) { Add-Content $env:GITHUB_STEP_SUMMARY $sortieDirect }
-if ($LASTEXITCODE -ne 0) { throw "Test direct tee échoué code $LASTEXITCODE $sortieDirect" }
+if ($LASTEXITCODE -ne 0) { Write-Host "::error::TEE code=$LASTEXITCODE $sortieDirect"; throw "Test direct tee échoué" }
 foreach ($f in @($f1,$f2)) {
   if (-not (Test-Path $f) -or (Get-Item $f).Length -lt 10000) {
     throw "Sortie direct tee vide $f"
