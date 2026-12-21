@@ -78,6 +78,10 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     });
     try {
       final api = context.read<AppState>().api;
+      final suiviFuture = api
+          .getDepotSycebnl(annee: annee)
+          .then((d) => d.suivi)
+          .catchError((_) => null);
       final etats = await api.getDonneesSycebnl(annee: annee);
       RapportFinancier? rapport;
       RapportPlanComptable? plan;
@@ -120,10 +124,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       try {
         nombreFactures = (await api.getFacturesAbonnement()).length;
       } catch (_) {}
-      SuiviDepotSycebnl? suiviDepot;
-      try {
-        suiviDepot = (await api.getDepotSycebnl(annee: annee)).suivi;
-      } catch (_) {}
+      final suiviDepot = await suiviFuture;
       if (!mounted) return;
       setState(() {
         _chargement = false;
