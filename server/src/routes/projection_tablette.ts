@@ -68,6 +68,25 @@ const majSchema = z.object({
   place: z.enum(["plein_ecran", "bas_ecran", "cote_droit"]).optional(),
 });
 
+const journalTelevisionSchema = z.object({
+  session_id: uuid,
+  action: z.enum([
+    "connexion",
+    "envoi",
+    "ecran_noir",
+    "lecture",
+    "pause",
+    "volume",
+    "deconnexion",
+    "revocation",
+  ]),
+  type_contenu: z
+    .enum(["verset", "chant", "media", "nom", "aucun"])
+    .default("aucun"),
+  protocole: z.literal("chromecast"),
+  resultat: z.enum(["succes", "echec"]),
+});
+
 const tentativesAppairage = new Map<string, number[]>();
 
 function signatureValide(ext: string, c: Buffer): boolean {
@@ -296,20 +315,23 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
 
   app.post(
     "/projection-tablette/sessions/:id/revoquer",
-    { preHandler: [auth, requireRole(...ROLES_REGIE)] },
+    { preHandler: [auth, requireRole(...ROLES_PROJECTION_ENVOI)] },
     async (req, reply) => {
       try {
-        const { churchId, userId } = req.session;
+        const { churchId, userId, role } = req.session;
         const { id } = req.params as { id: string };
         if (!uuid.safeParse(id).success) return reply.code(404).send({ error: "not_found", message: "Session introuvable." });
+        const regie = ROLES_REGIE.includes(role);
         const { rows } = await db.query(
           `UPDATE projection_tablette_sessions SET revoquee = TRUE
-            WHERE id = $1 AND church_id = $2 RETURNING id`,
-          [id, churchId],
+            WHERE id = $1 AND church_id = $2
+              AND ($3::boolean OR appaire_user = $4)
+            RETURNING id`,
+          [id, churchId, regie, userId],
         );
         if (!rows[0]) return reply.code(404).send({ error: "not_found", message: "Session introuvable." });
         await auditLog(db, { churchId, userId, action: "projection_tablette.session_revoquee", details: { session_id: id } });
-        await journal(db, churchId, userId, "session_revoquee", "Session tablette révoquée par la régie.");
+        await journal(db, churchId, userId, "session_revoquee", "Session tablette révoquée.");
         return { ok: true };
       } catch (e) {
         return dbError(reply, e);
@@ -350,6 +372,57 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
             : "Accès direct pasteur principal révoqué par la régie.",
         );
         return { direct_pasteur: parsed.data.direct_pasteur };
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // Journal télévision intelligente. Session appairée active exigée.
+  // Aucun nom télévision, contenu, nom Centre Accueil ni adresse réseau.
+  app.post(
+    "/projection-tablette/television/journal",
+    { preHandler: [auth, requireRole(...ROLES_PROJECTION_ENVOI)] },
+    async (req, reply) => {
+      const parsed = journalTelevisionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid", message: "Journal télévision invalide." });
+      }
+      try {
+        const { churchId, userId } = req.session;
+        const data = parsed.data;
+        const session = await db.query(
+          `SELECT id FROM projection_tablette_sessions
+            WHERE id = $1 AND church_id = $2 AND appaire_user = $3
+              AND appaire_le IS NOT NULL AND revoquee = FALSE
+              AND session_expire_le > now()`,
+          [data.session_id, churchId, userId],
+        );
+        if (!session.rows[0]) {
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Autorisation télévision expirée ou révoquée.",
+          });
+        }
+        await journal(
+          db,
+          churchId,
+          userId,
+          `television_${data.action}`,
+          `Télévision intelligente Chromecast, ${data.type_contenu}, ${data.resultat}.`,
+        );
+        await auditLog(db, {
+          churchId,
+          userId,
+          action: `projection_tablette.television.${data.action}`,
+          details: {
+            session_id: data.session_id,
+            type_contenu: data.type_contenu,
+            protocole: data.protocole,
+            resultat: data.resultat,
+          },
+        });
+        return { ok: true };
       } catch (e) {
         return dbError(reply, e);
       }

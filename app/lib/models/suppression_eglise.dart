@@ -5,11 +5,17 @@ class EgliseASupprimer {
   final String id;
   final String nom;
   final String code;
+  final String? parentChurchId;
+  final String cycleEtat;
+  final String? desactivationDuree;
 
   const EgliseASupprimer({
     required this.id,
     required this.nom,
     required this.code,
+    this.parentChurchId,
+    this.cycleEtat = 'active',
+    this.desactivationDuree,
   });
 
   factory EgliseASupprimer.fromJson(Map<String, dynamic> json) =>
@@ -17,6 +23,9 @@ class EgliseASupprimer {
         id: json['id'] as String,
         nom: json['nom'] as String,
         code: json['code'] as String,
+        parentChurchId: json['parent_church_id'] as String?,
+        cycleEtat: json['cycle_etat'] as String? ?? 'active',
+        desactivationDuree: json['desactivation_duree'] as String?,
       );
 }
 
@@ -31,13 +40,23 @@ class SuppressionEgliseApercu {
   /// Comptes utilisateurs TEST qui n'ont plus aucune église après la
   /// suppression et seraient supprimés avec elle.
   final int utilisateursSupprimes;
+  final Map<String, dynamic> chiffres;
+  final Map<String, dynamic>? abonnement;
+  final Map<String, dynamic>? demandeSuppression;
+  final bool doubleAuthentificationActive;
 
   const SuppressionEgliseApercu({
     required this.eglise,
     required this.annexes,
     required this.comptes,
     required this.utilisateursSupprimes,
+    this.chiffres = const {},
+    this.abonnement,
+    this.demandeSuppression,
+    this.doubleAuthentificationActive = false,
   });
+
+  int chiffre(String cle) => (chiffres[cle] as num?)?.toInt() ?? 0;
 
   /// Églises, éléments et comptes supprimés au total.
   int get total =>
@@ -78,25 +97,41 @@ class SuppressionEgliseApercu {
 
   /// Lignes « Libellé : nombre » pour l'aperçu, triées par nombre décroissant.
   List<String> get lignesComptes {
-    final entrees = comptes.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final entrees =
+        comptes.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     return [
-      for (final e in entrees)
-        '${_libelles[e.key] ?? e.key} : ${e.value}',
+      for (final e in entrees) '${_libelles[e.key] ?? e.key} : ${e.value}',
     ];
   }
 
-  factory SuppressionEgliseApercu.fromJson(Map<String, dynamic> json) =>
-      SuppressionEgliseApercu(
-        eglise: EgliseASupprimer.fromJson(
-            json['eglise'] as Map<String, dynamic>),
-        annexes: (json['annexes'] as List<dynamic>)
+  factory SuppressionEgliseApercu.fromJson(
+    Map<String, dynamic> json,
+  ) => SuppressionEgliseApercu(
+    eglise: EgliseASupprimer.fromJson(json['eglise'] as Map<String, dynamic>),
+    annexes:
+        (json['annexes'] as List<dynamic>)
             .map((e) => EgliseASupprimer.fromJson(e as Map<String, dynamic>))
             .toList(),
-        comptes: (json['comptes'] as Map)
-            .map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
-        utilisateursSupprimes: (json['utilisateurs_supprimes'] as num?)?.toInt() ?? 0,
-      );
+    comptes: (json['comptes'] as Map).map(
+      (k, v) => MapEntry(k.toString(), (v as num).toInt()),
+    ),
+    utilisateursSupprimes:
+        (json['utilisateurs_supprimes'] as num?)?.toInt() ?? 0,
+    chiffres:
+        json['chiffres'] is Map
+            ? Map<String, dynamic>.from(json['chiffres'] as Map)
+            : const {},
+    abonnement:
+        json['abonnement'] is Map
+            ? Map<String, dynamic>.from(json['abonnement'] as Map)
+            : null,
+    demandeSuppression:
+        json['demande_suppression'] is Map
+            ? Map<String, dynamic>.from(json['demande_suppression'] as Map)
+            : null,
+    doubleAuthentificationActive:
+        json['double_authentification_active'] == true,
+  );
 }
 
 /// Résultat de la suppression confirmée.
@@ -119,15 +154,18 @@ class SuppressionEgliseResultat {
       comptes.values.fold<int>(0, (a, b) => a + b) +
       utilisateursSupprimes;
 
-  factory SuppressionEgliseResultat.fromJson(Map<String, dynamic> json) =>
-      SuppressionEgliseResultat(
-        eglise: EgliseASupprimer.fromJson(
-            json['eglise'] as Map<String, dynamic>),
-        annexes: (json['annexes'] as List<dynamic>)
+  factory SuppressionEgliseResultat.fromJson(
+    Map<String, dynamic> json,
+  ) => SuppressionEgliseResultat(
+    eglise: EgliseASupprimer.fromJson(json['eglise'] as Map<String, dynamic>),
+    annexes:
+        (json['annexes'] as List<dynamic>)
             .map((e) => EgliseASupprimer.fromJson(e as Map<String, dynamic>))
             .toList(),
-        comptes: (json['comptes'] as Map)
-            .map((k, v) => MapEntry(k.toString(), (v as num).toInt())),
-        utilisateursSupprimes: (json['utilisateurs_supprimes'] as num?)?.toInt() ?? 0,
-      );
+    comptes: (json['comptes'] as Map).map(
+      (k, v) => MapEntry(k.toString(), (v as num).toInt()),
+    ),
+    utilisateursSupprimes:
+        (json['utilisateurs_supprimes'] as num?)?.toInt() ?? 0,
+  );
 }

@@ -1289,6 +1289,17 @@ class HttpApiService implements ApiService {
   ) async => _call('GET', '/projection-tablette/demandes/$id/contenu');
 
   @override
+  Future<void> journalTelevisionIntelligente(
+    Map<String, dynamic> corps,
+  ) async {
+    await _call(
+      'POST',
+      '/projection-tablette/television/journal',
+      body: corps,
+    );
+  }
+
+  @override
   Future<TemoignagesPageData> getTemoignages() async =>
       TemoignagesPageData.fromJson(await _call('GET', '/temoignages'));
 
@@ -2163,6 +2174,130 @@ class HttpApiService implements ApiService {
       '/admin/supprimer-eglise',
       body: {'confirmer': true, if (egliseId != null) 'eglise_id': egliseId},
     ),
+  );
+
+  @override
+  Future<SuppressionEgliseApercu> getCycleEglise() async =>
+      SuppressionEgliseApercu.fromJson(await _call('GET', '/eglise/cycle'));
+
+  @override
+  Future<Map<String, dynamic>> exporterCycleEglise() async =>
+      _call('GET', '/eglise/cycle/export');
+
+  Map<String, dynamic> _corpsCycle(String motDePasse, String? code2fa) => {
+    'mot_de_passe': motDePasse,
+    if (code2fa != null && code2fa.isNotEmpty) 'code_2fa': code2fa,
+  };
+
+  @override
+  Future<Map<String, dynamic>> desactiverEglise({
+    required String motDePasse,
+    String? code2fa,
+    required String duree,
+  }) async => _call(
+    'POST',
+    '/eglise/cycle/desactiver',
+    body: {..._corpsCycle(motDePasse, code2fa), 'duree': duree},
+  );
+
+  @override
+  Future<Map<String, dynamic>> reactiverEglise({
+    required String motDePasse,
+    String? code2fa,
+  }) async => _call(
+    'POST',
+    '/eglise/cycle/reactiver',
+    body: _corpsCycle(motDePasse, code2fa),
+  );
+
+  @override
+  Future<Map<String, dynamic>> demanderSuppressionEglise({
+    required String motDePasse,
+    String? code2fa,
+    required String nomExact,
+    String? raison,
+    required bool exportFait,
+    required List<Map<String, dynamic>> annexes,
+  }) async => _call(
+    'POST',
+    '/eglise/cycle/suppression',
+    body: {
+      ..._corpsCycle(motDePasse, code2fa),
+      'confirmation': true,
+      'nom_exact': nomExact,
+      if (raison != null && raison.isNotEmpty) 'raison': raison,
+      'export_fait': exportFait,
+      'annexes': annexes,
+    },
+  );
+
+  @override
+  Future<Map<String, dynamic>> annulerSuppressionEglise({
+    required String motDePasse,
+    String? code2fa,
+  }) async => _call(
+    'POST',
+    '/eglise/cycle/suppression/annuler',
+    body: _corpsCycle(motDePasse, code2fa),
+  );
+
+  @override
+  Future<Map<String, dynamic>> refuserPropositionSuppression() async =>
+      _call('POST', '/eglise/cycle/suppression/refuser-proposition');
+
+  @override
+  Future<Map<String, dynamic>> contesterSuspensionEglise(String motif) async =>
+      _call('POST', '/eglise/cycle/contestation', body: {'motif': motif});
+
+  @override
+  Future<List<Map<String, dynamic>>> getTransfertsAnnexeCycle() async {
+    final data = await _call('GET', '/eglise/cycle/transferts-annexe');
+    return (data['transferts'] as List<dynamic>? ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> deciderTransfertAnnexeCycle(
+    String id, {
+    required bool accepter,
+  }) async => _call(
+    'POST',
+    '/eglise/cycle/transferts-annexe/$id/decision',
+    body: {'accepter': accepter},
+  );
+
+  @override
+  Future<Map<String, dynamic>> plateformeCycleEglise(
+    String egliseId,
+    String action, {
+    required String motDePasse,
+    String? code2fa,
+    required String motif,
+    String typeCas = 'fraude_suspectee',
+    bool dangerProuve = false,
+    String? nomExact,
+  }) async => _call(
+    'POST',
+    '/plateforme/eglises/$egliseId/cycle/$action',
+    body: {
+      ..._corpsCycle(motDePasse, code2fa),
+      'motif': motif,
+      'type_cas': typeCas,
+      'danger_prouve': dangerProuve,
+      if (nomExact != null && nomExact.isNotEmpty) 'nom_exact': nomExact,
+    },
+  );
+
+  @override
+  Future<Map<String, dynamic>> plateformeDecisionContestation(
+    String egliseId, {
+    required String decision,
+    required String motif,
+  }) async => _call(
+    'POST',
+    '/plateforme/eglises/$egliseId/cycle/contestation/decision',
+    body: {'decision': decision, 'motif': motif},
   );
 
   @override

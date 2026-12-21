@@ -8,6 +8,7 @@ import 'package:esystem_church/models/cultes.dart';
 import 'package:esystem_church/models/projection_tablette.dart';
 import 'package:esystem_church/screens/cultes_screen.dart';
 import 'package:esystem_church/screens/projection_tablette_screen.dart';
+import 'package:esystem_church/screens/television_intelligente_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
@@ -64,9 +65,7 @@ class _ApiProjectionControle extends FauxApiService {
           appareil: 'Tablette',
           revoquee: revoquee,
           expireLe:
-              sessionExpiree
-                  ? DateTime(2026, 12, 20, 9)
-                  : DateTime(2099, 1, 1),
+              sessionExpiree ? DateTime(2026, 12, 20, 9) : DateTime(2099, 1, 1),
         ),
       ],
       directPasteur: direct,
@@ -225,9 +224,23 @@ void main() {
   const canalStockage = MethodChannel(
     'plugins.it_nomads.com/flutter_secure_storage',
   );
+  const canalTelevision = MethodChannel(
+    'ci.esystemchurch.esystem_church/television_intelligente',
+  );
   final stockageTest = <String, String>{};
   setUp(() {
     stockageTest.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalTelevision, (appel) async {
+          if (appel.method == 'etat') {
+            return {
+              'disponible': false,
+              'raison': 'Contrôle direct disponible sur Android.',
+              'connectee': false,
+            };
+          }
+          return null;
+        });
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(canalStockage, (appel) async {
           final arguments = Map<String, dynamic>.from(
@@ -248,6 +261,8 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(canalStockage, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalTelevision, null);
   });
 
   testWidgets('projection tablette bureau 1440, régie et TV', (testeur) async {
@@ -264,6 +279,10 @@ void main() {
     await testeur.pumpAndSettle();
     expect(find.text('Projection'), findsOneWidget);
     expect(find.text('Annonce du dîner'), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('projection-television-intelligente')),
+      findsNothing,
+    );
     await expectLater(
       find.byType(ProjectionTabletteScreen),
       matchesGoldenFile('goldens/projection_tablette_bureau_1440.png'),
@@ -902,6 +921,33 @@ void main() {
       find.byType(CultesScreen),
       matchesGoldenFile('goldens/cultes_quatre_onglets_390.png'),
     );
+    expect(testeur.takeException(), isNull);
+  });
+
+  testWidgets('entrée unique télévision intelligente et retour HDMI', (
+    testeur,
+  ) async {
+    await _taille(testeur, const Size(390, 844));
+    await testeur.pumpWidget(_app(const ProjectionTabletteScreen()));
+    await testeur.pumpAndSettle();
+    expect(find.text('Télévision intelligente'), findsOneWidget);
+    await _voir(
+      testeur,
+      find.byKey(const ValueKey('projection-television-intelligente')),
+    );
+    await testeur.tap(
+      find.byKey(const ValueKey('projection-television-intelligente')),
+    );
+    await testeur.pump();
+    await testeur.pump(const Duration(milliseconds: 600));
+    expect(find.byType(TelevisionIntelligenteScreen), findsOneWidget);
+    expect(find.text('Même Wi-Fi requis'), findsOneWidget);
+    await _voir(testeur, find.byKey(const ValueKey('television-hdmi')));
+    await testeur.tap(find.byKey(const ValueKey('television-hdmi')));
+    await testeur.pump();
+    await testeur.pump(const Duration(milliseconds: 600));
+    expect(find.byType(ProjectionTabletteScreen), findsOneWidget);
+    expect(find.text('Régie HDMI active'), findsWidgets);
     expect(testeur.takeException(), isNull);
   });
 }

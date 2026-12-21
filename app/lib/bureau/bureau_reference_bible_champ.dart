@@ -27,6 +27,7 @@ class BureauChampReferenceBible extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.onReferenceComplete,
+    this.textFieldKey,
   });
 
   final TextEditingController controller;
@@ -45,6 +46,7 @@ class BureauChampReferenceBible extends StatefulWidget {
   /// Référence complète et nette, saisie canonique transmise.
   /// Régie affiche alors le texte en aperçu automatiquement.
   final ValueChanged<String>? onReferenceComplete;
+  final Key? textFieldKey;
 
   @override
   State<BureauChampReferenceBible> createState() =>
@@ -292,6 +294,7 @@ class _BureauChampReferenceBibleState extends State<BureauChampReferenceBible> {
       mainAxisSize: MainAxisSize.min,
       children: [
         TextField(
+          key: widget.textFieldKey,
           controller: widget.controller,
           focusNode: _focus,
           autofocus: widget.autofocus,

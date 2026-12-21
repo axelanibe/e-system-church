@@ -301,7 +301,7 @@ class _SupprimerCompteScreenState extends State<SupprimerCompteScreen> {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
           const Text(
-            'Suppression définitive.',
+            'Compte personnel distinct. Quitter une église ne supprime pas votre compte. Supprimer votre compte ne supprime pas l’église.',
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 15,

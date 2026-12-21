@@ -19,6 +19,7 @@ import '../services/projection_locale.dart';
 import '../services/projection_locale_client.dart';
 import '../services/projection_locale_crypto.dart';
 import '../state/app_state.dart';
+import 'television_intelligente_screen.dart';
 
 enum _EtatReseauProjection { verification, local, internet, horsLigne }
 
@@ -3202,6 +3203,24 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
             ),
           ],
         ),
+        if (!widget.bureau) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('projection-television-intelligente'),
+            onPressed: () async {
+              final hdmi = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => const TelevisionIntelligenteScreen(),
+                ),
+              );
+              if (mounted && hdmi == true) {
+                _message('Régie HDMI active');
+              }
+            },
+            icon: const Icon(Icons.cast_rounded),
+            label: const Text('Télévision intelligente'),
+          ),
+        ],
         const SizedBox(height: 12),
         _apercu(),
         if (!connecte) ...[
