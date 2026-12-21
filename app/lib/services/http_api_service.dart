@@ -2318,24 +2318,6 @@ class HttpApiService implements ApiService {
   }
 
   @override
-  Future<Map<String, dynamic>> reprendreCourrielsSuppressionPlateforme() =>
-      _call('POST', '/plateforme/courriels-suppression/reprendre');
-
-  @override
-  Future<Map<String, dynamic>> getContestationSuppression(String token) =>
-      _call('GET', '/suppression/contestation', query: {'token': token});
-
-  @override
-  Future<Map<String, dynamic>> contesterSuppressionLien(
-    String token,
-    String motif,
-  ) => _call(
-    'POST',
-    '/suppression/contestation',
-    body: {'token': token, 'motif': motif},
-  );
-
-  @override
   Future<Map<String, dynamic>> plateformeDecisionContestation(
     String egliseId, {
     required String decision,
@@ -8099,4 +8081,114 @@ class HttpApiService implements ApiService {
     String id, {
     required String statut,
   }) => _call('PATCH', '/certificats/$id', body: {'statut': statut});
+
+  // -- Comptabilité mondiale partie double --------------------------------
+  @override
+  Future<Map<String, dynamic>> comptaMondialeEtat() =>
+      _call('GET', '/comptabilite-mondiale/etat');
+  @override
+  Future<Map<String, dynamic>> comptaMondialeInstallerPlan() =>
+      _call('POST', '/comptabilite-mondiale/plan', body: const {});
+  @override
+  Future<List<Map<String, dynamic>>> comptaMondialeComptes() async =>
+      _items(await _call('GET', '/comptabilite-mondiale/comptes'), (j) => j);
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCreerCompte(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/comptabilite-mondiale/comptes', body: champs);
+  @override
+  Future<List<Map<String, dynamic>>> comptaMondialePeriodes() async =>
+      _items(await _call('GET', '/comptabilite-mondiale/periodes'), (j) => j);
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCreerPeriode({
+    required int annee,
+    required int mois,
+  }) => _call(
+    'POST',
+    '/comptabilite-mondiale/periodes',
+    body: {'annee': annee, 'mois': mois},
+  );
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCloturerPeriode(String id) =>
+      _call(
+        'POST',
+        '/comptabilite-mondiale/periodes/$id/cloturer',
+        body: const {'confirmation': true},
+      );
+  @override
+  Future<List<Map<String, dynamic>>> comptaMondialeJournal({
+    int? annee,
+  }) async => _items(
+    await _call(
+      'GET',
+      '/comptabilite-mondiale/journal',
+      query: _q({'annee': annee, 'limite': 200}),
+    ),
+    (j) => j,
+  );
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCreerEcriture(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/comptabilite-mondiale/ecritures', body: champs);
+  @override
+  Future<Map<String, dynamic>> comptaMondialeContrepasser(
+    String id, {
+    String? dateEcriture,
+  }) => _call(
+    'POST',
+    '/comptabilite-mondiale/ecritures/$id/contrepasser',
+    body: {if (dateEcriture != null) 'date_ecriture': dateEcriture},
+  );
+  @override
+  Future<Map<String, dynamic>> comptaMondialeRepriseAncien() =>
+      _call('POST', '/comptabilite-mondiale/reprise-ancien', body: const {});
+  @override
+  Future<Map<String, dynamic>> comptaMondialeBalance({int? annee}) => _call(
+    'GET',
+    '/comptabilite-mondiale/balance',
+    query: _q({'annee': annee}),
+  );
+  @override
+  Future<Map<String, dynamic>> comptaMondialeGrandLivre(
+    String compteId, {
+    int? annee,
+  }) => _call(
+    'GET',
+    '/comptabilite-mondiale/grand-livre',
+    query: _q({'compte_id': compteId, 'annee': annee, 'limite': 500}),
+  );
+  @override
+  Future<Map<String, dynamic>> comptaMondialeRapports({int? annee}) => _call(
+    'GET',
+    '/comptabilite-mondiale/rapports',
+    query: _q({'annee': annee}),
+  );
+  @override
+  Future<List<Map<String, dynamic>>> comptaMondialeReleves() async =>
+      _items(await _call('GET', '/comptabilite-mondiale/releves'), (j) => j);
+  @override
+  Future<Map<String, dynamic>> comptaMondialeCreerReleve(
+    Map<String, dynamic> champs,
+  ) => _call('POST', '/comptabilite-mondiale/releves', body: champs);
+  @override
+  Future<Map<String, dynamic>> comptaMondialeReleve(String id) =>
+      _call('GET', '/comptabilite-mondiale/releves/$id');
+  @override
+  Future<Map<String, dynamic>> comptaMondialeRapprocher(
+    String releveLigneId,
+    String ligneId,
+  ) => _call(
+    'POST',
+    '/comptabilite-mondiale/releve-lignes/$releveLigneId/rapprocher',
+    body: {'ligne_id': ligneId},
+  );
+  @override
+  Future<Map<String, dynamic>> comptaMondialeStatutReleveLigne(
+    String id,
+    String statut,
+  ) => _call(
+    'POST',
+    '/comptabilite-mondiale/releve-lignes/$id/statut',
+    body: {'statut': statut},
+  );
 }

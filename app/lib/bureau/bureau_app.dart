@@ -27,6 +27,7 @@ import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
 import '../utils/sycebnl_excel.dart';
 import 'bureau_brouillons.dart';
+import 'bureau_comptabilite_mondiale.dart';
 import 'bureau_certificats_pdf.dart';
 import 'bureau_lot4_ecrans.dart';
 import 'bureau_mise_a_jour.dart';

@@ -776,15 +776,6 @@ abstract class ApiService {
     String? destinationRattachementId,
   });
 
-  Future<Map<String, dynamic>> reprendreCourrielsSuppressionPlateforme();
-
-  Future<Map<String, dynamic>> getContestationSuppression(String token);
-
-  Future<Map<String, dynamic>> contesterSuppressionLien(
-    String token,
-    String motif,
-  );
-
   Future<Map<String, dynamic>> plateformeDecisionContestation(
     String egliseId, {
     required String decision,
@@ -3140,6 +3131,85 @@ abstract class ApiService {
     String id, {
     required String statut,
   });
+
+  // -- Comptabilité mondiale partie double, logiciel bureau ---------------
+  /// État, modèle pays, devise, comptes, équilibre.
+  Future<Map<String, dynamic>> comptaMondialeEtat();
+
+  /// Installe le plan de départ du modèle pays de l'église.
+  Future<Map<String, dynamic>> comptaMondialeInstallerPlan();
+
+  /// Comptes du plan, triés classe puis code.
+  Future<List<Map<String, dynamic>>> comptaMondialeComptes();
+
+  /// Crée un compte libre, code, libellé, classe, nature, sens.
+  Future<Map<String, dynamic>> comptaMondialeCreerCompte(
+    Map<String, dynamic> champs,
+  );
+
+  /// Périodes ouvertes et clôturées.
+  Future<List<Map<String, dynamic>>> comptaMondialePeriodes();
+
+  /// Crée une période, mois 1 à 12, zéro pour l'année entière.
+  Future<Map<String, dynamic>> comptaMondialeCreerPeriode({
+    required int annee,
+    required int mois,
+  });
+
+  /// Clôture définitive d'une période, confirmation serveur exigée.
+  Future<Map<String, dynamic>> comptaMondialeCloturerPeriode(String id);
+
+  /// Journal des écritures immuables avec leurs lignes.
+  Future<List<Map<String, dynamic>>> comptaMondialeJournal({int? annee});
+
+  /// Écriture manuelle équilibrée, débit égal crédit.
+  Future<Map<String, dynamic>> comptaMondialeCreerEcriture(
+    Map<String, dynamic> champs,
+  );
+
+  /// Contrepassation, seule correction d'une écriture.
+  Future<Map<String, dynamic>> comptaMondialeContrepasser(
+    String id, {
+    String? dateEcriture,
+  });
+
+  /// Reprise idempotente contributions confirmées, dépenses payées.
+  Future<Map<String, dynamic>> comptaMondialeRepriseAncien();
+
+  /// Balance par compte, totaux débit crédit.
+  Future<Map<String, dynamic>> comptaMondialeBalance({int? annee});
+
+  /// Grand livre d'un compte, solde progressif.
+  Future<Map<String, dynamic>> comptaMondialeGrandLivre(
+    String compteId, {
+    int? annee,
+  });
+
+  /// Bilan, résultat, balance, modèle pays.
+  Future<Map<String, dynamic>> comptaMondialeRapports({int? annee});
+
+  /// Relevés de trésorerie et avancement rapprochement.
+  Future<List<Map<String, dynamic>>> comptaMondialeReleves();
+
+  /// Crée un relevé avec ses lignes.
+  Future<Map<String, dynamic>> comptaMondialeCreerReleve(
+    Map<String, dynamic> champs,
+  );
+
+  /// Détail relevé, lignes et suggestions de rapprochement.
+  Future<Map<String, dynamic>> comptaMondialeReleve(String id);
+
+  /// Rapproche une ligne de relevé à une ligne de journal.
+  Future<Map<String, dynamic>> comptaMondialeRapprocher(
+    String releveLigneId,
+    String ligneId,
+  );
+
+  /// Statut ligne relevé, a_rapprocher ou ignoree.
+  Future<Map<String, dynamic>> comptaMondialeStatutReleveLigne(
+    String id,
+    String statut,
+  );
 
   String get baseUrl;
   String? get token;
