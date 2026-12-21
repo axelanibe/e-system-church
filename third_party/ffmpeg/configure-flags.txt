@@ -18,7 +18,7 @@
 --enable-decoder=mjpeg,h264,aac,mp3,pcm_s16le,pcm_f32le,rawvideo,png,bmp,wrapped_avframe
 --enable-parser=h264,aac,mjpeg,png
 --enable-demuxer=lavfi,image2,mov,mp3,wav,flv,matroska
---enable-muxer=flv,tee,mp4,matroska,null
+--enable-muxer=flv,tee,fifo,mp4,matroska,null
 --enable-encoder=h264_mf,aac,pcm_s16le,png,mjpeg
 --enable-protocol=file,pipe,tcp,tls,rtmp,rtmps,crypto,data
 --enable-bsf=aac_adtstoasc,h264_mp4toannexb

@@ -75,8 +75,10 @@ String _echapperFiltre(String valeur) => valeur
     .replaceAll(']', '\\]')
     .replaceAll(',', '\\,');
 
+// Tee analyse deux fois, échappement double obligatoire.
+// Simple, fifo_options fuit vers flv, Option not found.
 String _echapperTee(String valeur) =>
-    valeur.replaceAll('\\', '\\\\').replaceAll('|', '\\|');
+    valeur.replaceAll('\\', '\\\\\\\\').replaceAll('|', '\\\\|');
 
 List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
   final destinations = config.destinations.where((d) => d.valide).toList();
@@ -148,8 +150,12 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
   }
   final largeur = config.qualite.largeur;
   final hauteur = config.qualite.hauteur;
+  final materiel =
+      config.source == BureauSourceDirect.ecran ||
+      (config.source == BureauSourceDirect.programme &&
+          config.captureProgramme != 'gdigrab');
   final filtreVideo =
-      '[0:v]fps=30,'
+      '[0:v]${materiel ? 'hwdownload,format=bgra,' : ''}fps=30,'
       'scale=$largeur:$hauteur:force_original_aspect_ratio=decrease,'
       'pad=$largeur:$hauteur:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v]';
   const filtreAudio =
@@ -205,7 +211,7 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
           (d) =>
               '[f=flv:flvflags=no_duration_filesize:onfail=ignore:'
               'use_fifo=1:fifo_options=queue_size=600'
-              '\\:drop_pkts_on_overflow=1]${_echapperTee(d.url)}',
+              '\\\\:drop_pkts_on_overflow=1]${_echapperTee(d.url)}',
         )
         .join('|');
     args.addAll(['-f', 'tee', tee]);
