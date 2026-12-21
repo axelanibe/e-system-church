@@ -52,7 +52,7 @@ for (const type of [
 verifier(
   'centre accueil : accueil et régie inclus',
   JSON.stringify(rolesRejeuHorsLigne('centre_accueil.creer')) ===
-    JSON.stringify(['admin_eglise', 'responsable_culte', 'accueil_culte', 'regie_culte']),
+    JSON.stringify(['super_admin', 'admin_eglise', 'responsable_culte', 'accueil_culte', 'regie_culte']),
 );
 verifier(
   'finances : admin et trésorier seulement',
