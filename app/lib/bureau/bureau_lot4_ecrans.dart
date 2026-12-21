@@ -4116,11 +4116,23 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   Widget _panneauCalques() {
     if (_calquesApercu.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(14),
-        child: Text(
-          'Aucun calque. Choisis une source, puis Ajouter calque.',
-          style: TextStyle(color: BureauCouleurs.attenue),
+      return Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Aucun calque. Choisis une source, puis Ajouter calque.',
+              style: TextStyle(color: BureauCouleurs.attenue),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const ValueKey('ajouter-source-calques'),
+              onPressed: () => setState(() => _ongletMelangeur = 0),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Ajouter une source'),
+            ),
+          ],
         ),
       );
     }
@@ -4250,15 +4262,139 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
+  Widget _reglagesTransitionAudio() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Transition',
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                label: const Text('Couper'),
+                selected: _transition == BureauTransitionMelangeur.couper,
+                onSelected: (_) {
+                  setState(
+                    () => _transition = BureauTransitionMelangeur.couper,
+                  );
+                  unawaited(_sauverCache());
+                },
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: ChoiceChip(
+                label: const Text('Fondu'),
+                selected: _transition == BureauTransitionMelangeur.fondu,
+                onSelected: (_) {
+                  setState(() => _transition = BureauTransitionMelangeur.fondu);
+                  unawaited(_sauverCache());
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Audio du direct',
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        if (_appareilsDirect.micros.isNotEmpty)
+          DropdownButtonFormField<String>(
+            initialValue:
+                _appareilsDirect.micros.contains(_microDirect)
+                    ? _microDirect
+                    : _appareilsDirect.micros.first,
+            isDense: true,
+            decoration: const InputDecoration(
+              labelText: 'Micro',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final micro in _appareilsDirect.micros)
+                DropdownMenuItem(
+                  value: micro,
+                  child: Text(
+                    micro,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => _microDirect = v ?? ''),
+          )
+        else
+          OutlinedButton.icon(
+            key: const ValueKey('detecter-micro-reglages'),
+            onPressed: () => setState(() => _ongletMelangeur = 4),
+            icon: const Icon(Icons.mic_rounded, size: 18),
+            label: const Text('Détecter le micro dans Direct'),
+          ),
+      ],
+    );
+  }
+
   Widget _panneauReglagesCalque() {
     final calque = _calqueSelectionne;
     if (calque == null) {
-      return const Padding(
-        padding: EdgeInsets.all(14),
-        child: Text(
-          'Aucun calque choisi.',
-          style: TextStyle(color: BureauCouleurs.attenue),
-        ),
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+        children: [
+          Icon(Icons.tune_rounded, size: 34, color: _palette.accent),
+          const SizedBox(height: 8),
+          const Text(
+            'Aucun calque choisi.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Position, taille, opacité, recadrage, transition et audio '
+            'apparaissent dès qu’un calque est choisi.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
+          ),
+          if (_calquesApercu.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Choisir un calque',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            for (final c in _calquesApercu)
+              ListTile(
+                dense: true,
+                leading: Icon(
+                  c.diapo.estMedia
+                      ? Icons.perm_media_rounded
+                      : Icons.text_fields_rounded,
+                  size: 18,
+                  color: _palette.accent,
+                ),
+                title: Text(
+                  c.libelle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                onTap: () => _choisirCalque(c.id),
+              ),
+          ],
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const ValueKey('ajouter-source-reglages'),
+            onPressed: () => setState(() => _ongletMelangeur = 0),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Ajouter une source'),
+          ),
+          const SizedBox(height: 14),
+          _reglagesTransitionAudio(),
+        ],
       );
     }
     final actif = !calque.verrouille;
@@ -4482,6 +4618,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ),
           ],
         ),
+        const SizedBox(height: 14),
+        _reglagesTransitionAudio(),
       ],
     );
   }
@@ -6533,9 +6671,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: boite('Composition', 'Calques', 1, _panneauCalques()),
-        ),
+        Expanded(child: boite('Composition', 'Calques', 1, _panneauCalques())),
         const SizedBox(width: 12),
         Expanded(
           child: boite(
