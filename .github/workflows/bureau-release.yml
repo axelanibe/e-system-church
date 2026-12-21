@@ -110,7 +110,10 @@ jobs:
         run: |
           mkdir -p ../diagnostics ../dist
           set -o pipefail
-          flutter build ${{ matrix.cible }} --release -t lib/main_bureau.dart --dart-define=ESC_UPDATE_PUBLIC_KEY=${{ env.ESC_UPDATE_PUBLIC_KEY }} 2>&1 | tee ../diagnostics/build-${{ matrix.cible }}.log
+          if ! flutter build ${{ matrix.cible }} --release -t lib/main_bureau.dart --dart-define=ESC_UPDATE_PUBLIC_KEY=${{ env.ESC_UPDATE_PUBLIC_KEY }} 2>&1 | tee ../diagnostics/build-${{ matrix.cible }}.log; then
+            tail -n 40 ../diagnostics/build-${{ matrix.cible }}.log | while IFS= read -r ligne; do echo "::error::${ligne//%/%25}"; done
+            exit 1
+          fi
       - name: Installateur Windows
         if: matrix.cible == 'windows'
         shell: pwsh
