@@ -45,6 +45,52 @@ class _TransfertPartiel {
   bool termine = false;
   bool active = false;
   DateTime toucheLe = DateTime.now();
+  DateTime debut = DateTime.now();
+
+  int get tailleAttendue => (manifeste['taille'] as num?)?.toInt() ?? 0;
+}
+
+/// Mesures réelles réception bureau, aucun chiffre simulé.
+/// Progression seulement octets déchiffrés sur taille manifeste.
+class MesuresReceptionProjection {
+  const MesuresReceptionProjection({
+    this.enCours = 0,
+    this.recues = 0,
+    this.prechargees = 0,
+    this.activationsCache = 0,
+    this.reprises = 0,
+    this.octetsRecus = 0,
+    this.debitMbps = 0,
+    this.progression,
+    this.cacheOctets = 0,
+  });
+
+  final int enCours;
+  final int recues;
+  final int prechargees;
+  final int activationsCache;
+  final int reprises;
+  final int octetsRecus;
+  final double debitMbps;
+
+  /// Transfert actif le moins avancé, null hors transfert.
+  final double? progression;
+  final int cacheOctets;
+
+  String get libelle {
+    final parties = <String>[
+      if (progression != null)
+        'Réception ${(progression! * 100).round()} %'
+      else
+        'Réception permanente',
+      if (debitMbps > 0) '${debitMbps.toStringAsFixed(0)} Mbit/s',
+      if (prechargees > 0) 'cache $prechargees',
+      if (activationsCache > 0) 'cache utilisé $activationsCache',
+      if (reprises > 0) 'reprises $reprises',
+      if (recues > 0) 'reçus $recues',
+    ];
+    return parties.join(' · ');
+  }
 }
 
 class InterfaceLocaleProjection {
@@ -76,6 +122,63 @@ class ServeurProjectionLocale {
   final Map<String, _TransfertPartiel> _partiels = {};
   final Map<String, List<DateTime>> _tentatives = {};
   int _enCours = 0;
+  int _recues = 0;
+  int _prechargees = 0;
+  int _activationsCache = 0;
+  int _reprises = 0;
+  int _octetsRecus = 0;
+  double _debitMbps = 0;
+  void Function(MesuresReceptionProjection mesures)? _surMesures;
+
+  MesuresReceptionProjection get mesures {
+    double? progression;
+    var cacheOctets = 0;
+    for (final partiel in _partiels.values) {
+      if (partiel.termine && !partiel.active) cacheOctets += partiel.taille;
+      if (!partiel.termine && partiel.tailleAttendue > 0) {
+        final valeur =
+            (partiel.taille / partiel.tailleAttendue).clamp(0.0, 0.99);
+        if (progression == null || valeur < progression) {
+          progression = valeur;
+        }
+      }
+    }
+    return MesuresReceptionProjection(
+      enCours: _enCours,
+      recues: _recues,
+      prechargees: _prechargees,
+      activationsCache: _activationsCache,
+      reprises: _reprises,
+      octetsRecus: _octetsRecus,
+      debitMbps: _debitMbps,
+      progression: progression,
+      cacheOctets: cacheOctets,
+    );
+  }
+
+  void _notifierMesures() => _surMesures?.call(mesures);
+
+  void _mesurerDebit(int octets, DateTime debut) {
+    final micros = DateTime.now().difference(debut).inMicroseconds;
+    if (octets <= 0 || micros <= 0) return;
+    final mbps = octets * 8 / micros;
+    _debitMbps = _debitMbps == 0 ? mbps : _debitMbps * 0.68 + mbps * 0.32;
+  }
+
+  /// Cache préchargé borné, session culte seulement.
+  /// Média déjà projeté gardé, programme restaurable.
+  Future<void> _purgerCacheExpire() async {
+    final limite = DateTime.now().subtract(const Duration(hours: 6));
+    final expires = _partiels.entries
+        .where((e) => !e.value.active && e.value.toucheLe.isBefore(limite))
+        .toList();
+    for (final entree in expires) {
+      _partiels.remove(entree.key);
+      try {
+        await entree.value.fichier.delete();
+      } catch (_) {}
+    }
+  }
 
   String get endpoint => _appairage?.endpoint ?? _session?.endpoint ?? '';
 
@@ -142,11 +245,17 @@ class ServeurProjectionLocale {
   }
 
   Future<bool> demarrer(
-    void Function(DemandeLocaleRecue demande) surDemande,
-  ) async {
+    void Function(DemandeLocaleRecue demande) surDemande, {
+    void Function(MesuresReceptionProjection mesures)? surMesures,
+  }) async {
+    _surMesures = surMesures ?? _surMesures;
     if (_serveur != null) {
-      await renouvelerAppairage();
-      return _appairage != null;
+      // Réception permanente, redémarrage écran sans coupure.
+      // Session tablette et cache préchargé gardés.
+      if (_appairage == null || _appairage!.expire) {
+        await renouvelerAppairage();
+      }
+      return true;
     }
     try {
       _serveur = await HttpServer.bind(InternetAddress.anyIPv4, port);
@@ -185,8 +294,10 @@ class ServeurProjectionLocale {
       secret: secretAleatoireLocal(),
       expireLe: DateTime.now().add(const Duration(minutes: 5)),
     );
-    _session = null;
-    _partiels.clear();
+    // Nouveau QR sans déconnecter tablette déjà appairée.
+    // Cache préchargé gardé jusqu'à expiration six heures.
+    await _purgerCacheExpire();
+    _notifierMesures();
   }
 
   bool _limiteTentatives(String ip) {
@@ -402,7 +513,10 @@ class ServeurProjectionLocale {
     }
     partiel.manifeste = manifeste;
     partiel.active = true;
+    _activationsCache++;
+    _recues++;
     _emettreDemande(partiel, requeteId, surDemande);
+    _notifierMesures();
     await _repondreJson(requete, 200, {'ok': true, 'doublon': false});
   }
 
@@ -454,6 +568,8 @@ class ServeurProjectionLocale {
       return;
     }
     _enCours++;
+    if (existant != null && !existant.termine) _reprises++;
+    _notifierMesures();
     IOSink? sortie;
     _TransfertPartiel? partiel = existant;
     try {
@@ -509,6 +625,8 @@ class ServeurProjectionLocale {
             }
             sortie.add(clair);
             partiel.taille += clair.length;
+            _octetsRecus += clair.length;
+            _notifierMesures();
           } else if (cadre.type == 2) {
             if (partiel == null) {
               throw const FormatException('Fin sans média.');
@@ -551,10 +669,15 @@ class ServeurProjectionLocale {
         return;
       }
       partiel.termine = true;
-      if (partiel.manifeste['prechargement'] != true && !partiel.active) {
+      _mesurerDebit(partiel.taille, partiel.debut);
+      if (partiel.manifeste['prechargement'] == true) {
+        _prechargees++;
+      } else if (!partiel.active) {
         partiel.active = true;
+        _recues++;
         _emettreDemande(partiel, requeteId, surDemande);
       }
+      _notifierMesures();
       await _repondreJson(requete, 200, {'ok': true});
     } catch (_) {
       try {
@@ -569,11 +692,17 @@ class ServeurProjectionLocale {
       });
     } finally {
       _enCours--;
+      _notifierMesures();
     }
   }
 
   Future<void> arreter() async {
     await _serveur?.close(force: true);
+    for (final partiel in _partiels.values.where((p) => !p.active)) {
+      try {
+        await partiel.fichier.delete();
+      } catch (_) {}
+    }
     _serveur = null;
     _appairage = null;
     _session = null;
@@ -606,4 +735,42 @@ Future<Uint8List?> lireFichierLocal(String? chemin) async {
   } catch (_) {
     return null;
   }
+}
+
+/// Cache média déterministe, re-projection sans retéléchargement.
+/// Écriture atomique, taille vérifiée avant réutilisation.
+Future<String?> ecrireFichierCacheProjection(
+  String cle,
+  String nomFichier,
+  Uint8List octets,
+) async {
+  if (octets.isEmpty) return null;
+  final dossier = Directory(
+    '${Directory.systemTemp.path}/esystem-projection-tablette/cache',
+  );
+  await dossier.create(recursive: true);
+  final clePropre = cle.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  final nomPropre = nomFichier.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  final fichier = File('${dossier.path}/$clePropre-$nomPropre');
+  if (await fichier.exists() && await fichier.length() == octets.length) {
+    return fichier.path;
+  }
+  final temporaire = File('${fichier.path}.part');
+  await temporaire.writeAsBytes(octets, flush: true);
+  if (await fichier.exists()) await fichier.delete();
+  await temporaire.rename(fichier.path);
+  return fichier.path;
+}
+
+/// Chemin cache existant seulement, aucun téléchargement.
+Future<String?> cheminCacheProjection(String cle, String nomFichier) async {
+  final clePropre = cle.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  final nomPropre = nomFichier.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  final fichier = File(
+    '${Directory.systemTemp.path}/esystem-projection-tablette/cache/'
+    '$clePropre-$nomPropre',
+  );
+  return await fichier.exists() && await fichier.length() > 0
+      ? fichier.path
+      : null;
 }

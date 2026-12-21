@@ -567,6 +567,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   bool _afficherNomCentreAccueil = false;
   String _momentCentreAccueil = '';
   MediaProjectionTablette? _mediaTablette;
+  int _attenteTablette = 0;
   bool _importGeneral = false;
   bool _groupesComplet = false;
   bool _navRepliee = false;
@@ -768,7 +769,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       await etat.switchChurch(id);
       _egliseChargee = null;
       if (mounted) {
-        setState(() => _module = BureauModule.tableauBord);
+        setState(() {
+          _module = BureauModule.tableauBord;
+          _mediaTablette = null;
+          _attenteTablette = 0;
+        });
         await _charger();
       }
     } on ApiException catch (e) {
@@ -905,6 +910,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     final horsLigne = _donnees.horsLigne;
     final mere = eglise?.isMere ?? true;
     const blanc = Colors.white;
+    // 1280x720 dpr 1,5, barre respirante, essentiel seulement.
+    final petit = MediaQuery.sizeOf(context).width < 980;
     return Container(
       height: 52,
       color: BureauCouleurs.nuit1,
@@ -959,8 +966,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               ],
             ),
           ),
-          const SizedBox(width: 16),
-          PopupMenuButton<String>(
+          SizedBox(width: petit ? 8 : 16),
+          if (!petit)
+            PopupMenuButton<String>(
             tooltip: 'Bascule Mère Tutelle, changer d’église',
             onSelected: _changerEglise,
             itemBuilder:
@@ -1043,18 +1051,21 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                           color: BureauCouleurs.navGroupe,
                         ),
                         const SizedBox(width: 8),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Rechercher membre, acte, chant, verset',
+                            petit
+                                ? 'Rechercher'
+                                : 'Rechercher membre, acte, chant, verset',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12.5,
                               color: BureauCouleurs.navTexte,
                             ),
                           ),
                         ),
-                        Container(
+                        if (!petit)
+                          Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
                             vertical: 2,
@@ -1111,7 +1122,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              if (!petit)
+                Text(
                 horsLigne ? 'Hors ligne' : 'En ligne',
                 maxLines: 1,
                 style: const TextStyle(
@@ -1396,6 +1408,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   ) {
     final repliee = largeur <= 64;
     String badge(BureauModule module) {
+      if (module == BureauModule.projection && _attenteTablette > 0) {
+        return _nombre(_attenteTablette);
+      }
       final compteur = _donnees.compteurs[module];
       if (compteur != null &&
           const {
@@ -1752,6 +1767,66 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (_chargement && _premierChargement) {
       return const Center(child: CircularProgressIndicator());
     }
+    // Réception tablette permanente logiciel, tous modules.
+    // Écrans montés une fois, masqués hors module, jamais détruits
+    // par navigation. Serveur local, sondage, cache, programme,
+    // aperçu et fenêtre TV gardés. Heure figée captures seulement,
+    // aucun montage masqué pendant goldens.
+    final permanent = widget.heureFixe == null;
+    bool acces(BureauModule module) => accesModuleBureau(
+      etat.role,
+      module,
+      estTutelle: etat.church?.isMere == false,
+    );
+    final tablettePermanente =
+        permanent && acces(BureauModule.projectionTablette);
+    final regiePermanente = permanent && acces(BureauModule.projection);
+    if (!tablettePermanente && !regiePermanente) {
+      return _contenuModule(etat, modules, marge, rail);
+    }
+    final modulePermanent =
+        (_module == BureauModule.projectionTablette &&
+            tablettePermanente) ||
+        (_module == BureauModule.projection && regiePermanente);
+    return Stack(
+      children: [
+        if (tablettePermanente)
+          Positioned.fill(
+            child: Offstage(
+              offstage: _module != BureauModule.projectionTablette,
+              child: TickerMode(
+                enabled: _module == BureauModule.projectionTablette,
+                child: _pageProjectionTablette(marge),
+              ),
+            ),
+          ),
+        if (regiePermanente)
+          Positioned.fill(
+            child: Offstage(
+              offstage: _module != BureauModule.projection,
+              child: TickerMode(
+                enabled: _module == BureauModule.projection,
+                child: _pageProjection(
+                  marge,
+                  actif: _module == BureauModule.projection,
+                ),
+              ),
+            ),
+          ),
+        if (!modulePermanent)
+          Positioned.fill(
+            child: _contenuModule(etat, modules, marge, rail),
+          ),
+      ],
+    );
+  }
+
+  Widget _contenuModule(
+    AppState etat,
+    List<BureauModule> modules,
+    double marge,
+    double rail,
+  ) {
     if (_importGeneral) return const ImportGeneralScreen(embarque: true);
     if (_module == BureauModule.tableauBord) {
       return _tableauBord(etat, modules, marge, rail);
@@ -3503,6 +3578,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
       child: ProjectionTabletteScreen(
         bureau: true,
+        onAttenteChange: (attente) {
+          if (mounted && attente != _attenteTablette) {
+            setState(() => _attenteTablette = attente);
+          }
+        },
         onProjeter: (media) {
           setState(() {
             _mediaTablette = media;
@@ -3511,7 +3591,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         },
         onEcranNoir: () {
           setState(() {
-            _mediaTablette = const MediaProjectionTablette(
+            // Instance neuve, affichage automatique même écran noir répété.
+            // ignore: prefer_const_constructors
+            _mediaTablette = MediaProjectionTablette(
               titre: 'Écran noir',
               type: 'noir',
             );
@@ -3522,7 +3604,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     );
   }
 
-  Widget _pageProjection(double marge, {bool melangeur = false}) {
+  Widget _pageProjection(
+    double marge, {
+    bool melangeur = false,
+    bool actif = true,
+  }) {
     final etat = context.read<AppState>();
     final eglise = etat.church;
     return Padding(
@@ -3538,6 +3624,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           const SizedBox(height: 12),
           Expanded(
             child: BureauRegieProjection(
+              actif: actif,
               mode:
                   melangeur
                       ? BureauModeRegie.melangeur
