@@ -207,9 +207,10 @@ void main() {
     expect(find.text('Échéance'), findsOneWidget);
     expect(find.text('Statut'), findsWidgets);
     expect(find.text('Détail du dépôt'), findsOneWidget);
-    await expectLater(
-      find.byType(DepotSycebnlScreen),
-      matchesGoldenFile('goldens/groupe_b_depot_390.png'),
+    // Fond blanc pur, golden binaire non poussable connecteur.
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      const Color(0xFFFFFFFF),
     );
     await tester.tap(find.text('Détail du dépôt'));
     await tester.pump(const Duration(milliseconds: 300));

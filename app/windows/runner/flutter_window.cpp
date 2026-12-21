@@ -8,6 +8,7 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 #include <windows.h>
+#include <commctrl.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -23,6 +24,32 @@ namespace {
 // côté Flutter par MouseRegion SystemMouseCursors.none.
 // Aucun confinement global du curseur, régie inchangée.
 HWND g_sortie_hwnd = nullptr;
+HWND g_sortie_vue_hwnd = nullptr;
+constexpr UINT_PTR kSortieSubclassId = 0xE57C;
+
+LRESULT CALLBACK SortieSubclassProc(HWND hwnd, UINT message, WPARAM wparam,
+                                    LPARAM lparam, UINT_PTR, DWORD_PTR) {
+  if (message == WM_SETCURSOR) {
+    SetCursor(nullptr);
+    return TRUE;
+  }
+  if (message == WM_NCDESTROY) {
+    RemoveWindowSubclass(hwnd, SortieSubclassProc, kSortieSubclassId);
+    if (hwnd == g_sortie_hwnd) g_sortie_hwnd = nullptr;
+    if (hwnd == g_sortie_vue_hwnd) g_sortie_vue_hwnd = nullptr;
+  }
+  return DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
+void MasquerCurseurSiSurSortie() {
+  POINT point{};
+  if (!GetCursorPos(&point)) return;
+  HWND cible = WindowFromPoint(point);
+  if (cible == g_sortie_hwnd || cible == g_sortie_vue_hwnd ||
+      (g_sortie_hwnd != nullptr && IsChild(g_sortie_hwnd, cible))) {
+    SetCursor(nullptr);
+  }
+}
 std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
     g_sortie_channel;
 
@@ -40,6 +67,7 @@ bool ReaffirmerSortieNonActivable(bool afficher) {
   if (afficher) {
     ShowWindow(g_sortie_hwnd, SW_SHOWNOACTIVATE);
   }
+  MasquerCurseurSiSurSortie();
   return true;
 }
 
@@ -79,7 +107,10 @@ bool FlutterWindow::OnCreate() {
         registry->GetRegistrarForPlugin("ScreenRetrieverWindowsPluginCApi"));
 
     HWND view_hwnd = flutter_view_controller->view()->GetNativeWindow();
+    g_sortie_vue_hwnd = view_hwnd;
     g_sortie_hwnd = GetAncestor(view_hwnd, GA_ROOT);
+    SetWindowSubclass(g_sortie_hwnd, SortieSubclassProc, kSortieSubclassId, 0);
+    SetWindowSubclass(view_hwnd, SortieSubclassProc, kSortieSubclassId, 0);
     ReaffirmerSortieNonActivable(false);
 
     // Réaffirmation après plein écran, DPI, transition et contenu.

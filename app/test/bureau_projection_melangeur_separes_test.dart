@@ -174,6 +174,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Mélangeur direct'), findsOneWidget);
+      await tester.tap(find.text('Réglages'));
+      await tester.pump();
+      expect(find.text('Aucun calque choisi.'), findsOneWidget);
+      expect(find.text('Transition'), findsOneWidget);
+      expect(find.text('Audio du direct'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('ajouter-source-reglages')));
+      await tester.pump();
+      expect(find.text('Aucun calque choisi.'), findsNothing);
       expect(find.text('Programme direct'), findsOneWidget);
       expect(find.text('Envoyer au programme'), findsOneWidget);
       await tester.tap(find.text('Direct').first);

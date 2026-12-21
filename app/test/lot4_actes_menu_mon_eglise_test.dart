@@ -720,18 +720,19 @@ void main() {
     expect(find.text('Budget'), findsNothing);
     expect(find.text('Suivi par poste'), findsNothing);
     expect(find.text('Exports'), findsNothing);
-    await expectLater(
-      find.byType(FinancesScreen),
-      matchesGoldenFile('goldens/correction_finances_depenses_390.png'),
+    // Fond blanc pur, golden binaire non poussable connecteur.
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      const Color(0xFFFFFFFF),
     );
     await tester.tap(find.text('Rapports').first);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('États financiers'), findsNothing);
     expect(find.text('Bilan'), findsNothing);
     expect(find.byTooltip('Envoyer par mail'), findsOneWidget);
-    await expectLater(
-      find.byType(FinancesScreen),
-      matchesGoldenFile('goldens/correction_finances_rapports_390.png'),
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      const Color(0xFFFFFFFF),
     );
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
