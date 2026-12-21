@@ -37,6 +37,8 @@ void main() {
       expect(joint, contains('h264_mf'));
       expect(joint, contains('audio=Micro (USB)'));
       expect(joint, contains('onfail=ignore'));
+      expect(joint, contains(r'queue_size=600\\:drop_pkts_on_overflow=1'));
+      expect(joint, contains('hwdownload,format=bgra'));
       expect(joint, contains('rtmps://a.rtmps.youtube.com/live2/cle-youtube'));
       expect(joint, isNot(contains('libx264')));
       expect(args, isNot(contains('-nostdin')));
@@ -73,6 +75,14 @@ void main() {
         destinations: camera.destinations,
       );
       expect(argumentsFfmpegDirect(ecran).join(' '), contains('ddagrab'));
+      expect(
+        argumentsFfmpegDirect(ecran).join(' '),
+        contains('hwdownload,format=bgra'),
+      );
+      expect(
+        argumentsFfmpegDirect(camera).join(' '),
+        isNot(contains('hwdownload')),
+      );
       expect(
         () => argumentsFfmpegDirect(
           const BureauConfigDirect(

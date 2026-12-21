@@ -820,7 +820,7 @@ void main() {
     });
     await tester.pumpWidget(_app());
     await _ouvrirRegie(tester);
-    expect(find.text('Deuxième version, aucune'), findsOneWidget);
+    expect(find.text('Aucune 2e version'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
     expect(find.text('Deuxième version, King James Version'), findsOneWidget);
@@ -873,7 +873,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
-    await tester.tap(find.text('Deuxième version, aucune').last);
+    await tester.tap(find.text('Aucune 2e version').last);
     await _attendre(tester);
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsNothing);
