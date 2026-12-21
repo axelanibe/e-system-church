@@ -342,7 +342,8 @@ export function registerFinancesRoutes(app: FastifyInstance, db: Pool) {
           `SELECT payment_method AS canal, coalesce(sum(amount_fcfa), 0)::int AS entrees
              FROM contributions
             WHERE church_id = $1 AND status = 'confirme'
-              AND created_at >= $2::date AND created_at < $3::date
+              AND coalesce(date_contribution, created_at::date) >= $2::date
+              AND coalesce(date_contribution, created_at::date) < $3::date
             GROUP BY payment_method`,
           [req.session.churchId, debut, fin],
         );

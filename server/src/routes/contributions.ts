@@ -112,6 +112,7 @@ export async function confirmerContribution(
 ): Promise<ConfirmationContribution> {
   const { rows: existantes } = await client.query(
     `SELECT c.id, c.type, c.amount_fcfa, c.payment_method, c.status,
+            c.date_contribution::text AS date_contribution,
             m.full_name AS membre_nom
        FROM contributions c
        LEFT JOIN members m ON m.id = c.member_id
@@ -155,8 +156,9 @@ export async function confirmerContribution(
   const libelle = LIBELLES_TYPE[contribution.type as string] ?? contribution.type;
   await client.query(
     `INSERT INTO caisse_mouvements
-       (church_id, type, montant_fcfa, motif, reference, source, source_id, canal)
-     VALUES ($1, 'entree', $2, $3, $4, 'contribution', $5, $6)`,
+       (church_id, type, montant_fcfa, motif, reference, source, source_id, canal, created_at)
+     VALUES ($1, 'entree', $2, $3, $4, 'contribution', $5, $6,
+             COALESCE($7::date::timestamp + INTERVAL '12 hours', now()))`,
     [
       churchId,
       contribution.amount_fcfa,
@@ -164,6 +166,7 @@ export async function confirmerContribution(
       recuNumero,
       contribution.id,
       contribution.payment_method,
+      contribution.date_contribution,
     ],
   );
   await auditLog(client, {
