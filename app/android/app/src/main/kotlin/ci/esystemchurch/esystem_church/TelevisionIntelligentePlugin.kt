@@ -1,6 +1,7 @@
 package ci.esystemchurch.esystem_church
 
 import android.content.Context
+import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
 import androidx.mediarouter.media.MediaRouteSelector
@@ -27,9 +28,9 @@ import java.security.SecureRandom
 import kotlin.concurrent.thread
 
 /**
- * Pont Google Cast réel.
+ * Pont Google Cast réel et verrou multicast Android.
  * Découverte MediaRouter, session Cast, envoi média local tokenisé.
- * DLNA et AirPlay ne sont jamais simulés ici.
+ * DLNA et Roku passent par Dart, jamais simulés ici.
  */
 class TelevisionIntelligentePlugin(private val context: Context) :
     MethodChannel.MethodCallHandler {
@@ -38,6 +39,7 @@ class TelevisionIntelligentePlugin(private val context: Context) :
     private var resultatConnexion: MethodChannel.Result? = null
     private var televisionAttendue = ""
     private var delaiConnexion: Runnable? = null
+    private var verrouMulticast: WifiManager.MulticastLock? = null
 
     private val selecteur: MediaRouteSelector
         get() = MediaRouteSelector.Builder()
@@ -99,11 +101,33 @@ class TelevisionIntelligentePlugin(private val context: Context) :
                 "volume" -> volume(call.argument<Int>("valeur") ?: 40, result)
                 "deconnecter" -> deconnecter(false, result)
                 "revoquer" -> deconnecter(true, result)
+                "verrouMulticast" -> verrouMulticast(
+                    call.argument<Boolean>("actif") ?: false,
+                    result
+                )
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {
             result.error("television", messageSur(e), null)
         }
+    }
+
+    private fun verrouMulticast(actif: Boolean, result: MethodChannel.Result) {
+        if (actif) {
+            if (verrouMulticast?.isHeld != true) {
+                val wifi = context.applicationContext
+                    .getSystemService(Context.WIFI_SERVICE) as WifiManager
+                verrouMulticast = wifi.createMulticastLock(
+                    "e-system-church-television"
+                ).apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        } else if (verrouMulticast?.isHeld == true) {
+            verrouMulticast?.release()
+        }
+        result.success(null)
     }
 
     private fun castContext(): CastContext? = try {
