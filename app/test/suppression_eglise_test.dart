@@ -61,6 +61,9 @@ class _ApiCycle extends FauxApiService {
   final List<String> decisionsContestation = [];
   int suppressionsDefinitives = 0;
   bool erreurDefinitive = false;
+  bool courrielEchec = false;
+  int reprisesCourriel = 0;
+  int contestationsLien = 0;
   List<Map<String, dynamic>> transferts = const [];
   bool proposition = false;
   bool suspendue = false;
@@ -234,10 +237,45 @@ class _ApiCycle extends FauxApiService {
     }
     return {
       'ok': true,
-      'executee': true,
-      'annexes_detachees': 1,
+      'executee': false,
+      'statut': 'en_grace',
+      'effective_le': '2027-01-20T00:00:00.000Z',
+      'annexes_detachees': 0,
       'destination_rattachement_code': 'ESC-3704',
+      'courriel_suppression': {
+        'statut': courrielEchec ? 'echec' : 'envoye',
+        'reprise': courrielEchec,
+      },
     };
+  }
+
+  @override
+  Future<Map<String, dynamic>> reprendreCourrielsSuppressionPlateforme() async {
+    reprisesCourriel++;
+    courrielEchec = false;
+    return {
+      'ok': true,
+      'courriel_suppression': {'statut': 'envoye', 'reprise': false},
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> getContestationSuppression(String token) async =>
+      {
+        'ok': true,
+        'nom': 'Fausse Église',
+        'code': 'ESC-4240',
+        'statut': contestationsLien > 0 ? 'contestee' : 'en_grace',
+        'effective_le': '2027-01-20T00:00:00.000Z',
+      };
+
+  @override
+  Future<Map<String, dynamic>> contesterSuppressionLien(
+    String token,
+    String motif,
+  ) async {
+    contestationsLien++;
+    return {'ok': true, 'statut': 'contestee'};
   }
 
   @override
@@ -440,6 +478,8 @@ void main() {
     expect(find.text('Suspendre immédiatement'), findsOneWidget);
     expect(find.text('Accepter contestation'), findsOneWidget);
     expect(find.text('Supprimer après examen'), findsOneWidget);
+    expect(find.text('Suppression ordinaire'), findsNothing);
+    expect(find.text('Programmer la suppression'), findsNothing);
   });
 
   testWidgets('boutons transfert proposition désactivation réactivation', (
@@ -683,7 +723,9 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'Test1234!');
     await tester.enterText(find.byType(TextField).at(2), '123456');
 
-    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>).first);
+    await tester.ensureVisible(
+      find.byType(DropdownButtonFormField<String>).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
@@ -720,7 +762,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final api = _ApiCycle();
+    final api = _ApiCycle()..courrielEchec = true;
     await tester.pumpWidget(
       _app(
         api,
@@ -728,31 +770,59 @@ void main() {
           egliseId: 'fausse',
           nom: 'Fausse Église',
           code: 'ESC-4240',
+          mode: ModeSuppressionPlateforme.ordinaire,
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Suppression définitive ordinaire'), findsOneWidget);
-    expect(find.textContaining('Aucun délai de grâce'), findsOneWidget);
+    expect(find.text('Suppression ordinaire'), findsWidgets);
+    expect(find.text('Suppression urgence fraude'), findsNothing);
+    expect(find.text('Type de cas'), findsNothing);
+    expect(find.text('Suspendre immédiatement'), findsNothing);
+    expect(find.textContaining('Données gardées 30 jours'), findsWidgets);
+    expect(find.textContaining('Purge au jour 31'), findsWidgets);
     expect(find.textContaining('12 membres'), findsOneWidget);
-    await _toucher(tester, 'Supprimer définitivement');
+    await _toucher(tester, 'Programmer la suppression');
     expect(find.textContaining('Code exact attendu'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).at(1), 'Test1234!');
-    await tester.enterText(find.byType(TextField).at(2), '123456');
-    await tester.enterText(find.byType(TextField).at(4), 'ESC-4240');
+    await tester.enterText(find.byType(TextField).at(0), 'Test1234!');
+    await tester.enterText(find.byType(TextField).at(1), '123456');
+    await tester.enterText(find.byType(TextField).at(2), 'ESC-4240');
     api.erreurDefinitive = true;
-    await _toucher(tester, 'Supprimer définitivement');
+    await _toucher(tester, 'Programmer la suppression');
     expect(api.suppressionsDefinitives, 1);
     expect(
       find.textContaining('Destination rattachement invalide'),
       findsWidgets,
     );
     api.erreurDefinitive = false;
-    await _toucher(tester, 'Supprimer définitivement');
+    await _toucher(tester, 'Programmer la suppression');
     expect(api.suppressionsDefinitives, 2);
-    expect(
-      find.textContaining('Suppression définitive exécutée'),
-      findsWidgets,
+    expect(find.textContaining('Suppression programmée'), findsWidgets);
+    expect(find.textContaining('Courriel en échec'), findsWidgets);
+    await _toucher(tester, 'Reprendre le courriel');
+    expect(api.reprisesCourriel, 1);
+    expect(find.textContaining('Courriel de suppression envoyé'), findsWidgets);
+  });
+
+  testWidgets('lien courriel contestation suspend purge', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = _ApiCycle();
+    await tester.pumpWidget(
+      _app(api, const ContestationSuppressionScreen(token: 'jeton-signe')),
     );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ESC-4240'), findsWidgets);
+    await _toucher(tester, 'Contester');
+    expect(find.textContaining('Motif trop court'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField).first,
+      'Faits précis et preuves du dossier',
+    );
+    await _toucher(tester, 'Contester');
+    expect(api.contestationsLien, 1);
+    expect(find.textContaining('Purge suspendue'), findsWidgets);
   });
 }

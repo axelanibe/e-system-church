@@ -342,6 +342,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Codes'), findsOneWidget);
     expect(find.text('Factures'), findsOneWidget);
+    expect(find.text('Suppression ordinaire'), findsOneWidget);
     expect(find.text('Suppression urgence fraude'), findsOneWidget);
     await tester.tapAt(const Offset(200, 80));
     await tester.pumpAndSettle();

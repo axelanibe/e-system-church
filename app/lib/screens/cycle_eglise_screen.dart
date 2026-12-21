@@ -1667,16 +1667,20 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
   }
 }
 
+enum ModeSuppressionPlateforme { ordinaire, urgence }
+
 class PlateformeCycleEgliseScreen extends StatefulWidget {
   final String egliseId;
   final String nom;
   final String code;
+  final ModeSuppressionPlateforme mode;
 
   const PlateformeCycleEgliseScreen({
     super.key,
     required this.egliseId,
     required this.nom,
     required this.code,
+    this.mode = ModeSuppressionPlateforme.urgence,
   });
 
   @override
@@ -1699,6 +1703,7 @@ class _PlateformeCycleEgliseScreenState
   Map<String, dynamic>? _apercuDefinitif;
   String? _destinationRattachement;
   bool _chargementApercu = true;
+  bool _courrielReprise = false;
 
   @override
   void dispose() {
@@ -1713,7 +1718,9 @@ class _PlateformeCycleEgliseScreenState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _chargerApercu());
+    if (widget.mode == ModeSuppressionPlateforme.ordinaire) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _chargerApercu());
+    }
   }
 
   Future<void> _chargerApercu() async {
@@ -1786,8 +1793,50 @@ class _PlateformeCycleEgliseScreenState
           );
       if (!mounted) return;
       setState(() {
+        final courriel = resultat['courriel_suppression'] as Map?;
+        final courrielTexte = switch (courriel?['statut']) {
+          'envoye' => 'Courriel client envoyé avec lien Contester.',
+          'partiel' =>
+            'Suppression programmée. Courriel partiellement envoyé, reprise enregistrée.',
+          'echec' =>
+            'Suppression programmée. Courriel en échec, reprise enregistrée.',
+          _ => 'Suppression programmée. Courriel en attente de reprise.',
+        };
+        _courrielReprise = courriel?['reprise'] == true;
         _succes =
-            'Suppression définitive exécutée. ${resultat['annexes_detachees'] ?? 0} annexe détachée, comptes personnels gardés.';
+            'Suppression programmée. Compte masqué, données gardées 30 jours. Purge le ${resultat['effective_le'] ?? ''} sans contestation. $courrielTexte';
+      });
+      showSuccess(context, _succes!);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _erreur = messageErreurSimple(e));
+        showApiError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  Future<void> _reprendreCourriel() async {
+    if (_enCours) return;
+    setState(() {
+      _enCours = true;
+      _erreur = null;
+    });
+    try {
+      final resultat =
+          await context
+              .read<AppState>()
+              .api
+              .reprendreCourrielsSuppressionPlateforme();
+      final courriel = resultat['courriel_suppression'] as Map?;
+      if (!mounted) return;
+      setState(() {
+        _courrielReprise = courriel?['reprise'] == true;
+        _succes =
+            _courrielReprise
+                ? 'Courriel encore en échec. Reprise enregistrée.'
+                : 'Courriel de suppression envoyé.';
       });
       showSuccess(context, _succes!);
     } catch (e) {
@@ -1894,14 +1943,22 @@ class _PlateformeCycleEgliseScreenState
 
   @override
   Widget build(BuildContext context) {
+    final ordinaire = widget.mode == ModeSuppressionPlateforme.ordinaire;
     return Scaffold(
       backgroundColor: _fond,
-      appBar: const AppBarMaquette(title: Text('Suppression urgence fraude')),
+      appBar: AppBarMaquette(
+        title: Text(
+          ordinaire ? 'Suppression ordinaire' : 'Suppression urgence fraude',
+        ),
+      ),
       body: _CadreCycle(
-        fil: 'Plateforme · Urgence',
-        titre: 'Suppression urgence fraude',
+        fil: ordinaire ? 'Plateforme · Suppression' : 'Plateforme · Urgence',
+        titre:
+            ordinaire ? 'Suppression ordinaire' : 'Suppression urgence fraude',
         intro:
-            'Réservé aux cas graves. Motif obligatoire, audit complet, contestation possible.',
+            ordinaire
+                ? 'Compte masqué immédiatement. Données gardées 30 jours, contestation possible.'
+                : 'Réservé aux cas graves. Motif obligatoire, audit complet, contestation possible.',
         enfants: [
           Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -1954,46 +2011,48 @@ class _PlateformeCycleEgliseScreenState
               ],
             ),
           ),
-          const Text(
-            'Type de cas',
-            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 6),
-          DropdownButtonFormField<String>(
-            initialValue: _typeCas,
-            decoration: InputDecoration(
-              constraints: const BoxConstraints(minHeight: 48),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+          if (!ordinaire) ...[
+            const Text(
+              'Type de cas',
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
             ),
-            items: const [
-              DropdownMenuItem(
-                value: 'fraude_suspectee',
-                child: Text('Fraude suspectée'),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              initialValue: _typeCas,
+              decoration: InputDecoration(
+                constraints: const BoxConstraints(minHeight: 48),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-              DropdownMenuItem(
-                value: 'usurpation_identite',
-                child: Text('Usurpation d’identité'),
-              ),
-              DropdownMenuItem(
-                value: 'abus_grave',
-                child: Text('Abus grave signalé'),
-              ),
-              DropdownMenuItem(
-                value: 'ordre_legal',
-                child: Text('Ordre légal reçu'),
-              ),
-            ],
-            onChanged: (v) => setState(() => _typeCas = v ?? _typeCas),
-          ),
-          const SizedBox(height: 12),
-          _ChampPlateforme(
-            controleur: _motif,
-            libelle: 'Motif écrit, obligatoire',
-            aide: 'Faits constatés, preuves, référence du dossier',
-            lignes: 3,
-          ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'fraude_suspectee',
+                  child: Text('Fraude suspectée'),
+                ),
+                DropdownMenuItem(
+                  value: 'usurpation_identite',
+                  child: Text('Usurpation d’identité'),
+                ),
+                DropdownMenuItem(
+                  value: 'abus_grave',
+                  child: Text('Abus grave signalé'),
+                ),
+                DropdownMenuItem(
+                  value: 'ordre_legal',
+                  child: Text('Ordre légal reçu'),
+                ),
+              ],
+              onChanged: (v) => setState(() => _typeCas = v ?? _typeCas),
+            ),
+            const SizedBox(height: 12),
+            _ChampPlateforme(
+              controleur: _motif,
+              libelle: 'Motif écrit, obligatoire',
+              aide: 'Faits constatés, preuves, référence du dossier',
+              lignes: 3,
+            ),
+          ],
           _ChampPlateforme(
             controleur: _motDePasse,
             libelle: 'Mot de passe admin',
@@ -2006,145 +2065,150 @@ class _PlateformeCycleEgliseScreenState
             aide: 'Code à six chiffres si active',
             clavier: TextInputType.number,
           ),
-          _ChampPlateforme(
-            controleur: _nomExact,
-            libelle: 'Tapez le nom exact de l’église',
-            aide: widget.nom,
-          ),
-          const Text(
-            'Suppression définitive ordinaire',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          if (_chargementApercu)
-            const _EncadreCycle(
-              'Chargement des conséquences…',
-              fond: _bleuDoux,
-              couleur: _bleuFonce,
-            )
-          else if (_apercuDefinitif != null)
-            _EncadreCycle(
-              'Aucun délai de grâce. '
-              '${(_apercuDefinitif!['chiffres'] as Map?)?['membres'] ?? 0} membres, '
-              '${(_apercuDefinitif!['chiffres'] as Map?)?['annexes'] ?? 0} annexes détachées, '
-              '${(_apercuDefinitif!['chiffres'] as Map?)?['factures_legales'] ?? 0} factures anonymisées. '
-              'Comptes personnels gardés.',
-              fond: _rougeDoux,
-              couleur: _rouge,
+          if (!ordinaire)
+            _ChampPlateforme(
+              controleur: _nomExact,
+              libelle: 'Tapez le nom exact de l’église',
+              aide: widget.nom,
             ),
-          if ((_apercuDefinitif?['suppression_definitive']
-                  as Map?)?['destinations_rattachement']
-              is List)
-            DropdownButtonFormField<String>(
-              initialValue: _destinationRattachement,
-              decoration: const InputDecoration(
-                labelText: 'Église gardée du rattachement Plateforme',
-                constraints: BoxConstraints(minHeight: 48),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(12)),
-                ),
+          if (ordinaire) ...[
+            const SizedBox(height: 6),
+            if (_chargementApercu)
+              const _EncadreCycle(
+                'Chargement des conséquences…',
+                fond: _bleuDoux,
+                couleur: _bleuFonce,
+              )
+            else if (_apercuDefinitif != null)
+              _EncadreCycle(
+                'Purge au jour 31 sans contestation. '
+                '${(_apercuDefinitif!['chiffres'] as Map?)?['membres'] ?? 0} membres, '
+                '${(_apercuDefinitif!['chiffres'] as Map?)?['annexes'] ?? 0} annexes détachées, '
+                '${(_apercuDefinitif!['chiffres'] as Map?)?['factures_legales'] ?? 0} factures anonymisées. '
+                'Comptes personnels gardés.',
+                fond: _rougeDoux,
+                couleur: _rouge,
               ),
-              items: [
-                for (final destination
-                    in ((_apercuDefinitif!['suppression_definitive']
-                                as Map)['destinations_rattachement']
-                            as List)
-                        .whereType<Map>())
-                  DropdownMenuItem<String>(
-                    value: destination['id']?.toString(),
-                    child: Text(
-                      '${destination['nom']} · ${destination['code']}',
-                    ),
+            if ((_apercuDefinitif?['suppression_definitive']
+                    as Map?)?['destinations_rattachement']
+                is List)
+              DropdownButtonFormField<String>(
+                initialValue: _destinationRattachement,
+                decoration: const InputDecoration(
+                  labelText: 'Église gardée du rattachement Plateforme',
+                  constraints: BoxConstraints(minHeight: 48),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
                   ),
-              ],
-              onChanged: (v) => setState(() => _destinationRattachement = v),
-            ),
-          const SizedBox(height: 12),
-          _ChampPlateforme(
-            controleur: _codeExact,
-            libelle: 'Tapez le code exact de l’église',
-            aide: widget.code,
-          ),
-          _BoutonCycle(
-            texte:
-                _enCours
-                    ? 'Suppression définitive…'
-                    : 'Supprimer définitivement',
-            fond: _rouge,
-            onPressed: _enCours ? null : _supprimerDefinitivement,
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Danger prouvé',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    Text(
-                      'Suppression immédiate seulement si danger prouvé.',
-                      style: TextStyle(color: _gris, fontSize: 13.5),
-                    ),
-                  ],
                 ),
+                items: [
+                  for (final destination
+                      in ((_apercuDefinitif!['suppression_definitive']
+                                  as Map)['destinations_rattachement']
+                              as List)
+                          .whereType<Map>())
+                    DropdownMenuItem<String>(
+                      value: destination['id']?.toString(),
+                      child: Text(
+                        '${destination['nom']} · ${destination['code']}',
+                      ),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _destinationRattachement = v),
               ),
-              Switch(
-                value: _dangerProuve,
-                activeThumbColor: Colors.white,
-                activeTrackColor: _rouge,
-                onChanged: (v) => setState(() => _dangerProuve = v),
-              ),
-            ],
-          ),
+            const SizedBox(height: 12),
+            _ChampPlateforme(
+              controleur: _codeExact,
+              libelle: 'Tapez le code exact de l’église',
+              aide: widget.code,
+            ),
+            _BoutonCycle(
+              texte: _enCours ? 'Programmation…' : 'Programmer la suppression',
+              fond: _rouge,
+              onPressed: _enCours ? null : _supprimerDefinitivement,
+            ),
+          ],
+          if (!ordinaire) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Danger prouvé',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        'Suppression immédiate seulement si danger prouvé.',
+                        style: TextStyle(color: _gris, fontSize: 13.5),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: _dangerProuve,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: _rouge,
+                  onChanged: (v) => setState(() => _dangerProuve = v),
+                ),
+              ],
+            ),
+          ],
           if (_erreur != null)
             _EncadreCycle(_erreur!, fond: _rougeDoux, couleur: _rouge),
           if (_succes != null)
             _EncadreCycle(_succes!, fond: _vertDoux, couleur: _vert),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _BoutonCycle(
-                texte: _enCours ? 'Suspension…' : 'Suspendre immédiatement',
-                onPressed: _enCours ? null : () => _executer('suspendre'),
-              ),
-              _BoutonCycle(
-                texte: _enCours ? 'Réactivation…' : 'Réactiver',
-                fond: _bleuDoux,
-                couleur: _bleuFonce,
-                onPressed: _enCours ? null : () => _executer('reactiver'),
-              ),
-              _BoutonCycle(
-                texte: _enCours ? 'Suppression…' : 'Supprimer après examen',
-                fond: _rouge,
-                onPressed: _enCours ? null : () => _executer('suppression'),
-              ),
-              _BoutonCycle(
-                texte: _enCours ? 'Décision…' : 'Accepter contestation',
-                fond: Colors.white,
-                couleur: _bleu,
-                bordure: _bleu,
-                onPressed:
-                    _enCours ? null : () => _deciderContestation('acceptee'),
-              ),
-              _BoutonCycle(
-                texte: _enCours ? 'Décision…' : 'Refuser contestation',
-                fond: Colors.white,
-                couleur: _rouge,
-                bordure: _rouge,
-                onPressed:
-                    _enCours ? null : () => _deciderContestation('refusee'),
-              ),
-            ],
-          ),
-          const _EncadreCycle(
-            'La plateforme ne supprime jamais sans motif. Chaque geste part dans l’audit.',
-            fond: _bleuDoux,
-            couleur: _bleuFonce,
-          ),
+          if (ordinaire && _courrielReprise)
+            _BoutonCycle(
+              texte: _enCours ? 'Reprise courriel…' : 'Reprendre le courriel',
+              onPressed: _enCours ? null : _reprendreCourriel,
+            ),
+          if (!ordinaire) ...[
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _BoutonCycle(
+                  texte: _enCours ? 'Suspension…' : 'Suspendre immédiatement',
+                  onPressed: _enCours ? null : () => _executer('suspendre'),
+                ),
+                _BoutonCycle(
+                  texte: _enCours ? 'Réactivation…' : 'Réactiver',
+                  fond: _bleuDoux,
+                  couleur: _bleuFonce,
+                  onPressed: _enCours ? null : () => _executer('reactiver'),
+                ),
+                _BoutonCycle(
+                  texte: _enCours ? 'Suppression…' : 'Supprimer après examen',
+                  fond: _rouge,
+                  onPressed: _enCours ? null : () => _executer('suppression'),
+                ),
+                _BoutonCycle(
+                  texte: _enCours ? 'Décision…' : 'Accepter contestation',
+                  fond: Colors.white,
+                  couleur: _bleu,
+                  bordure: _bleu,
+                  onPressed:
+                      _enCours ? null : () => _deciderContestation('acceptee'),
+                ),
+                _BoutonCycle(
+                  texte: _enCours ? 'Décision…' : 'Refuser contestation',
+                  fond: Colors.white,
+                  couleur: _rouge,
+                  bordure: _rouge,
+                  onPressed:
+                      _enCours ? null : () => _deciderContestation('refusee'),
+                ),
+              ],
+            ),
+            const _EncadreCycle(
+              'La plateforme ne supprime jamais sans motif. Chaque geste part dans l’audit.',
+              fond: _bleuDoux,
+              couleur: _bleuFonce,
+            ),
+          ],
         ],
       ),
     );
@@ -2198,4 +2262,125 @@ class _ChampPlateforme extends StatelessWidget {
       ],
     ),
   );
+}
+
+class ContestationSuppressionScreen extends StatefulWidget {
+  final String token;
+  const ContestationSuppressionScreen({super.key, required this.token});
+  @override
+  State<ContestationSuppressionScreen> createState() =>
+      _ContestationSuppressionScreenState();
+}
+
+class _ContestationSuppressionScreenState
+    extends State<ContestationSuppressionScreen> {
+  final _motif = TextEditingController();
+  Map<String, dynamic>? _info;
+  String? _erreur;
+  String? _succes;
+  bool _enCours = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _charger());
+  }
+
+  @override
+  void dispose() {
+    _motif.dispose();
+    super.dispose();
+  }
+
+  Future<void> _charger() async {
+    try {
+      final info = await context
+          .read<AppState>()
+          .api
+          .getContestationSuppression(widget.token);
+      if (mounted) setState(() => _info = info);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = messageErreurSimple(e));
+    }
+  }
+
+  Future<void> _contester() async {
+    if (_motif.text.trim().length < 10) {
+      setState(() => _erreur = 'Motif trop court. Écrivez les faits.');
+      return;
+    }
+    setState(() {
+      _enCours = true;
+      _erreur = null;
+    });
+    try {
+      await context.read<AppState>().api.contesterSuppressionLien(
+        widget.token,
+        _motif.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _succes = 'Contestation reçue. Purge suspendue pendant examen.';
+        _info = {...?_info, 'statut': 'contestee'};
+      });
+      showSuccess(context, _succes!);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _erreur = messageErreurSimple(e));
+        showApiError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final contestee = _info?['statut'] == 'contestee';
+    return Scaffold(
+      backgroundColor: _fond,
+      appBar: const AppBarMaquette(title: Text('Contester la suppression')),
+      body: _CadreCycle(
+        fil: 'e-System Church',
+        titre: 'Contester la suppression',
+        intro: 'La contestation suspend la purge pendant examen Plateforme.',
+        enfants: [
+          if (_info == null && _erreur == null)
+            const _EncadreCycle(
+              'Chargement…',
+              fond: _bleuDoux,
+              couleur: _bleuFonce,
+            ),
+          if (_info != null)
+            _EncadreCycle(
+              '${_info!['nom']} (${_info!['code']}). '
+              'Purge prévue le ${_info!['effective_le']} sans contestation.',
+              fond: _rougeDoux,
+              couleur: _rouge,
+            ),
+          if (!contestee) ...[
+            _ChampPlateforme(
+              controleur: _motif,
+              libelle: 'Motif de contestation',
+              aide: 'Faits précis et preuves',
+              lignes: 4,
+            ),
+            _BoutonCycle(
+              texte: _enCours ? 'Envoi…' : 'Contester',
+              fond: _rouge,
+              onPressed: _enCours ? null : _contester,
+            ),
+          ],
+          if (_erreur != null)
+            _EncadreCycle(_erreur!, fond: _rougeDoux, couleur: _rouge),
+          if (_succes != null || contestee)
+            _EncadreCycle(
+              _succes ?? 'Contestation reçue. Purge suspendue pendant examen.',
+              fond: _vertDoux,
+              couleur: _vert,
+            ),
+        ],
+      ),
+    );
+  }
 }

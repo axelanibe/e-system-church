@@ -4232,6 +4232,29 @@ class FauxApiService implements ApiService {
   }) async => {'ok': true, 'executee': true};
 
   @override
+  Future<Map<String, dynamic>>
+  reprendreCourrielsSuppressionPlateforme() async => {
+    'ok': true,
+    'courriel_suppression': {'statut': 'envoye', 'reprise': false},
+  };
+
+  @override
+  Future<Map<String, dynamic>> getContestationSuppression(String token) async =>
+      {
+        'ok': true,
+        'nom': 'Fausse Église',
+        'code': 'ESC-4240',
+        'statut': 'en_grace',
+        'effective_le': '2027-01-20T00:00:00.000Z',
+      };
+
+  @override
+  Future<Map<String, dynamic>> contesterSuppressionLien(
+    String token,
+    String motif,
+  ) async => {'ok': true, 'statut': 'contestee'};
+
+  @override
   Future<Map<String, dynamic>> plateformeDecisionContestation(
     String egliseId, {
     required String decision,

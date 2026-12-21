@@ -15,6 +15,7 @@ import 'screens/messagerie_liste_screen.dart';
 import 'screens/activites_screen.dart';
 import 'screens/plateforme_screen.dart';
 import 'screens/reset_password_screen.dart';
+import 'screens/cycle_eglise_screen.dart';
 import 'screens/centre_accueil_screen.dart';
 import 'services/api_service.dart';
 import 'services/notifications_push_service.dart';
@@ -99,7 +100,11 @@ class EsystemApp extends StatelessWidget {
           final tokenLien = kIsWeb ? Uri.base.queryParameters['token'] : null;
           final segmentsLien =
               kIsWeb ? Uri.base.pathSegments : const <String>[];
-          if (accueilQr != null && accueilQr.isNotEmpty) {
+          if (Uri.base.path.contains('contester-suppression') &&
+              tokenLien != null &&
+              tokenLien.isNotEmpty) {
+            home = ContestationSuppressionScreen(token: tokenLien);
+          } else if (accueilQr != null && accueilQr.isNotEmpty) {
             home = CentreAccueilPublicScreen(jeton: accueilQr);
           } else if (segmentsLien.length >= 2 && segmentsLien.first == 'i') {
             home = RegisterFideleScreen(
