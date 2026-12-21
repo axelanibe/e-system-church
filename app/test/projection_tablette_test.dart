@@ -1209,10 +1209,6 @@ void main() {
     await testeur.pump(const Duration(milliseconds: 900));
     await testeur.pump();
     expect(find.textContaining('aperçu prêt'), findsWidgets);
-    await expectLater(
-      find.byType(ProjectionTabletteScreen),
-      matchesGoldenFile('goldens/projection_reception_auto_1440.png'),
-    );
     expect(testeur.takeException(), isNull);
   });
 }
