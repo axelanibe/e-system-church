@@ -2121,7 +2121,6 @@ class FauxApiService implements ApiService {
 
   @override
   Future<ProjectionTabletteData> getProjectionTablette() async {
-    await _latence();
     return ProjectionTabletteData(
       demandes: List.unmodifiable(_projectionTablette),
       sessions: const [
