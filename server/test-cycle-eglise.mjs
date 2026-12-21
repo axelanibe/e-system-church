@@ -612,8 +612,8 @@ try {
     "suppression définitive ordinaire 200",
     r.status === 200 && d.executee === true && d.delai_grace_jours === 0 &&
       d.courriel_suppression?.statut === "envoye" &&
-      d.courriel_suppression?.destinataires === 2 &&
-      d.courriel_suppression?.envoyes === 2,
+      d.courriel_suppression?.destinataires === 1 &&
+      d.courriel_suppression?.envoyes === 1,
     `${r.status} ${JSON.stringify(d)}`,
   );
   const tokenSuperDestination = d.token;
@@ -635,11 +635,12 @@ try {
     )) === 1,
   );
   check(
-    "courriels suppression admin super envoyés",
+    "courriel suppression admin client seulement",
     (await count(
       `SELECT id FROM courriels_suppression_eglise
         WHERE eglise_code='ESC-ORD001' AND statut='envoye'
-          AND destinataire_role IN ('admin_eglise','super_admin')
+          AND destinataire_role = 'admin_eglise'
+          AND destinataire_email = 'admin-ordinaire@cycle.test'
           AND corps LIKE '%ESC-ORD001%'
           AND corps NOT LIKE '%Test1234%'`,
     )) === 2,

@@ -2534,7 +2534,7 @@ CREATE TABLE IF NOT EXISTS courriels_suppression_eglise (
   eglise_nom TEXT NOT NULL,
   eglise_code TEXT NOT NULL,
   destinataire_email TEXT NOT NULL,
-  destinataire_role TEXT NOT NULL CHECK (destinataire_role IN ('admin_eglise','super_admin','eglise')),
+  destinataire_role TEXT NOT NULL CHECK (destinataire_role = 'admin_eglise'),
   sujet TEXT NOT NULL,
   corps TEXT NOT NULL,
   statut TEXT NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente','envoye','echec')),

@@ -1884,23 +1884,15 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
           email: string;
           role: string;
         }>(
-          `SELECT DISTINCT ON (lower(email)) email, role FROM (
-             SELECT c.email AS email, 'eglise'::text AS role
-               FROM churches c WHERE c.id=$1 AND c.email IS NOT NULL
-             UNION ALL
-             SELECT u.email, 'admin_eglise'::text
-               FROM church_users cu JOIN users u ON u.id=cu.user_id
-              WHERE cu.church_id=$1 AND cu.role='admin_eglise'
-                AND u.email IS NOT NULL
-             UNION ALL
-             SELECT u.email, 'super_admin'::text
-               FROM users u WHERE u.id=$2 AND u.email IS NOT NULL
-           ) d
-           WHERE email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'
-           ORDER BY lower(email),
-                    CASE role WHEN 'admin_eglise' THEN 0
-                              WHEN 'super_admin' THEN 1 ELSE 2 END`,
-          [eglise.id, req.session.userId],
+          `SELECT DISTINCT ON (lower(u.email))
+                  u.email, 'admin_eglise'::text AS role
+             FROM church_users cu
+             JOIN users u ON u.id = cu.user_id
+            WHERE cu.church_id = $1
+              AND cu.role = 'admin_eglise'
+              AND u.email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'
+            ORDER BY lower(u.email)`,
+          [eglise.id],
         );
         const dateSuppression = new Date().toISOString();
         const sujetCourriel = `e-System Church : suppression définitive de ${eglise.name} (${eglise.code})`;
