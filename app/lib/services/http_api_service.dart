@@ -2318,6 +2318,10 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> reprendreCourrielsSuppressionPlateforme() =>
+      _call('POST', '/plateforme/courriels-suppression/reprendre');
+
+  @override
   Future<Map<String, dynamic>> plateformeDecisionContestation(
     String egliseId, {
     required String decision,

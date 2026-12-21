@@ -11,6 +11,7 @@ import {
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { decryptSecret } from "../paiements_crypto.js";
 import { verifierCodeTOTP } from "../totp.js";
+import { sendMail } from "../mailer.js";
 
 /**
  * Cycle de vie église type Facebook, maquette validée Axel 20 déc. 2026.
@@ -962,12 +963,131 @@ export async function traiterSuppressionsEchues(db: Pool): Promise<number> {
   return total;
 }
 
+
+type CourrielSuppression = {
+  id: string;
+  demande_id: string;
+  eglise_nom: string;
+  eglise_code: string;
+  destinataire_email: string;
+  destinataire_role: string;
+  sujet: string;
+  corps: string;
+  statut: string;
+  tentatives: number;
+};
+
+export async function traiterCourrielsSuppression(
+  db: Pool,
+  options: { demandeId?: string; forcer?: boolean; acteurId?: string | null } = {},
+): Promise<{ statut: string; destinataires: number; envoyes: number; echecs: number; reprise: boolean }> {
+  const conditions = ["statut IN ('en_attente','echec')"];
+  const params: unknown[] = [];
+  if (options.demandeId) {
+    params.push(options.demandeId);
+    conditions.push(`demande_id = $${params.length}`);
+  }
+  if (!options.forcer) conditions.push("prochain_essai_at <= now()");
+  const { rows } = await db.query<CourrielSuppression>(
+    `SELECT * FROM courriels_suppression_eglise
+      WHERE ${conditions.join(" AND ")}
+      ORDER BY created_at LIMIT 100`,
+    params,
+  );
+  let envoyes = 0;
+  let echecs = 0;
+  for (const courriel of rows) {
+    const reserve = await db.query<CourrielSuppression>(
+      `UPDATE courriels_suppression_eglise
+          SET tentatives = tentatives + 1, updated_at = now(),
+              prochain_essai_at = now() + interval '5 minutes'
+        WHERE id = $1 AND statut IN ('en_attente','echec')
+        RETURNING *`,
+      [courriel.id],
+    );
+    const ligne = reserve.rows[0];
+    if (!ligne) continue;
+    let envoye = false;
+    try {
+      envoye = await sendMail(ligne.destinataire_email, ligne.sujet, ligne.corps);
+    } catch {
+      envoye = false;
+    }
+    if (envoye) {
+      envoyes++;
+      await db.query(
+        `UPDATE courriels_suppression_eglise
+            SET statut='envoye', envoye_le=now(), derniere_erreur=NULL, updated_at=now()
+          WHERE id=$1`,
+        [ligne.id],
+      );
+    } else {
+      echecs++;
+      const delai = Math.min(60, 5 * 2 ** Math.min(ligne.tentatives, 4));
+      await db.query(
+        `UPDATE courriels_suppression_eglise
+            SET statut='echec', derniere_erreur='envoi_courriel_echoue',
+                prochain_essai_at=now() + ($2::int * interval '1 minute'),
+                updated_at=now()
+          WHERE id=$1`,
+        [ligne.id, delai],
+      );
+    }
+    await auditLog(db, {
+      churchId: null,
+      userId: options.acteurId ?? null,
+      action: envoye
+        ? "plateforme.courriel_suppression_envoye"
+        : "plateforme.courriel_suppression_echec",
+      details: {
+        demande_id: ligne.demande_id,
+        nom: ligne.eglise_nom,
+        code: ligne.eglise_code,
+        destinataire_role: ligne.destinataire_role,
+        tentatives: ligne.tentatives,
+        reprise: !envoye,
+      },
+    }).catch(() => undefined);
+  }
+  let destinataires = rows.length;
+  let dejaEnvoyes = 0;
+  if (options.demandeId) {
+    const total = await db.query<{ n: number; envoyes: number }>(
+      `SELECT count(*)::int AS n,
+              count(*) FILTER (WHERE statut='envoye')::int AS envoyes
+         FROM courriels_suppression_eglise WHERE demande_id=$1`,
+      [options.demandeId],
+    );
+    destinataires = total.rows[0]?.n ?? 0;
+    dejaEnvoyes = total.rows[0]?.envoyes ?? 0;
+  }
+  const totalEnvoyes = options.demandeId ? dejaEnvoyes : envoyes;
+  const restants = Math.max(0, destinataires - totalEnvoyes);
+  return {
+    statut:
+      destinataires === 0
+        ? "echec"
+        : restants === 0
+          ? "envoye"
+          : totalEnvoyes > 0
+            ? "partiel"
+            : "echec",
+    destinataires,
+    envoyes: totalEnvoyes,
+    echecs: restants,
+    reprise: restants > 0,
+  };
+}
+
 let planificateurDemarre = false;
 function demarrerPlanificateur(db: Pool): void {
   if (planificateurDemarre || process.env.NODE_ENV === "test") return;
   planificateurDemarre = true;
   const lancer = () => {
-    void traiterSuppressionsEchues(db).catch(() => undefined);
+    void Promise.allSettled([
+      traiterSuppressionsEchues(db),
+      traiterCourrielsSuppression(db),
+    ]);
   };
   setTimeout(lancer, 15_000).unref?.();
   setInterval(lancer, 60 * 60 * 1000).unref?.();
@@ -1760,6 +1880,61 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
           );
           demandeExecuteeId = creee.rows[0].id;
         }
+        const destinataires = await client.query<{
+          email: string;
+          role: string;
+        }>(
+          `SELECT DISTINCT ON (lower(email)) email, role FROM (
+             SELECT c.email AS email, 'eglise'::text AS role
+               FROM churches c WHERE c.id=$1 AND c.email IS NOT NULL
+             UNION ALL
+             SELECT u.email, 'admin_eglise'::text
+               FROM church_users cu JOIN users u ON u.id=cu.user_id
+              WHERE cu.church_id=$1 AND cu.role='admin_eglise'
+                AND u.email IS NOT NULL
+             UNION ALL
+             SELECT u.email, 'super_admin'::text
+               FROM users u WHERE u.id=$2 AND u.email IS NOT NULL
+           ) d
+           WHERE email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'
+           ORDER BY lower(email),
+                    CASE role WHEN 'admin_eglise' THEN 0
+                              WHEN 'super_admin' THEN 1 ELSE 2 END`,
+          [eglise.id, req.session.userId],
+        );
+        const dateSuppression = new Date().toISOString();
+        const sujetCourriel = `e-System Church : suppression définitive de ${eglise.name} (${eglise.code})`;
+        const corpsCourriel = [
+          `L’église ${eglise.name} (${eglise.code}) a été supprimée définitivement le ${dateSuppression}.`,
+          "",
+          "Conséquences :",
+          `- ${apercu.chiffres.membres ?? 0} membre(s) concerné(s).`,
+          `- ${decisions.length} annexe(s) détachée(s), sans suppression en cascade.`,
+          `- ${facturesArchivees} facture(s) légale(s) anonymisée(s) et gardée(s).`,
+          "- Comptes personnels gardés.",
+          "- Aucun délai de grâce, restauration impossible.",
+          "",
+          "Ce courriel confirme la suppression. Aucun mot de passe ni code secret n’est inclus.",
+        ].join("\n");
+        for (const destinataire of destinataires.rows) {
+          await client.query(
+            `INSERT INTO courriels_suppression_eglise
+               (demande_id, church_id, eglise_nom, eglise_code,
+                destinataire_email, destinataire_role, sujet, corps)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+             ON CONFLICT (demande_id, destinataire_email) DO NOTHING`,
+            [
+              demandeExecuteeId,
+              eglise.id,
+              eglise.name,
+              eglise.code,
+              destinataire.email,
+              destinataire.role,
+              sujetCourriel,
+              corpsCourriel,
+            ],
+          );
+        }
         await auditLog(client, {
           churchId: eglise.id,
           userId: req.session.userId,
@@ -1788,6 +1963,25 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
         ).catch(() => undefined);
         await client.query(`DELETE FROM churches WHERE id = $1`, [eglise.id]);
         await client.query("COMMIT");
+        const courrielSuppression = demandeExecuteeId
+          ? await traiterCourrielsSuppression(db, {
+              demandeId: demandeExecuteeId,
+              forcer: true,
+              acteurId: req.session.userId,
+            }).catch(() => ({
+              statut: "echec",
+              destinataires: destinataires.rows.length,
+              envoyes: 0,
+              echecs: destinataires.rows.length,
+              reprise: true,
+            }))
+          : {
+              statut: "echec",
+              destinataires: 0,
+              envoyes: 0,
+              echecs: 0,
+              reprise: true,
+            };
         let token: string | null = null;
         if (destination && req.session.churchId === eglise.id) {
           const session = await issueTokenForChurch(
@@ -1809,6 +2003,7 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
           comptes_personnels_gardes: true,
           rattachements_plateforme_transferes: rattachements.rows.length,
           destination_rattachement_code: destination?.code ?? null,
+          courriel_suppression: courrielSuppression,
           token,
         });
       } catch (e) {
@@ -1816,6 +2011,22 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
         return dbError(reply, e);
       } finally {
         client.release();
+      }
+    },
+  );
+
+  app.post(
+    "/plateforme/courriels-suppression/reprendre",
+    { preHandler: authSuper },
+    async (req, reply) => {
+      try {
+        const resultat = await traiterCourrielsSuppression(db, {
+          forcer: true,
+          acteurId: req.session.userId,
+        });
+        return reply.send({ ok: true, courriel_suppression: resultat });
+      } catch (e) {
+        return dbError(reply, e);
       }
     },
   );

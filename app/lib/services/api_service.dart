@@ -776,6 +776,8 @@ abstract class ApiService {
     String? destinationRattachementId,
   });
 
+  Future<Map<String, dynamic>> reprendreCourrielsSuppressionPlateforme();
+
   Future<Map<String, dynamic>> plateformeDecisionContestation(
     String egliseId, {
     required String decision,

@@ -1712,6 +1712,23 @@ class _DetailEglisePlateformeScreenState
             },
           ),
           _LigneListePlateforme(
+            icone: 'trash-2',
+            titre: 'Suppression définitive ordinaire',
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PlateformeCycleEgliseScreen(
+                        egliseId: '${_eglise['id']}',
+                        nom: nom,
+                        code: code,
+                        mode: ModeSuppressionPlateforme.ordinaire,
+                      ),
+                ),
+              );
+            },
+          ),
+          _LigneListePlateforme(
             icone: 'circle-alert',
             titre: 'Suppression urgence fraude',
             onTap: () {

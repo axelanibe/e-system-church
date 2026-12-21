@@ -1667,16 +1667,20 @@ class _CycleEgliseScreenState extends State<CycleEgliseScreen> {
   }
 }
 
+enum ModeSuppressionPlateforme { ordinaire, urgence }
+
 class PlateformeCycleEgliseScreen extends StatefulWidget {
   final String egliseId;
   final String nom;
   final String code;
+  final ModeSuppressionPlateforme mode;
 
   const PlateformeCycleEgliseScreen({
     super.key,
     required this.egliseId,
     required this.nom,
     required this.code,
+    this.mode = ModeSuppressionPlateforme.urgence,
   });
 
   @override
@@ -1699,6 +1703,7 @@ class _PlateformeCycleEgliseScreenState
   Map<String, dynamic>? _apercuDefinitif;
   String? _destinationRattachement;
   bool _chargementApercu = true;
+  bool _courrielReprise = false;
 
   @override
   void dispose() {
@@ -1713,7 +1718,9 @@ class _PlateformeCycleEgliseScreenState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _chargerApercu());
+    if (widget.mode == ModeSuppressionPlateforme.ordinaire) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _chargerApercu());
+    }
   }
 
   Future<void> _chargerApercu() async {
@@ -1786,8 +1793,48 @@ class _PlateformeCycleEgliseScreenState
           );
       if (!mounted) return;
       setState(() {
+        final courriel = resultat['courriel_suppression'] as Map?;
+        final courrielTexte = switch (courriel?['statut']) {
+          'envoye' => 'Courriel de suppression envoyé.',
+          'partiel' =>
+            'Suppression faite. Courriel partiellement envoyé, reprise enregistrée.',
+          'echec' =>
+            'Suppression faite. Courriel en échec, reprise enregistrée.',
+          _ => 'Suppression faite. Courriel en attente de reprise.',
+        };
+        _courrielReprise = courriel?['reprise'] == true;
         _succes =
-            'Suppression définitive exécutée. ${resultat['annexes_detachees'] ?? 0} annexe détachée, comptes personnels gardés.';
+            'Suppression définitive exécutée. ${resultat['annexes_detachees'] ?? 0} annexe détachée, comptes personnels gardés. $courrielTexte';
+      });
+      showSuccess(context, _succes!);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _erreur = messageErreurSimple(e));
+        showApiError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  Future<void> _reprendreCourriel() async {
+    if (_enCours) return;
+    setState(() {
+      _enCours = true;
+      _erreur = null;
+    });
+    try {
+      final resultat = await context
+          .read<AppState>()
+          .api
+          .reprendreCourrielsSuppressionPlateforme();
+      final courriel = resultat['courriel_suppression'] as Map?;
+      if (!mounted) return;
+      setState(() {
+        _courrielReprise = courriel?['reprise'] == true;
+        _succes = _courrielReprise
+            ? 'Courriel encore en échec. Reprise enregistrée.'
+            : 'Courriel de suppression envoyé.';
       });
       showSuccess(context, _succes!);
     } catch (e) {
@@ -1894,14 +1941,24 @@ class _PlateformeCycleEgliseScreenState
 
   @override
   Widget build(BuildContext context) {
+    final ordinaire = widget.mode == ModeSuppressionPlateforme.ordinaire;
     return Scaffold(
       backgroundColor: _fond,
-      appBar: const AppBarMaquette(title: Text('Suppression urgence fraude')),
+      appBar: AppBarMaquette(
+        title: Text(
+          ordinaire
+              ? 'Suppression définitive ordinaire'
+              : 'Suppression urgence fraude',
+        ),
+      ),
       body: _CadreCycle(
-        fil: 'Plateforme · Urgence',
-        titre: 'Suppression urgence fraude',
-        intro:
-            'Réservé aux cas graves. Motif obligatoire, audit complet, contestation possible.',
+        fil: ordinaire ? 'Plateforme · Suppression' : 'Plateforme · Urgence',
+        titre: ordinaire
+            ? 'Suppression définitive ordinaire'
+            : 'Suppression urgence fraude',
+        intro: ordinaire
+            ? 'Aucun délai de grâce. Courriel envoyé après suppression.'
+            : 'Réservé aux cas graves. Motif obligatoire, audit complet, contestation possible.',
         enfants: [
           Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -1954,8 +2011,9 @@ class _PlateformeCycleEgliseScreenState
               ],
             ),
           ),
-          const Text(
-            'Type de cas',
+          if (!ordinaire) ...[
+            const Text(
+              'Type de cas',
             style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
@@ -1992,8 +2050,9 @@ class _PlateformeCycleEgliseScreenState
             controleur: _motif,
             libelle: 'Motif écrit, obligatoire',
             aide: 'Faits constatés, preuves, référence du dossier',
-            lignes: 3,
-          ),
+              lignes: 3,
+            ),
+          ],
           _ChampPlateforme(
             controleur: _motDePasse,
             libelle: 'Mot de passe admin',
@@ -2006,15 +2065,13 @@ class _PlateformeCycleEgliseScreenState
             aide: 'Code à six chiffres si active',
             clavier: TextInputType.number,
           ),
-          _ChampPlateforme(
-            controleur: _nomExact,
-            libelle: 'Tapez le nom exact de l’église',
-            aide: widget.nom,
-          ),
-          const Text(
-            'Suppression définitive ordinaire',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
+          if (!ordinaire)
+            _ChampPlateforme(
+              controleur: _nomExact,
+              libelle: 'Tapez le nom exact de l’église',
+              aide: widget.nom,
+            ),
+          if (ordinaire) ...[
           const SizedBox(height: 6),
           if (_chargementApercu)
             const _EncadreCycle(
@@ -2071,10 +2128,12 @@ class _PlateformeCycleEgliseScreenState
                     ? 'Suppression définitive…'
                     : 'Supprimer définitivement',
             fond: _rouge,
-            onPressed: _enCours ? null : _supprimerDefinitivement,
-          ),
-          const SizedBox(height: 16),
-          Row(
+              onPressed: _enCours ? null : _supprimerDefinitivement,
+            ),
+          ],
+          if (!ordinaire) ...[
+            const SizedBox(height: 16),
+            Row(
             children: [
               const Expanded(
                 child: Column(
@@ -2099,11 +2158,18 @@ class _PlateformeCycleEgliseScreenState
               ),
             ],
           ),
+          ],
           if (_erreur != null)
             _EncadreCycle(_erreur!, fond: _rougeDoux, couleur: _rouge),
           if (_succes != null)
             _EncadreCycle(_succes!, fond: _vertDoux, couleur: _vert),
-          Wrap(
+          if (ordinaire && _courrielReprise)
+            _BoutonCycle(
+              texte: _enCours ? 'Reprise courriel…' : 'Reprendre le courriel',
+              onPressed: _enCours ? null : _reprendreCourriel,
+            ),
+          if (!ordinaire) ...[
+            Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
@@ -2140,11 +2206,12 @@ class _PlateformeCycleEgliseScreenState
               ),
             ],
           ),
-          const _EncadreCycle(
-            'La plateforme ne supprime jamais sans motif. Chaque geste part dans l’audit.',
-            fond: _bleuDoux,
-            couleur: _bleuFonce,
-          ),
+            const _EncadreCycle(
+              'La plateforme ne supprime jamais sans motif. Chaque geste part dans l’audit.',
+              fond: _bleuDoux,
+              couleur: _bleuFonce,
+            ),
+          ],
         ],
       ),
     );

@@ -61,6 +61,8 @@ class _ApiCycle extends FauxApiService {
   final List<String> decisionsContestation = [];
   int suppressionsDefinitives = 0;
   bool erreurDefinitive = false;
+  bool courrielEchec = false;
+  int reprisesCourriel = 0;
   List<Map<String, dynamic>> transferts = const [];
   bool proposition = false;
   bool suspendue = false;
@@ -237,6 +239,20 @@ class _ApiCycle extends FauxApiService {
       'executee': true,
       'annexes_detachees': 1,
       'destination_rattachement_code': 'ESC-3704',
+      'courriel_suppression': {
+        'statut': courrielEchec ? 'echec' : 'envoye',
+        'reprise': courrielEchec,
+      },
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> reprendreCourrielsSuppressionPlateforme() async {
+    reprisesCourriel++;
+    courrielEchec = false;
+    return {
+      'ok': true,
+      'courriel_suppression': {'statut': 'envoye', 'reprise': false},
     };
   }
 
@@ -440,6 +456,8 @@ void main() {
     expect(find.text('Suspendre immédiatement'), findsOneWidget);
     expect(find.text('Accepter contestation'), findsOneWidget);
     expect(find.text('Supprimer après examen'), findsOneWidget);
+    expect(find.text('Suppression définitive ordinaire'), findsNothing);
+    expect(find.text('Supprimer définitivement'), findsNothing);
   });
 
   testWidgets('boutons transfert proposition désactivation réactivation', (
@@ -720,7 +738,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final api = _ApiCycle();
+    final api = _ApiCycle()..courrielEchec = true;
     await tester.pumpWidget(
       _app(
         api,
@@ -728,18 +746,22 @@ void main() {
           egliseId: 'fausse',
           nom: 'Fausse Église',
           code: 'ESC-4240',
+          mode: ModeSuppressionPlateforme.ordinaire,
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Suppression définitive ordinaire'), findsOneWidget);
-    expect(find.textContaining('Aucun délai de grâce'), findsOneWidget);
+    expect(find.text('Suppression définitive ordinaire'), findsWidgets);
+    expect(find.text('Suppression urgence fraude'), findsNothing);
+    expect(find.text('Type de cas'), findsNothing);
+    expect(find.text('Suspendre immédiatement'), findsNothing);
+    expect(find.textContaining('Aucun délai de grâce'), findsWidgets);
     expect(find.textContaining('12 membres'), findsOneWidget);
     await _toucher(tester, 'Supprimer définitivement');
     expect(find.textContaining('Code exact attendu'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).at(1), 'Test1234!');
-    await tester.enterText(find.byType(TextField).at(2), '123456');
-    await tester.enterText(find.byType(TextField).at(4), 'ESC-4240');
+    await tester.enterText(find.byType(TextField).at(0), 'Test1234!');
+    await tester.enterText(find.byType(TextField).at(1), '123456');
+    await tester.enterText(find.byType(TextField).at(2), 'ESC-4240');
     api.erreurDefinitive = true;
     await _toucher(tester, 'Supprimer définitivement');
     expect(api.suppressionsDefinitives, 1);
@@ -754,5 +776,9 @@ void main() {
       find.textContaining('Suppression définitive exécutée'),
       findsWidgets,
     );
+    expect(find.textContaining('Courriel en échec'), findsWidgets);
+    await _toucher(tester, 'Reprendre le courriel');
+    expect(api.reprisesCourriel, 1);
+    expect(find.textContaining('Courriel de suppression envoyé'), findsWidgets);
   });
 }

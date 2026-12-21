@@ -189,6 +189,7 @@ const server = spawn("npx", ["tsx", "src/index.ts"], {
     JWT_SECRET: "test-secret-cycle-eglise-32-caracteres",
     PAYMENT_SECRETS_KEY: cleTest,
     NODE_ENV: "test",
+    MAIL_TRANSPORT: "stream",
   },
   stdio: "ignore",
   detached: true,
@@ -609,9 +610,13 @@ try {
   d = await j(r);
   check(
     "suppression définitive ordinaire 200",
-    r.status === 200 && d.executee === true && d.delai_grace_jours === 0,
+    r.status === 200 && d.executee === true && d.delai_grace_jours === 0 &&
+      d.courriel_suppression?.statut === "envoye" &&
+      d.courriel_suppression?.destinataires === 2 &&
+      d.courriel_suppression?.envoyes === 2,
     `${r.status} ${JSON.stringify(d)}`,
   );
+  const tokenSuperDestination = d.token;
   check("église ordinaire supprimée", (await count(`SELECT id FROM churches WHERE id='${ordinaire}'`)) === 0);
   check(
     "annexe ordinaire détachée gardée",
@@ -628,6 +633,46 @@ try {
     (await count(
       `SELECT user_id FROM church_users WHERE user_id='${superAdmin}' AND church_id='${destination}' AND role='super_admin'`,
     )) === 1,
+  );
+  check(
+    "courriels suppression admin super envoyés",
+    (await count(
+      `SELECT id FROM courriels_suppression_eglise
+        WHERE eglise_code='ESC-ORD001' AND statut='envoye'
+          AND destinataire_role IN ('admin_eglise','super_admin')
+          AND corps LIKE '%ESC-ORD001%'
+          AND corps NOT LIKE '%Test1234%'`,
+    )) === 2,
+  );
+  check(
+    "audit courriels suppression envoyés",
+    (await count(
+      `SELECT id FROM audit_logs
+        WHERE action='plateforme.courriel_suppression_envoye'
+          AND details->>'code'='ESC-ORD001'`,
+    )) === 2,
+  );
+  await q(
+    `INSERT INTO courriels_suppression_eglise
+       (demande_id,church_id,eglise_nom,eglise_code,destinataire_email,
+        destinataire_role,sujet,corps,statut,tentatives,prochain_essai_at)
+     SELECT demande_id,church_id,eglise_nom,eglise_code,
+            'reprise@cycle.test','admin_eglise',sujet,corps,'echec',1,
+            now() + interval '1 hour'
+       FROM courriels_suppression_eglise
+      WHERE eglise_code='ESC-ORD001' LIMIT 1`,
+  );
+  r = await post(tokenSuperDestination, "/plateforme/courriels-suppression/reprendre", {});
+  d = await j(r);
+  check(
+    "reprise courriel suppression envoyée",
+    r.status === 200 && d.courriel_suppression?.statut === "envoye" &&
+      (await count(
+        `SELECT id FROM courriels_suppression_eglise
+          WHERE destinataire_email='reprise@cycle.test' AND statut='envoye'
+            AND tentatives=2`,
+      )) === 1,
+    `${r.status} ${JSON.stringify(d)}`,
   );
   check(
     "audit suppression définitive",
