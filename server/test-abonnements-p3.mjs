@@ -178,7 +178,7 @@ async function main() {
       aboAnnexe.statut === 200 &&
         aboAnnexe.json?.est_annexe === true &&
         aboAnnexe.json?.abonnement?.statut === 'actif' && aboAnnexe.json?.abonnement?.plan_code === 'base' &&
-        typeof aboAnnexe.json?.eglise_mere_nom === 'string',
+        aboAnnexe.json?.eglise_mere_nom === null,
       aboAnnexe.texte,
     );
 

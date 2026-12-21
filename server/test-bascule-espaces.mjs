@@ -10,8 +10,7 @@
  * séparation des connexions et le cycle de vie des accès Plateforme.
  * Il ne supprime pas la base : la supprimer après, à la main.
  *
- * Cas testés : bascule mère→mère (200), mère→annexe (403), annexe→annexe
- * même mère (200), annexe→annexe autre mère (403), membre→membre même
+ * Cas testés : bascule mère→mère (200), mère→annexe (403), annexe→sœur même mère (403), annexe→annexe autre mère (403), membre→membre même
  * ancre (200) et autre ancre (403), plateforme→plateforme (200), église
  * inconnue (400), session inchangée après un refus ; liste « Mes églises »
  * filtrée par espace ; connexion Plateforme séparée (403/400) ; aide :
@@ -118,7 +117,7 @@ try {
   r = await login("admin-a@bascule.test", { church_id: annexeA1 });
   const jetonAdminAnnexe = r.d.token;
   r = await basculer(jetonAdminAnnexe, annexeA2);
-  check("annexe→annexe même mère 200", r.status === 200 && decodeJwt(r.d.token).churchId === annexeA2, `status=${r.status}`);
+  check("annexe→sœur même mère 403 autonomie", r.status === 403 && r.d.error === "changement_espace_refuse", `status=${r.status}`);
   r = await basculer(jetonAdminAnnexe, annexeB1);
   check("annexe→annexe autre mère 403", r.status === 403 && r.d.error === "changement_espace_refuse", `status=${r.status}`);
   r = await basculer(jetonAdminMere, "00000000-0000-0000-0000-000000000000");
@@ -136,7 +135,7 @@ try {
   r = await mesEglises(jetonAdminMere);
   check("admin sur Mère A : Mère A et Mère B seulement", r.status === 200 && memeEnsemble(ids(r.d), [mereA, mereB]), `status=${r.status} ids=${JSON.stringify(ids(r.d))}`);
   r = await mesEglises(jetonAdminAnnexe);
-  check("admin sur Annexe A1 : Annexe A1 et Annexe A2 seulement", r.status === 200 && memeEnsemble(ids(r.d), [annexeA1, annexeA2]), `status=${r.status} ids=${JSON.stringify(ids(r.d))}`);
+  check("admin sur Annexe A1 : Annexe A1 seulement", r.status === 200 && memeEnsemble(ids(r.d), [annexeA1]), `status=${r.status} ids=${JSON.stringify(ids(r.d))}`);
   r = await mesEglises(jetonMembre);
   check("membre sur Mère A : Mère A et Annexe A1 seulement", r.status === 200 && memeEnsemble(ids(r.d), [mereA, annexeA1]), `status=${r.status} ids=${JSON.stringify(ids(r.d))}`);
   r = await mesEglises(jetonSuper);

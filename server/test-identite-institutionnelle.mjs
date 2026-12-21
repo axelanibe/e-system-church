@@ -371,8 +371,8 @@ async function main() {
         getAnnexeHeritee.json?.logo_url === '/logos/annexe-churches.png' &&
         getAnnexeHeritee.json?.couleur_principale === '#3D0073' &&
         getAnnexeHeritee.json?.devise === 'XOF' &&
-        getAnnexeHeritee.json?.statut_mere === 'publié' &&
-        getAnnexeHeritee.json?.mere?.id === mereId,
+        getAnnexeHeritee.json?.statut_mere === null &&
+        getAnnexeHeritee.json?.mere === null,
       getAnnexeHeritee.texte.slice(0, 500),
     );
     verifier(

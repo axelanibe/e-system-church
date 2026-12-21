@@ -219,6 +219,61 @@ Future<void> _chargerPolices() async {
 }
 
 void main() {
+  test('inscription créateur, rôle admin complet', () {
+    final resultat = AuthResult.fromJson({
+      'token': 'jeton-test',
+      'user': {'id': 'u1', 'full_name': 'Créateur', 'email': 'c@test.ci'},
+      'church': {
+        'id': 'e1',
+        'code': 'ESC-0001',
+        'name': 'Église indépendante',
+        'status': 'active',
+      },
+      'eglises': [
+        {
+          'role': 'admin_eglise',
+          'church': {
+            'id': 'e1',
+            'code': 'ESC-0001',
+            'name': 'Église indépendante',
+            'status': 'active',
+          },
+        },
+      ],
+    });
+    expect(resultat.church.role, 'admin_eglise');
+  });
+
+  testWidgets('code six chiffres et QR toujours visibles, envoi auto', (
+    testeur,
+  ) async {
+    await _taille(testeur, const Size(820, 1180));
+    final api = _ApiProjectionControle();
+    await testeur.pumpWidget(
+      _app(const ProjectionTabletteScreen(), api: api),
+    );
+    await testeur.pumpAndSettle();
+    expect(find.byKey(const ValueKey('projection-code')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('projection-scanner-qr')),
+      findsOneWidget,
+    );
+    expect(find.text('Code 6 chiffres'), findsOneWidget);
+    await _voir(testeur, find.byKey(const ValueKey('projection-code')));
+    await testeur.enterText(
+      find.byKey(const ValueKey('projection-code')),
+      '482913',
+    );
+    await testeur.pumpAndSettle();
+    expect(api.appairages, 1);
+    expect(
+      find.byKey(const ValueKey('projection-choisir-media')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('projection-code')), findsOneWidget);
+    expect(testeur.takeException(), isNull);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_chargerPolices);
   const canalStockage = MethodChannel(
@@ -555,7 +610,7 @@ void main() {
     expect(find.text('Internet secours'), findsOneWidget);
     await testeur.tap(find.byKey(const ValueKey('projection-apercu')));
     await testeur.pumpAndSettle();
-    expect(find.text('Code régie ou QR requis.'), findsOneWidget);
+    expect(find.text('Choisir média'), findsWidgets);
     await testeur.tap(
       find.byKey(const ValueKey('projection-recent-pt-annonce')),
     );
@@ -572,7 +627,6 @@ void main() {
       find.byKey(const ValueKey('projection-code')),
       '482913',
     );
-    await testeur.tap(find.byKey(const ValueKey('projection-appairer')));
     await testeur.pumpAndSettle();
     expect(api.appairages, 1);
     expect(find.text('Connectée'), findsOneWidget);

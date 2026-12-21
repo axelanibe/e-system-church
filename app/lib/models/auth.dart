@@ -57,14 +57,28 @@ class AuthResult {
     this.rattachement,
   });
 
-  factory AuthResult.fromJson(Map<String, dynamic> json) => AuthResult(
+  factory AuthResult.fromJson(Map<String, dynamic> json) {
+    final eglises = Membership.listeDepuisJson(json['eglises']);
+    final churchJson = Map<String, dynamic>.from(
+      mapJsonRequis(json['church'], 'church'),
+    );
+    if (texteOptionnelJson(churchJson['role']) == null) {
+      for (final appartenance in eglises) {
+        if (appartenance.church.id == texteJson(churchJson['id'])) {
+          churchJson['role'] = appartenance.role;
+          break;
+        }
+      }
+    }
+    return AuthResult(
     token: texteRequis(json['token'], 'token'),
     refreshToken: texteOptionnelJson(json['refresh_token']),
     user: AppUser.fromJson(mapJsonRequis(json['user'], 'user')),
-    church: Church.fromJson(mapJsonRequis(json['church'], 'church')),
-    eglises: Membership.listeDepuisJson(json['eglises']),
+      church: Church.fromJson(churchJson),
+      eglises: eglises,
     rattachement: mapJson(json['rattachement']),
-  );
+    );
+  }
 }
 
 /// Résultat de `GET /moi/eglise` : `{ user, church, role, eglises }`.

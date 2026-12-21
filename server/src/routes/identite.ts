@@ -224,14 +224,6 @@ export function registerIdentiteRoutes(app: FastifyInstance, db: Pool) {
           return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
         }
         const avant = rows[0];
-        if (avant.parent_church_id !== null) {
-          await client.query("ROLLBACK");
-          return reply.code(403).send({
-            error: "annexe_suit_mere",
-            message:
-              "Une annexe suit le pays de facturation de son église mère, seul l'admin de la mère peut le changer.",
-          });
-        }
         if (avant.pays_facturation_iso === deduit.pays_facturation_iso) {
           await client.query("ROLLBACK");
           return reply.code(400).send({

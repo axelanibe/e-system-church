@@ -59,6 +59,8 @@ class _ApiCycle extends FauxApiService {
   final List<String> transfertsDecides = [];
   final List<String> actionsPlateforme = [];
   final List<String> decisionsContestation = [];
+  int suppressionsDefinitives = 0;
+  bool erreurDefinitive = false;
   List<Map<String, dynamic>> transferts = const [];
   bool proposition = false;
   bool suspendue = false;
@@ -219,6 +221,26 @@ class _ApiCycle extends FauxApiService {
   }
 
   @override
+  Future<Map<String, dynamic>> supprimerDefinitivementPlateforme(
+    String egliseId, {
+    required String motDePasse,
+    String? code2fa,
+    required String codeExact,
+    String? destinationRattachementId,
+  }) async {
+    suppressionsDefinitives++;
+    if (erreurDefinitive) {
+      throw const ApiException('Destination rattachement invalide test');
+    }
+    return {
+      'ok': true,
+      'executee': true,
+      'annexes_detachees': 1,
+      'destination_rattachement_code': 'ESC-3704',
+    };
+  }
+
+  @override
   Future<Map<String, dynamic>> plateformeCycleEglise(
     String egliseId,
     String action, {
@@ -257,9 +279,14 @@ Future<void> _toucher(WidgetTester tester, String texte) async {
     cible,
     250,
     scrollable: find.byType(Scrollable).first,
-    maxScrolls: 12,
+    maxScrolls: 30,
   );
+  await tester.ensureVisible(cible);
   await tester.pumpAndSettle();
+  if (tester.getCenter(cible).dy > 760) {
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(cible);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 450));
@@ -656,9 +683,9 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'Test1234!');
     await tester.enterText(find.byType(TextField).at(2), '123456');
 
-    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Usurpation d’identité').last);
     await tester.pumpAndSettle();
@@ -684,5 +711,48 @@ void main() {
     await _toucher(tester, 'Accepter contestation');
     await _toucher(tester, 'Refuser contestation');
     expect(api.decisionsContestation, ['acceptee', 'refusee']);
+  });
+
+  testWidgets('suppression définitive ordinaire erreurs succès', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = _ApiCycle();
+    await tester.pumpWidget(
+      _app(
+        api,
+        const PlateformeCycleEgliseScreen(
+          egliseId: 'fausse',
+          nom: 'Fausse Église',
+          code: 'ESC-4240',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Suppression définitive ordinaire'), findsOneWidget);
+    expect(find.textContaining('Aucun délai de grâce'), findsOneWidget);
+    expect(find.textContaining('12 membres'), findsOneWidget);
+    await _toucher(tester, 'Supprimer définitivement');
+    expect(find.textContaining('Code exact attendu'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), 'Test1234!');
+    await tester.enterText(find.byType(TextField).at(2), '123456');
+    await tester.enterText(find.byType(TextField).at(4), 'ESC-4240');
+    api.erreurDefinitive = true;
+    await _toucher(tester, 'Supprimer définitivement');
+    expect(api.suppressionsDefinitives, 1);
+    expect(
+      find.textContaining('Destination rattachement invalide'),
+      findsWidgets,
+    );
+    api.erreurDefinitive = false;
+    await _toucher(tester, 'Supprimer définitivement');
+    expect(api.suppressionsDefinitives, 2);
+    expect(
+      find.textContaining('Suppression définitive exécutée'),
+      findsWidgets,
+    );
   });
 }

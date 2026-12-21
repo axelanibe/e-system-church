@@ -1902,7 +1902,6 @@ class FauxApiService implements ApiService {
       ..addAll(temoignages);
   }
 
-
   String roleCentreAccueil = 'admin_eglise';
   int creationsCentreAccueil = 0;
   int majCentreAccueil = 0;
@@ -4201,6 +4200,36 @@ class FauxApiService implements ApiService {
     bool dangerProuve = false,
     String? nomExact,
   }) async => {'ok': true};
+
+  @override
+  Future<Map<String, dynamic>> getPlateformeSuppressionDefinitiveApercu(
+    String egliseId,
+  ) async => {
+    'chiffres': {
+      'membres': 12,
+      'annexes': 1,
+      'factures_legales': 2,
+      'finances_fcfa': 50000,
+      'admins': 2,
+      'delai_grace_jours': 0,
+    },
+    'suppression_definitive': {
+      'rattachements_plateforme': 1,
+      'propre_rattachement': true,
+      'destinations_rattachement': [
+        {'id': 'gardee', 'nom': 'Église Gardée', 'code': 'ESC-3704'},
+      ],
+    },
+  };
+
+  @override
+  Future<Map<String, dynamic>> supprimerDefinitivementPlateforme(
+    String egliseId, {
+    required String motDePasse,
+    String? code2fa,
+    required String codeExact,
+    String? destinationRattachementId,
+  }) async => {'ok': true, 'executee': true};
 
   @override
   Future<Map<String, dynamic>> plateformeDecisionContestation(
@@ -6661,14 +6690,13 @@ class FauxApiService implements ApiService {
     int? baliseSeuilRssi,
     bool effacerCoordonnees = false,
     bool effacerBalise = false,
-  }) async =>
-      ReglagesPresenceInvitation(
-        latitude: effacerCoordonnees ? null : latitude,
-        longitude: effacerCoordonnees ? null : longitude,
-        baliseUuid: effacerBalise ? null : baliseUuid,
-        baliseMajeur: effacerBalise ? null : baliseMajeur,
-        baliseSeuilRssi: baliseSeuilRssi ?? -75,
-      );
+  }) async => ReglagesPresenceInvitation(
+    latitude: effacerCoordonnees ? null : latitude,
+    longitude: effacerCoordonnees ? null : longitude,
+    baliseUuid: effacerBalise ? null : baliseUuid,
+    baliseMajeur: effacerBalise ? null : baliseMajeur,
+    baliseSeuilRssi: baliseSeuilRssi ?? -75,
+  );
   ReglageBienvenueAdresse reglageBienvenuePourTest =
       const ReglageBienvenueAdresse(egliseNom: 'Église Exemple');
   Map<String, dynamic>? dernierEnregistrementBienvenue;

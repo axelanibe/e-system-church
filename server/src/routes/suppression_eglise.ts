@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
-import { auditLog, recordFailedAttempt, verifyPassword } from "../auth.js";
+import {
+  auditLog,
+  issueTokenForChurch,
+  recordFailedAttempt,
+  verifyPassword,
+} from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { decryptSecret } from "../paiements_crypto.js";
 import { verifierCodeTOTP } from "../totp.js";
@@ -93,6 +98,13 @@ const plateformeSchema = z.object({
     .default("fraude_suspectee"),
   danger_prouve: z.boolean().default(false),
   nom_exact: z.string().min(1).max(200).optional(),
+});
+const suppressionDefinitivePlateformeSchema = z.object({
+  ...credentials,
+  confirmation: z.literal(true),
+  code_exact: z.string().trim().min(1).max(80),
+  destination_rattachement_id: uuid.optional(),
+  motif: z.string().trim().max(2000).optional(),
 });
 const decisionContestationSchema = z.object({
   decision: z.enum(["acceptee", "refusee"]),
@@ -1552,6 +1564,253 @@ export function registerSuppressionEgliseRoutes(app: FastifyInstance, db: Pool) 
         });
         await client.query("COMMIT");
         return reply.send({ ok: true, accepte: parsed.data.accepter });
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally {
+        client.release();
+      }
+    },
+  );
+
+
+  app.get(
+    "/plateforme/eglises/:id/suppression-definitive/apercu",
+    { preHandler: authSuper },
+    async (req, reply) => {
+      const id = uuid.safeParse((req.params as { id: string }).id);
+      if (!id.success) return erreur(reply, 400, "invalid_input", "Église invalide.");
+      try {
+        const eglise = await lireEglise(db, id.data);
+        if (!eglise) return erreur(reply, 404, "not_found", "Église introuvable.");
+        const apercu = await apercuCycle(db, eglise, req.session.userId);
+        const rattachements = await db.query<{ n: number; propre: boolean }>(
+          `SELECT count(*)::int AS n,
+                  coalesce(bool_or(user_id = $2), false) AS propre
+             FROM church_users
+            WHERE church_id = $1
+              AND role IN ('super_admin', 'aide_plateforme')`,
+          [eglise.id, req.session.userId],
+        );
+        const destinations = await db.query<{
+          id: string;
+          nom: string;
+          code: string;
+        }>(
+          `SELECT id, name AS nom, code FROM churches
+            WHERE id <> $1 AND parent_church_id IS NULL
+              AND parent_church_id IS DISTINCT FROM $1
+              AND cycle_etat = 'active' AND status = 'active'
+            ORDER BY lower(name), id`,
+          [eglise.id],
+        );
+        return reply.send({
+          ...apercu,
+          chiffres: { ...apercu.chiffres, delai_grace_jours: 0 },
+          suppression_definitive: {
+            delai_grace_jours: 0,
+            comptes_personnels_gardes: true,
+            factures_legales_anonymisees: true,
+            annexes_detachees: true,
+            rattachements_plateforme: rattachements.rows[0]?.n ?? 0,
+            propre_rattachement: rattachements.rows[0]?.propre === true,
+            destinations_rattachement: destinations.rows,
+          },
+        });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.post(
+    "/plateforme/eglises/:id/suppression-definitive",
+    { preHandler: authSuper },
+    async (req, reply) => {
+      const id = uuid.safeParse((req.params as { id: string }).id);
+      const parsed = suppressionDefinitivePlateformeSchema.safeParse(req.body);
+      if (!id.success || !parsed.success) {
+        return erreur(reply, 400, "invalid_input", "Confirmation et code exact requis.");
+      }
+      if (
+        !(await verifierIdentite(
+          db,
+          req,
+          reply,
+          parsed.data.mot_de_passe,
+          parsed.data.code_2fa,
+        ))
+      ) return;
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+          `suppression-definitive-plateforme:${id.data}`,
+        ]);
+        const eglise = await lireEglise(client, id.data, true);
+        if (!eglise) {
+          await client.query("ROLLBACK");
+          return erreur(reply, 404, "not_found", "Église introuvable.");
+        }
+        if (parsed.data.code_exact !== eglise.code) {
+          await client.query("ROLLBACK");
+          return erreur(reply, 400, "code_exact", `Code exact attendu : ${eglise.code}.`);
+        }
+        const existante = await demandeActive(client, eglise.id);
+        if (existante?.statut === "contestee") {
+          await client.query("ROLLBACK");
+          return erreur(reply, 409, "contestation_en_cours", "Contestation en cours. Suppression définitive bloquée.");
+        }
+        const rattachements = await client.query<{
+          user_id: string;
+          role: string;
+        }>(
+          `SELECT user_id, role FROM church_users
+            WHERE church_id = $1
+              AND role IN ('super_admin', 'aide_plateforme')
+            FOR UPDATE`,
+          [eglise.id],
+        );
+        let destination: Eglise | null = null;
+        if (rattachements.rows.length > 0) {
+          if (!parsed.data.destination_rattachement_id) {
+            await client.query("ROLLBACK");
+            return erreur(
+              reply,
+              409,
+              "destination_rattachement_requise",
+              "Choisissez une église gardée pour transférer le rattachement Plateforme avant suppression.",
+            );
+          }
+          destination = await lireEglise(
+            client,
+            parsed.data.destination_rattachement_id,
+            true,
+          );
+          if (
+            !destination ||
+            destination.id === eglise.id ||
+            destination.parent_church_id === eglise.id ||
+            destination.parent_church_id !== null ||
+            destination.cycle_etat !== "active" ||
+            destination.status !== "active"
+          ) {
+            await client.query("ROLLBACK");
+            return erreur(reply, 409, "destination_rattachement_invalide", "Église gardée invalide pour le rattachement Plateforme.");
+          }
+          for (const rattachement of rattachements.rows) {
+            await client.query(
+              `INSERT INTO church_users (user_id, church_id, role)
+               VALUES ($1, $2, $3)
+               ON CONFLICT (user_id, church_id)
+               DO UPDATE SET role = EXCLUDED.role`,
+              [rattachement.user_id, destination.id, rattachement.role],
+            );
+          }
+          await client.query(
+            `DELETE FROM church_users
+              WHERE church_id = $1
+                AND role IN ('super_admin', 'aide_plateforme')`,
+            [eglise.id],
+          );
+        }
+        const apercu = await apercuCycle(client, eglise, req.session.userId);
+        const demandeId = existante?.id ?? null;
+        const decisions = await appliquerDecisionsAnnexes(
+          client,
+          eglise,
+          [],
+          req.session.userId,
+          demandeId ?? eglise.id,
+        );
+        const facturesArchivees = await archiverFactures(client, eglise);
+        let demandeExecuteeId = demandeId;
+        if (existante) {
+          await client.query(
+            `UPDATE demandes_suppression_eglise
+                SET origine = 'plateforme', statut = 'executee',
+                    motif_plateforme = $2, danger_prouve = false,
+                    demande_par = $3, effective_le = now(),
+                    executee_le = now(), decisions_annexes = $4::jsonb
+              WHERE id = $1`,
+            [
+              existante.id,
+              parsed.data.motif ?? "Suppression définitive ordinaire Plateforme",
+              req.session.userId,
+              JSON.stringify(decisions),
+            ],
+          );
+        } else {
+          const creee = await client.query<{ id: string }>(
+            `INSERT INTO demandes_suppression_eglise
+               (church_id, eglise_nom, eglise_code, parent_church_id,
+                origine, statut, motif_plateforme, demande_par,
+                effective_le, executee_le, decisions_annexes)
+             VALUES ($1,$2,$3,$4,'plateforme','executee',$5,$6,now(),now(),$7::jsonb)
+             RETURNING id`,
+            [
+              eglise.id,
+              eglise.name,
+              eglise.code,
+              eglise.parent_church_id,
+              parsed.data.motif ?? "Suppression définitive ordinaire Plateforme",
+              req.session.userId,
+              JSON.stringify(decisions),
+            ],
+          );
+          demandeExecuteeId = creee.rows[0].id;
+        }
+        await auditLog(client, {
+          churchId: eglise.id,
+          userId: req.session.userId,
+          action: "plateforme.eglise_suppression_definitive",
+          details: {
+            demande_id: demandeExecuteeId,
+            nom: eglise.name,
+            code: eglise.code,
+            motif: parsed.data.motif ?? null,
+            delai_grace_jours: 0,
+            chiffres: apercu.chiffres,
+            comptes: apercu.comptes,
+            annexes_detachees: decisions,
+            factures_archivees: facturesArchivees,
+            comptes_personnels_gardes: true,
+            rattachements_plateforme_transferes: rattachements.rows.length,
+            destination_rattachement_id: destination?.id ?? null,
+            destination_rattachement_code: destination?.code ?? null,
+          },
+        });
+        await client.query(
+          `DELETE FROM transferts_membre
+            WHERE membre_id IN (SELECT id FROM members WHERE church_id = $1)
+               OR eglise_depart_id = $1 OR eglise_arrivee_id = $1`,
+          [eglise.id],
+        ).catch(() => undefined);
+        await client.query(`DELETE FROM churches WHERE id = $1`, [eglise.id]);
+        await client.query("COMMIT");
+        let token: string | null = null;
+        if (destination && req.session.churchId === eglise.id) {
+          const session = await issueTokenForChurch(
+            db,
+            req.session.userId,
+            destination.id,
+            "web",
+          );
+          if (session.ok) token = session.token;
+        }
+        return reply.send({
+          ok: true,
+          executee: true,
+          demande_id: demandeExecuteeId,
+          code: eglise.code,
+          delai_grace_jours: 0,
+          annexes_detachees: decisions.length,
+          factures_archivees: facturesArchivees,
+          comptes_personnels_gardes: true,
+          rattachements_plateforme_transferes: rattachements.rows.length,
+          destination_rattachement_code: destination?.code ?? null,
+          token,
+        });
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         return dbError(reply, e);
