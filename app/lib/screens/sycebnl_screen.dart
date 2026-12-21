@@ -90,7 +90,15 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       } catch (_) {}
       try {
         final page = await api.getContributions(status: 'confirme');
-        final annees = <int>{DateTime.now().year, annee};
+        // Exercices calendaires récents toujours ouvrables, même sans
+        // contribution cette année-là. Les années plus anciennes
+        // viennent des périodes réelles ci-dessous et restent gardées.
+        final annees = <int>{
+          DateTime.now().year - 2,
+          DateTime.now().year - 1,
+          DateTime.now().year,
+          annee,
+        };
         for (final periode in page.periodes) {
           final anneePeriode = int.tryParse(periode.substring(0, 4));
           if (anneePeriode != null) annees.add(anneePeriode);

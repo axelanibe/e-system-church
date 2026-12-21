@@ -182,6 +182,34 @@ async function main() {
       aboAnnexe.texte,
     );
 
+    const annulationAnnexe = await appel(
+      'POST',
+      '/moi/abonnement/annuler',
+      jetonAnnexe,
+      { confirmation: true, motif: 'Choix propre annexe' },
+    );
+    const aboAnnexeAnnule = await appel('GET', '/moi/abonnement', jetonAnnexe);
+    const aboMereApresAnnulationAnnexe = await appel(
+      'GET',
+      '/moi/abonnement',
+      jetonMere,
+    );
+    verifier(
+      'annulation annexe propre, mère toujours active',
+      annulationAnnexe.statut === 200 &&
+        annulationAnnexe.json?.statut === 'annule' &&
+        annulationAnnexe.json?.acces_jusqu_au ===
+          aboAnnexe.json?.abonnement?.date_expiration &&
+        annulationAnnexe.json?.remboursement === false &&
+        aboAnnexeAnnule.json?.abonnement?.statut === 'annule' &&
+        aboAnnexeAnnule.json?.abonnement?.plan_code === 'base' &&
+        aboAnnexeAnnule.json?.abonnement?.date_expiration ===
+          aboAnnexe.json?.abonnement?.date_expiration &&
+        aboMereApresAnnulationAnnexe.json?.abonnement?.statut === 'actif' &&
+        aboMereApresAnnulationAnnexe.json?.abonnement?.plan_code === 'base',
+      `${annulationAnnexe.texte} ${aboAnnexeAnnule.texte} ${aboMereApresAnnulationAnnexe.texte}`,
+    );
+
     // Ligne d'abonnement expirée depuis plus de 5 jours : lecture seule.
     // La ligne d'essai existe déjà (créée à l'inscription) : on la met à
     // jour au lieu d'insérer (UNIQUE church_id).

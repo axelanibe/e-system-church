@@ -1116,12 +1116,10 @@ class _MaquetteGroupeMenuState extends State<MaquetteGroupeMenu> {
                       MaquettePastille(valeur: widget.badge, bordure: false),
                       if (!widget.fixe) ...[
                         const SizedBox(width: 8),
-                        Icon(
-                          _ouvert
-                              ? Icons.keyboard_arrow_up_rounded
-                              : Icons.keyboard_arrow_down_rounded,
-                          size: 22,
-                          color: MaquetteTokens.gris,
+                        IconeLucide(
+                          nom: _ouvert ? 'chevron-up' : 'chevron-down',
+                          taille: 22,
+                          couleur: MaquetteTokens.gris,
                         ),
                       ],
                   ],
