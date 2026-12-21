@@ -1275,7 +1275,7 @@ Widget _avantages() {
     ('network', 'Annexes'),
     ('users', 'Membres'),
     ('wallet', 'Finances'),
-    ('file-text', 'SYCEBNL'),
+    ('file-text', 'Rapports pays'),
     ('id-card', 'Cartes et QR'),
     ('calendar', 'Calendrier'),
     ('flame', 'Chaîne de prière'),

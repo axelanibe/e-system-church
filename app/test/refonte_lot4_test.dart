@@ -575,6 +575,9 @@ const _mere = Church(
   code: 'ESC-0001',
   name: 'Église Exemple Mère',
   city: 'Abidjan',
+  country: 'Côte d’Ivoire',
+  paysIso: 'CI',
+  modeleFinancier: 'sycebnl',
   status: 'active',
 );
 

@@ -10,6 +10,7 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/devise_verrouillee_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/church_avatar.dart';
+import '../widgets/drapeau_pays.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/flux_logo.dart';
@@ -145,12 +146,18 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        '${drapeauPays(pays.iso)} ${pays.nom}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      Row(
+                        children: [
+                          DrapeauPays(iso: pays.iso, largeur: 30),
+                          const SizedBox(width: 10),
+                          Text(
+                            pays.nom,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       const Text(
@@ -257,10 +264,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
           BlocGrisEsc(
             enfant: Row(
               children: [
-                Text(
-                  drapeauPays(pays.iso),
-                  style: const TextStyle(fontSize: 20),
-                ),
+                DrapeauPays(iso: pays.iso, largeur: 30),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(pays.nom, style: const TextStyle(fontSize: 16)),
@@ -307,7 +311,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     final eglise = context.watch<AppState>().church;
     final templeLong = _temple.text.trim().length > 24;
     return Scaffold(
-      backgroundColor: PaletteEsc.surface,
+      backgroundColor: PaletteEsc.blanc,
       appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
