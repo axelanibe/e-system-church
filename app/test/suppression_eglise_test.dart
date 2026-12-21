@@ -266,7 +266,9 @@ Future<void> _toucher(WidgetTester tester, String texte) async {
 }
 
 Future<void> _toucherExport(WidgetTester tester) async {
-  await _toucherExport(tester);
+  await tester.pump(const Duration(seconds: 5));
+  await _toucher(tester, 'Exporter les données');
+  await tester.pump(const Duration(seconds: 5));
 }
 
 void main() {
@@ -541,6 +543,7 @@ void main() {
       find.textContaining('Partage annulé'),
       250,
       scrollable: find.byType(Scrollable).first,
+      maxScrolls: 8,
     );
     expect(find.textContaining('Partage annulé'), findsOneWidget);
     expect(find.textContaining('Archive prête'), findsNothing);
@@ -550,6 +553,7 @@ void main() {
       find.textContaining('Archive prête'),
       250,
       scrollable: find.byType(Scrollable).first,
+      maxScrolls: 8,
     );
     expect(find.textContaining('Archive prête'), findsOneWidget);
 
