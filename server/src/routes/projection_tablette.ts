@@ -83,7 +83,7 @@ const journalTelevisionSchema = z.object({
   type_contenu: z
     .enum(["verset", "chant", "media", "nom", "aucun"])
     .default("aucun"),
-  protocole: z.literal("chromecast"),
+  protocole: z.enum(["chromecast", "dlna", "roku", "dial", "airplay"]),
   resultat: z.enum(["succes", "echec"]),
 });
 
@@ -416,7 +416,7 @@ export function registerProjectionTabletteRoutes(app: FastifyInstance, db: Pool)
           churchId,
           userId,
           `television_${data.action}`,
-          `Télévision intelligente Chromecast, ${data.type_contenu}, ${data.resultat}.`,
+          `Télévision intelligente ${data.protocole}, ${data.type_contenu}, ${data.resultat}.`,
         );
         await auditLog(db, {
           churchId,

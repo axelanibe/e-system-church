@@ -154,6 +154,9 @@ class ProjectionTabletteScreen extends StatefulWidget {
   final void Function(MediaProjectionTablette media)? onProjeter;
   final void Function(MediaProjectionTablette media)? onMediaAutomatique;
   final VoidCallback? onEcranNoir;
+
+  /// Demandes en attente, badge logiciel même écran masqué.
+  final void Function(int attente)? onAttenteChange;
   final DateTime? heureFixe;
   @visibleForTesting
   final String sessionInitiale;
@@ -171,6 +174,7 @@ class ProjectionTabletteScreen extends StatefulWidget {
     this.onProjeter,
     this.onMediaAutomatique,
     this.onEcranNoir,
+    this.onAttenteChange,
     this.heureFixe,
     this.sessionInitiale = '',
     this.mediaInitialNom = '',
@@ -221,7 +225,13 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   Uint8List? _octets;
   String _place = 'plein_ecran';
   bool _envoi = false;
-  double _progression = 0;
+  // Null, phase sans mesure octets, barre indéterminée honnête.
+  double? _progression;
+  double? _progressionPrecharge;
+  bool _prechargePret = false;
+  MesuresReceptionProjection _mesuresReception =
+      const MesuresReceptionProjection();
+  int _attenteNotifiee = -1;
   String _phaseEnvoi = 'Envoi…';
   String? _erreurEnvoi;
   String _clientUuidCourant = '';
@@ -275,7 +285,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _type = _typeDepuisNom(widget.mediaInitialNom);
     _octets = widget.mediaInitialOctets;
     _envoi = widget.envoiInitial;
-    _progression = widget.envoiInitial ? 0.62 : 0;
+    _progression = widget.envoiInitial ? 0.62 : null;
     _erreurEnvoi = widget.erreurInitiale;
     _demarrer();
     _sondageReseau = Timer.periodic(
@@ -305,6 +315,19 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     await _testerReseau(silencieux: true);
   }
 
+  void _notifierAttente() {
+    final attente =
+        [
+          ..._locales,
+          ...?_data?.demandes,
+        ].where((d) => d.statut == 'en_attente').length;
+    if (attente == _attenteNotifiee) return;
+    _attenteNotifiee = attente;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onAttenteChange?.call(attente);
+    });
+  }
+
   void _planifierSondage([Duration? delai]) {
     _sondage?.cancel();
     if (!widget.bureau || !mounted) return;
@@ -326,44 +349,59 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   }
 
   Future<void> _demarrerLocal() async {
-    await _serveurLocal.demarrer((recue) {
-      if (!mounted) return;
-      final idLocal =
-          recue.clientUuid.isEmpty
-              ? 'local-${DateTime.now().microsecondsSinceEpoch}'
-              : 'local-${recue.clientUuid}';
-      if (_locales.any((d) => d.id == idLocal)) return;
-      final demande = DemandeProjectionTablette(
-        id: idLocal,
-        type: recue.type,
-        titre: recue.titre.isEmpty ? recue.nomFichier : recue.titre,
-        nomFichier: recue.nomFichier,
-        taille: recue.taille,
-        place: recue.place.isEmpty ? 'plein_ecran' : recue.place,
-        statut: 'en_attente',
-        direct: false,
-        transport: 'local',
-        envoyeurNom: recue.envoyeurNom,
-        envoyeurRole: recue.envoyeurRole,
-        aContenu: true,
-        cheminLocal: recue.chemin,
-        creeLe: DateTime.now(),
-        clientUuid: recue.clientUuid,
-      );
-      if (recue.clientUuid.isNotEmpty) {
-        _cheminsLocauxParClient[recue.clientUuid] = recue.chemin;
-      }
-      setState(() {
-        _locales.insert(0, demande);
-        _receptionEtat = 'Reçu · préparation aperçu…';
-        _receptionErreur = null;
-      });
-      // Aperçu et programme automatiques. Direct local jamais
-      // automatique, rôle déclaré non prouvé. Validation régie
-      // ou direct pasteur confirmé par serveur seulement.
-      unawaited(_mediaAutomatique(demande));
-      unawaited(_charger(silencieux: true));
-    });
+    await _serveurLocal.demarrer(
+      (recue) {
+        if (!mounted) return;
+        final idLocal =
+            recue.clientUuid.isEmpty
+                ? 'local-${DateTime.now().microsecondsSinceEpoch}'
+                : 'local-${recue.clientUuid}';
+        if (_locales.any((d) => d.id == idLocal)) return;
+        final demande = DemandeProjectionTablette(
+          id: idLocal,
+          type: recue.type,
+          titre: recue.titre.isEmpty ? recue.nomFichier : recue.titre,
+          nomFichier: recue.nomFichier,
+          taille: recue.taille,
+          place: recue.place.isEmpty ? 'plein_ecran' : recue.place,
+          statut: 'en_attente',
+          direct: false,
+          transport: 'local',
+          envoyeurNom: recue.envoyeurNom,
+          envoyeurRole: recue.envoyeurRole,
+          aContenu: true,
+          cheminLocal: recue.chemin,
+          creeLe: DateTime.now(),
+          clientUuid: recue.clientUuid,
+        );
+        if (recue.clientUuid.isNotEmpty) {
+          _cheminsLocauxParClient[recue.clientUuid] = recue.chemin;
+        }
+        setState(() {
+          _locales.insert(0, demande);
+          _receptionEtat = 'Reçu · préparation aperçu…';
+          _receptionErreur = null;
+        });
+        _notifierAttente();
+        _message('Média tablette reçu · ${demande.titre}');
+        // Aperçu programme automatiques, direct local jamais automatique.
+        unawaited(_mediaAutomatique(demande));
+        unawaited(_charger(silencieux: true));
+      },
+      surMesures: (mesures) {
+        if (!mounted) return;
+        final avant = _mesuresReception.progression;
+        final apres = mesures.progression;
+        if (avant != null &&
+            apres != null &&
+            (avant * 100).round() == (apres * 100).round() &&
+            mesures.enCours == _mesuresReception.enCours) {
+          _mesuresReception = mesures;
+          return;
+        }
+        setState(() => _mesuresReception = mesures);
+      },
+    );
     if (mounted) setState(() {});
   }
 
@@ -673,6 +711,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         );
         _message('Session expirée. Appairage requis.');
       }
+      _notifierAttente();
       if (widget.bureau &&
           (widget.onProjeter != null || widget.onMediaAutomatique != null)) {
         // Direct pasteur validé serveur, télévision automatique.
@@ -768,6 +807,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
             ? 'Internet secours joignable'
             : 'Hors ligne, file active',
       );
+    }
+    if (_localOk == true && _octets != null && !_prechargePret) {
+      unawaited(_prechargerMedia());
     }
     if (_file.isNotEmpty && (_localOk == true || _internetOk == true)) {
       unawaited(_rejouerFile());
@@ -991,6 +1033,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _erreurEnvoi = null;
         _clientUuidCourant = _nouveauClientUuid();
         _signaturePrecharge = '';
+        _prechargePret = false;
+        _progressionPrecharge = null;
       });
       unawaited(_prechargerMedia());
       _message('Média prêt');
@@ -1011,6 +1055,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       _erreurEnvoi = null;
       _clientUuidCourant = '';
       _signaturePrecharge = '';
+      _prechargePret = false;
+      _progressionPrecharge = null;
     });
     _message('Média retiré');
   }
@@ -1060,6 +1106,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _erreurEnvoi = null;
         _clientUuidCourant = _nouveauClientUuid();
         _signaturePrecharge = '';
+        _prechargePret = false;
+        _progressionPrecharge = null;
       });
       unawaited(_prechargerMedia());
       _message('Média repris');
@@ -1117,24 +1165,37 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _clientUuidCourant.isEmpty) {
       return;
     }
-    final signature = '$_clientUuidCourant|$_titre|$_place|${_octets!.length}';
-    if (_signaturePrecharge == signature) return;
-    _signaturePrecharge = signature;
+    // Signature octets seulement, titre place mis à jour activation.
+    final signature = '$_clientUuidCourant|${_octets!.length}';
+    if (_signaturePrecharge == signature && _prechargePret) return;
     final entree = _entreeCourante(direct: false, encoder: false);
-    if (mounted) setState(() => _prechargementProgression = 0.02);
+    if (mounted) {
+      setState(() {
+        _prechargePret = false;
+        _progressionPrecharge = 0;
+        _prechargementProgression = 0;
+      });
+    }
     final ok = await _clientLocal.envoyer(
       requeteId: entree.clientUuid,
       manifeste: _manifesteLocalEntree(entree),
       octets: _octets!,
       priorite: PrioriteProjectionLocale.prechargement,
-      surProgression: (progression) {
+      surProgression: (valeur) {
         if (mounted) {
-          setState(() => _prechargementProgression = progression);
+          setState(() {
+            _progressionPrecharge = valeur;
+            _prechargementProgression = valeur;
+          });
         }
       },
     );
+    // Échec jamais figé, prochain test réseau relance préchargement.
+    _signaturePrecharge = ok ? signature : '';
     if (mounted) {
       setState(() {
+        _prechargePret = ok;
+        _progressionPrecharge = ok ? 1 : null;
         _prechargementProgression = ok ? 1 : 0;
         _majEtatReseau();
       });
@@ -1445,18 +1506,20 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       setState(_majEtatReseau);
       if (localJoignable) {
         setState(() {
-          _progression = 0.05;
-          _phaseEnvoi = 'Envoi local direct…';
+          _progression = _prechargePret ? 0.8 : 0.05;
+          _phaseEnvoi =
+              _prechargePret
+                  ? 'Cache régie, activation…'
+                  : 'Envoi local direct…';
         });
         if (await _envoyerLocalEntree(
           entree,
           surProgression: (progression) {
-            if (mounted) {
-              setState(() {
-                _progression = 0.05 + progression * 0.75;
-                _phaseEnvoi = 'Envoi local ${(progression * 100).round()} %';
-              });
-            }
+            if (!mounted) return;
+            setState(() {
+              _progression = 0.05 + progression * 0.75;
+              _phaseEnvoi = 'Envoi local ${(progression * 100).round()} %';
+            });
           },
         )) {
           entree = entree.copie(localRecu: true);
@@ -1559,7 +1622,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     });
     final api = context.read<AppState>().api;
     try {
-      if (widget.bureau) {
+      if (widget.bureau &&
+          (_serveurLocal.appairage == null ||
+              _serveurLocal.appairage!.expire)) {
         await _serveurLocal.renouvelerAppairage().timeout(
           const Duration(seconds: 2),
           onTimeout: () {},
@@ -1596,11 +1661,16 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         demande.clientUuid.isNotEmpty
             ? 'client-${demande.clientUuid}'
             : demande.id;
+    final api = context.read<AppState>().api;
     return _mediasPrepares.putIfAbsent(cle, () async {
       try {
         var chemin = demande.cheminLocal;
         if (chemin.isEmpty && demande.clientUuid.isNotEmpty) {
           chemin = _cheminsLocauxParClient[demande.clientUuid] ?? '';
+        }
+        if (chemin.isEmpty && demande.type != 'presentation') {
+          chemin =
+              await cheminCacheProjection(demande.id, demande.nomFichier) ?? '';
         }
         var texte = '';
         Uint8List? octets;
@@ -1609,7 +1679,6 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
           octets = lireFichierLocalSync(chemin);
         }
         if (chemin.isEmpty && demande.aContenu) {
-          final api = context.read<AppState>().api;
           try {
             octets = await api.contenuBinaireDemandeProjectionTablette(
               demande.id,
@@ -1623,14 +1692,23 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
           }
           if (octets.isNotEmpty) {
             chemin =
-                await ecrireFichierTemporaire(demande.nomFichier, octets) ?? '';
+                await ecrireFichierCacheProjection(
+                  demande.id,
+                  demande.nomFichier,
+                  octets,
+                ) ??
+                '';
           }
         }
         if (demande.type == 'pdf' && octets != null && octets.isNotEmpty) {
           await for (final page in Printing.raster(octets, dpi: 192)) {
             final png = await page.toPng();
             chemin =
-                await ecrireFichierTemporaire('${demande.titre}.png', png) ??
+                await ecrireFichierCacheProjection(
+                  '${demande.id}-pdf',
+                  '${demande.titre}.png',
+                  png,
+                ) ??
                 chemin;
             break;
           }
@@ -1823,6 +1901,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         'terminee' => 'Projection terminée',
         _ => 'Demande mise à jour',
       });
+      _notifierAttente();
       return true;
     } catch (e) {
       if (mounted) {
@@ -2450,6 +2529,30 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                                 fontSize: 12,
                               ),
                             ),
+                            if (widget.bureau) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                _mesuresReception.libelle,
+                                key: const ValueKey(
+                                  'projection-mesures-reception',
+                                ),
+                                style: const TextStyle(
+                                  color: _doux,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              if (_mesuresReception.progression != null) ...[
+                                const SizedBox(height: 6),
+                                LinearProgressIndicator(
+                                  key: const ValueKey(
+                                    'projection-progression-reception',
+                                  ),
+                                  value: _mesuresReception.progression,
+                                  minHeight: 6,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ],
+                            ],
                             if (widget.bureau) ...[
                               const SizedBox(height: 10),
                               Wrap(
@@ -3612,6 +3715,29 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         ],
         const SizedBox(height: 12),
         _apercu(),
+        if (_progressionPrecharge != null) ...[
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+            key: const ValueKey('projection-progression-precharge'),
+            value: _progressionPrecharge,
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _prechargePret
+                ? 'Cache régie prêt, envoi immédiat'
+                : 'Préchargement régie · '
+                    '${((_progressionPrecharge ?? 0) * 100).round()} %',
+            key: const ValueKey('projection-etat-precharge'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: _bleu,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         Row(
           children: [

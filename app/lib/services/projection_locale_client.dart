@@ -39,7 +39,9 @@ class MesuresProjectionLocale {
     final latence = latenceMs > 0 ? '${latenceMs.round()} ms' : 'latence —';
     final debit =
         debitMbps > 0 ? '${debitMbps.toStringAsFixed(0)} Mbit/s' : 'débit —';
-    return 'Wi-Fi local · $latence · $debit';
+    final file = enAttente > 0 ? ' · file $enAttente' : '';
+    final reprisesTexte = reprises > 0 ? ' · reprises $reprises' : '';
+    return 'Wi-Fi local · $latence · $debit$file$reprisesTexte';
   }
 }
 
@@ -197,7 +199,9 @@ class ClientProjectionLocale {
 
   Future<bool> mesurerLatence() async {
     final session = _session;
-    if (session == null || session.expire || _poulsEnCours) return false;
+    if (session == null || session.expire) return false;
+    // Test déjà en cours, dernier résultat réel gardé.
+    if (_poulsEnCours) return poulsRecentOk;
     _poulsEnCours = true;
     try {
       final debut = DateTime.now();
@@ -209,10 +213,11 @@ class ClientProjectionLocale {
           .timeout(const Duration(seconds: 3));
       _mesurerLatence(DateTime.now().difference(debut));
       final ok = reponse.statusCode == 200;
-      if (ok) _dernierPoulsOk = DateTime.now();
+      _dernierPoulsOk = ok ? DateTime.now() : null;
       return ok;
     } catch (_) {
       _echecs++;
+      _dernierPoulsOk = null;
       return false;
     } finally {
       _poulsEnCours = false;
@@ -458,11 +463,18 @@ class ClientProjectionLocale {
       await ajouter(0, utf8.encode(jsonEncode(manifeste)));
       final tailleMorceau = _tailleMorceau;
       var envoyes = 0;
+      var octetsEnvoyes = 0;
       while (envoyes < octets.length) {
         final fin = min(envoyes + tailleMorceau, octets.length);
+        // Cadres déjà reçus comptent progression, pas débit.
+        if (index >= debutIndex) octetsEnvoyes += fin - envoyes;
         await ajouter(1, octets.sublist(envoyes, fin));
         envoyes = fin;
-        surProgression?.call(octets.isEmpty ? 1 : envoyes / octets.length);
+        // 99 % maximum avant accusé régie, 100 % réel ensuite.
+        surProgression?.call(
+          octets.isEmpty ? 0.99 : min(0.99, envoyes / octets.length),
+        );
+        await Future<void>.delayed(Duration.zero);
       }
       // AEAD vérifie chaque cadre, ordre et session. Empreinte
       // globale redondante retirée, taille finale gardée.
@@ -476,7 +488,8 @@ class ClientProjectionLocale {
       final ok = reponse.statusCode == 200;
       if (ok) {
         _dernierPoulsOk = DateTime.now();
-        _mesurerDebit(octets.length, DateTime.now().difference(debut));
+        _mesurerDebit(octetsEnvoyes, DateTime.now().difference(debut));
+        surProgression?.call(1);
       }
       return ok;
     } catch (_) {
