@@ -211,7 +211,7 @@ export async function verifierEgliseRacine(
   if (eglise.parent_church_id !== null) {
     return erreur(
       403,
-      "sous_tutelle_sans_annexe",
+      "tutelle_sans_annexe",
       "Une église sous tutelle ne peut pas avoir d'annexe.",
     );
   }

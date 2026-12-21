@@ -20,6 +20,8 @@ $protocoles = & $ffmpeg -hide_banner -protocols 2>&1 | Out-String
 if ($protocoles -notmatch 'rtmps') { throw 'RTMPS absent' }
 $encodeurs = & $ffmpeg -hide_banner -encoders 2>&1 | Out-String
 if ($encodeurs -notmatch 'h264_mf') { throw 'h264_mf absent' }
+$decodeurs = & $ffmpeg -hide_banner -decoders 2>&1 | Out-String
+if ($decodeurs -notmatch 'wrapped_avframe') { throw 'wrapped_avframe absent' }
 & $ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=640x360:rate=30' -f lavfi -i 'sine=frequency=1000:sample_rate=44100' -t 2 -c:v h264_mf -hw_encoding 0 -b:v 1500k -pix_fmt yuv420p -c:a aac -f null -
 if ($LASTEXITCODE -ne 0) { throw "Test h264_mf échoué code $LASTEXITCODE" }
 Write-Host 'FFmpeg LGPL Windows vérifié'

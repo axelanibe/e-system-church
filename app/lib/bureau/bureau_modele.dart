@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Modules du logiciel ordinateur, copie exacte de la maquette
 /// validée maquette-logiciel-18-fonctionnalites.
-/// Navigation cinq groupes, dix-neuf entrées.
+/// Navigation cinq groupes, vingt et une entrées.
 /// Mode Culte, bouton bas fixe unique, hors liste défilante.
 /// `evenements` reste un identifiant interne historique, son
 /// écran vit dans Événements et équipes, aucune porte doublée.

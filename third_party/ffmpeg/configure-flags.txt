@@ -15,7 +15,7 @@
 --enable-schannel
 --enable-indev=dshow,gdigrab,lavfi
 --enable-filter=ddagrab,gfxcapture,buffer,buffersink,abuffersrc,abuffersink,scale,crop,pad,fps,format,overlay,color,setsar,setpts,hwdownload,aresample,amix,volume,anull,anullsrc,testsrc2,sine,aformat
---enable-decoder=mjpeg,h264,aac,mp3,pcm_s16le,pcm_f32le,rawvideo,png,bmp
+--enable-decoder=mjpeg,h264,aac,mp3,pcm_s16le,pcm_f32le,rawvideo,png,bmp,wrapped_avframe
 --enable-parser=h264,aac,mjpeg,png
 --enable-demuxer=lavfi,image2,mov,mp3,wav,flv,matroska
 --enable-muxer=flv,tee,mp4,matroska,null

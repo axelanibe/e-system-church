@@ -34,7 +34,8 @@ INCLUDE="$ROOT/tools/build-ffmpeg/include"
   $(cat "$ROOT/third_party/ffmpeg/configure-flags.txt")
 # Un composant demandé mais désactivé doit échouer ici, pas sur Windows.
 for config in CONFIG_DDAGRAB_FILTER CONFIG_GFXCAPTURE_FILTER \
-    CONFIG_OVERLAY_FILTER CONFIG_H264_MF_ENCODER CONFIG_RTMPS_PROTOCOL; do
+    CONFIG_OVERLAY_FILTER CONFIG_H264_MF_ENCODER CONFIG_RTMPS_PROTOCOL \
+    CONFIG_WRAPPED_AVFRAME_DECODER; do
   if ! grep -q "^$config=yes" ffbuild/config.mak; then
     echo "Composant FFmpeg absent après configure, $config" >&2
     grep -E "^(CONFIG_.*_(FILTER|ENCODER|PROTOCOL))=" ffbuild/config.mak >&2 || true

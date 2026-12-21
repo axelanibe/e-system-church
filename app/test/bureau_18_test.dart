@@ -314,12 +314,22 @@ Future<void> _pomper(WidgetTester tester, BureauModule module) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 700));
   await tester.pump();
+  if (module == BureauModule.projection ||
+      module == BureauModule.melangeurDirect) {
+    for (var essai = 0; essai < 50; essai++) {
+      if (find.text('Genèse 1:1').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+  }
 }
 
 void main() {
-  test('inventaire 18 et navigation 19, Mode Culte bas unique', () {
+  test('inventaire 18 et navigation 21, Mode Culte bas unique', () {
     expect(inventaire18, hasLength(18));
-    expect(navigationBureau, hasLength(19));
+    expect(navigationBureau, hasLength(21));
     expect(groupesNavigationBureau, [
       'Pilotage',
       'Finances',
@@ -343,6 +353,8 @@ void main() {
       'Événements et équipes',
       'Formation',
       'Personnel',
+      'Projection culte',
+      'Mélangeur direct',
       'Prédication',
       'Louange',
       'Rapports dirigeants',
@@ -490,6 +502,7 @@ void main() {
     BureauModule.enfants,
     BureauModule.formation,
     BureauModule.projection,
+    BureauModule.melangeurDirect,
     BureauModule.parametres,
   ];
   for (final largeur in const [1440, 1280]) {

@@ -6386,7 +6386,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   2 *
                   16 /
                   9)
-              .clamp(280.0, contraintes.maxWidth - 28);
+              .clamp(220.0, contraintes.maxWidth - 28);
           return ColoredBox(
             color: const Color(0xFFE7EDF6),
             child: Padding(
