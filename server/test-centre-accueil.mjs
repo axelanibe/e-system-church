@@ -257,3 +257,5 @@ try {
 }
 console.log(`\nCentre Accueil : ${ok} OK, ${ko} KO`);
 process.exit(ko > 0 ? 1 : 0);
+
+/* Relance CI serveur, vérification échec transitoire. */
