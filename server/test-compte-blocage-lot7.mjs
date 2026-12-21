@@ -83,6 +83,8 @@ async function main() {
     )[0].id;
   const church = await eglise('ESC-LOT7', 'Église Lot 7 EXEMPLE');
   const autre = await eglise('ESC-LOT7B', 'Autre Église EXEMPLE');
+  const solo = await eglise('ESC-LOT7C', 'Église Solo EXEMPLE');
+  const course = await eglise('ESC-LOT7D', 'Église Course EXEMPLE');
 
   const hash = await argon2.hash(MDP);
   // Compte + fiche membre liée, comme un fidèle inscrit.
@@ -114,6 +116,11 @@ async function main() {
   const etranger = await personne('x-lot7@example.com', 'ETRANGER EXEMPLE', autre, 'membre', 'M-L7-04');
   // Admin unique d'une église où un autre compte existe.
   const seul = await personne('seul-lot7@example.com', 'SEUL EXEMPLE', autre, 'admin_eglise', 'M-L7-05');
+  // Admin unique sans aucun autre compte dans son église.
+  const soloAdmin = await personne('solo-lot7@example.com', 'SOLO EXEMPLE', solo, 'admin_eglise', 'M-L7-06');
+  // Deux administrateurs, suppression personnelle simultanée.
+  const courseA = await personne('course-a-lot7@example.com', 'COURSE A EXEMPLE', course, 'admin_eglise', 'M-L7-07');
+  const courseB = await personne('course-b-lot7@example.com', 'COURSE B EXEMPLE', course, 'admin_eglise', 'M-L7-08');
 
   await q(
     `INSERT INTO contributions (church_id, member_id, type, amount_fcfa, payment_method, status, note)
@@ -147,6 +154,9 @@ async function main() {
     const tokA = await login('a-lot7@example.com');
     const tokB = await login('b-lot7@example.com');
     const tokSeul = await login('seul-lot7@example.com');
+    const tokSolo = await login('solo-lot7@example.com');
+    const tokCourseA = await login('course-a-lot7@example.com');
+    const tokCourseB = await login('course-b-lot7@example.com');
 
     console.log('Profil modifiable :');
     let r = await appel('PATCH', '/moi/profil', tokA, {
@@ -276,6 +286,56 @@ async function main() {
       r.statut === 409 && r.json.error === 'admin_unique',
       r.texte.slice(0, 300),
     );
+    r = await appel('DELETE', '/moi/compte', tokSolo, { mot_de_passe: MDP });
+    verifier(
+      'admin unique sans autre compte refusé 409',
+      r.statut === 409 && r.json.error === 'admin_unique',
+      r.texte.slice(0, 300),
+    );
+    r = await appel('GET', '/moi', tokSolo);
+    verifier('compte admin solo intact après refus', r.statut === 200);
+    // Transfert, nommer l’autre compte administrateur, puis partir.
+    r = await appel('PATCH', `/parametres/roles/${etranger.userId}`, tokSeul, {
+      role: 'admin_eglise',
+    });
+    verifier(
+      'transfert administration accepté',
+      r.statut === 200 && r.json.role === 'admin_eglise',
+      r.texte.slice(0, 300),
+    );
+    r = await appel('DELETE', '/moi/compte', tokSeul, { mot_de_passe: MDP });
+    verifier(
+      'suppression personnelle après transfert acceptée',
+      r.statut === 200 && r.json.supprime === true,
+      r.texte.slice(0, 300),
+    );
+    const adminsAutre = (
+      await q(
+        `SELECT count(*)::int AS n FROM church_users
+          WHERE church_id = $1 AND role = 'admin_eglise'`,
+        [autre],
+      )
+    )[0];
+    verifier('un administrateur reste après transfert', adminsAutre.n === 1);
+    // Course, deux administrateurs suppriment en même temps.
+    const courseResultats = await Promise.all([
+      appel('DELETE', '/moi/compte', tokCourseA, { mot_de_passe: MDP }),
+      appel('DELETE', '/moi/compte', tokCourseB, { mot_de_passe: MDP }),
+    ]);
+    const statutsCourse = courseResultats.map((x) => x.statut).sort();
+    verifier(
+      'suppressions simultanées, une acceptée une bloquée',
+      statutsCourse[0] === 200 && statutsCourse[1] === 409,
+      JSON.stringify(courseResultats.map((x) => x.texte.slice(0, 160))),
+    );
+    const adminsCourse = (
+      await q(
+        `SELECT count(*)::int AS n FROM church_users
+          WHERE church_id = $1 AND role = 'admin_eglise'`,
+        [course],
+      )
+    )[0];
+    verifier('un administrateur reste après course', adminsCourse.n === 1);
     r = await appel('DELETE', '/moi/compte', tokA, { mot_de_passe: 'Mauvais123!' });
     verifier('mauvais mot de passe refusé 401', r.statut === 401);
     r = await appel('DELETE', '/moi/compte', tokA, { mot_de_passe: MDP });

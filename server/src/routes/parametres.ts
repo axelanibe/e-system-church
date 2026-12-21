@@ -168,25 +168,64 @@ export function registerParametresRoutes(app: FastifyInstance, db: Pool) {
       if (userId === req.session.userId) {
         return reply.code(400).send({ error: "invalid_input", message: "On ne change pas son propre rôle." });
       }
+      const client = await db.connect();
       try {
-        const { rows } = await db.query(
+        await client.query("BEGIN");
+        const { rows: acces } = await client.query(
+          `SELECT user_id, role FROM church_users
+            WHERE church_id = $1
+            ORDER BY user_id
+            FOR UPDATE`,
+          [req.session.churchId],
+        );
+        const acteur = acces.find((a) => a.user_id === req.session.userId);
+        if (
+          req.session.role !== "super_admin" &&
+          acteur?.role !== "admin_eglise"
+        ) {
+          await client.query("ROLLBACK");
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Administrateur actuel de l’église requis.",
+          });
+        }
+        const cible = acces.find((a) => a.user_id === userId);
+        if (!cible) {
+          await client.query("ROLLBACK");
+          return reply.code(404).send({ error: "not_found", message: "Utilisateur introuvable dans votre église." });
+        }
+        const admins = acces.filter((a) => a.role === "admin_eglise").length;
+        if (
+          cible.role === "admin_eglise" &&
+          parsed.data.role !== "admin_eglise" &&
+          admins <= 1
+        ) {
+          await client.query("ROLLBACK");
+          return reply.code(409).send({
+            error: "admin_unique",
+            message:
+              "Dernier administrateur protégé. Nommez un autre administrateur d’abord.",
+          });
+        }
+        const { rows } = await client.query(
           `UPDATE church_users SET role = $3
             WHERE user_id = $1 AND church_id = $2
             RETURNING user_id, role`,
           [userId, req.session.churchId, parsed.data.role],
         );
-        if (rows.length === 0) {
-          return reply.code(404).send({ error: "not_found", message: "Utilisateur introuvable dans votre église." });
-        }
-        await auditLog(db, {
+        await auditLog(client, {
           churchId: req.session.churchId,
           userId: req.session.userId,
           action: "role.modifie",
           details: { user_id: userId, role: parsed.data.role },
         });
+        await client.query("COMMIT");
         return reply.send(rows[0]);
       } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
         return dbError(reply, e);
+      } finally {
+        client.release();
       }
     },
   );

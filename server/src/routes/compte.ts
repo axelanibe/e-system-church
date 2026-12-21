@@ -23,7 +23,7 @@ import { dbError, requireAuth } from "../middleware.js";
  * églises retirés. Les contributions restent pour la comptabilité,
  * sans lien avec la personne (member_id à NULL, note effacée).
  * Refusé au super administrateur et à l'aide Plateforme, et à
- * l'admin unique d'une église où d'autres comptes existent : il
+ * l'admin unique d'une église, même sans autre compte : il
  * transmet d'abord l'administration ou supprime l'église.
  */
 
@@ -240,15 +240,27 @@ export function registerCompteRoutes(app: FastifyInstance, db: Pool) {
         });
       }
 
-      // Admin unique d'une église où d'autres comptes existent :
-      // l'église resterait sans administration. Refus explicite.
+      const memberId: string | null = compte.member_id;
+      await client.query("BEGIN");
+      // Verrouiller tous les accès des églises administrées avant le
+      // contrôle. Deux suppressions simultanées sont ainsi sérialisées,
+      // le second administrateur voit le premier parti et reste bloqué.
+      await client.query(
+        `SELECT cu.church_id, cu.user_id FROM church_users cu
+          WHERE cu.church_id IN (
+                  SELECT church_id FROM church_users
+                   WHERE user_id = $1 AND role = 'admin_eglise'
+                )
+          ORDER BY cu.church_id, cu.user_id
+          FOR UPDATE`,
+        [userId],
+      );
+      // Admin unique, même sans autre compte : l'église resterait
+      // sans administration. Refus explicite.
       const { rows: blocages } = await client.query(
         `SELECT c.name FROM church_users cu
            JOIN churches c ON c.id = cu.church_id
           WHERE cu.user_id = $1 AND cu.role = 'admin_eglise'
-            AND EXISTS (SELECT 1 FROM church_users autre
-                         WHERE autre.church_id = cu.church_id
-                           AND autre.user_id <> $1)
             AND NOT EXISTS (SELECT 1 FROM church_users autre_admin
                              WHERE autre_admin.church_id = cu.church_id
                                AND autre_admin.role = 'admin_eglise'
@@ -256,6 +268,7 @@ export function registerCompteRoutes(app: FastifyInstance, db: Pool) {
         [userId],
       );
       if (blocages.length > 0) {
+        await client.query("ROLLBACK");
         return reply.code(409).send({
           error: "admin_unique",
           message:
@@ -264,9 +277,6 @@ export function registerCompteRoutes(app: FastifyInstance, db: Pool) {
             "avant de supprimer votre compte.",
         });
       }
-
-      const memberId: string | null = compte.member_id;
-      await client.query("BEGIN");
       await auditLog(client, {
         churchId: req.session.churchId,
         userId,

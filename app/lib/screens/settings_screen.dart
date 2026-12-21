@@ -559,26 +559,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
               icone: 'log-out',
               titre: 'Se déconnecter',
               sousTitre: '',
+              separateur: false,
               onTap: () => context.read<AppState>().logout(),
             ),
-            Builder(
-              builder: (context) {
-                final etat = context.watch<AppState>();
-                if (etat.role != 'admin_eglise') {
-                  return const SizedBox.shrink();
-                }
-                return _ligneConfiance(
-                  context: context,
-                  icone: 'church',
-                  titre: 'Zone danger église',
-                  sousTitre: 'Désactiver, supprimer, grâce 30 jours',
-                  ecran: const CycleEgliseScreen(),
-                );
-              },
-            ),
+          ],
+        ),
+        Builder(
+          builder: (context) {
+            final etat = context.watch<AppState>();
+            if (etat.role != 'admin_eglise') {
+              return const SizedBox.shrink();
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const TitreSectionMaquette(titre: 'Église entière', haut: 8),
+                ListeMaquette(
+                  enfants: [
+                    _ligneConfiance(
+                      context: context,
+                      icone: 'church',
+                      titre: 'Désactiver ou supprimer l’église',
+                      sousTitre: 'Toute l’église, grâce 30 jours',
+                      separateur: false,
+                      ecran: const CycleEgliseScreen(),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+        const TitreSectionMaquette(titre: 'Compte personnel', haut: 8),
+        ListeMaquette(
+          enfants: [
             LigneMaquette(
               icone: 'trash-2',
               titre: 'Supprimer mon compte',
+              sousTitre: 'Votre compte seulement, église conservée',
               danger: true,
               separateur: false,
               onTap: () => _ouvrir(context, const SupprimerCompteScreen()),
