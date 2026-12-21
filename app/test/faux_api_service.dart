@@ -1898,6 +1898,10 @@ class FauxApiService implements ApiService {
   }
 
 
+  String roleCentreAccueil = 'admin_eglise';
+  int creationsCentreAccueil = 0;
+  int majCentreAccueil = 0;
+  final Set<String> _uuidCentreAccueil = {};
   final List<DemandeCentreAccueil> _centreAccueil = [
     DemandeCentreAccueil(
       id: 'ca-urgence',
@@ -1997,7 +2001,7 @@ class FauxApiService implements ApiService {
             .where((d) => d.type == 'nouvelle_personne')
             .length,
       },
-      role: 'admin_eglise',
+      role: roleCentreAccueil,
     );
   }
 
@@ -2006,6 +2010,12 @@ class FauxApiService implements ApiService {
     Map<String, dynamic> corps,
   ) async {
     await _latence();
+    creationsCentreAccueil++;
+    final uuid = corps['client_uuid']?.toString();
+    if (uuid != null && _uuidCentreAccueil.contains(uuid)) {
+      return _centreAccueil.last;
+    }
+    if (uuid != null) _uuidCentreAccueil.add(uuid);
     final demande = DemandeCentreAccueil(
       id: 'ca-${_centreAccueil.length + 1}',
       type: '${corps['type']}',
@@ -2035,6 +2045,7 @@ class FauxApiService implements ApiService {
     Map<String, dynamic> corps,
   ) async {
     await _latence();
+    majCentreAccueil++;
     final i = _centreAccueil.indexWhere((d) => d.id == id);
     if (i < 0) throw const ApiException('Demande introuvable.', 404);
     final d = _centreAccueil[i];
@@ -2048,7 +2059,7 @@ class FauxApiService implements ApiService {
       partagerContact: d.partagerContact,
       telephone: d.telephone,
       statut: '${corps['statut'] ?? d.statut}',
-      ordre: d.ordre,
+      ordre: corps['monter'] == true && d.ordre > 1 ? d.ordre - 1 : d.ordre,
       visiteurId: d.visiteurId,
       saluee: corps['saluee'] as bool? ?? d.saluee,
       messageEnvoye: corps['message_envoye'] as bool? ?? d.messageEnvoye,

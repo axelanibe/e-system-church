@@ -14,13 +14,14 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
  */
 
 export const ROLES_CENTRE_ACCUEIL = [
+  "super_admin",
   "admin_eglise",
   "responsable_culte",
   "accueil_culte",
   "regie_culte",
 ] as const;
-const ROLES_ACCUEIL = ["admin_eglise", "responsable_culte", "accueil_culte"];
-const ROLES_RESPONSABLE = ["admin_eglise", "responsable_culte"];
+const ROLES_ACCUEIL = ["super_admin", "admin_eglise", "responsable_culte", "accueil_culte"];
+const ROLES_RESPONSABLE = ["super_admin", "admin_eglise", "responsable_culte"];
 const uuid = z.string().uuid();
 
 export const demandeCentreAccueilSchema = z.object({
@@ -43,12 +44,13 @@ export const demandeCentreAccueilSchema = z.object({
 });
 
 export const demandePubliqueCentreAccueilSchema = z.object({
-  type: z.enum(["temoignage", "nouvelle_personne", "priere", "assistance"]),
+  type: z.enum(["temoignage", "nouvelle_personne", "priere", "assistance", "urgence_discrete"]),
   nom: z.string().trim().min(2).max(120),
   motif: z.string().trim().max(500).nullable().optional(),
   partager_contact: z.boolean().default(false),
   telephone: z.string().trim().max(30).nullable().optional(),
   afficher_nom_tv: z.boolean().optional(),
+  client_uuid: z.string().trim().min(8).max(120).nullable().optional(),
 }).strict();
 
 export const majCentreAccueilSchema = z.object({
@@ -276,8 +278,9 @@ export async function majDemandeCentreAccueil(
   if (!actuelle) return null;
   const data = opts.data;
   const responsable = ROLES_RESPONSABLE.includes(opts.role);
-  if (data.afficher_nom_tv !== undefined && !responsable) {
-    throw Object.assign(new Error("Nom TV, responsable seulement."), { statutHttp: 403 });
+  if (data.afficher_nom_tv !== undefined && !responsable &&
+      !(opts.role === "regie_culte" && data.afficher_nom_tv === false)) {
+    throw Object.assign(new Error("Nom TV, responsable seulement. Régie, masquer seulement."), { statutHttp: 403 });
   }
   if (data.afficher_nom_tv === true &&
       !["temoignage", "nouvelle_personne"].includes(actuelle.type)) {
@@ -292,7 +295,7 @@ export async function majDemandeCentreAccueil(
   }
   if ((data.saluee !== undefined || data.message_envoye !== undefined ||
        data.appel_fait !== undefined) &&
-      !["admin_eglise", "responsable_culte", "accueil_culte"].includes(opts.role)) {
+      !ROLES_ACCUEIL.includes(opts.role)) {
     throw Object.assign(new Error("Suivi accueil seulement."), { statutHttp: 403 });
   }
   if (data.statut && data.statut !== actuelle.statut) {
@@ -382,7 +385,7 @@ export async function majDemandeCentreAccueil(
       opts.churchId,
       demande,
       ["temoignage", "nouvelle_personne"].includes(demande.type)
-        ? ["admin_eglise", "responsable_culte", "regie_culte", "accueil_culte"]
+        ? ["super_admin", "admin_eglise", "responsable_culte", "regie_culte", "accueil_culte"]
         : ROLES_ACCUEIL,
       "Demande validée",
       ["temoignage", "nouvelle_personne"].includes(demande.type)
@@ -626,7 +629,7 @@ export function registerCentreAccueilRoutes(app: FastifyInstance, db: Pool) {
           source: "qr_television",
           culte_id: session.culte_id,
           afficher_nom_tv: false,
-          client_uuid: null,
+          client_uuid: parsedPublic.data.client_uuid ?? null,
         })
       : parsedPublic;
     if (!parsed.success) {
