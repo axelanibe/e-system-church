@@ -113,7 +113,7 @@ void main() {
     testWidgets('suppression visible, mot de passe exigé', (tester) async {
       final api = await _apiConnectee(tester, DemoAccounts.membreEmail);
       await _pomper(tester, const SupprimerCompteScreen(), _EtatLot7(api));
-      expect(find.text('Suppression définitive.'), findsOneWidget);
+      expect(find.textContaining('Compte personnel distinct.'), findsOneWidget);
       await tester.tap(find.text('Supprimer mon compte').last);
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Entrez votre mot de passe.'), findsOneWidget);
