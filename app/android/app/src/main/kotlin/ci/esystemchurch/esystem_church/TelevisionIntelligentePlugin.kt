@@ -152,7 +152,7 @@ class TelevisionIntelligentePlugin(private val context: Context) :
             !route.isDefault &&
                 route.isEnabled &&
                 route.playbackType == MediaRouter.RouteInfo.PLAYBACK_TYPE_REMOTE &&
-                route.supportsSelector(selecteur)
+                route.matchesSelector(selecteur)
         }.distinctBy { identifiant(it) }
     }
 
