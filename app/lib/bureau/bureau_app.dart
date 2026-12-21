@@ -675,6 +675,32 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (ok == true) await prefs.definirLangue(choix);
   }
 
+  Widget _boutonLangue() {
+    PreferencesLocales? prefs;
+    try {
+      prefs = context.read<PreferencesLocales>();
+    } catch (_) {
+      prefs = null;
+    }
+    final code = (prefs?.langue ?? 'fr').toUpperCase();
+    return Padding(
+      padding: const EdgeInsets.only(left: 10),
+      child: Tooltip(
+        message: 'Langue $code',
+        child: OutlinedButton.icon(
+          onPressed: () => _dialogueLangue(prefs ?? PreferencesLocales()),
+          icon: const Icon(Icons.language_rounded, size: 16),
+          label: const SizedBox.shrink(),
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            minimumSize: const Size(36, 36),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -3329,6 +3355,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   onPressed: _ouvrirImportGeneral,
                   icon: const Icon(Icons.upload_file_outlined, size: 16),
                   label: const Text('Import général'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                 ),
               ),
               Padding(
@@ -3339,25 +3369,23 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   style: FilledButton.styleFrom(
                     backgroundColor: BureauCouleurs.bleu,
                     foregroundColor: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                   label: const Text('Synchroniser'),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(left: 10),
-                child: OutlinedButton.icon(
-                  onPressed:
-                      () => _dialogueLangue(context.read<PreferencesLocales>()),
-                  icon: const Icon(Icons.language_rounded, size: 16),
-                  label: const Text('Langue'),
-                ),
-              ),
+              _boutonLangue(),
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: OutlinedButton.icon(
                   onPressed: _verifierMiseAJour,
                   icon: const Icon(Icons.system_update_rounded, size: 16),
                   label: const Text('Mise à jour'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                 ),
               ),
               Padding(
@@ -3366,6 +3394,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   onPressed: () => etat.logout(),
                   icon: const Icon(Icons.logout_rounded, size: 16),
                   label: const Text('Se déconnecter'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                 ),
               ),
             ],
@@ -3401,21 +3433,17 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             etat,
             'Paramètres',
             actions: [
-              Padding(
-                padding: const EdgeInsets.only(left: 10),
-                child: OutlinedButton.icon(
-                  onPressed:
-                      () => _dialogueLangue(context.read<PreferencesLocales>()),
-                  icon: const Icon(Icons.language_rounded, size: 16),
-                  label: const Text('Langue'),
-                ),
-              ),
+              _boutonLangue(),
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: OutlinedButton.icon(
                   onPressed: _verifierMiseAJour,
                   icon: const Icon(Icons.system_update_rounded, size: 16),
                   label: const Text('Mise à jour'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                 ),
               ),
               Padding(
