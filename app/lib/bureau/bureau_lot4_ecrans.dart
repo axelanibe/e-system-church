@@ -6126,6 +6126,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ),
             const SizedBox(width: 7),
             Expanded(
+              flex: 2,
               child: Text(
                 libelle,
                 maxLines: 1,
@@ -6414,12 +6415,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Center(
-                    child: SizedBox(
-                      width: largeurMoniteur,
-                      child: _boutonSmart(),
-                    ),
-                  ),
+                  _boutonSmart(),
                   if (_message.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -6475,6 +6471,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               ),
             ),
           ),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               valeur,
@@ -6537,7 +6534,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: boite('Composition aperçu', 'Calques', 1, _panneauCalques()),
+          child: boite('Composition', 'Calques', 1, _panneauCalques()),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -6557,14 +6554,14 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       Expanded(
                         child: _ligneResume(
                           'Aperçu',
-                          '${_calquesApercu.length} calque(s)',
+                          '${_calquesApercu.length}',
                         ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: _ligneResume(
-                          'Programme',
-                          '${_calquesDirect.length} calque(s)',
+                          'Prog.',
+                          '${_calquesDirect.length}',
                         ),
                       ),
                     ],
@@ -6573,7 +6570,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     children: [
                       Expanded(
                         child: _ligneResume(
-                          'Transition',
+                          'Trans.',
                           _transition == BureauTransitionMelangeur.fondu
                               ? 'Fondu ${_dureeFondu.toStringAsFixed(1).replaceAll('.', ',')} s'
                               : 'Couper',
