@@ -70,8 +70,9 @@ try {
     try { json = JSON.parse(texte); } catch {}
     return { status: r.status, json, texte };
   };
-  async function login(email) {
-    const r = await appel("POST", "/auth/login", null, { email, password: "Test1234!" });
+  async function login(email, plateforme = false) {
+    const r = await appel("POST", "/auth/login", null,
+      { email, password: "Test1234!", ...(plateforme ? { plateforme: true } : {}) });
     if (r.status !== 200) throw new Error(`login ${email}: ${r.texte}`);
     return r.json.token;
   }
@@ -189,7 +190,7 @@ try {
   const sarah = (await q(`SELECT * FROM centre_accueil_demandes WHERE nom='Sarah Exemple'`))[0];
   check("hors ligne assistance jamais TV", !!sarah && sarah.afficher_nom_tv === false);
 
-  const superAdmin = await login("super@acc.example.ci");
+  const superAdmin = await login("super@acc.example.ci", true);
   r = await appel("GET", "/centre-accueil", superAdmin);
   check("super_admin lit la file", r.status === 200 && r.json.role === "super_admin", r.texte);
   r = await appel("POST", "/centre-accueil/demandes", superAdmin, {
