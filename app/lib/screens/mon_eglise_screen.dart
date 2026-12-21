@@ -53,6 +53,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   Future<List<DemandeLiaison>>? _demandesFuture;
   Future<FideleProfil?>? _moiFuture;
   Future<TransfertMembre?>? _transfertFuture;
+  Future<List<Map<String, dynamic>>>? _revocationsFuture;
   bool _annulationTransfert = false;
 
   @override
@@ -63,6 +64,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     _parametresFuture = state.api.getParametres();
     if (state.isAdmin) {
       _demandesFuture = state.api.getDemandesLiaison();
+      if (state.church?.parentChurchId != null) {
+        _revocationsFuture = state.api.getMesRevocationsFonctions();
+      }
     }
     if (state.isMembre) {
       _moiFuture = state.api.getMoi();
@@ -85,9 +89,86 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   }
 
   void _refreshDemandes() {
-    if (context.read<AppState>().isAdmin) {
-      _demandesFuture = context.read<AppState>().api.getDemandesLiaison();
+    final state = context.read<AppState>();
+    if (state.isAdmin) {
+      _demandesFuture = state.api.getDemandesLiaison();
+      if (state.church?.parentChurchId != null) {
+        _revocationsFuture = state.api.getMesRevocationsFonctions();
+      }
     }
+  }
+
+  Future<void> _contesterRevocation(Map<String, dynamic> revocation) async {
+    final motif = TextEditingController();
+    final valide = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Contester la révocation'),
+            content: TextField(
+              controller: motif,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Motif contestation',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Retour'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Envoyer'),
+              ),
+            ],
+          ),
+    );
+    if (valide != true || !mounted) return;
+    try {
+      await context.read<AppState>().api.contesterRevocationFonctions(
+        '${revocation['id']}',
+        motif: motif.text.trim(),
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Contestation envoyée à l’église mère.');
+      setState(_refreshDemandes);
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Widget _carteRevocationsTutelle() {
+    final future = _revocationsFuture;
+    if (future == null) return const SizedBox.shrink();
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: future,
+      builder: (context, snapshot) {
+        final lignes = snapshot.data ?? const [];
+        if (lignes.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _titreCompact('Révocations fonctions'),
+            _carteValeurs([
+              for (final r in lignes.take(5))
+                (
+                  '${r['membre_nom'] ?? ''}',
+                  '${r['statut'] ?? ''} · ${r['motif'] ?? ''}',
+                ),
+            ]),
+            for (final r in lignes.where((r) => r['statut'] == 'active'))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton(
+                  onPressed: () => _contesterRevocation(r),
+                  child: Text('Contester, ${r['membre_nom'] ?? ''}'),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 
   void _refreshFidele() {
@@ -1215,7 +1296,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                       ),
                       onTap: () => _copierCode(codeFidele),
                     ),
-                  if (state.isAdmin && code.isNotEmpty)
+                  if (state.isAdmin &&
+                      (state.church?.isMere ?? true) &&
+                      code.isNotEmpty)
                     LigneMaquette(
                       icone: 'key',
                       titre: 'Code de tutelle',
@@ -1228,7 +1311,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                       ),
                       onTap: () => _copierCode(code),
                     ),
-                  if (state.isAdmin)
+                  if (state.isAdmin && (state.church?.isMere ?? true))
                     LigneMaquette(
                       icone: 'refresh-cw',
                       titre: 'Régénérer le code de tutelle',
@@ -1544,6 +1627,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 ),
             ],
           ),
+          _carteRevocationsTutelle(),
           _codesQrCompacts(state, eglise),
         ],
       ),

@@ -735,7 +735,6 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     const modulesHorsNavigation = {
       BureauModule.modeCulte,
       BureauModule.enfants,
-      BureauModule.projection,
       BureauModule.centreAccueil,
       BureauModule.projectionTablette,
     };
@@ -1666,6 +1665,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       return _pageProjectionTablette(marge);
     }
     if (_module == BureauModule.projection) return _pageProjection(marge);
+    if (_module == BureauModule.melangeurDirect) {
+      return _pageProjection(marge, melangeur: true);
+    }
     if (_module == BureauModule.parametres) {
       return _pageParametres(etat, marge);
     }
@@ -3395,7 +3397,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     );
   }
 
-  Widget _pageProjection(double marge) {
+  Widget _pageProjection(double marge, {bool melangeur = false}) {
     final etat = context.read<AppState>();
     final eglise = etat.church;
     return Padding(
@@ -3403,10 +3405,21 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _entetePage(etat, 'Projection', periode: 'Régie'),
+          _entetePage(
+            etat,
+            melangeur ? 'Mélangeur direct' : 'Projection culte',
+            periode: melangeur ? 'Direct en ligne' : 'Régie',
+          ),
           const SizedBox(height: 12),
           Expanded(
             child: BureauRegieProjection(
+              mode:
+                  melangeur
+                      ? BureauModeRegie.melangeur
+                      : BureauModeRegie.projection,
+              onOuvrirTablette:
+                  () =>
+                      setState(() => _module = BureauModule.projectionTablette),
               eglise: eglise?.nomAffiche ?? 'e-System Church',
               cleCache: 'bureau_projection_${eglise?.id ?? 'sans-eglise'}',
               heureFixe: widget.heureFixe,

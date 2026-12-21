@@ -114,3 +114,26 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release
   COMPONENT Runtime)
+
+# FFmpeg LGPL minimal construit par CI, dossier ffmpeg à côté exécutable.
+# Développement sans binaire, installation optionnelle, direct signale absent.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/bin/ffmpeg.exe")
+  install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/bin/"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/ffmpeg"
+    FILES_MATCHING
+      PATTERN "*.exe"
+      PATTERN "*.dll"
+  )
+  install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/COPYING.LGPLv2.1"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/LICENSE.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/configure-flags.txt"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/lock.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/SOURCE-OFFER.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/build.sh"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/SHA256SUMS.txt"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/LICENSE-llvm-mingw.txt"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../packaging/ffmpeg-windows/COPYING.MinGW-w64-runtime.txt"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/ffmpeg"
+  )
+endif()

@@ -22,6 +22,7 @@ import {
 import {
   envoyerCourrielsQuota,
   verifierQuotaAvantAjout,
+  type AlerteQuota,
 } from "./quota_abonnement.js";
 
 // ---------------------------------------------------------------------------
@@ -154,8 +155,6 @@ export interface ChurchSummary {
    *  Charismatic OS) : « code · ville », code seul sans ville. */
   city?: string | null;
   parent_church_id: string | null;
-  /** Garde racine, vrai si au moins une annexe existe. */
-  a_des_annexes?: boolean;
   status: string;
   /** Module 13 — identité visuelle et présentation. */
   logo_url?: string | null;
@@ -253,12 +252,7 @@ export async function issueTokenForChurch(
   | { ok: false; reason: "invalid_church" }
 > {
   const { rows } = await db.query(
-    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.parent_church_id,
-            EXISTS (
-              SELECT 1 FROM churches enfant
-               WHERE enfant.parent_church_id = c.id
-            ) AS a_des_annexes,
-            c.status,
+    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.status,
             c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
             c.description, c.horaires_cultes
        FROM church_users cu
@@ -279,7 +273,6 @@ export async function issueTokenForChurch(
     code_fidele: m.code_fidele as string | null,
     name: m.name as string,
     parent_church_id: m.parent_church_id as string | null,
-    a_des_annexes: m.a_des_annexes === true,
     status: m.status as string,
     role: m.role as string,
     logo_url: m.logo_url as string | null,
@@ -712,20 +705,27 @@ export async function registerChurch(
       adresse: eglise.adresse ?? eglise.address ?? null,
       ville: eglise.city,
     });
-    if (blocage && blocage.ministere.id !== parent?.id) {
+    // Affiliation annexe déclarée, mère absente ou attente seulement.
+    // Compte autonome complet, isolé, aucune restriction fonction.
+    // Rattachement réel seulement après acceptation mère.
+    if (
+      blocage &&
+      blocage.ministere.id !== parent?.id &&
+      eglise.affiliation !== "annexe"
+    ) {
       await client.query("ROLLBACK");
       return { ok: false, reason: "pare_feu_ministere", pare_feu: blocage };
     }
 
-    // Quota avant demande tutelle : mère pleine, aucun compte ni
-    // demande inutile. Mère avertie, demandeur message neutre.
+    // Code tutelle valide mais quota mère plein, refus neutre avant
+    // création. Sans code, mère absente, compte autonome complet.
+    let alerteQuotaTutelle: AlerteQuota | null = null;
     if (parent) {
-      const alerteAnnexes = await verifierQuotaAvantAjout(client, parent.id, "annexes");
-      const alerte = alerteAnnexes ??
-        await verifierQuotaAvantAjout(client, parent.id, "membres");
-      if (alerte) {
-        await client.query("COMMIT");
-        await envoyerCourrielsQuota(alerte);
+      alerteQuotaTutelle =
+        (await verifierQuotaAvantAjout(client, parent.id, "annexes")) ??
+        (await verifierQuotaAvantAjout(client, parent.id, "membres"));
+      if (alerteQuotaTutelle) {
+        await client.query("ROLLBACK");
         return { ok: false, reason: "quota_indisponible" };
       }
     }
@@ -840,7 +840,7 @@ export async function registerChurch(
       parent_nom: string;
       origine: string;
     } | null = null;
-    if (resolutionTutelle) {
+    if (resolutionTutelle && !alerteQuotaTutelle) {
       const demande = await creerDemandeTutelle(client, {
         churchId: church.id,
         churchName: church.name,
@@ -860,7 +860,7 @@ export async function registerChurch(
     // attente de paiement, total figé au paiement seulement.
     // Table absente avant la migration 065, inscription inchangée.
     let packCapacite: { taille_go: number; statut: string } | null = null;
-    if (eglise.pack_capacite_go && !parent) {
+    if (eglise.pack_capacite_go) {
       const { rows: tableRows } = await client.query<{ existe: boolean }>(
         `SELECT to_regclass('enseignements_audio_packs') IS NOT NULL AS existe`,
       );
@@ -887,6 +887,7 @@ export async function registerChurch(
     });
 
     await client.query("COMMIT");
+    if (alerteQuotaTutelle) await envoyerCourrielsQuota(alerteQuotaTutelle);
 
     const token = signToken(
       { sub: user.id, churchId: church.id, role: "admin_eglise", v: 0 },
@@ -1264,12 +1265,7 @@ export async function chargerEglises(
   userId: string,
 ): Promise<Membership[]> {
   const { rows: memberships } = await db.query(
-    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id,
-            EXISTS (
-              SELECT 1 FROM churches enfant
-               WHERE enfant.parent_church_id = c.id
-            ) AS a_des_annexes,
-            c.status,
+    `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id, c.status,
             c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
             c.description, c.horaires_cultes, c.nom_temple, c.temple_reduit,
             c.abreviation, c.commune, c.pays, c.country, c.prefere_temple_reduit,
@@ -1290,7 +1286,6 @@ export async function chargerEglises(
       name: m.name as string,
       city: m.city as string | null,
       parent_church_id: m.parent_church_id as string | null,
-      a_des_annexes: m.a_des_annexes === true,
       status: m.status as string,
       logo_url: m.logo_url as string | null,
       couleur_principale: m.couleur_principale as string | null,

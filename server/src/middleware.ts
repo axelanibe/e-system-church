@@ -109,6 +109,25 @@ export async function estAnnexe(db: Pool | PoolClient, churchId: string): Promis
   return rows.length > 0 && rows[0].parent_church_id !== null;
 }
 
+/**
+ * Garde hiérarchie unique. Tutelle autonome, mêmes fonctions.
+ * Seules portes fermées, avoir des tutelles et regarder la mère.
+ * Vrai si réponse 403 déjà envoyée.
+ */
+export async function refuserSiTutelle(
+  db: Pool | PoolClient,
+  churchId: string,
+  reply: FastifyReply,
+): Promise<boolean> {
+  if (!(await estAnnexe(db, churchId))) return false;
+  reply.code(403).send({
+    error: "tutelle_sans_annexe",
+    message:
+      "Une église sous tutelle garde toutes ses fonctions, sans annexe sous elle ni regard sur l’église mère.",
+  });
+  return true;
+}
+
 /** Erreurs PostgreSQL connues → réponses HTTP cohérentes. Relance sinon. */
 export function dbError(reply: FastifyReply, e: unknown): void {
   const err = e as { code?: string; message?: string; detail?: string };

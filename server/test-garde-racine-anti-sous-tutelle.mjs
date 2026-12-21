@@ -157,7 +157,7 @@ try {
   check(
     "tutelle création directe refusée 403",
     directeTutelle.status === 403 &&
-      directeTutelle.j.error === "sous_tutelle_sans_annexe",
+      directeTutelle.j.error === "tutelle_sans_annexe",
     directeTutelle.texte,
   );
   check(
@@ -266,8 +266,8 @@ try {
   );
   check(
     "tutelle acceptation ancienne demande refusée",
-    acceptAncienne.status === 400 &&
-      acceptAncienne.j.error === "invalid_parent",
+    acceptAncienne.status === 403 &&
+      acceptAncienne.j.error === "tutelle_sans_annexe",
     acceptAncienne.texte,
   );
   const refusAncienne = await appel(

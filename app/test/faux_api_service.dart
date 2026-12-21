@@ -4000,6 +4000,42 @@ class FauxApiService implements ApiService {
   final List<CodeTutelle> codesTutelleTest = [];
 
   @override
+  Future<Map<String, dynamic>> releverFonctionsTutelle(
+    String annexeId,
+    String memberId, {
+    required String motif,
+    required String mode,
+    required String confirmation,
+  }) async {
+    _requireAuth();
+    return {'releve': true, 'mode': mode, 'statut': 'active'};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getRevocationsFonctionsAnnexe(
+    String annexeId,
+  ) async => const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> getMesRevocationsFonctions() async =>
+      const [];
+
+  @override
+  Future<void> contesterRevocationFonctions(
+    String revocationId, {
+    required String motif,
+  }) async {}
+
+  @override
+  Future<void> deciderContestationRevocation(
+    String annexeId,
+    String revocationId, {
+    required String decision,
+    required String motif,
+    required String confirmation,
+  }) async {}
+
+  @override
   Future<List<CodeTutelle>> getCodesTutelle() async {
     await _latence();
     _requireAuth();

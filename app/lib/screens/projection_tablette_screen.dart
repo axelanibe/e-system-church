@@ -6,7 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +16,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../models/projection_tablette.dart';
 import '../services/api_service.dart';
 import '../services/projection_locale.dart';
+import '../services/projection_locale_client.dart';
+import '../services/projection_locale_crypto.dart';
 import '../state/app_state.dart';
 import 'television_intelligente_screen.dart';
 
@@ -83,7 +85,8 @@ class _EnvoiProjectionFile {
     'direct': direct,
     'contenu_base64': contenuBase64,
     'endpoint_local': endpointLocal,
-    'jeton_local': jetonLocal,
+    // Jeton QR éphémère jamais persisté, champ gardé vide compatibilité.
+    'jeton_local': '',
     'local_recu': localRecu,
     'erreur': erreur,
     'cree_le': creeLe.toIso8601String(),
@@ -101,7 +104,8 @@ class _EnvoiProjectionFile {
         direct: j['direct'] == true,
         contenuBase64: '${j['contenu_base64'] ?? ''}',
         endpointLocal: '${j['endpoint_local'] ?? ''}',
-        jetonLocal: '${j['jeton_local'] ?? ''}',
+        // Ancien jeton local ignoré, purgé à la prochaine sauvegarde.
+        jetonLocal: '',
         localRecu: j['local_recu'] == true,
         erreur: j['erreur']?.toString(),
         creeLe: DateTime.tryParse('${j['cree_le'] ?? ''}') ?? DateTime.now(),
@@ -200,6 +204,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   String _phaseEnvoi = 'Envoi…';
   String? _erreurEnvoi;
   String _clientUuidCourant = '';
+  final _clientLocal = ClientProjectionLocale();
+  String _signaturePrecharge = '';
+  String _groupeWifiDirect = '';
   bool _choixEnCours = false;
   String? _recentEnCoursId;
 
@@ -258,6 +265,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _sondage?.cancel();
     _sondageReseau?.cancel();
     _serveurLocal.arreter();
+    _clientLocal.fermer();
     super.dispose();
   }
 
@@ -420,7 +428,31 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   Future<void> _restaurerSessionEtFile() async {
     final session = await _lireStockage('projection_session_id');
     final endpoint = await _lireStockage('projection_endpoint');
-    final jetonLocal = await _lireStockage('projection_jeton_local');
+    // Ancien jeton QR durable purgé, appairage chiffré seul fait foi.
+    await _supprimerStockage('projection_jeton_local');
+    final sessionLocale = await _lireStockage('projection_session_locale');
+    final cleLocale = await _lireStockage('projection_cle_locale');
+    final expireLocale = await _lireStockage('projection_expire_locale');
+    if (endpoint.isNotEmpty &&
+        sessionLocale.isNotEmpty &&
+        cleLocale.isNotEmpty) {
+      try {
+        var propre = cleLocale.replaceAll('-', '+').replaceAll('_', '/');
+        while (propre.length % 4 != 0) {
+          propre += '=';
+        }
+        _clientLocal.restaurer(
+          SessionLocaleChiffree(
+            endpoint: endpoint,
+            sessionId: sessionLocale,
+            cle: base64Decode(propre),
+            expireLe:
+                DateTime.tryParse(expireLocale) ??
+                DateTime.fromMillisecondsSinceEpoch(0),
+          ),
+        );
+      } catch (_) {}
+    }
     final fileBrute = await _lireStockage(_cleFile);
     if (!mounted) return;
     final file = <_EnvoiProjectionFile>[];
@@ -446,7 +478,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       if (_sessionId.isEmpty && session.isNotEmpty) {
         _sessionId = session;
         _endpointLocal = endpoint;
-        _jetonLocal = jetonLocal;
+        _jetonLocal = '';
         _sessionVerifiee = false;
       }
       _file
@@ -472,6 +504,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     await _supprimerStockage('projection_session_id');
     await _supprimerStockage('projection_endpoint');
     await _supprimerStockage('projection_jeton_local');
+    await _supprimerStockage('projection_session_locale');
+    await _supprimerStockage('projection_cle_locale');
+    await _supprimerStockage('projection_expire_locale');
   }
 
   Future<bool> _charger({bool silencieux = false}) async {
@@ -551,23 +586,11 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   }
 
   Future<bool> _testerLocal() async {
-    if (_endpointLocal.isEmpty || _jetonLocal.isEmpty) {
-      _localOk = false;
-      return false;
+    if (widget.bureau && _serveurLocal.endpoint.isNotEmpty) {
+      _localOk = true;
+      return true;
     }
-    try {
-      final reponse = await http
-          .get(
-            Uri.parse('$_endpointLocal/sante'),
-            headers: {'x-projection-jeton': _jetonLocal},
-          )
-          .timeout(const Duration(seconds: 3));
-      _localOk =
-          reponse.statusCode == 200 &&
-          reponse.body.contains('projection-regie');
-    } catch (_) {
-      _localOk = false;
-    }
+    _localOk = _clientLocal.appaire && await _clientLocal.mesurerLatence();
     return _localOk == true;
   }
 
@@ -605,7 +628,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   Future<void> _appairer({
     String? jeton,
     String endpointLocal = '',
-    String jetonLocal = '',
+    AppairageLocalQr? qrLocal,
   }) async {
     if (_appairageEnCours) return;
     final code = _code.text.trim();
@@ -614,40 +637,72 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       _codeFocus.requestFocus();
       return;
     }
-    if (jeton != null && jeton.trim().length < 16) {
+    if (jeton != null && jeton.trim().length < 16 && qrLocal == null) {
       setState(() => _erreurAppairage = 'QR régie invalide ou expiré.');
       _codeFocus.requestFocus();
       return;
     }
+    final api = context.read<AppState>().api;
     setState(() {
       _appairageEnCours = true;
       _erreurAppairage = null;
     });
-    try {
-      final resultat = await context
-          .read<AppState>()
-          .api
-          .appairerProjectionTablette({
-            if (jeton != null) 'jeton': jeton.trim(),
-            if (jeton == null) 'code': code,
-            'appareil': widget.bureau ? 'Logiciel bureau' : 'Tablette',
+    var localOk = false;
+    if (qrLocal != null) {
+      localOk = await _clientLocal.appairer(qrLocal);
+      if (localOk) {
+        final session = _clientLocal.session!;
+        _endpointLocal = session.endpoint;
+        _jetonLocal = '';
+        await _ecrireStockage('projection_endpoint', session.endpoint);
+        await _ecrireStockage('projection_session_locale', session.sessionId);
+        await _ecrireStockage(
+          'projection_cle_locale',
+          base64UrlEncode(session.cle).replaceAll('=', ''),
+        );
+        await _ecrireStockage(
+          'projection_expire_locale',
+          session.expireLe.toUtc().toIso8601String(),
+        );
+        if (mounted) {
+          setState(() {
+            _localOk = true;
+            _majEtatReseau();
           });
+          _message('Régie locale connectée');
+        }
+      }
+    }
+    try {
+      final resultat = await api.appairerProjectionTablette({
+        if (jeton != null && jeton.trim().length >= 16) 'jeton': jeton.trim(),
+        if (jeton == null || jeton.trim().length < 16) 'code': code,
+        'appareil': widget.bureau ? 'Logiciel bureau' : 'Tablette',
+      });
       if (!mounted) return;
       setState(() {
         _sessionId = resultat.sessionId;
         _sessionVerifiee = true;
         _directAutorise = resultat.directAutorise;
-        _endpointLocal = endpointLocal;
-        _jetonLocal = jetonLocal;
+        if (endpointLocal.isNotEmpty) _endpointLocal = endpointLocal;
+        _jetonLocal = '';
         _code.clear();
       });
       await _ecrireStockage('projection_session_id', _sessionId);
       await _ecrireStockage('projection_endpoint', _endpointLocal);
-      await _ecrireStockage('projection_jeton_local', _jetonLocal);
+      await _supprimerStockage('projection_jeton_local');
       _message('Régie connectée');
       await _testerReseau(silencieux: true);
     } catch (e) {
-      if (mounted) {
+      if (mounted && localOk) {
+        setState(() {
+          _erreurAppairage = null;
+          _localOk = true;
+          _majEtatReseau();
+        });
+        _message('Local connecté, trace serveur en attente');
+        unawaited(_rejouerFile());
+      } else if (mounted) {
         setState(() => _erreurAppairage = _messageErreur(e));
         _codeFocus.requestFocus();
       }
@@ -698,7 +753,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       _appairer(
         jeton: '${json['jeton'] ?? ''}',
         endpointLocal: '${json['local'] ?? ''}',
-        jetonLocal: '${json['jeton_local'] ?? ''}',
+        qrLocal: AppairageLocalQr.fromJson(json),
       );
     } catch (_) {
       setState(
@@ -766,8 +821,10 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _titre = fichier.name.replaceAll(RegExp(r'\.[^.]+$'), '');
         _type = _typeDepuisNom(fichier.name);
         _erreurEnvoi = null;
-        _clientUuidCourant = '';
+        _clientUuidCourant = _nouveauClientUuid();
+        _signaturePrecharge = '';
       });
+      unawaited(_prechargerMedia());
       _message('Média prêt');
     } catch (_) {
       if (mounted) {
@@ -785,6 +842,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       _titre = '';
       _erreurEnvoi = null;
       _clientUuidCourant = '';
+      _signaturePrecharge = '';
     });
     _message('Média retiré');
   }
@@ -828,8 +886,10 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _type = demande.type == 'image' ? 'photo' : demande.type;
         _place = demande.place;
         _erreurEnvoi = null;
-        _clientUuidCourant = '';
+        _clientUuidCourant = _nouveauClientUuid();
+        _signaturePrecharge = '';
       });
+      unawaited(_prechargerMedia());
       _message('Média repris');
     } catch (e) {
       if (mounted) setState(() => _erreurEnvoi = _messageErreur(e));
@@ -859,36 +919,58 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   String _nouveauClientUuid() =>
       'proj-${DateTime.now().microsecondsSinceEpoch}-${identityHashCode(this).abs()}';
 
-  Future<bool> _envoyerLocalEntree(_EnvoiProjectionFile entree) async {
-    if (entree.endpointLocal.isEmpty ||
-        entree.jetonLocal.isEmpty ||
-        entree.contenuBase64.isEmpty) {
-      return false;
+  Map<String, dynamic> _manifesteLocalEntree(_EnvoiProjectionFile entree) {
+    final etat = context.read<AppState>();
+    return {
+      'client_uuid': entree.clientUuid,
+      'session_id': entree.sessionId,
+      'type': entree.type,
+      'titre': entree.titre,
+      'nom_fichier': entree.nomFichier,
+      'place': entree.place,
+      'direct': entree.direct,
+      'nom': etat.user?.fullName ?? '',
+      'role': etat.role ?? '',
+      'mime': entree.mime,
+      'taille': base64Decode(entree.contenuBase64).length,
+    };
+  }
+
+  Future<void> _prechargerMedia() async {
+    if (!_clientLocal.appaire ||
+        _octets == null ||
+        _clientUuidCourant.isEmpty) {
+      return;
     }
+    final signature = '$_clientUuidCourant|$_titre|$_place|${_octets!.length}';
+    if (_signaturePrecharge == signature) return;
+    _signaturePrecharge = signature;
+    final entree = _entreeCourante(direct: false);
+    await _clientLocal.envoyer(
+      requeteId: entree.clientUuid,
+      manifeste: _manifesteLocalEntree(entree),
+      octets: _octets!,
+      priorite: PrioriteProjectionLocale.prechargement,
+    );
+    if (mounted) setState(_majEtatReseau);
+  }
+
+  Future<bool> _envoyerLocalEntree(_EnvoiProjectionFile entree) async {
+    if (!_clientLocal.appaire || entree.contenuBase64.isEmpty) return false;
     try {
-      final etat = context.read<AppState>();
-      final reponse = await http
-          .post(
-            Uri.parse('${entree.endpointLocal}/demande'),
-            headers: {
-              'x-projection-jeton': entree.jetonLocal,
-              'x-projection-client-uuid': entree.clientUuid,
-              'x-projection-type': entree.type,
-              'x-projection-titre': Uri.encodeComponent(entree.titre),
-              'x-projection-fichier': Uri.encodeComponent(entree.nomFichier),
-              'x-projection-place': entree.place,
-              'x-projection-direct': entree.direct ? '1' : '0',
-              'x-projection-nom': Uri.encodeComponent(
-                etat.user?.fullName ?? '',
-              ),
-              'x-projection-role': etat.role ?? '',
-              'content-type': entree.mime,
-            },
-            body: base64Decode(entree.contenuBase64),
-          )
-          .timeout(const Duration(seconds: 20));
-      return reponse.statusCode == 200;
+      final ok = await _clientLocal.envoyer(
+        requeteId: entree.clientUuid,
+        manifeste: _manifesteLocalEntree(entree),
+        octets: base64Decode(entree.contenuBase64),
+        priorite:
+            entree.direct
+                ? PrioriteProjectionLocale.urgente
+                : PrioriteProjectionLocale.normale,
+      );
+      _localOk = ok;
+      return ok;
     } catch (_) {
+      _localOk = false;
       return false;
     }
   }
@@ -1026,11 +1108,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     try {
       for (final initiale in List<_EnvoiProjectionFile>.from(_file)) {
         var entree = initiale;
-        if (!entree.localRecu &&
-            entree.endpointLocal.isNotEmpty &&
-            entree.jetonLocal.isNotEmpty) {
-          _endpointLocal = entree.endpointLocal;
-          _jetonLocal = entree.jetonLocal;
+        if (!entree.localRecu && _clientLocal.appaire) {
           if (await _testerLocal()) {
             if (mounted) {
               setState(() {
@@ -1236,9 +1314,15 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       _creationQrEnCours = true;
       _erreurRegie = null;
     });
+    final api = context.read<AppState>().api;
     try {
-      final session =
-          await context.read<AppState>().api.creerSessionProjectionTablette();
+      if (widget.bureau) {
+        await _serveurLocal.renouvelerAppairage().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        );
+      }
+      final session = await api.creerSessionProjectionTablette();
       if (!mounted) return false;
       setState(() => _appairageRegie = session);
       if (!widget.bureau) _message('QR régie prêt, 5 minutes');
@@ -1259,7 +1343,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     'jeton': _appairageRegie?.jeton ?? '',
     'code': _appairageRegie?.code ?? '',
     'local': _serveurLocal.endpoint,
-    'jeton_local': _serveurLocal.jeton,
+    ...?_serveurLocal.appairage?.toJson(),
   });
 
   Future<bool> _projeterDemande(DemandeProjectionTablette demande) async {
@@ -1965,6 +2049,131 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                               Text(
                                 _messageFile!,
                                 style: const TextStyle(color: _doux),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Text(
+                              _clientLocal.appaire
+                                  ? _clientLocal.mesures.libelle
+                                  : 'Local chiffré, Wi-Fi église, Internet, file hors ligne.',
+                              style: const TextStyle(
+                                color: _doux,
+                                fontSize: 12,
+                              ),
+                            ),
+                            if (widget.bureau) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  OutlinedButton.icon(
+                                    key: const ValueKey(
+                                      'projection-point-acces-windows',
+                                    ),
+                                    onPressed: () async {
+                                      final ok = await launchUrl(
+                                        Uri.parse(
+                                          'ms-settings:network-mobilehotspot',
+                                        ),
+                                      );
+                                      if (!ok) {
+                                        _message(
+                                          'Réglages point d’accès indisponibles',
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(Icons.wifi_tethering),
+                                    label: const Text('Point d’accès régie'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    key: const ValueKey(
+                                      'projection-renouveler-qr-local',
+                                    ),
+                                    onPressed: () async {
+                                      await _serveurLocal.renouvelerAppairage();
+                                      if (mounted) setState(() {});
+                                      if (sheet.mounted) setSheet(() {});
+                                      _message(
+                                        _serveurLocal.appairage == null
+                                            ? 'Aucun réseau local détecté'
+                                            : 'Nouveau QR local prêt',
+                                      );
+                                    },
+                                    icon: const Icon(Icons.qr_code_2_rounded),
+                                    label: const Text('Nouveau QR local'),
+                                  ),
+                                ],
+                              ),
+                              if (_serveurLocal.interfaces.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                for (final interface
+                                    in _serveurLocal.interfaces)
+                                  ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      interface.pointAcces
+                                          ? Icons.wifi_tethering
+                                          : Icons.wifi_rounded,
+                                      color: _bleu,
+                                    ),
+                                    title: Text(interface.libelle),
+                                    trailing:
+                                        _serveurLocal.endpoint.contains(
+                                              interface.adresse,
+                                            )
+                                            ? const Icon(
+                                              Icons.check_circle_rounded,
+                                              color: _bleu,
+                                            )
+                                            : null,
+                                    onTap: () async {
+                                      await _serveurLocal.renouvelerAppairage(
+                                        adresse: interface.adresse,
+                                      );
+                                      if (mounted) setState(() {});
+                                      if (sheet.mounted) setSheet(() {});
+                                    },
+                                  ),
+                              ],
+                            ] else ...[
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                key: const ValueKey(
+                                  'projection-wifi-direct-android',
+                                ),
+                                onPressed: () async {
+                                  try {
+                                    final resultat = await const MethodChannel(
+                                      'ci.esystemchurch/wifi_direct',
+                                    ).invokeMapMethod<String, dynamic>(
+                                      'creerGroupe',
+                                    );
+                                    if (!mounted) return;
+                                    setState(
+                                      () =>
+                                          _groupeWifiDirect =
+                                              '${resultat?['nom'] ?? ''}',
+                                    );
+                                    if (sheet.mounted) setSheet(() {});
+                                  } on PlatformException catch (e) {
+                                    _message(
+                                      e.message ?? 'Wi-Fi Direct indisponible',
+                                    );
+                                  } on MissingPluginException {
+                                    _message(
+                                      'Wi-Fi Direct Android seulement. '
+                                      'Rejoindre le point d’accès régie.',
+                                    );
+                                  }
+                                },
+                                icon: const Icon(Icons.wifi_tethering),
+                                label: Text(
+                                  _groupeWifiDirect.isEmpty
+                                      ? 'Wi-Fi Direct'
+                                      : 'Groupe $_groupeWifiDirect',
+                                ),
                               ),
                             ],
                           ],

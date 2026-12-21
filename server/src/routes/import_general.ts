@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
-import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { dbError, refuserSiTutelle, requireAuth, requireRole } from "../middleware.js";
 import {
   envoyerCourrielsQuota,
   lireQuotaAbonnement,
@@ -806,6 +806,7 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
   // Annexes importées en attente de validation par la mère.
   app.get("/import-general/annexes/en-attente", garde, async (req, reply) => {
     try {
+      if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
       const { rows } = await db.query(
         `SELECT id, name, city, country, address, phone, email, status, created_at
            FROM churches WHERE parent_church_id = $1 AND status = 'en_attente'

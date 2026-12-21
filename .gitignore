@@ -1,0 +1,4 @@
+
+# FFmpeg construit CI, jamais versionné
+packaging/ffmpeg-windows/
+.ffmpeg-build/

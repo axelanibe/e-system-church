@@ -418,9 +418,10 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
           meres[0].parent_church_id !== null
         ) {
           await client.query("ROLLBACK");
-          reply.code(400).send({
-            error: "invalid_parent",
-            message: "Église mère introuvable ou inactive.",
+          reply.code(403).send({
+            error: "tutelle_sans_annexe",
+            message:
+              "Une église sous tutelle ne peut pas accepter d’annexe sous elle.",
           });
           return;
         }

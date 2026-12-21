@@ -31,6 +31,7 @@ dependencies:
   # Import paroles et Bible zip, déjà transitive via excel.
   archive: ^3.6.1
   url_launcher: ^6.3.3
+  path_provider: ^2.1.5
   qr_flutter: ^4.1.0
   # QR dessiné dans le PDF certificats, déjà transitive via qr_flutter.
   qr: ^3.0.3

@@ -62,6 +62,7 @@ class AnnexeDetail {
   final int presences;
   final int annonces;
   final List<ModuleEglise> modules;
+  final AnnexeProjectionActivite projection;
 
   const AnnexeDetail({
     required this.id,
@@ -77,6 +78,7 @@ class AnnexeDetail {
     required this.presences,
     required this.annonces,
     required this.modules,
+    this.projection = const AnnexeProjectionActivite(),
   });
 
   factory AnnexeDetail.fromJson(Map<String, dynamic> json) {
@@ -98,12 +100,17 @@ class AnnexeDetail {
           (json['modules'] as List<dynamic>? ?? [])
               .map((e) => ModuleEglise.fromJson(e as Map<String, dynamic>))
               .toList(),
+      projection: AnnexeProjectionActivite.fromJson(
+        json['projection'] is Map
+            ? Map<String, dynamic>.from(json['projection'] as Map)
+            : const {},
+      ),
     );
   }
 }
 
 /// Membre d'une annexe vu par sa mère (`GET /annexes/:id/membres`),
-/// en lecture seule : nom, matricule, fonction, département, contact.
+/// nom, matricule, fonction, département, contact, rôle accès.
 class AnnexeMembre {
   final String id;
   final String fullName;
@@ -113,6 +120,7 @@ class AnnexeMembre {
   final String? phone;
   final String? email;
   final String status;
+  final String? roleAcces;
 
   const AnnexeMembre({
     required this.id,
@@ -123,6 +131,7 @@ class AnnexeMembre {
     this.phone,
     this.email,
     this.status = 'actif',
+    this.roleAcces,
   });
 
   factory AnnexeMembre.fromJson(Map<String, dynamic> json) => AnnexeMembre(
@@ -134,6 +143,7 @@ class AnnexeMembre {
     phone: json['phone'] as String?,
     email: json['email'] as String?,
     status: json['status'] as String? ?? 'actif',
+    roleAcces: json['role_acces'] as String?,
   );
 
   /// Contact affiché : téléphone d'abord, sinon e-mail, sinon rien.
@@ -344,4 +354,79 @@ class AnnexeFinances {
               : _asInt(json['depenses_next_offset']),
     );
   }
+}
+
+/// Activité Projection, Mélangeur et Direct d'une tutelle.
+/// Lecture mère seulement, aucun contenu média, aucune écriture.
+class AnnexeProjectionActivite {
+  final int demandes;
+  final int enAttente;
+  final int projetees;
+  final int directes;
+  final int locales;
+  final int sessionsActives;
+  final List<AnnexeProjectionRecente> recentes;
+
+  const AnnexeProjectionActivite({
+    this.demandes = 0,
+    this.enAttente = 0,
+    this.projetees = 0,
+    this.directes = 0,
+    this.locales = 0,
+    this.sessionsActives = 0,
+    this.recentes = const [],
+  });
+
+  factory AnnexeProjectionActivite.fromJson(Map<String, dynamic> json) =>
+      AnnexeProjectionActivite(
+        demandes: _asInt(json['demandes']),
+        enAttente: _asInt(json['en_attente']),
+        projetees: _asInt(json['projetees']),
+        directes: _asInt(json['directes']),
+        locales: _asInt(json['locales']),
+        sessionsActives: _asInt(json['sessions_actives']),
+        recentes:
+            (json['recentes'] as List<dynamic>? ?? [])
+                .whereType<Map>()
+                .map(
+                  (e) => AnnexeProjectionRecente.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
+                )
+                .toList(),
+      );
+}
+
+class AnnexeProjectionRecente {
+  final String titre;
+  final String type;
+  final String statut;
+  final String transport;
+  final bool direct;
+  final String envoyeurNom;
+  final String envoyeurRole;
+  final DateTime? creeLe;
+
+  const AnnexeProjectionRecente({
+    required this.titre,
+    required this.type,
+    required this.statut,
+    required this.transport,
+    required this.direct,
+    required this.envoyeurNom,
+    required this.envoyeurRole,
+    this.creeLe,
+  });
+
+  factory AnnexeProjectionRecente.fromJson(Map<String, dynamic> json) =>
+      AnnexeProjectionRecente(
+        titre: json['titre'] as String? ?? 'Média',
+        type: json['type'] as String? ?? 'photo',
+        statut: json['statut'] as String? ?? 'en_attente',
+        transport: json['transport'] as String? ?? 'internet',
+        direct: json['direct'] == true,
+        envoyeurNom: json['envoyeur_nom'] as String? ?? '',
+        envoyeurRole: json['envoyeur_role'] as String? ?? '',
+        creeLe: DateTime.tryParse('${json['cree_le'] ?? ''}'),
+      );
 }

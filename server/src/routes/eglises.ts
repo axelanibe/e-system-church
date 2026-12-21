@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog, generateChurchCode, seedCatalogues, tirerCodeFideleLibre } from "../auth.js";
-import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { dbError, refuserSiTutelle, requireAuth, requireRole } from "../middleware.js";
 import { seedPostesPrevisibles } from "../postes_previsibles.js";
 import {
   envoyerCourrielsQuota,
@@ -82,6 +82,10 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
       const client = await db.connect();
       try {
         await client.query("BEGIN");
+        if (await refuserSiTutelle(client, req.session.churchId, reply)) {
+          await client.query("ROLLBACK");
+          return reply;
+        }
 
         // Garde racine lot 1A, avant quota et toute création.
         const racine = await verifierEgliseRacine(client, req.session.churchId);
@@ -195,6 +199,10 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
           [req.session.churchId],
         );
         const courante = verrouillees[0];
+        if (await refuserSiTutelle(client, req.session.churchId, reply)) {
+          await client.query("ROLLBACK");
+          return reply;
+        }
         if (!courante) {
           await client.query("ROLLBACK");
           return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
@@ -242,6 +250,7 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
 
   app.get("/eglises/arbre", { preHandler: [requireAuth(db)] }, async (req, reply) => {
     try {
+      if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
       // Toute la descendance de l'église de la session (elle comprise).
       const { rows } = await db.query(
         `WITH RECURSIVE arbre AS (

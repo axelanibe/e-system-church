@@ -145,7 +145,7 @@ export async function resoudreMereTutelle(
     return erreur(
       400,
       "invalid_parent",
-      "Église mère introuvable ou inactive.",
+      "Église mère introuvable, inactive ou déjà sous tutelle.",
     );
   }
   return { ok: true, parent, codeTutelleId, origine };
@@ -211,7 +211,7 @@ export async function verifierEgliseRacine(
   if (eglise.parent_church_id !== null) {
     return erreur(
       403,
-      "sous_tutelle_sans_annexe",
+      "tutelle_sans_annexe",
       "Une église sous tutelle ne peut pas avoir d'annexe.",
     );
   }

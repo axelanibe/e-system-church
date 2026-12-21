@@ -2064,6 +2064,68 @@ class HttpApiService implements ApiService {
   );
 
   @override
+  Future<Map<String, dynamic>> releverFonctionsTutelle(
+    String annexeId,
+    String memberId, {
+    required String motif,
+    required String mode,
+    required String confirmation,
+  }) async => await _call(
+    'POST',
+    '/annexes/$annexeId/membres/$memberId/relever-fonctions',
+    body: {'motif': motif, 'mode': mode, 'confirmation': confirmation},
+  );
+
+  @override
+  Future<List<Map<String, dynamic>>> getRevocationsFonctionsAnnexe(
+    String annexeId,
+  ) async {
+    final data = await _call('GET', '/annexes/$annexeId/revocations-fonctions');
+    return (data['revocations'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getMesRevocationsFonctions() async {
+    final data = await _call('GET', '/moi/revocations-fonctions');
+    return (data['revocations'] as List<dynamic>? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  @override
+  Future<void> contesterRevocationFonctions(
+    String revocationId, {
+    required String motif,
+  }) async {
+    await _call(
+      'POST',
+      '/moi/revocations-fonctions/$revocationId/contester',
+      body: {'motif': motif},
+    );
+  }
+
+  @override
+  Future<void> deciderContestationRevocation(
+    String annexeId,
+    String revocationId, {
+    required String decision,
+    required String motif,
+    required String confirmation,
+  }) async {
+    await _call(
+      'POST',
+      '/annexes/$annexeId/revocations-fonctions/$revocationId/decision',
+      body: {
+        'decision': decision,
+        'motif': motif,
+        'confirmation': confirmation,
+      },
+    );
+  }
+
+  @override
   Future<List<CodeTutelle>> getCodesTutelle() async {
     final data = await _call('GET', '/codes-tutelle');
     return (data['codes'] as List<dynamic>)
