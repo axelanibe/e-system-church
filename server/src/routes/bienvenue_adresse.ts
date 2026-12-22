@@ -10,6 +10,15 @@ import {
   normaliserWhatsapp,
   qualiteAdresse,
 } from "../bienvenue_adresse.js";
+import {
+  emettreQrCarteBienvenue,
+  empreinteJtiCarte,
+  filtrerRayonCarte,
+  trierEglisesCarte,
+  verifierQrCarteBienvenue,
+  vueEgliseCarte,
+  type EgliseCarteBrute,
+} from "../carte_eglises.js";
 import { invalidInput } from "../crud.js";
 import { synchroniserParametresIdentite } from "../identite.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
@@ -21,7 +30,12 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
  * POST  /bienvenue-adresse/import-apercu, lien lu, rien publié.
  * POST  /bienvenue-adresse/revendiquer, attestation et pare-feu doublons.
  * GET   /bienvenue-adresse/annexes, mère voit, lecture seule.
- * Aucun annuaire public, aucune géofence, aucun QR nouveau ici.
+ * GET   /bienvenue-adresse/annuaire, églises consenties seulement.
+ * POST  /bienvenue-adresse/visites, Je visite anti-doublon.
+ * POST  /bienvenue-adresse/geofence/entree, entrée locale validée.
+ * POST  /bienvenue-adresse/carte-qr, QR temporaire signé.
+ * POST  /bienvenue-adresse/carte-qr/verifier, scan accueil seulement.
+ * Position membre transitoire, jamais stockée ni journalisée.
  */
 
 const patchSchema = z.object({
@@ -46,6 +60,31 @@ const revendicationSchema = lienSchema.extend({
   attestation_propriete: z.boolean(),
   adresse: z.string().max(300).nullable().optional(),
   ville: z.string().max(120).nullable().optional(),
+}).strict();
+
+const annuaireSchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  latitude: z.coerce.number().min(-90).max(90).optional(),
+  longitude: z.coerce.number().min(-180).max(180).optional(),
+  rayon_km: z.coerce.number().min(1).max(500).default(10),
+}).strict().refine(
+  (v) => (v.latitude === undefined) === (v.longitude === undefined),
+  { message: "Latitude et longitude ensemble." },
+);
+
+const visiteSchema = z.object({
+  eglise_id: z.string().uuid(),
+}).strict();
+
+const geofenceSchema = visiteSchema.extend({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  precision_metres: z.number().min(1).max(100),
+  horodatage: z.string().datetime(),
+}).strict();
+
+const verifierQrSchema = z.object({
+  jeton: z.string().trim().min(20).max(2000),
 }).strict();
 
 type Ligne = Record<string, any>;
@@ -149,6 +188,87 @@ async function signauxDoublon(
     }
   }
   return [...signaux];
+}
+
+const SELECT_ANNUAIRE = `
+  SELECT c.id, c.code, c.name, c.nom_temple,
+         COALESCE(mere.nom_temple, mere.name, c.nom_temple, c.name)
+           AS ministere_nom,
+         c.parent_church_id,
+         COALESCE(p.ville, c.city) AS city,
+         c.country, c.pays,
+         COALESCE(p.adresse, c.address) AS address,
+         COALESCE(p.logo_url, c.logo_url) AS logo_url,
+         c.latitude, c.longitude,
+         c.annuaire_visibilite, c.adresse_revendication_statut,
+         c.bienvenue_active, c.bienvenue_rayon_metres,
+         c.whatsapp_numero, c.whatsapp_consentement,
+         culte.titre AS prochain_culte_titre,
+         culte.date_heure AS prochain_culte_at,
+         c.id = $1 AS propre_eglise,
+         COALESCE(c.parent_church_id, c.id) =
+           COALESCE(propre.parent_church_id, propre.id) AS meme_ministere,
+         EXISTS (
+           SELECT 1 FROM bienvenue_visites v
+            WHERE v.user_id = $2 AND v.church_id = c.id
+              AND v.visite_date = CURRENT_DATE AND v.statut <> 'annulee'
+         ) AS visite_prevue
+    FROM churches c
+    JOIN churches propre ON propre.id = $1
+    LEFT JOIN churches mere ON mere.id = c.parent_church_id
+    LEFT JOIN eglise_parametres p ON p.church_id = c.id
+    LEFT JOIN LATERAL (
+      SELECT titre, date_heure FROM cultes
+       WHERE church_id = c.id AND date_heure >= now() - interval '3 hours'
+       ORDER BY date_heure ASC LIMIT 1
+    ) culte ON TRUE
+   WHERE c.status = 'active'
+     AND c.cycle_etat = 'active'
+     AND c.annuaire_visibilite IN ('approximatif', 'exact')
+     AND c.annuaire_consentement_at IS NOT NULL
+     AND c.latitude IS NOT NULL AND c.longitude IS NOT NULL`;
+
+async function lireAnnuaire(
+  db: Pool | PoolClient,
+  churchId: string,
+  userId: string,
+  recherche: string,
+): Promise<EgliseCarteBrute[]> {
+  const q = recherche.trim();
+  const { rows } = await db.query(
+    `${SELECT_ANNUAIRE}
+       AND ($3 = '' OR c.name ILIKE '%' || $3 || '%'
+         OR c.nom_temple ILIKE '%' || $3 || '%'
+         OR c.code ILIKE '%' || $3 || '%'
+         OR COALESCE(p.ville, c.city) ILIKE '%' || $3 || '%'
+         OR COALESCE(mere.name, '') ILIKE '%' || $3 || '%')
+     LIMIT 300`,
+    [churchId, userId, q],
+  );
+  return rows as EgliseCarteBrute[];
+}
+
+async function lireEgliseConsentante(
+  db: Pool | PoolClient,
+  churchId: string,
+  userId: string,
+  cibleId: string,
+): Promise<EgliseCarteBrute | undefined> {
+  const { rows } = await db.query(
+    `${SELECT_ANNUAIRE} AND c.id = $3`,
+    [churchId, userId, cibleId],
+  );
+  return rows[0] as EgliseCarteBrute | undefined;
+}
+
+function refuserPlateforme(req: any, reply: any): boolean {
+  if (req.session.role !== "super_admin"
+      && req.session.role !== "aide_plateforme") return false;
+  reply.code(403).send({
+    error: "forbidden",
+    message: "Carte réservée aux espaces église et fidèle.",
+  });
+  return true;
 }
 
 export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
@@ -431,6 +551,247 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
       await client.query("ROLLBACK").catch(() => undefined);
       return dbError(reply, e);
     } finally { client.release(); }
+  });
+
+  app.get("/bienvenue-adresse/annuaire", {
+    preHandler: [requireAuth(db)],
+  }, async (req, reply) => {
+    if (refuserPlateforme(req, reply)) return;
+    const parsed = annuaireSchema.safeParse(req.query);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    try {
+      const position = parsed.data.latitude === undefined
+        ? null
+        : {
+            latitude: parsed.data.latitude,
+            longitude: parsed.data.longitude!,
+          };
+      const lignes = await lireAnnuaire(
+        db, req.session.churchId, req.session.userId, parsed.data.q ?? "");
+      const vues = trierEglisesCarte(
+        lignes.map((ligne) => vueEgliseCarte(ligne, position)));
+      const filtre = filtrerRayonCarte(
+        vues, parsed.data.rayon_km, position !== null);
+      return reply.send({
+        eglises: filtre.eglises.slice(0, 100),
+        rayon_demande_km: parsed.data.rayon_km,
+        rayon_utilise_km: filtre.rayonUtiliseKm,
+        rayon_elargi: filtre.rayonUtiliseKm !== null
+          && filtre.rayonUtiliseKm > parsed.data.rayon_km,
+        fournisseur_carte: {
+          nom: "OpenStreetMap",
+          attribution: "© OpenStreetMap contributors",
+          attribution_url: "https://www.openstreetmap.org/copyright",
+        },
+      });
+    } catch (e) { return dbError(reply, e); }
+  });
+
+  app.post("/bienvenue-adresse/visites", {
+    preHandler: [requireAuth(db)],
+  }, async (req, reply) => {
+    if (refuserPlateforme(req, reply)) return;
+    const parsed = visiteSchema.safeParse(req.body);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    try {
+      const cible = await lireEgliseConsentante(
+        db, req.session.churchId, req.session.userId, parsed.data.eglise_id);
+      if (!cible) {
+        return reply.code(404).send({
+          error: "eglise_non_visible",
+          message: "Église non visible sur la carte.",
+        });
+      }
+      const { rows } = await db.query(
+        `INSERT INTO bienvenue_visites (user_id, church_id)
+         VALUES ($1, $2)
+         ON CONFLICT (user_id, church_id, visite_date)
+         DO UPDATE SET statut = 'prevue', updated_at = now()
+         RETURNING id, visite_date, statut, (xmax = 0) AS creee`,
+        [req.session.userId, cible.id],
+      );
+      await auditLog(db, {
+        churchId: cible.id,
+        userId: req.session.userId,
+        action: "bienvenue_carte.visite_prevue",
+        details: { creee: rows[0].creee },
+      });
+      return reply.code(rows[0].creee ? 201 : 200).send({
+        visite: rows[0],
+        eglise: vueEgliseCarte(cible),
+        message: rows[0].creee ? "Visite prévue." : "Visite déjà prévue.",
+      });
+    } catch (e) { return dbError(reply, e); }
+  });
+
+  app.post("/bienvenue-adresse/geofence/entree", {
+    preHandler: [requireAuth(db)],
+  }, async (req, reply) => {
+    if (refuserPlateforme(req, reply)) return;
+    const parsed = geofenceSchema.safeParse(req.body);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    const ecartMs = Math.abs(Date.now() - Date.parse(parsed.data.horodatage));
+    if (!Number.isFinite(ecartMs) || ecartMs > 5 * 60 * 1000) {
+      return reply.code(400).send({
+        error: "position_perimee",
+        message: "Position trop ancienne. Réessaie sur place.",
+      });
+    }
+    try {
+      const cible = await lireEgliseConsentante(
+        db, req.session.churchId, req.session.userId, parsed.data.eglise_id);
+      if (!cible || !cible.bienvenue_active) {
+        return reply.code(404).send({
+          error: "bienvenue_inactive",
+          message: "Bienvenue non active pour cette église.",
+        });
+      }
+      const distance = Math.round(distanceMetres(
+        parsed.data.latitude, parsed.data.longitude,
+        cible.latitude, cible.longitude));
+      const rayon = cible.bienvenue_rayon_metres ?? 150;
+      const tolerance = Math.min(Math.round(parsed.data.precision_metres), 50);
+      if (distance > rayon + tolerance) {
+        return reply.code(409).send({
+          error: "hors_zone",
+          message: "Hors zone Bienvenue.",
+          distance_metres: distance,
+          rayon_metres: rayon,
+        });
+      }
+      const { rows } = await db.query(
+        `INSERT INTO bienvenue_geofence_evenements
+           (user_id, church_id, distance_metres, precision_metres)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (user_id, church_id, evenement_date, type)
+         DO NOTHING
+         RETURNING id`,
+        [req.session.userId, cible.id, distance,
+          Math.round(parsed.data.precision_metres)],
+      );
+      await db.query(
+        `INSERT INTO bienvenue_visites (user_id, church_id, statut)
+         VALUES ($1, $2, 'arrivee')
+         ON CONFLICT (user_id, church_id, visite_date)
+         DO UPDATE SET statut = 'arrivee', updated_at = now()`,
+        [req.session.userId, cible.id],
+      );
+      const dejaSignale = rows.length === 0;
+      if (!dejaSignale) {
+        await auditLog(db, {
+          churchId: cible.id,
+          userId: req.session.userId,
+          action: "bienvenue_carte.geofence_entree",
+          details: { distance_metres: distance, rayon_metres: rayon },
+        });
+      }
+      return reply.send({
+        message: "Bienvenue dans la maison du Seigneur.",
+        deja_signale: dejaSignale,
+        distance_metres: distance,
+        rayon_metres: rayon,
+        eglise: vueEgliseCarte(cible),
+        carte_qr: emettreQrCarteBienvenue(req.session.userId, cible.id),
+      });
+    } catch (e) { return dbError(reply, e); }
+  });
+
+  app.post("/bienvenue-adresse/carte-qr", {
+    preHandler: [requireAuth(db)],
+  }, async (req, reply) => {
+    if (refuserPlateforme(req, reply)) return;
+    const parsed = visiteSchema.safeParse(req.body);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    try {
+      const cible = await lireEgliseConsentante(
+        db, req.session.churchId, req.session.userId, parsed.data.eglise_id);
+      if (!cible) {
+        return reply.code(404).send({
+          error: "eglise_non_visible",
+          message: "Église non visible sur la carte.",
+        });
+      }
+      const { rows } = await db.query(
+        `SELECT EXISTS (
+           SELECT 1 FROM church_users
+            WHERE user_id = $1 AND church_id = $2
+         ) OR EXISTS (
+           SELECT 1 FROM bienvenue_visites
+            WHERE user_id = $1 AND church_id = $2
+              AND visite_date = CURRENT_DATE AND statut <> 'annulee'
+         ) AS autorise`,
+        [req.session.userId, cible.id],
+      );
+      if (!rows[0]?.autorise) {
+        return reply.code(403).send({
+          error: "visite_requise",
+          message: "Choisis Je visite avant la carte QR.",
+        });
+      }
+      return reply.send({
+        eglise: vueEgliseCarte(cible),
+        carte_qr: emettreQrCarteBienvenue(req.session.userId, cible.id),
+      });
+    } catch (e) { return dbError(reply, e); }
+  });
+
+  app.post("/bienvenue-adresse/carte-qr/verifier", {
+    preHandler: [
+      requireAuth(db),
+      requireRole("admin_eglise", "responsable_culte", "accueil_culte"),
+    ],
+  }, async (req, reply) => {
+    if (req.session.role === "super_admin") {
+      return reply.code(403).send({
+        error: "forbidden",
+        message: "Scan réservé à l’accueil de l’église.",
+      });
+    }
+    const parsed = verifierQrSchema.safeParse(req.body);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    const charge = verifierQrCarteBienvenue(parsed.data.jeton);
+    if (!charge || charge.cid !== req.session.churchId) {
+      return reply.code(400).send({
+        error: "qr_invalide",
+        message: "QR Bienvenue invalide ou expiré.",
+      });
+    }
+    try {
+      const { rows } = await db.query(
+        `INSERT INTO bienvenue_qr_scans
+           (jti_hash, user_id, church_id, scanne_par)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (jti_hash) DO NOTHING
+         RETURNING id`,
+        [empreinteJtiCarte(charge.jti), charge.uid,
+          charge.cid, req.session.userId],
+      );
+      if (rows.length === 0) {
+        return reply.code(409).send({
+          error: "qr_deja_scanne",
+          message: "QR déjà scanné.",
+        });
+      }
+      const personne = await db.query(
+        `SELECT u.full_name, m.matricule
+           FROM users u
+           LEFT JOIN members m ON m.id = u.member_id
+          WHERE u.id = $1`,
+        [charge.uid],
+      );
+      await auditLog(db, {
+        churchId: charge.cid,
+        userId: req.session.userId,
+        action: "bienvenue_carte.qr_scanne",
+        details: { visiteur_user_id: charge.uid },
+      });
+      return reply.send({
+        valide: true,
+        nom: personne.rows[0]?.full_name ?? "Visiteur",
+        matricule: personne.rows[0]?.matricule ?? null,
+        message: "Bienvenue dans la maison du Seigneur.",
+      });
+    } catch (e) { return dbError(reply, e); }
   });
 
   // Mère voit ses tutelles directes, lecture seule, aucune imposition.

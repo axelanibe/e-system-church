@@ -62,6 +62,10 @@ dependencies:
   # Invitation présence lot C, position unique locale après toucher,
   # aucun suivi, aucun arrière-plan, position jamais envoyée.
   geolocator: ^14.0.2
+  # Carte églises OpenStreetMap, fournisseur remplaçable par URL,
+  # attribution visible, cache tuiles intégré, aucun suivi.
+  flutter_map: ^8.3.2
+  latlong2: ^0.9.1
   # Balise entrée BLE et iBeacon Android, recherche premier plan.
   # iOS passe par CoreLocation natif, voir AppDelegate.swift.
   flutter_blue_plus: ^2.3.17

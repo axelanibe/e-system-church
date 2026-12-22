@@ -1464,6 +1464,20 @@ abstract class ApiService {
     String? adresse,
     String? ville,
   });
+  Future<AnnuaireEglisesCarte> annuaireEglisesCarte({
+    String? recherche,
+    double? latitude,
+    double? longitude,
+    int rayonKm = 10,
+  });
+  Future<Map<String, dynamic>> prevoirVisiteEglise(String egliseId);
+  Future<CarteQrBienvenue> signalerEntreeBienvenue({
+    required String egliseId,
+    required double latitude,
+    required double longitude,
+    required double precisionMetres,
+  });
+  Future<CarteQrBienvenue> carteQrBienvenue(String egliseId);
   Future<InvitationPresence> invitationPresence(String culteId);
   Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId);
   Future<Map<String, dynamic>> pointerBorneQrPresence(
