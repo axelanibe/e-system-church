@@ -441,6 +441,40 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Applique immédiatement un logo confirmé par le serveur.
+  /// Église active et appartenances changent ensemble, en-tête,
+  /// Menu, profil et carte se reconstruisent sans reconnexion.
+  void appliquerLogoEglise(String churchId, String logoUrl) {
+    if (_church?.id == churchId) {
+      _church = _church!.avecLogo(logoUrl);
+    }
+    _eglises = [
+      for (final appartenance in _eglises)
+        appartenance.church.id == churchId
+            ? Membership(
+              church: appartenance.church.avecLogo(logoUrl),
+              role: appartenance.role,
+            )
+            : appartenance,
+    ];
+    notifyListeners();
+  }
+
+  /// Téléverse puis applique le logo. Succès serveur d'abord,
+  /// état local ensuite. Rafraîchissement tenté sans annuler
+  /// le logo confirmé si le réseau tombe juste après.
+  Future<String> changerLogoEglise(String churchId, String base64) async {
+    final logoUrl = await api.uploadLogo(churchId: churchId, base64: base64);
+    appliquerLogoEglise(churchId, logoUrl);
+    try {
+      await refreshMe();
+      appliquerLogoEglise(churchId, logoUrl);
+    } catch (_) {
+      // Logo confirmé gardé localement, prochaine lecture resynchronise.
+    }
+    return logoUrl;
+  }
+
   /// Bascule l'église active (sélecteur d'église) : le jeton est renouvelé
   /// par l'API, puis on recharge mon église et mon rôle.
   Future<void> switchChurch(String churchId) async {

@@ -70,7 +70,7 @@ class CarteMembreVisuelle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final eglise = context.read<AppState>().church;
+    final eglise = context.watch<AppState>().church;
     final nomEglise = eglise?.name;
     // Le membre appartient à une annexe quand son église a une mère :
     // la ligne « Annexe » s'affiche alors, sans migration.
@@ -172,22 +172,10 @@ class CarteMembreVisuelle extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: PaletteEsc.surface,
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: const Text(
-                          'ESC',
-                          style: TextStyle(
-                            color: PaletteEsc.bleu,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
+                      MaquetteLogoEglise(
+                        logoUrl: eglise?.logoUrl,
+                        baseUrl: context.watch<AppState>().apiBaseUrl,
+                        taille: 40,
                       ),
                     ],
                   ),
@@ -326,7 +314,7 @@ class CarteMembreVisuelle extends StatelessWidget {
     String? nomEglise,
     bool estAnnexe,
   ) {
-    final church = context.read<AppState>().church;
+    final church = context.watch<AppState>().church;
     const blancDoux = Color(0xFFD6E4F8);
     return Container(
       key: const Key('carte-recto-bleu-profond'),
@@ -363,8 +351,8 @@ class CarteMembreVisuelle extends StatelessWidget {
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: MaquetteLogoEglise(
-                    logoUrl: context.read<AppState>().church?.logoUrl,
-                    baseUrl: context.read<AppState>().apiBaseUrl,
+                    logoUrl: context.watch<AppState>().church?.logoUrl,
+                    baseUrl: context.watch<AppState>().apiBaseUrl,
                     taille: 44,
                   ),
                 ),
@@ -581,6 +569,21 @@ class CarteMembreVisuelle extends StatelessWidget {
         children: [
           Row(
             children: [
+              Container(
+                width: 44,
+                height: 44,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: PaletteEsc.blanc,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: MaquetteLogoEglise(
+                  logoUrl: context.watch<AppState>().church?.logoUrl,
+                  baseUrl: context.watch<AppState>().apiBaseUrl,
+                  taille: 38,
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -748,7 +751,7 @@ class CarteMembreVisuelle extends StatelessWidget {
     String? nomEglise,
     String? codeEglise,
   ) {
-    final church = context.read<AppState>().church;
+    final church = context.watch<AppState>().church;
     const blancDoux = Color(0xFFD6E4F8);
     return Container(
       key: const Key('carte-recto-bleu-profond'),
@@ -784,8 +787,8 @@ class CarteMembreVisuelle extends StatelessWidget {
                     borderRadius: BorderRadius.circular(11),
                   ),
                   child: MaquetteLogoEglise(
-                    logoUrl: context.read<AppState>().church?.logoUrl,
-                    baseUrl: context.read<AppState>().apiBaseUrl,
+                    logoUrl: context.watch<AppState>().church?.logoUrl,
+                    baseUrl: context.watch<AppState>().apiBaseUrl,
                     taille: 34,
                   ),
                 ),
@@ -975,7 +978,7 @@ class CarteMembreVerso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final eglise = context.read<AppState>().church;
+    final eglise = context.watch<AppState>().church;
     final lieu = [
       if ((eglise?.commune ?? '').trim().isNotEmpty) eglise!.commune!.trim(),
       if ((eglise?.city ?? '').trim().isNotEmpty &&
@@ -1007,7 +1010,7 @@ class CarteMembreVerso extends StatelessWidget {
             children: [
               MaquetteLogoEglise(
                 logoUrl: eglise?.logoUrl,
-                baseUrl: context.read<AppState>().apiBaseUrl,
+                baseUrl: context.watch<AppState>().apiBaseUrl,
                 taille: 44,
               ),
               const SizedBox(width: 12),

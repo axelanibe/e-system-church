@@ -9,6 +9,7 @@ import {
   type ChampsParametresIdentite,
 } from "../identite.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { logoUrlSchema } from "../logo_url.js";
 import {
   dateEffetValide,
   deduirePaysFacturation,
@@ -37,15 +38,7 @@ const identiteSchema = z.object({
   nom_officiel: z.string().min(2).max(200).optional(),
   sigle: z.string().max(20).optional(),
   slogan: z.string().max(200).optional(),
-  logo_url: z
-      .string()
-      .max(500)
-      .refine(
-        (v) =>
-          /^\/logos\/[A-Za-z0-9._-]+$/.test(v) || v.startsWith("https://"),
-        "Logo HTTPS ou fichier interne requis.",
-      )
-      .optional(),
+  logo_url: logoUrlSchema.optional(),
   couleur_principale: z
     .string()
     .regex(/^#[0-9A-Fa-f]{6}$/, "Couleur au format hexadécimal (#RRVVBB).")

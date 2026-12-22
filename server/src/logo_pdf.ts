@@ -12,6 +12,7 @@ import { isIP } from "node:net";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
+import type { Pool } from "pg";
 
 export interface LogoPdf {
   largeur: number;
@@ -322,10 +323,12 @@ async function telechargerLogoHttps(
 
 /**
  * Charge le logo d'une église depuis son URL stockée : `/logos/...`
- * (fichier local) ou HTTPS public épinglé DNS. Ne lève jamais.
+ * (base durable, ancien fichier local) ou HTTPS public épinglé DNS.
+ * Ne lève jamais.
  */
 export async function chargerLogo(
   logoUrl: string | null | undefined,
+  db?: Pool,
 ): Promise<LogoPdf | null> {
   try {
     if (!logoUrl) return null;
@@ -338,10 +341,23 @@ export async function chargerLogo(
       ) {
         return null;
       }
-      try {
-        buffer = await readFile(join(LOGOS_DIR, fichier));
-      } catch {
-        return null;
+      if (db) {
+        try {
+          const { rows } = await db.query<{ octets: Buffer }>(
+            `SELECT octets FROM eglise_logos WHERE fichier = $1`,
+            [fichier],
+          );
+          buffer = rows[0]?.octets ?? null;
+        } catch {
+          buffer = null;
+        }
+      }
+      if (!buffer) {
+        try {
+          buffer = await readFile(join(LOGOS_DIR, fichier));
+        } catch {
+          return null;
+        }
       }
     } else if (logoUrl.startsWith("https://")) {
       buffer = await telechargerLogoHttps(logoUrl);

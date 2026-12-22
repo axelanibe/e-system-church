@@ -18,6 +18,7 @@ import '../models/transfert.dart';
 import '../services/membres_pagination.dart';
 import '../state/app_state.dart';
 import '../widgets/bouton_smart_fidele.dart';
+import '../utils/logo_eglise.dart';
 import '../utils/villes_pays.dart';
 import '../widgets/champ_membre_choisir_creer.dart';
 import '../widgets/church_avatar.dart';
@@ -55,6 +56,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   Future<TransfertMembre?>? _transfertFuture;
   Future<List<Map<String, dynamic>>>? _revocationsFuture;
   bool _annulationTransfert = false;
+  bool _logoEnvoi = false;
 
   @override
   void initState() {
@@ -492,20 +494,33 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   /// avec l'URL renvoyée. Le champ URL reste disponible en repli.
   Future<void> _choisirLogo(
     TextEditingController logoUrlController,
-    String churchId,
-  ) async {
-    final api = context.read<AppState>().api;
+    String churchId, {
+    ValueChanged<bool>? onEnvoi,
+  }) async {
+    if (_logoEnvoi) return;
+    final state = context.read<AppState>();
     try {
       final url = await choisirEtTeleverserLogo(
         context,
-        api: api,
+        api: state.api,
         churchId: churchId,
+        envoyer: (base64) => state.changerLogoEglise(churchId, base64),
+        onEnvoi: (envoi) {
+          _logoEnvoi = envoi;
+          onEnvoi?.call(envoi);
+        },
       );
       if (url == null) return;
       logoUrlController.text = url;
-      if (mounted) showSuccess(context, 'Logo téléversé.');
+      if (mounted) {
+        _refresh();
+        showSuccess(context, 'Logo mis à jour partout.');
+      }
     } catch (e) {
       if (mounted) showApiError(context, e);
+    } finally {
+      _logoEnvoi = false;
+      onEnvoi?.call(false);
     }
   }
 
@@ -556,16 +571,11 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           maxLines: 3,
         ),
         dialogTextField(controller: logoUrlController, label: 'URL du logo'),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: FilledButton.tonalIcon(
-            onPressed: () => _choisirLogo(logoUrlController, eglise.id),
-            icon: const Icon(Icons.image_outlined),
-            label: const Text(
-              'Choisir un logo (PNG/JPG, max 25 Mo)',
-              style: TextStyle(fontSize: 13),
-            ),
-          ),
+        _ChampLogoProfil(
+          controller: logoUrlController,
+          onChoisir:
+              (onEnvoi) =>
+                  _choisirLogo(logoUrlController, eglise.id, onEnvoi: onEnvoi),
         ),
         // Couleurs prédéfinies avec aperçu, au lieu d'un champ hex libre
         // qu'un débutant ne sait pas remplir (« or », « doré »…).
@@ -689,8 +699,11 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   }
 
   Widget _logo(Church eglise, {double taille = 44, bool surBleu = false}) {
-    final url = (eglise.logoUrl ?? '').trim();
-    if (url.isEmpty) return MaquetteLogo(taille: taille, surBleu: surBleu);
+    final url = resoudreUrlLogoEglise(
+      eglise.logoUrl,
+      baseUrl: context.watch<AppState>().apiBaseUrl,
+    );
+    if (url == null) return MaquetteLogo(taille: taille, surBleu: surBleu);
     final image = ClipRRect(
       borderRadius: BorderRadius.circular(11),
       child: Image.network(
@@ -1569,9 +1582,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                   onTap:
                       () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder:
-                              (_) =>
-                                  const ReglageBienvenueAdresseScreen(),
+                          builder: (_) => const ReglageBienvenueAdresseScreen(),
                         ),
                       ),
                 ),
@@ -1759,6 +1770,82 @@ class _ChoixCouleurState extends State<_ChoixCouleur> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Aperçu logo, chargement envoi, bouton désactivé pendant envoi.
+class _ChampLogoProfil extends StatefulWidget {
+  final TextEditingController controller;
+  final Future<void> Function(ValueChanged<bool> onEnvoi) onChoisir;
+
+  const _ChampLogoProfil({required this.controller, required this.onChoisir});
+
+  @override
+  State<_ChampLogoProfil> createState() => _ChampLogoProfilState();
+}
+
+class _ChampLogoProfilState extends State<_ChampLogoProfil> {
+  bool _envoi = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: widget.controller,
+        builder: (context, valeur, _) {
+          final url = resoudreUrlLogoEglise(
+            valeur.text,
+            baseUrl: context.watch<AppState>().apiBaseUrl,
+          );
+          return Row(
+            children: [
+              SizedBox(
+                width: 52,
+                height: 52,
+                child:
+                    url == null
+                        ? const MaquetteLogo(taille: 52)
+                        : ClipRRect(
+                          borderRadius: BorderRadius.circular(11),
+                          child: Image.network(
+                            url,
+                            fit: BoxFit.contain,
+                            errorBuilder:
+                                (_, _, _) => const MaquetteLogo(taille: 52),
+                          ),
+                        ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed:
+                      _envoi
+                          ? null
+                          : () => widget.onChoisir((envoi) {
+                            if (mounted) setState(() => _envoi = envoi);
+                          }),
+                  icon:
+                      _envoi
+                          ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                          : const Icon(Icons.image_outlined),
+                  label: Text(
+                    _envoi
+                        ? 'Envoi du logo…'
+                        : 'Choisir un logo (PNG/JPG, max 25 Mo)',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

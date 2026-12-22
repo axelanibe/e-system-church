@@ -20,6 +20,9 @@ class _EtatFaux extends AppState {
 
   @override
   bool get isAdmin => true;
+
+  @override
+  String? get role => 'admin_eglise';
 }
 
 const _mere = IdentiteInstitutionnelle(

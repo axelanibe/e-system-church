@@ -10650,8 +10650,55 @@ class FauxApiService implements ApiService {
   }) async {
     await _latence();
     _requireAuth();
-    // Pas de stockage en démo : le logo n'est jamais téléversé.
-    throw const ApiException('Téléversement de logo désactivé en démo.');
+    if (_role != 'admin_eglise' || churchId != _churchId) {
+      throw const ApiException('Logo réservé à l’admin de cette église.');
+    }
+    if (base64.trim().isEmpty) {
+      throw const ApiException('Logo vide.');
+    }
+    final url = '/logos/$churchId-${_nextId('logo')}.png';
+    final i = _data.churches.indexWhere((e) => e.id == churchId);
+    if (i < 0) throw const ApiException('Église introuvable (démo).');
+    _data.churches[i] = _data.churches[i].avecLogo(url);
+    _eglises = [
+      for (final appartenance in _eglises)
+        appartenance.church.id == churchId
+            ? Membership(
+              church: appartenance.church.avecLogo(url),
+              role: appartenance.role,
+            )
+            : appartenance,
+    ];
+    final parametres = _data.parametresByChurch[churchId];
+    if (parametres != null) {
+      _data.parametresByChurch[churchId] = EgliseParametres(
+        egliseNom: parametres.egliseNom,
+        egliseCode: parametres.egliseCode,
+        adresse: parametres.adresse,
+        ville: parametres.ville,
+        telephone: parametres.telephone,
+        email: parametres.email,
+        logoUrl: url,
+        waveNumero: parametres.waveNumero,
+        orangeNumero: parametres.orangeNumero,
+        mtnNumero: parametres.mtnNumero,
+        devise: parametres.devise,
+        fuseauHoraire: parametres.fuseauHoraire,
+        signataireNominations: parametres.signataireNominations,
+        signataireProcesVerbaux: parametres.signataireProcesVerbaux,
+        montantDimeSuggere: parametres.montantDimeSuggere,
+        transparenceVisibleMembres: parametres.transparenceVisibleMembres,
+        seuilInactiviteSemaines: parametres.seuilInactiviteSemaines,
+        seuilBaisseContributionsPct: parametres.seuilBaisseContributionsPct,
+        canalVersion: parametres.canalVersion,
+      );
+    }
+    if (_identite.egliseId == churchId) {
+      _identite = IdentiteInstitutionnelle.fromJson(
+        _identite.toJson()..['logo_url'] = url,
+      );
+    }
+    return url;
   }
 
   @override
