@@ -206,16 +206,16 @@ const SELECT_ANNUAIRE = `
          c.whatsapp_numero, c.whatsapp_consentement,
          culte.titre AS prochain_culte_titre,
          culte.date_heure AS prochain_culte_at,
-         COALESCE(c.id = $1, false) AS propre_eglise,
-         $1 IS NOT NULL AND COALESCE(c.parent_church_id, c.id) =
+         COALESCE(c.id = $1::uuid, false) AS propre_eglise,
+         $1::uuid IS NOT NULL AND COALESCE(c.parent_church_id, c.id) =
            COALESCE(propre.parent_church_id, propre.id) AS meme_ministere,
-         $2 IS NOT NULL AND EXISTS (
+         $2::uuid IS NOT NULL AND EXISTS (
            SELECT 1 FROM bienvenue_visites v
-            WHERE v.user_id = $2 AND v.church_id = c.id
+            WHERE v.user_id = $2::uuid AND v.church_id = c.id
               AND v.visite_date = CURRENT_DATE AND v.statut <> 'annulee'
          ) AS visite_prevue
     FROM churches c
-    LEFT JOIN churches propre ON propre.id = $1
+    LEFT JOIN churches propre ON propre.id = $1::uuid
     LEFT JOIN churches mere ON mere.id = c.parent_church_id
     LEFT JOIN eglise_parametres p ON p.church_id = c.id
     LEFT JOIN LATERAL (
