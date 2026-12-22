@@ -108,5 +108,13 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     );
   }
   await _chargerPolices();
+  // Cache tuiles carte accueil et carte complète.
+  // flutter_map demande le dossier cache dès création fournisseur.
+  // Sans simulation, accueil fidèle échoue MissingPluginException.
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (call) async => '${Directory.systemTemp.path}/e-system-test-cache',
+      );
   await testMain();
 }
