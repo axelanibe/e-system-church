@@ -3684,6 +3684,7 @@ class HttpApiService implements ApiService {
     required String dateHeure,
     String? lieu,
     String? responsable,
+    String type = 'Activité',
     String statut = 'brouillon',
     String visibilite = 'membres',
   }) async => Activite.fromJson(
@@ -3696,6 +3697,7 @@ class HttpApiService implements ApiService {
         'date_heure': dateHeure,
         if (lieu != null) 'lieu': lieu,
         if (responsable != null) 'responsable': responsable,
+        'type': type,
         'statut': statut,
         'visibilite': visibilite,
       },
@@ -3710,6 +3712,7 @@ class HttpApiService implements ApiService {
     String? dateHeure,
     String? lieu,
     String? responsable,
+    String? type,
     String? statut,
     String? visibilite,
   }) async => Activite.fromJson(
@@ -3722,6 +3725,7 @@ class HttpApiService implements ApiService {
         if (dateHeure != null) 'date_heure': dateHeure,
         if (lieu != null) 'lieu': lieu,
         if (responsable != null) 'responsable': responsable,
+        if (type != null) 'type': type,
         if (statut != null) 'statut': statut,
         if (visibilite != null) 'visibilite': visibilite,
       },

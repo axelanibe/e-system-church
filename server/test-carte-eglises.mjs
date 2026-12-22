@@ -147,6 +147,10 @@ try {
   check("attribution OpenStreetMap renvoyée",
     r.json.fournisseur_carte.attribution === "© OpenStreetMap contributors",
     r.texte);
+  check("URL tuiles OpenStreetMap exacte renvoyée",
+    r.json.fournisseur_carte.url_tuiles
+      === "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    r.texte);
 
   r = await appel("GET", "/bienvenue-adresse/annuaire?q=Bouaké", tok);
   check("recherche ville sans position",

@@ -267,16 +267,63 @@ class EgliseCarte {
   }
 }
 
+class FournisseurCarte {
+  const FournisseurCarte({
+    this.nom = 'OpenStreetMap',
+    this.urlTuiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    this.attribution = '© OpenStreetMap contributors',
+    this.attributionUrl = 'https://www.openstreetmap.org/copyright',
+  });
+
+  final String nom;
+  final String urlTuiles;
+  final String attribution;
+  final String attributionUrl;
+
+  bool get urlTuilesValide {
+    final uri = Uri.tryParse(urlTuiles);
+    return uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        urlTuiles.contains('{z}') &&
+        urlTuiles.contains('{x}') &&
+        urlTuiles.contains('{y}');
+  }
+
+  factory FournisseurCarte.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const FournisseurCarte();
+    final candidat = FournisseurCarte(
+      nom: json['nom'] as String? ?? 'OpenStreetMap',
+      urlTuiles:
+          json['url_tuiles'] as String? ??
+          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attribution:
+          json['attribution'] as String? ?? '© OpenStreetMap contributors',
+      attributionUrl:
+          json['attribution_url'] as String? ??
+          'https://www.openstreetmap.org/copyright',
+    );
+    return candidat.urlTuilesValide &&
+            candidat.attribution.trim().isNotEmpty &&
+            Uri.tryParse(candidat.attributionUrl)?.scheme == 'https'
+        ? candidat
+        : const FournisseurCarte();
+  }
+}
+
 class AnnuaireEglisesCarte {
   const AnnuaireEglisesCarte({
     this.eglises = const [],
     this.rayonUtiliseKm,
     this.rayonElargi = false,
+    this.fournisseurCarte = const FournisseurCarte(),
   });
 
   final List<EgliseCarte> eglises;
   final int? rayonUtiliseKm;
   final bool rayonElargi;
+  final FournisseurCarte fournisseurCarte;
 
   factory AnnuaireEglisesCarte.fromJson(Map<String, dynamic> json) =>
       AnnuaireEglisesCarte(
@@ -288,6 +335,11 @@ class AnnuaireEglisesCarte {
                 .toList(),
         rayonUtiliseKm: (json['rayon_utilise_km'] as num?)?.toInt(),
         rayonElargi: json['rayon_elargi'] as bool? ?? false,
+        fournisseurCarte: FournisseurCarte.fromJson(
+          json['fournisseur_carte'] is Map
+              ? Map<String, dynamic>.from(json['fournisseur_carte'] as Map)
+              : null,
+        ),
       );
 }
 
