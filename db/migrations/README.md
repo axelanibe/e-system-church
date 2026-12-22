@@ -49,6 +49,8 @@ statique (règle 1), pas l'exécution isolée.
 | 005 | `005_rapports_nombres.sql` | Rapports consolidés : agrégats en nombres, pas en chaînes. |
 | 011 | `011_ajout_sexe_membre.sql` | Sexe du membre (matricule, système du permis du Québec). |
 | 011 | `011_checkins_enfants.sql` | Check-ins enfants, double QR ECODIM. |
+| 111 | `111_carte_eglises_bienvenue.sql` | Carte églises, Bienvenue QR, géofence et scans. |
+| 111 | `111_depot_rapport_pays.sql` | Dépôt rapport, modèle pays propre et historique. |
 
 Deux fichiers partagent le même préfixe mais pas le même nom complet :
 `migrate.ts` les distingue par le nom de fichier. Tout renommage ou

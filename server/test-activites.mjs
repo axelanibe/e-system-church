@@ -103,8 +103,8 @@ async function main() {
       WHERE table_schema = 'public' AND table_name = 'activites'`,
   );
   verifier(
-    'migration 039 : table activites, 11 colonnes (dont photos 051, visibilite 067)',
-    colonnes.rowCount === 11,
+    'migration 039 : table activites, 12 colonnes (dont photos 051, visibilite 067, type 112)',
+    colonnes.rowCount === 12,
     `reçu ${colonnes.rowCount} : ${colonnes.rows.map((r) => r.column_name).join(',')}`,
   );
   const migration = await direct.query(
