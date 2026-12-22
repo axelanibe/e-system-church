@@ -1221,6 +1221,7 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
 
   Future<void> _demarrerServeurLocal(String hoteTelevision) async {
     _hoteTelevisionAutorisee = hoteTelevision;
+    _jetonContenuExpire = DateTime.now().add(const Duration(hours: 2));
     _hotePublie = await _adresseLocalePour(hoteTelevision);
     if (_serveur == null) {
       _serveur = await HttpServer.bind(InternetAddress(_hotePublie), 0);
@@ -1324,7 +1325,6 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
       32,
       (_) => _aleatoire.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ).join();
-    _jetonContenuExpire = DateTime.now().add(const Duration(hours: 2));
     _annoncerServeurDlna();
     return _urlContenuPublie;
   }
