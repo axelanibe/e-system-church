@@ -73,8 +73,7 @@ class ServeurProjectionLocale {
   AppairageLocalQr? get appairage => null;
   List<InterfaceLocaleProjection> get interfaces => const [];
   bool get appaire => false;
-  MesuresReceptionProjection get mesures =>
-      const MesuresReceptionProjection();
+  MesuresReceptionProjection get mesures => const MesuresReceptionProjection();
   Future<bool> demarrer(
     void Function(DemandeLocaleRecue demande) surDemande, {
     void Function(MesuresReceptionProjection mesures)? surMesures,
@@ -98,3 +97,5 @@ Future<String?> ecrireFichierCacheProjection(
 
 Future<String?> cheminCacheProjection(String cle, String nomFichier) async =>
     null;
+
+Uint8List? lireFichierLocalSync(String? chemin) => null;

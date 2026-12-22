@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -1287,6 +1288,152 @@ class HttpApiService implements ApiService {
   Future<Map<String, dynamic>> contenuDemandeProjectionTablette(
     String id,
   ) async => _call('GET', '/projection-tablette/demandes/$id/contenu');
+
+  @override
+  Future<DemandeProjectionTablette> creerDemandeProjectionTabletteBinaire(
+    Map<String, dynamic> corps,
+    Uint8List octets, {
+    void Function(double progression)? surProgression,
+  }) async {
+    final clientUuid = '${corps['client_uuid'] ?? ''}';
+    if (clientUuid.isEmpty || octets.isEmpty) {
+      return creerDemandeProjectionTablette(corps);
+    }
+    const tailleMorceau = 1024 * 1024;
+    final total = (octets.length + tailleMorceau - 1) ~/ tailleMorceau;
+    var recus = <int>{};
+    try {
+      final etat = await _call(
+        'GET',
+        '/projection-tablette/demandes/morceaux/$clientUuid',
+      );
+      recus = {
+        for (final e in (etat['recus'] as List? ?? const []))
+          if (e is num) e.toInt(),
+      };
+    } on ApiException catch (e) {
+      // Ancien serveur, repli base64 seulement route absente.
+      if (e.statusCode == 404) {
+        return creerDemandeProjectionTablette({
+          ...corps,
+          'contenu_base64': base64Encode(octets),
+        });
+      }
+      rethrow;
+    }
+    var envoyes = recus.fold<int>(
+      0,
+      (somme, i) =>
+          somme + min(tailleMorceau, octets.length - i * tailleMorceau),
+    );
+    surProgression?.call(octets.isEmpty ? 1 : envoyes / octets.length);
+    final metadata = base64UrlEncode(
+      utf8.encode(jsonEncode({...corps, 'taille': octets.length})),
+    ).replaceAll('=', '');
+    final aEnvoyer = [
+      for (var i = 0; i < total; i++)
+        if (!recus.contains(i)) i,
+    ];
+    var curseur = 0;
+    Future<void> travailleur() async {
+      while (curseur < aEnvoyer.length) {
+        final index = aEnvoyer[curseur++];
+        final debut = index * tailleMorceau;
+        final fin = min(debut + tailleMorceau, octets.length);
+        Object? derniere;
+        for (var essai = 0; essai < 3; essai++) {
+          try {
+            final requete = http.StreamedRequest(
+              'POST',
+              Uri.parse('$baseUrl/projection-tablette/demandes/morceaux'),
+            );
+            requete.headers.addAll({
+              ..._headers(withBody: false),
+              'content-type': 'application/octet-stream',
+              'x-projection-metadata': metadata,
+              'x-projection-index': '$index',
+              'x-projection-total': '$total',
+            });
+            requete.contentLength = fin - debut;
+            final envoi = _client
+                .send(requete)
+                .timeout(const Duration(seconds: 45));
+            requete.sink.add(Uint8List.sublistView(octets, debut, fin));
+            await requete.sink.close();
+            final reponse = await envoi;
+            final corpsReponse = await reponse.stream.bytesToString();
+            if (reponse.statusCode >= 200 && reponse.statusCode < 300) {
+              derniere = null;
+              break;
+            }
+            final data =
+                corpsReponse.isEmpty
+                    ? <String, dynamic>{}
+                    : jsonDecode(corpsReponse) as Map<String, dynamic>;
+            throw ApiException(
+              '${data['message'] ?? 'Morceau refusé.'}',
+              reponse.statusCode,
+              data['error']?.toString(),
+            );
+          } catch (e) {
+            derniere = e;
+            if (e is ApiException && e.statusCode != null) rethrow;
+            if (essai < 2) {
+              await Future<void>.delayed(
+                Duration(milliseconds: 350 * (essai + 1)),
+              );
+            }
+          }
+        }
+        if (derniere != null) throw _erreurTransport();
+        envoyes += fin - debut;
+        surProgression?.call(envoyes / octets.length);
+      }
+    }
+
+    // Deux morceaux parallèles, ordre serveur par index, reprise exacte.
+    await Future.wait([travailleur(), travailleur()]);
+    surProgression?.call(0.98);
+    final demande = DemandeProjectionTablette.fromJson(
+      await _call(
+        'POST',
+        '/projection-tablette/demandes/morceaux/finaliser',
+        body: {...corps, 'taille': octets.length},
+        delai: const Duration(seconds: 45),
+      ),
+    );
+    surProgression?.call(1);
+    return demande;
+  }
+
+  @override
+  Future<Uint8List> contenuBinaireDemandeProjectionTablette(String id) async {
+    Future<http.Response> lire() => _client
+        .get(
+          Uri.parse(
+            '$baseUrl/projection-tablette/demandes/$id/contenu-binaire',
+          ),
+          headers: _headers(withBody: false),
+        )
+        .timeout(const Duration(seconds: 45));
+    var reponse = await lire();
+    if (reponse.statusCode == 401 && await _rafraichir()) {
+      reponse = await lire();
+    }
+    if (reponse.statusCode >= 200 && reponse.statusCode < 300) {
+      return reponse.bodyBytes;
+    }
+    Map<String, dynamic> data = const {};
+    try {
+      final decode = jsonDecode(reponse.body);
+      if (decode is Map<String, dynamic>) data = decode;
+    } catch (_) {}
+    throw ApiException(
+      '${data['message'] ?? 'Contenu indisponible.'}',
+      reponse.statusCode,
+      data['error']?.toString(),
+    );
+  }
 
   @override
   Future<void> journalTelevisionIntelligente(Map<String, dynamic> corps) async {

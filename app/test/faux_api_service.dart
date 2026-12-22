@@ -2122,7 +2122,6 @@ class FauxApiService implements ApiService {
 
   @override
   Future<ProjectionTabletteData> getProjectionTablette() async {
-    await _latence();
     return ProjectionTabletteData(
       demandes: List.unmodifiable(_projectionTablette),
       sessions: const [
@@ -2215,6 +2214,29 @@ class FauxApiService implements ApiService {
     );
     return _projectionTablette[i];
   }
+
+  @override
+  Future<DemandeProjectionTablette> creerDemandeProjectionTabletteBinaire(
+    Map<String, dynamic> corps,
+    Uint8List octets, {
+    void Function(double progression)? surProgression,
+  }) async {
+    surProgression?.call(0.5);
+    final demande = await creerDemandeProjectionTablette({
+      ...corps,
+      'taille': octets.length,
+      'contenu_base64': 'binaire',
+    });
+    surProgression?.call(1);
+    return demande;
+  }
+
+  @override
+  Future<Uint8List> contenuBinaireDemandeProjectionTablette(
+    String id,
+  ) async => base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+  );
 
   @override
   Future<Map<String, dynamic>> contenuDemandeProjectionTablette(
@@ -6502,9 +6524,8 @@ class FauxApiService implements ApiService {
     final suivi = SuiviDepotSycebnl(
       exercice: annee,
       statut: statut,
-      dateDepot: statut == 'depose'
-          ? dateDepot ?? _depot.suivi?.dateDepot
-          : dateDepot,
+      dateDepot:
+          statut == 'depose' ? dateDepot ?? _depot.suivi?.dateDepot : dateDepot,
       reference: reference,
     );
     _data.suiviDepot = suivi;

@@ -89,208 +89,210 @@ abstract final class BureauCouleurs {
 /// rail droit, pied d'état 28 px. Jamais un écran téléphone
 /// ou tablette étiré, aucune deuxième rangée de boutons.
 ThemeData get _themeBureau => ThemeData(
-  useMaterial3: true,
-  fontFamily: 'Inter',
-  scaffoldBackgroundColor: BureauCouleurs.fond,
-  // Palette maquette explicite, bleu nuit blanc bleu action.
-  // Aucun violet, le schéma par graine en générait en pastilles.
-  colorScheme: const ColorScheme.light(
-    primary: BureauCouleurs.bleu,
-    onPrimary: Colors.white,
-    primaryContainer: BureauCouleurs.bleuDoux,
-    onPrimaryContainer: BureauCouleurs.bleuFonce,
-    secondary: BureauCouleurs.bleuFonce,
-    onSecondary: Colors.white,
-    secondaryContainer: BureauCouleurs.bleuDoux,
-    onSecondaryContainer: BureauCouleurs.bleuFonce,
-    tertiary: BureauCouleurs.bleuClair,
-    onTertiary: Colors.white,
-    tertiaryContainer: BureauCouleurs.bleuDoux,
-    onTertiaryContainer: BureauCouleurs.texte,
-    surface: Colors.white,
-    onSurface: BureauCouleurs.texte,
-    onSurfaceVariant: BureauCouleurs.attenue,
-    outline: BureauCouleurs.bordure,
-    outlineVariant: BureauCouleurs.bordure,
-    error: BureauCouleurs.rouge,
-    onError: Colors.white,
-  ),
-  focusColor: BureauCouleurs.bleuDoux,
-  textTheme: const TextTheme(
-    displaySmall: TextStyle(
+      useMaterial3: true,
       fontFamily: 'Inter',
-      fontSize: BureauTypographie.titreEcran,
-      height: 1.2,
-      fontWeight: FontWeight.w800,
-      color: BureauCouleurs.texte,
-    ),
-    headlineSmall: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.titreSection,
-      height: 1.25,
-      fontWeight: FontWeight.w800,
-      color: BureauCouleurs.texte,
-    ),
-    titleLarge: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.titreCarte,
-      height: 1.3,
-      fontWeight: FontWeight.w700,
-      color: BureauCouleurs.texte,
-    ),
-    titleMedium: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.sousTitre,
-      height: 1.35,
-      fontWeight: FontWeight.w700,
-      color: BureauCouleurs.texte,
-    ),
-    titleSmall: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.corpsFort,
-      height: 1.35,
-      fontWeight: FontWeight.w700,
-      color: BureauCouleurs.texte,
-    ),
-    bodyLarge: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.corpsFort,
-      height: 1.45,
-      color: BureauCouleurs.texte,
-    ),
-    bodyMedium: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.corps,
-      height: 1.45,
-      color: BureauCouleurs.texte,
-    ),
-    bodySmall: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.aide,
-      height: 1.4,
-      color: BureauCouleurs.attenue,
-    ),
-    labelLarge: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.bouton,
-      height: 1.3,
-      fontWeight: FontWeight.w700,
-    ),
-    labelMedium: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.aide,
-      height: 1.3,
-      fontWeight: FontWeight.w600,
-    ),
-    labelSmall: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.mention,
-      height: 1.3,
-      fontWeight: FontWeight.w600,
-    ),
-  ),
-  chipTheme: const ChipThemeData(
-    backgroundColor: Colors.white,
-    selectedColor: BureauCouleurs.bleuDoux,
-    checkmarkColor: BureauCouleurs.bleuFonce,
-    side: BorderSide(color: BureauCouleurs.bordure),
-    labelStyle: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.aide,
-      color: BureauCouleurs.texte,
-    ),
-    secondaryLabelStyle: TextStyle(
-      fontFamily: 'Inter',
-      fontSize: BureauTypographie.aide,
-      color: BureauCouleurs.bleuFonce,
-      fontWeight: FontWeight.w700,
-    ),
-  ),
-  outlinedButtonTheme: OutlinedButtonThemeData(
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 36),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      foregroundColor: BureauCouleurs.bleuFonce,
-      textStyle: const TextStyle(
-        fontFamily: 'Inter',
-        fontSize: BureauTypographie.bouton,
-        fontWeight: FontWeight.w700,
-        color: BureauCouleurs.bleuFonce,
+      scaffoldBackgroundColor: BureauCouleurs.fond,
+      // Palette maquette explicite, bleu nuit blanc bleu action.
+      // Aucun violet, le schéma par graine en générait en pastilles.
+      colorScheme: const ColorScheme.light(
+        primary: BureauCouleurs.bleu,
+        onPrimary: Colors.white,
+        primaryContainer: BureauCouleurs.bleuDoux,
+        onPrimaryContainer: BureauCouleurs.bleuFonce,
+        secondary: BureauCouleurs.bleuFonce,
+        onSecondary: Colors.white,
+        secondaryContainer: BureauCouleurs.bleuDoux,
+        onSecondaryContainer: BureauCouleurs.bleuFonce,
+        tertiary: BureauCouleurs.bleuClair,
+        onTertiary: Colors.white,
+        tertiaryContainer: BureauCouleurs.bleuDoux,
+        onTertiaryContainer: BureauCouleurs.texte,
+        surface: Colors.white,
+        onSurface: BureauCouleurs.texte,
+        onSurfaceVariant: BureauCouleurs.attenue,
+        outline: BureauCouleurs.bordure,
+        outlineVariant: BureauCouleurs.bordure,
+        error: BureauCouleurs.rouge,
+        onError: Colors.white,
       ),
-      side: const BorderSide(color: BureauCouleurs.bordure),
-    ),
-  ),
-  textButtonTheme: TextButtonThemeData(
-    style: TextButton.styleFrom(
-      minimumSize: const Size(0, 36),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      foregroundColor: BureauCouleurs.bleuFonce,
-      textStyle: const TextStyle(
-        fontFamily: 'Inter',
-        fontSize: BureauTypographie.bouton,
-        fontWeight: FontWeight.w700,
-        color: BureauCouleurs.bleuFonce,
+      focusColor: BureauCouleurs.bleuDoux,
+      textTheme: const TextTheme(
+        displaySmall: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.titreEcran,
+          height: 1.2,
+          fontWeight: FontWeight.w800,
+          color: BureauCouleurs.texte,
+        ),
+        headlineSmall: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.titreSection,
+          height: 1.25,
+          fontWeight: FontWeight.w800,
+          color: BureauCouleurs.texte,
+        ),
+        titleLarge: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.titreCarte,
+          height: 1.3,
+          fontWeight: FontWeight.w700,
+          color: BureauCouleurs.texte,
+        ),
+        titleMedium: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.sousTitre,
+          height: 1.35,
+          fontWeight: FontWeight.w700,
+          color: BureauCouleurs.texte,
+        ),
+        titleSmall: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.corpsFort,
+          height: 1.35,
+          fontWeight: FontWeight.w700,
+          color: BureauCouleurs.texte,
+        ),
+        bodyLarge: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.corpsFort,
+          height: 1.45,
+          color: BureauCouleurs.texte,
+        ),
+        bodyMedium: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.corps,
+          height: 1.45,
+          color: BureauCouleurs.texte,
+        ),
+        bodySmall: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.aide,
+          height: 1.4,
+          color: BureauCouleurs.attenue,
+        ),
+        labelLarge: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.bouton,
+          height: 1.3,
+          fontWeight: FontWeight.w700,
+        ),
+        labelMedium: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.aide,
+          height: 1.3,
+          fontWeight: FontWeight.w600,
+        ),
+        labelSmall: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.mention,
+          height: 1.3,
+          fontWeight: FontWeight.w600,
+        ),
       ),
-    ),
-  ),
-  filledButtonTheme: FilledButtonThemeData(
-    style: FilledButton.styleFrom(
-      minimumSize: const Size(0, 36),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      backgroundColor: BureauCouleurs.bleu,
-      foregroundColor: Colors.white,
-      textStyle: const TextStyle(
-        fontFamily: 'Inter',
-        fontSize: BureauTypographie.bouton,
-        fontWeight: FontWeight.w700,
-        color: Colors.white,
+      chipTheme: const ChipThemeData(
+        backgroundColor: Colors.white,
+        selectedColor: BureauCouleurs.bleuDoux,
+        checkmarkColor: BureauCouleurs.bleuFonce,
+        side: BorderSide(color: BureauCouleurs.bordure),
+        labelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.aide,
+          color: BureauCouleurs.texte,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: BureauTypographie.aide,
+          color: BureauCouleurs.bleuFonce,
+          fontWeight: FontWeight.w700,
+        ),
       ),
-    ),
-  ),
-  progressIndicatorTheme: const ProgressIndicatorThemeData(
-    color: BureauCouleurs.bleu,
-  ),
-  scrollbarTheme: ScrollbarThemeData(
-    thumbVisibility: const WidgetStatePropertyAll(true),
-    trackVisibility: const WidgetStatePropertyAll(true),
-    thickness: const WidgetStatePropertyAll(8),
-    radius: const Radius.circular(99),
-    thumbColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.dragged)
-          ? BureauCouleurs.bleu
-          : BureauCouleurs.bleuClair,
-    ),
-    trackColor: const WidgetStatePropertyAll(BureauCouleurs.bleuDoux),
-    trackBorderColor: const WidgetStatePropertyAll(Colors.transparent),
-  ),
-  switchTheme: SwitchThemeData(
-    thumbColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.selected)
-          ? Colors.white
-          : BureauCouleurs.attenue,
-    ),
-    trackColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.selected)
-          ? BureauCouleurs.bleu
-          : BureauCouleurs.bordure,
-    ),
-  ),
-  checkboxTheme: CheckboxThemeData(
-    fillColor: WidgetStateProperty.resolveWith(
-      (s) =>
-          s.contains(WidgetState.selected) ? BureauCouleurs.bleu : Colors.white,
-    ),
-    checkColor: const WidgetStatePropertyAll(Colors.white),
-    side: const BorderSide(color: BureauCouleurs.bordure),
-  ),
-  radioTheme: RadioThemeData(
-    fillColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.selected)
-          ? BureauCouleurs.bleu
-          : BureauCouleurs.attenue,
-    ),
-  ),
-);
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          foregroundColor: BureauCouleurs.bleuFonce,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: BureauTypographie.bouton,
+            fontWeight: FontWeight.w700,
+            color: BureauCouleurs.bleuFonce,
+          ),
+          side: const BorderSide(color: BureauCouleurs.bordure),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          foregroundColor: BureauCouleurs.bleuFonce,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: BureauTypographie.bouton,
+            fontWeight: FontWeight.w700,
+            color: BureauCouleurs.bleuFonce,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          backgroundColor: BureauCouleurs.bleu,
+          foregroundColor: Colors.white,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: BureauTypographie.bouton,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: BureauCouleurs.bleu,
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbVisibility: const WidgetStatePropertyAll(true),
+        trackVisibility: const WidgetStatePropertyAll(true),
+        thickness: const WidgetStatePropertyAll(8),
+        radius: const Radius.circular(99),
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) =>
+              s.contains(WidgetState.hovered) || s.contains(WidgetState.dragged)
+                  ? BureauCouleurs.bleu
+                  : BureauCouleurs.bleuClair,
+        ),
+        trackColor: const WidgetStatePropertyAll(BureauCouleurs.bleuDoux),
+        trackBorderColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? Colors.white
+              : BureauCouleurs.attenue,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? BureauCouleurs.bleu
+              : BureauCouleurs.bordure,
+        ),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? BureauCouleurs.bleu
+              : Colors.white,
+        ),
+        checkColor: const WidgetStatePropertyAll(Colors.white),
+        side: const BorderSide(color: BureauCouleurs.bordure),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? BureauCouleurs.bleu
+              : BureauCouleurs.attenue,
+        ),
+      ),
+    );
 
 class BureauApp extends StatelessWidget {
   const BureauApp({super.key, this.source});
@@ -379,10 +381,10 @@ class _BureauConnexionState extends State<BureauConnexion> {
     });
     try {
       await context.read<AppState>().login(
-        identifiant: _identifiant.text.trim(),
-        password: _motDePasse.text,
-        bureau: true,
-      );
+            identifiant: _identifiant.text.trim(),
+            password: _motDePasse.text,
+            bureau: true,
+          );
     } on ApiException catch (e) {
       if (mounted) setState(() => _erreur = e.message);
     } catch (_) {
@@ -870,8 +872,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   }
 
   void _ouvrirImportGeneral() => setState(() {
-    _importGeneral = true;
-  });
+        _importGeneral = true;
+      });
 
   void _ouvrirParametres() => _ouvrir(BureauModule.parametres);
 
@@ -1081,63 +1083,63 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           SizedBox(width: petit ? 8 : 16),
           if (!petit)
             PopupMenuButton<String>(
-            tooltip: 'Bascule Mère Tutelle, changer d’église',
-            onSelected: _changerEglise,
-            itemBuilder: (_) => [
-              for (final m in etat.eglises)
-                PopupMenuItem(
-                  value: m.church.id,
-                  child: Text(
-                    '${m.church.isMere ? 'Mère' : 'Tutelle'} · ${m.church.nomAffiche}',
+              tooltip: 'Bascule Mère Tutelle, changer d’église',
+              onSelected: _changerEglise,
+              itemBuilder: (_) => [
+                for (final m in etat.eglises)
+                  PopupMenuItem(
+                    value: m.church.id,
+                    child: Text(
+                      '${m.church.isMere ? 'Mère' : 'Tutelle'} · ${m.church.nomAffiche}',
+                    ),
                   ),
+                if (_donnees.annexes.isNotEmpty) const PopupMenuDivider(),
+                for (final a in _donnees.annexes)
+                  PopupMenuItem(
+                    value: 'annexe:${a.titre}',
+                    enabled: false,
+                    child: Text('Tutelle visible · ${a.titre}'),
+                  ),
+              ],
+              child: Container(
+                height: 34,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: BureauCouleurs.nuit2,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: const Color(0xFF2A4A7A)),
                 ),
-              if (_donnees.annexes.isNotEmpty) const PopupMenuDivider(),
-              for (final a in _donnees.annexes)
-                PopupMenuItem(
-                  value: 'annexe:${a.titre}',
-                  enabled: false,
-                  child: Text('Tutelle visible · ${a.titre}'),
-                ),
-            ],
-            child: Container(
-              height: 34,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: BureauCouleurs.nuit2,
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: const Color(0xFF2A4A7A)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _segmentBascule('Mère', mere),
-                  _segmentBascule('Tutelle', !mere),
-                  if (!compact) ...[
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 150),
-                      child: Text(
-                        eglise?.nomAffiche ?? 'Église',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: blanc,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _segmentBascule('Mère', mere),
+                    _segmentBascule('Tutelle', !mere),
+                    if (!compact) ...[
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 150),
+                        child: Text(
+                          eglise?.nomAffiche ?? 'Église',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: blanc,
+                          ),
                         ),
                       ),
-                    ),
-                    const Icon(
-                      Icons.expand_more_rounded,
-                      size: 16,
-                      color: blanc,
-                    ),
-                    const SizedBox(width: 4),
+                      const Icon(
+                        Icons.expand_more_rounded,
+                        size: 16,
+                        color: blanc,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
           const SizedBox(width: 12),
           Expanded(
             child: Center(
@@ -1177,24 +1179,26 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                         ),
                         if (!petit)
                           Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: BureauCouleurs.nuit1,
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: const Color(0xFF2A4A7A)),
-                          ),
-                          child: const Text(
-                            'Ctrl K',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: BureauCouleurs.navTexte,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: BureauCouleurs.nuit1,
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: const Color(0xFF2A4A7A),
+                              ),
+                            ),
+                            child: const Text(
+                              'Ctrl K',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: BureauCouleurs.navTexte,
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -1235,14 +1239,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             children: [
               if (!petit)
                 Text(
-                horsLigne ? 'Hors ligne' : 'En ligne',
-                maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: blanc,
+                  horsLigne ? 'Hors ligne' : 'En ligne',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: blanc,
+                  ),
                 ),
-              ),
               Switch(
                 value: !horsLigne,
                 onChanged: (enLigne) => setState(
@@ -1601,8 +1605,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                 style: FilledButton.styleFrom(
                   backgroundColor:
                       !_importGeneral && _module == BureauModule.modeCulte
-                      ? BureauCouleurs.bleuFonce
-                      : BureauCouleurs.bleu,
+                          ? BureauCouleurs.bleuFonce
+                          : BureauCouleurs.bleu,
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(38),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1648,8 +1652,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             );
           }
           if (position.maxScrollExtent > 0) {
-            fractionPosition = (position.pixels / position.maxScrollExtent)
-                .clamp(0.0, 1.0);
+            fractionPosition =
+                (position.pixels / position.maxScrollExtent).clamp(0.0, 1.0);
           }
         }
         return GestureDetector(
@@ -1662,8 +1666,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             final hauteurPiste = context.size?.height ?? 1;
             final hauteurCurseur = hauteurPiste * fractionVisible;
             final course = (hauteurPiste - hauteurCurseur).clamp(1.0, 10000.0);
-            final cible =
-                position.pixels +
+            final cible = position.pixels +
                 details.delta.dy / course * position.maxScrollExtent;
             _defilementNav.jumpTo(cible.clamp(0.0, position.maxScrollExtent));
           },
@@ -1711,9 +1714,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
-        mainAxisAlignment: repliee
-            ? MainAxisAlignment.center
-            : MainAxisAlignment.start,
+        mainAxisAlignment:
+            repliee ? MainAxisAlignment.center : MainAxisAlignment.start,
         children: [
           if (!repliee) SizedBox(width: sousEntree ? 20 : 11),
           Icon(
@@ -1797,8 +1799,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   Widget _piedEtat(AppState etat) {
     final horsLigne = _donnees.horsLigne;
     final synchro = _donnees.synchroniseLe;
-    final gauche =
-        'Synchro ${synchro == null ? '—' : _heureDe(synchro)} · '
+    final gauche = 'Synchro ${synchro == null ? '—' : _heureDe(synchro)} · '
         'File ${_nombre(_donnees.fileEnAttente)} · '
         'Conflits ${_nombre(_donnees.conflitsSynchro)}'
         '${_donnees.conflitsSynchro > 0 ? ' · choix humain requis' : ''}'
@@ -1819,8 +1820,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             color: _donnees.conflitsSynchro > 0
                 ? BureauCouleurs.rouge
                 : horsLigne
-                ? BureauCouleurs.bleuClair
-                : BureauCouleurs.vert,
+                    ? BureauCouleurs.bleuClair
+                    : BureauCouleurs.vert,
           ),
           const SizedBox(width: 7),
           Expanded(
@@ -1862,6 +1863,15 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     double marge,
     double rail,
   ) {
+    return _contenuPrincipal(etat, modules, marge, rail);
+  }
+
+  Widget _contenuPrincipal(
+    AppState etat,
+    List<BureauModule> modules,
+    double marge,
+    double rail,
+  ) {
     if (_chargement && _premierChargement) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -1872,10 +1882,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     // aucun montage masqué pendant goldens.
     final permanent = widget.heureFixe == null;
     bool acces(BureauModule module) => accesModuleBureau(
-      etat.role,
-      module,
-      estTutelle: etat.church?.isMere == false,
-    );
+          etat.role,
+          module,
+          estTutelle: etat.church?.isMere == false,
+        );
     final tablettePermanente =
         permanent && acces(BureauModule.projectionTablette);
     final regiePermanente = permanent && acces(BureauModule.projection);
@@ -1883,9 +1893,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       return _contenuModule(etat, modules, marge, rail);
     }
     final modulePermanent =
-        (_module == BureauModule.projectionTablette &&
-            tablettePermanente) ||
-        (_module == BureauModule.projection && regiePermanente);
+        (_module == BureauModule.projectionTablette && tablettePermanente) ||
+            (_module == BureauModule.projection && regiePermanente);
     return Stack(
       children: [
         if (tablettePermanente)
@@ -1912,9 +1921,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             ),
           ),
         if (!modulePermanent)
-          Positioned.fill(
-            child: _contenuModule(etat, modules, marge, rail),
-          ),
+          Positioned.fill(child: _contenuModule(etat, modules, marge, rail)),
       ],
     );
   }
@@ -1942,7 +1949,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (_module == BureauModule.projectionTablette) {
       return _pageProjectionTablette(marge);
     }
-    if (_module == BureauModule.projection) return _pageProjection(marge);
+    if (_module == BureauModule.projection) {
+      return _pageProjection(marge);
+    }
     if (_module == BureauModule.melangeurDirect) {
       return _pageProjection(marge, melangeur: true);
     }
@@ -2184,10 +2193,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   }
 
   BoxDecoration _decorationPanneau() => BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(12),
-    border: Border.all(color: BureauCouleurs.bordure),
-  );
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: BureauCouleurs.bordure),
+      );
 
   /// Panneau bureau : titre court, lien module, corps dense.
   Widget _panneau(
@@ -2271,12 +2280,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       solde.abs(),
       1,
     ].reduce((a, b) => a > b ? a : b);
-    final partDepenses = recettes == 0
-        ? 0
-        : (depenses.abs() * 100 / recettes.abs()).round();
-    final partSolde = recettes == 0
-        ? 0
-        : (solde * 100 / recettes.abs()).round();
+    final partDepenses =
+        recettes == 0 ? 0 : (depenses.abs() * 100 / recettes.abs()).round();
+    final partSolde =
+        recettes == 0 ? 0 : (solde * 100 / recettes.abs()).round();
     return _panneau(
       'Comptabilité · mois en cours',
       enfant: Padding(
@@ -2362,9 +2369,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         builder: (context, contraintes) {
           final hauteurBarre =
               ((contraintes.maxHeight - 52) * (valeur.abs() / max)).clamp(
-                4.0,
-                contraintes.maxHeight - 52,
-              );
+            4.0,
+            contraintes.maxHeight - 52,
+          );
           return Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -2421,15 +2428,15 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     }
     final (lignes, colonnes, module) = switch (_ongletTableau) {
       2 when avecAnnexes => (
-        _donnees.lignes[BureauModule.annexes] ?? const <BureauLigne>[],
-        const ['Annexe', 'Ville', 'Membres'],
-        BureauModule.annexes,
-      ),
+          _donnees.lignes[BureauModule.annexes] ?? const <BureauLigne>[],
+          const ['Annexe', 'Ville', 'Membres'],
+          BureauModule.annexes,
+        ),
       _ => (
-        _donnees.lignes[BureauModule.cultes] ?? const <BureauLigne>[],
-        const ['Culte', 'Lieu', 'Date et heure'],
-        BureauModule.cultes,
-      ),
+          _donnees.lignes[BureauModule.cultes] ?? const <BureauLigne>[],
+          const ['Culte', 'Lieu', 'Date et heure'],
+          BureauModule.cultes,
+        ),
     };
     return Container(
       decoration: _decorationPanneau(),
@@ -2574,7 +2581,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                       activite.isEmpty
                           ? 'Aucune validation distincte en attente.'
                           : 'Aucune validation distincte en attente. '
-                                'Activité récente réelle ci-dessous.',
+                              'Activité récente réelle ci-dessous.',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -2868,13 +2875,14 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   }
 
   String _lotModule(BureauModule module) => switch (module) {
-    BureauModule.membres ||
-    BureauModule.cultes ||
-    BureauModule.visiteurs ||
-    BureauModule.departements => 'Gestion',
-    BureauModule.comptabilite || BureauModule.rapports => 'Gestion',
-    _ => 'Gestion',
-  };
+        BureauModule.membres ||
+        BureauModule.cultes ||
+        BureauModule.visiteurs ||
+        BureauModule.departements =>
+          'Gestion',
+        BureauModule.comptabilite || BureauModule.rapports => 'Gestion',
+        _ => 'Gestion',
+      };
 
   /// Page module bureau : barre d'outils, tableau plein cadre,
   /// filtre local réel, lot de gestion annoncé honnêtement.
@@ -2884,12 +2892,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     final lignes = filtre.isEmpty
         ? toutes
         : toutes
-              .where(
-                (l) =>
-                    normaliserRecherche('${l.titre} ${l.detail} ${l.valeur}')
-                        .contains(filtre),
-              )
-              .toList();
+            .where(
+              (l) => normaliserRecherche('${l.titre} ${l.detail} ${l.valeur}')
+                  .contains(filtre),
+            )
+            .toList();
     final compteur = _donnees.compteurs[module];
     final colonnes = switch (module) {
       BureauModule.membres => const ['Membre', 'Département', 'Matricule'],
@@ -3025,21 +3032,21 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     final etat = context.read<AppState>();
     final config = switch (module) {
       BureauModule.evenements => (
-        'Nouvel événement',
-        ['Titre', 'Lieu', 'Date et heure ISO'],
-      ),
+          'Nouvel événement',
+          ['Titre', 'Lieu', 'Date et heure ISO'],
+        ),
       BureauModule.communication => (
-        'Nouvelle annonce',
-        ['Titre', 'Message', 'Diffusion'],
-      ),
+          'Nouvelle annonce',
+          ['Titre', 'Message', 'Diffusion'],
+        ),
       BureauModule.documents => (
-        'Nouveau document',
-        ['Titre', 'Catégorie', 'Référence automatique'],
-      ),
+          'Nouveau document',
+          ['Titre', 'Catégorie', 'Référence automatique'],
+        ),
       BureauModule.patrimoine => (
-        'Nouveau bien',
-        ['Nom', 'Catégorie', 'Code inventaire automatique'],
-      ),
+          'Nouveau bien',
+          ['Nom', 'Catégorie', 'Code inventaire automatique'],
+        ),
       _ => ('Nouveau', ['Titre', 'Détail', 'Valeur']),
     };
     final champs = [for (var i = 0; i < 3; i++) TextEditingController()];
@@ -3051,13 +3058,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     final categories = module == BureauModule.documents
         ? bureauCategoriesDocument
         : module == BureauModule.patrimoine
-        ? bureauCategoriesPatrimoine
-        : const <String, String>{};
+            ? bureauCategoriesPatrimoine
+            : const <String, String>{};
     if (categories.isNotEmpty &&
         !categories.containsKey(champs[1].text.trim())) {
       final brut = champs[1].text.trim().toLowerCase();
-      champs[1].text =
-          categories.entries
+      champs[1].text = categories.entries
               .where((e) => e.value.toLowerCase() == brut)
               .map((e) => e.key)
               .firstOrNull ??
@@ -3083,27 +3089,27 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                       ? StatefulBuilder(
                           builder: (context, maj) =>
                               DropdownButtonFormField<String>(
-                                initialValue: champs[1].text,
-                                decoration: InputDecoration(
-                                  labelText: config.$2[i],
-                                  border: const OutlineInputBorder(),
-                                  isDense: true,
+                            initialValue: champs[1].text,
+                            decoration: InputDecoration(
+                              labelText: config.$2[i],
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            items: [
+                              for (final e in categories.entries)
+                                DropdownMenuItem(
+                                  value: e.key,
+                                  child: Text(e.value),
                                 ),
-                                items: [
-                                  for (final e in categories.entries)
-                                    DropdownMenuItem(
-                                      value: e.key,
-                                      child: Text(e.value),
-                                    ),
-                                ],
-                                onChanged: (v) =>
-                                    maj(() => champs[1].text = v ?? 'autre'),
-                              ),
+                            ],
+                            onChanged: (v) =>
+                                maj(() => champs[1].text = v ?? 'autre'),
+                          ),
                         )
                       : i == 2 && module == BureauModule.communication
-                      ? StatefulBuilder(
-                          builder: (context, maj) =>
-                              DropdownButtonFormField<String>(
+                          ? StatefulBuilder(
+                              builder: (context, maj) =>
+                                  DropdownButtonFormField<String>(
                                 initialValue: champs[2].text,
                                 decoration: InputDecoration(
                                   labelText: config.$2[i],
@@ -3123,30 +3129,31 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                                 onChanged: (v) =>
                                     maj(() => champs[2].text = v ?? 'oui'),
                               ),
-                        )
-                      : i == 2 &&
-                            const {
-                              BureauModule.documents,
-                              BureauModule.patrimoine,
-                            }.contains(module)
-                      ? ListTile(
-                          dense: true,
-                          leading: const Icon(Icons.lock_outline_rounded),
-                          title: Text(config.$2[i]),
-                          subtitle: const Text(
-                            'Généré à l’enregistrement, non modifiable',
-                          ),
-                        )
-                      : TextField(
-                          controller: champs[i],
-                          decoration: InputDecoration(
-                            labelText: i == 0
-                                ? '${config.$2[i]} *'
-                                : config.$2[i],
-                            border: const OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                        ),
+                            )
+                          : i == 2 &&
+                                  const {
+                                    BureauModule.documents,
+                                    BureauModule.patrimoine,
+                                  }.contains(module)
+                              ? ListTile(
+                                  dense: true,
+                                  leading:
+                                      const Icon(Icons.lock_outline_rounded),
+                                  title: Text(config.$2[i]),
+                                  subtitle: const Text(
+                                    'Généré à l’enregistrement, non modifiable',
+                                  ),
+                                )
+                              : TextField(
+                                  controller: champs[i],
+                                  decoration: InputDecoration(
+                                    labelText: i == 0
+                                        ? '${config.$2[i]} *'
+                                        : config.$2[i],
+                                    border: const OutlineInputBorder(),
+                                    isDense: true,
+                                  ),
+                                ),
                 ),
               ValueListenableBuilder<String>(
                 valueListenable: BureauAutosave.etat,
@@ -3336,8 +3343,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               onPressed: () {
                 if (!valide()) {
                   maj(
-                    () => erreur =
-                        'Nom et ville requis, deux lettres minimum. '
+                    () => erreur = 'Nom et ville requis, deux lettres minimum. '
                         'Téléphone huit caractères minimum si renseigné. '
                         'E-mail valide si renseigné.',
                   );
@@ -3655,6 +3661,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             setState(() => _attenteTablette = attente);
           }
         },
+        onMediaAutomatique: (media) {
+          if (!mounted) return;
+          setState(() => _mediaTablette = media);
+        },
         onProjeter: (media) {
           setState(() {
             _mediaTablette = media;
@@ -3664,10 +3674,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         onEcranNoir: () {
           setState(() {
             // Instance neuve, affichage automatique même écran noir répété.
-            // ignore: prefer_const_constructors
             _mediaTablette = MediaProjectionTablette(
               titre: 'Écran noir',
               type: 'noir',
+              statut: 'projetee',
+              direct: true,
+              sequence: DateTime.now().microsecondsSinceEpoch,
             );
             _module = BureauModule.projection;
           });
@@ -3711,13 +3723,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               nomInitial: _nomCentreAccueil,
               afficherNomInitial: _afficherNomCentreAccueil,
               momentInitial: _momentCentreAccueil,
-              mediaTablette: _mediaTablette,
+              mediaTablette: melangeur ? null : _mediaTablette,
               nomsMembres: [
-                for (final nom
-                    in _donnees.membresLot2
-                        .map((membre) => membre.nom.trim())
-                        .where((nom) => nom.isNotEmpty)
-                        .toSet())
+                for (final nom in _donnees.membresLot2
+                    .map((membre) => membre.nom.trim())
+                    .where((nom) => nom.isNotEmpty)
+                    .toSet())
                   nom,
               ]..sort(),
             ),
@@ -3924,36 +3935,36 @@ class _RechercheGlobaleState extends State<_RechercheGlobale> {
                 child: _enCours
                     ? const Center(child: CircularProgressIndicator())
                     : _resultats.isEmpty && _referenceBible.isEmpty
-                    ? const Center(child: Text('Tapez pour chercher'))
-                    : ListView(
-                        children: [
-                          if (_referenceBible.isNotEmpty)
-                            ListTile(
-                              dense: true,
-                              leading: const Icon(
-                                Icons.menu_book_rounded,
-                                color: BureauCouleurs.bleu,
-                              ),
-                              title: Text(_referenceBible.trim()),
-                              subtitle: const Text('Bible · Projection'),
-                              onTap: () => Navigator.pop(
-                                context,
-                                BureauModule.projection,
-                              ),
-                            ),
-                          for (final r in _resultats)
-                            ListTile(
-                              dense: true,
-                              leading: Icon(
-                                r.module.icone,
-                                color: BureauCouleurs.bleu,
-                              ),
-                              title: Text(r.titre),
-                              subtitle: Text(r.detail),
-                              onTap: () => Navigator.pop(context, r.module),
-                            ),
-                        ],
-                      ),
+                        ? const Center(child: Text('Tapez pour chercher'))
+                        : ListView(
+                            children: [
+                              if (_referenceBible.isNotEmpty)
+                                ListTile(
+                                  dense: true,
+                                  leading: const Icon(
+                                    Icons.menu_book_rounded,
+                                    color: BureauCouleurs.bleu,
+                                  ),
+                                  title: Text(_referenceBible.trim()),
+                                  subtitle: const Text('Bible · Projection'),
+                                  onTap: () => Navigator.pop(
+                                    context,
+                                    BureauModule.projection,
+                                  ),
+                                ),
+                              for (final r in _resultats)
+                                ListTile(
+                                  dense: true,
+                                  leading: Icon(
+                                    r.module.icone,
+                                    color: BureauCouleurs.bleu,
+                                  ),
+                                  title: Text(r.titre),
+                                  subtitle: Text(r.detail),
+                                  onTap: () => Navigator.pop(context, r.module),
+                                ),
+                            ],
+                          ),
               ),
             ],
           ),

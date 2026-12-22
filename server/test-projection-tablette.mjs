@@ -168,6 +168,59 @@ try {
     r.texte,
   );
 
+  // Internet binaire morceaux, parallèle, reprise, aucun base64.
+  const grosPng = Buffer.alloc(1024 * 1024 + 12345);
+  Buffer.from(png, "base64").copy(grosPng);
+  const metaMorceaux = {
+    session_id: sessionAccueil, type: "image", titre: "Grosse annonce",
+    nom_fichier: "grosse.png", mime: "image/png", taille: grosPng.length,
+    place: "plein_ecran", transport: "internet", direct: false,
+    client_uuid: "proj-test-morceaux",
+  };
+  const metadata = Buffer.from(JSON.stringify(metaMorceaux)).toString("base64url");
+  const envoyerMorceau = async (index) => {
+    const debut = index * 1024 * 1024;
+    const reponse = await fetch(`${BASE}/projection-tablette/demandes/morceaux`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/octet-stream",
+        Authorization: `Bearer ${accueil}`,
+        "x-projection-metadata": metadata,
+        "x-projection-index": String(index),
+        "x-projection-total": "2",
+      },
+      body: grosPng.subarray(debut, Math.min(debut + 1024 * 1024, grosPng.length)),
+    });
+    return { status: reponse.status, texte: await reponse.text() };
+  };
+  const morceaux = await Promise.all([envoyerMorceau(1), envoyerMorceau(0)]);
+  check("morceaux binaires parallèles", morceaux.every((m) => m.status === 200), JSON.stringify(morceaux));
+  r = await appel("GET", "/projection-tablette/demandes/morceaux/proj-test-morceaux", accueil);
+  check("reprise morceaux reçus", JSON.stringify(r.json.recus) === "[0,1]", r.texte);
+  r = await appel("POST", "/projection-tablette/demandes/morceaux/finaliser", accueil, metaMorceaux);
+  check(
+    "finalisation morceaux client_uuid",
+    r.status === 200 && r.json.client_uuid === "proj-test-morceaux" &&
+      r.json.taille === grosPng.length && r.json.statut === "en_attente",
+    r.texte,
+  );
+  const grosseId = r.json.id;
+  const binaire = await fetch(
+    `${BASE}/projection-tablette/demandes/${grosseId}/contenu-binaire`,
+    { headers: { Authorization: `Bearer ${regie}` } },
+  );
+  const octetsBinaires = Buffer.from(await binaire.arrayBuffer());
+  check(
+    "contenu binaire exact qualité originale",
+    binaire.status === 200 && octetsBinaires.equals(grosPng),
+    `${binaire.status} ${octetsBinaires.length}`,
+  );
+  const binaireAutre = await fetch(
+    `${BASE}/projection-tablette/demandes/${grosseId}/contenu-binaire`,
+    { headers: { Authorization: `Bearer ${accueil2}` } },
+  );
+  check("contenu binaire autre envoyeur isolé", binaireAutre.status === 404, String(binaireAutre.status));
+
   // Révocation direct par régie, puis session.
   r = await appel("PATCH", "/projection-tablette/reglages", regie, { direct_pasteur: false });
   check("régie révoque direct", r.status === 200 && r.json.direct_pasteur === false, r.texte);

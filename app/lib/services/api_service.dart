@@ -345,6 +345,12 @@ abstract class ApiService {
     Map<String, dynamic> corps,
   );
   Future<Map<String, dynamic>> contenuDemandeProjectionTablette(String id);
+  Future<DemandeProjectionTablette> creerDemandeProjectionTabletteBinaire(
+    Map<String, dynamic> corps,
+    Uint8List octets, {
+    void Function(double progression)? surProgression,
+  });
+  Future<Uint8List> contenuBinaireDemandeProjectionTablette(String id);
   Future<void> journalTelevisionIntelligente(Map<String, dynamic> corps);
 
   Future<Temoignage> publierTemoignage({
