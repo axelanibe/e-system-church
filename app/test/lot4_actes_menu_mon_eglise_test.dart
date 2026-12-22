@@ -667,7 +667,8 @@ void main() {
     );
     await _pomper(tester, const PublierScreen());
     expect(find.text('Publier'), findsWidgets);
-    expect(find.text('Activité'), findsNWidgets(2));
+    expect(find.text('Culte'), findsOneWidget);
+    expect(find.text('Activité'), findsOneWidget);
     expect(find.text('Annonce'), findsOneWidget);
     expect(find.text('Changer'), findsOneWidget);
     expect(find.text('Titre'), findsOneWidget);

@@ -9,7 +9,7 @@
 //      après lui dans l'ordre global (db/schema.sql puis migrations
 //      triées). C'est le motif exact du bug 028.
 //   2. Statique, sans base : les numéros en double sont exactement
-//      001, 005 et 011, et les numéros manquants parmi 017 et 038
+//      001, 005, 011 et 111, et les numéros manquants parmi 017 et 038
 //      (documentés : 017 réservé à Phoenix, 038 à la phase 3 identité,
 //      090 personnel et paie PR 269 et 091 QR intelligent de présence
 //      PR 268 sont présents,
@@ -134,8 +134,8 @@ const doublons = Object.entries(parNumero)
   .map(([k]) => Number(k))
   .sort((a, b) => a - b);
 check(
-  "numéros en double exactement 001, 005, 011 (documentés)",
-  JSON.stringify(doublons) === JSON.stringify([1, 5, 11]),
+  "numéros en double exactement 001, 005, 011, 111 (documentés)",
+  JSON.stringify(doublons) === JSON.stringify([1, 5, 11, 111]),
   `trouvés : ${doublons.join(", ") || "aucun"}`,
 );
 const max = Math.max(...numeros);
