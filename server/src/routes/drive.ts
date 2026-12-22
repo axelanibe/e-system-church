@@ -564,11 +564,15 @@ export async function envoyerSauvegardeSurDrive(
   db: Pool,
   churchId: string,
   sauvegardeId: string,
+  options: { automatique?: boolean } = {},
 ): Promise<{ envoye: boolean; fichier_id?: string }> {
   const cible: CibleDrive = { type: "eglise", id: churchId };
+  const config = configGoogleDrive();
+  // Envoi manuel : plateforme non branchée = 503 explicite, même sans
+  // connexion. Envoi automatique : sans connexion, rien à marquer.
+  if (!config && !options.automatique) throw driveNonConfigure();
   const connexion = await chargerConnexion(db, cible);
   if (!connexion) return { envoye: false };
-  const config = configGoogleDrive();
   if (!config) {
     const erreur = driveNonConfigure();
     await marquerEchec(db, cible, erreur);

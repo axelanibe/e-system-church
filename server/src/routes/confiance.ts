@@ -471,7 +471,9 @@ async function verifierSauvegardesAuto(db: Pool): Promise<void> {
         details: { sauvegarde_id: svg.id },
       });
       try {
-        await envoyerSauvegardeSurDrive(db, p.church_id as string, svg.id as string);
+        await envoyerSauvegardeSurDrive(db, p.church_id as string, svg.id as string, {
+          automatique: true,
+        });
       } catch {
         // Statut Drive marqué par envoyerSauvegardeSurDrive.
         // Sauvegarde locale gardée, autres églises continuent.
@@ -514,8 +516,10 @@ function demarrerPlanificateurSauvegarde(db: Pool): void {
   planificateurDemarre = true;
   if (process.env.SAUVEGARDE_AUTO === "off") return;
   const verifier = () => {
-    void verifierSauvegardesAuto(db);
-    void purgerGroupesExpires(db);
+    // Démarrage immédiat : base pas encore migrée ou indisponible ne
+    // doit jamais faire tomber l'API. Nouvel essai dans quinze minutes.
+    void verifierSauvegardesAuto(db).catch(() => undefined);
+    void purgerGroupesExpires(db).catch(() => undefined);
   };
   verifier();
   const timer = setInterval(verifier, 15 * 60 * 1000);

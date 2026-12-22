@@ -1399,6 +1399,9 @@ CREATE TABLE IF NOT EXISTS eglise_parametres (
                                    CHECK (sauvegarde_frequence IN ('jamais', 'quotidienne', 'hebdomadaire')),
     sauvegarde_heure               TEXT NOT NULL DEFAULT '03:00',
     sauvegarde_auto_derniere_at    TIMESTAMPTZ,
+    sauvegarde_auto_tentative_at   TIMESTAMPTZ,
+    sauvegarde_auto_statut         TEXT,
+    sauvegarde_auto_erreur         TEXT,
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_parametres_church ON eglise_parametres (church_id);
