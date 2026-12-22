@@ -67,7 +67,7 @@ class VersetFavori {
   String get cle => '$code|$chapitre|$verset|$version';
 }
 
-/// Identifiants stables des 8 portes du Menu fidèle (maquette
+/// Identifiants stables des 7 portes du Menu fidèle (maquette
 /// §5) : Favoris et Récents ne gardent que ces identifiants,
 /// jamais un titre affiché ni une porte inventée.
 abstract final class PortesMenuFidele {
@@ -83,7 +83,6 @@ abstract final class PortesMenuFidele {
 
   static const toutes = <String>[
     monEglise,
-    eglisesPresDeMoi,
     maCellule,
     priere,
     temoignages,
@@ -124,7 +123,7 @@ class PreferencesLocales extends ChangeNotifier {
 
   /// Portes du Menu fidèle ouvertes, la plus récente d'abord.
   /// L'écran n'en affiche que 3 hors favoris ; la liste gardée
-  /// couvre les 8 portes pour que ces 3 restent affichables
+  /// couvre les 7 portes pour que ces 3 restent affichables
   /// même si une porte récente est aussi en favori.
   List<String> get menuRecentsFidele => _menuRecents;
 

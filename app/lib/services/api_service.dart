@@ -1480,6 +1480,7 @@ abstract class ApiService {
     double? latitude,
     double? longitude,
     int rayonKm = 10,
+    bool public = false,
   });
   Future<Map<String, dynamic>> prevoirVisiteEglise(String egliseId);
   Future<CarteQrBienvenue> signalerEntreeBienvenue({
