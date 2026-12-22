@@ -155,3 +155,167 @@ class ApercuImportAdresse {
         ),
       );
 }
+
+class EgliseCarte {
+  const EgliseCarte({
+    required this.id,
+    required this.code,
+    required this.nom,
+    required this.latitude,
+    required this.longitude,
+    this.ministereNom,
+    this.ville,
+    this.pays,
+    this.adresse,
+    this.logoUrl,
+    this.visibilite = 'approximatif',
+    this.distanceMetres,
+    this.propreEglise = false,
+    this.memeMinistere = false,
+    this.visitePrevue = false,
+    this.bienvenueActive = false,
+    this.bienvenueRayonMetres = 150,
+    this.telephone,
+    this.whatsappLien,
+    this.prochainCulteTitre,
+    this.prochainCulteAt,
+  });
+
+  final String id;
+  final String code;
+  final String nom;
+  final String? ministereNom;
+  final String? ville;
+  final String? pays;
+  final String? adresse;
+  final String? logoUrl;
+  final double latitude;
+  final double longitude;
+  final String visibilite;
+  final int? distanceMetres;
+  final bool propreEglise;
+  final bool memeMinistere;
+  final bool visitePrevue;
+  final bool bienvenueActive;
+  final int bienvenueRayonMetres;
+  final String? telephone;
+  final String? whatsappLien;
+  final String? prochainCulteTitre;
+  final DateTime? prochainCulteAt;
+
+  String get distanceLibelle {
+    final metres = distanceMetres;
+    if (metres == null) return '';
+    if (metres < 1000) return '$metres m';
+    final km = metres / 1000;
+    return '${km.toStringAsFixed(km < 10 ? 1 : 0).replaceAll('.', ',')} km';
+  }
+
+  EgliseCarte copieVisitePrevue() => EgliseCarte(
+    id: id,
+    code: code,
+    nom: nom,
+    latitude: latitude,
+    longitude: longitude,
+    ministereNom: ministereNom,
+    ville: ville,
+    pays: pays,
+    adresse: adresse,
+    logoUrl: logoUrl,
+    visibilite: visibilite,
+    distanceMetres: distanceMetres,
+    propreEglise: propreEglise,
+    memeMinistere: memeMinistere,
+    visitePrevue: true,
+    bienvenueActive: bienvenueActive,
+    bienvenueRayonMetres: bienvenueRayonMetres,
+    telephone: telephone,
+    whatsappLien: whatsappLien,
+    prochainCulteTitre: prochainCulteTitre,
+    prochainCulteAt: prochainCulteAt,
+  );
+
+  factory EgliseCarte.fromJson(Map<String, dynamic> json) {
+    final culte =
+        json['prochain_culte'] is Map
+            ? Map<String, dynamic>.from(json['prochain_culte'] as Map)
+            : null;
+    return EgliseCarte(
+      id: json['id'] as String? ?? '',
+      code: json['code'] as String? ?? '',
+      nom: json['nom'] as String? ?? '',
+      ministereNom: json['ministere_nom'] as String?,
+      ville: json['ville'] as String?,
+      pays: json['pays'] as String?,
+      adresse: json['adresse'] as String?,
+      logoUrl: json['logo_url'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      visibilite: json['visibilite'] as String? ?? 'approximatif',
+      distanceMetres: (json['distance_metres'] as num?)?.toInt(),
+      propreEglise: json['propre_eglise'] as bool? ?? false,
+      memeMinistere: json['meme_ministere'] as bool? ?? false,
+      visitePrevue: json['visite_prevue'] as bool? ?? false,
+      bienvenueActive: json['bienvenue_active'] as bool? ?? false,
+      bienvenueRayonMetres:
+          (json['bienvenue_rayon_metres'] as num?)?.toInt() ?? 150,
+      telephone: json['telephone'] as String?,
+      whatsappLien: json['whatsapp_lien'] as String?,
+      prochainCulteTitre: culte?['titre'] as String?,
+      prochainCulteAt: DateTime.tryParse(culte?['date_heure'] as String? ?? ''),
+    );
+  }
+}
+
+class AnnuaireEglisesCarte {
+  const AnnuaireEglisesCarte({
+    this.eglises = const [],
+    this.rayonUtiliseKm,
+    this.rayonElargi = false,
+  });
+
+  final List<EgliseCarte> eglises;
+  final int? rayonUtiliseKm;
+  final bool rayonElargi;
+
+  factory AnnuaireEglisesCarte.fromJson(Map<String, dynamic> json) =>
+      AnnuaireEglisesCarte(
+        eglises:
+            (json['eglises'] as List<dynamic>? ?? const [])
+                .whereType<Map>()
+                .map((e) => EgliseCarte.fromJson(Map<String, dynamic>.from(e)))
+                .where((e) => e.id.isNotEmpty)
+                .toList(),
+        rayonUtiliseKm: (json['rayon_utilise_km'] as num?)?.toInt(),
+        rayonElargi: json['rayon_elargi'] as bool? ?? false,
+      );
+}
+
+class CarteQrBienvenue {
+  const CarteQrBienvenue({
+    required this.eglise,
+    required this.jeton,
+    this.expireAt,
+    this.message,
+  });
+
+  final EgliseCarte eglise;
+  final String jeton;
+  final DateTime? expireAt;
+  final String? message;
+
+  factory CarteQrBienvenue.fromJson(Map<String, dynamic> json) {
+    final qr =
+        json['carte_qr'] is Map
+            ? Map<String, dynamic>.from(json['carte_qr'] as Map)
+            : const <String, dynamic>{};
+    return CarteQrBienvenue(
+      eglise: EgliseCarte.fromJson(
+        Map<String, dynamic>.from(json['eglise'] as Map? ?? const {}),
+      ),
+      jeton: qr['jeton'] as String? ?? '',
+      expireAt: DateTime.tryParse(qr['expire_at'] as String? ?? ''),
+      message: json['message'] as String?,
+    );
+  }
+}

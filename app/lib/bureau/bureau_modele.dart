@@ -205,7 +205,7 @@ const inventaire18 = <Fonctionnalite18>[
     'Comptabilité',
     'Partiel',
     BureauModule.comptabilite,
-    'Journal, caisse, cotisations, SYCEBNL',
+    'Journal, caisse, cotisations, rapports pays',
   ),
   Fonctionnalite18(
     'Budgets départements',

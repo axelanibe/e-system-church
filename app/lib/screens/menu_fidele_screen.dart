@@ -14,6 +14,7 @@ import '../widgets/bouton_smart_fidele.dart';
 import '../widgets/common_widgets.dart';
 import 'assistant_fidele_screen.dart';
 import 'calendrier_annuel_screen.dart';
+import 'carte_eglises_screen.dart';
 import 'chaine_priere_screen.dart';
 import 'compte_lot7_screens.dart';
 import 'ma_cellule_transfert_screen.dart';
@@ -24,7 +25,7 @@ import 'recherche_globale_screen.dart';
 import 'temoignages_screen.dart';
 
 /// Menu fidèle organisé. Titre Menu, carte identité compacte,
-/// recherche, puis Vie de l'église et Mon espace. Huit portes
+/// recherche, puis Vie de l'église et Mon espace. Neuf portes
 /// seulement, chacune une seule fois, ordre figé. Aucune étoile,
 /// aucun Favoris, aucun Récents, aucun doublon visible. Titres
 /// courts seuls. Aucun badge de groupe, aucun compteur de
@@ -75,6 +76,7 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
         state.user == null ? null : ModifierProfilScreen(user: state.user!),
       'recherche' => const RechercheGlobaleScreen(),
       'mon-eglise' => const MonEgliseScreen(),
+      'eglises-pres-de-moi' => const CarteEglisesScreen(),
       'ma-cellule' => const MaCelluleScreen(),
       'priere' => const ChainePriereScreen(),
       'temoignages' => const TemoignagesScreen(),
@@ -109,10 +111,11 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
             settings: RouteSettings(
               name: route == null ? null : '/fidele/menu/$route',
             ),
-            builder: (_) => Theme(
-              data: AppTheme.themeMembre(Theme.of(context)),
-              child: ecran,
-            ),
+            builder:
+                (_) => Theme(
+                  data: AppTheme.themeMembre(Theme.of(context)),
+                  child: ecran,
+                ),
           ),
         )
         .then((_) {
@@ -124,6 +127,7 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
 
   String _routePorte(String id) => switch (id) {
     PortesMenuFidele.monEglise => 'mon-eglise',
+    PortesMenuFidele.eglisesPresDeMoi => 'eglises-pres-de-moi',
     PortesMenuFidele.maCellule => 'ma-cellule',
     PortesMenuFidele.priere => 'priere',
     PortesMenuFidele.temoignages => 'temoignages',
@@ -142,6 +146,13 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
       'Mon église',
       _GroupeMenu.vieEglise,
       MonEgliseScreen.new,
+    ),
+    _PorteMenu(
+      PortesMenuFidele.eglisesPresDeMoi,
+      'map-pin',
+      'Églises près de moi',
+      _GroupeMenu.vieEglise,
+      CarteEglisesScreen.new,
     ),
     _PorteMenu(
       PortesMenuFidele.maCellule,
@@ -304,8 +315,8 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
           Material(
             color: MaquetteTokens.bleu,
             child: InkWell(
-              onTap: () =>
-                  _ouvrir(const MonEgliseScreen(), route: 'mon-eglise'),
+              onTap:
+                  () => _ouvrir(const MonEgliseScreen(), route: 'mon-eglise'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -450,29 +461,29 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
                       matricule: matricule,
                       codeFidele:
                           profil?.church.codeFidele ?? state.church?.codeFidele,
-                      onNom: profil == null
-                          ? null
-                          : () async {
-                              await _ouvrir(
-                                ModifierProfilScreen(user: profil.user),
-                                route: 'profil',
-                              );
-                              if (!mounted) return;
-                              setState(() {
-                                _profilFuture = context
-                                    .read<AppState>()
-                                    .api
-                                    .getMoi();
-                              });
-                            },
+                      onNom:
+                          profil == null
+                              ? null
+                              : () async {
+                                await _ouvrir(
+                                  ModifierProfilScreen(user: profil.user),
+                                  route: 'profil',
+                                );
+                                if (!mounted) return;
+                                setState(() {
+                                  _profilFuture =
+                                      context.read<AppState>().api.getMoi();
+                                });
+                              },
                     ),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: MaquetteRecherche(
-                        onTap: () => _ouvrir(
-                          const RechercheGlobaleScreen(),
-                          route: 'recherche',
-                        ),
+                        onTap:
+                            () => _ouvrir(
+                              const RechercheGlobaleScreen(),
+                              route: 'recherche',
+                            ),
                       ),
                     ),
                     ..._sections(badge),

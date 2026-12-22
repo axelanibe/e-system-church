@@ -856,7 +856,7 @@ class _ProjectionQrPresenceState extends State<_ProjectionQrPresence> {
                         'Un scan suffit. Membre reconnu automatiquement, nouveau accueilli en douceur.',
                         style: TextStyle(
                           color: Color(0xFFEAF2FE),
-                          fontSize: 21,
+                          fontSize: 20,
                           height: 1.45,
                         ),
                       ),

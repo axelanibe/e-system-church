@@ -71,6 +71,7 @@ import 'package:esystem_church/services/api_service.dart';
 import 'faux_donnees.dart';
 
 class FauxApiService implements ApiService {
+  String paysRapportTest = 'CI';
   final DemoSeed _data = DemoSeed();
 
   DemoSeed get donneesPourTest => _data;
@@ -6263,6 +6264,10 @@ class FauxApiService implements ApiService {
     suivi: null,
   );
 
+  DepotRapport? _depotRapport;
+  final List<Map<String, dynamic>> _historiqueDepotRapport = [];
+  void definirDepotRapport(DepotRapport depot) => _depotRapport = depot;
+
   void definirDepotSycebnl(DepotSycebnl depot) {
     _depot = depot;
     _data.suiviDepot = depot.suivi;
@@ -6547,6 +6552,58 @@ class FauxApiService implements ApiService {
   }
 
   @override
+  Future<DepotRapport> getDepotRapport({required int annee}) async {
+    await _latence();
+    return _depotRapport ??
+        DepotRapport(
+          annee: annee,
+          paysIso: paysRapportTest,
+          modeleCode: paysRapportTest == 'CA' ? 'canada_t3010' : 'sycebnl',
+          nomCourt: paysRapportTest == 'CA' ? 'T3010' : 'SYCEBNL',
+          echeance: null,
+          joursRestants: null,
+          rappels: const [],
+          suivi: _depot.suivi,
+          historique: _historiqueDepotRapport,
+        );
+  }
+
+  @override
+  Future<SuiviDepotSycebnl> updateDepotRapport({
+    required int annee,
+    required String statut,
+    String? dateDepot,
+    String? reference,
+    String? finExercice,
+  }) async {
+    await _latence();
+    final suivi = SuiviDepotSycebnl(
+      exercice: annee,
+      statut: statut,
+      dateDepot: statut == 'depose' ? dateDepot : null,
+      reference: statut == 'depose' ? reference : null,
+    );
+    _historiqueDepotRapport.insert(0, {
+      'exercice': annee,
+      'statut': statut,
+      'date_depot': suivi.dateDepot,
+    });
+    final ancien = await getDepotRapport(annee: annee);
+    _depotRapport = DepotRapport(
+      annee: annee,
+      paysIso: ancien.paysIso,
+      modeleCode: ancien.modeleCode,
+      nomCourt: ancien.nomCourt,
+      echeance: ancien.echeance,
+      joursRestants: statut == 'depose' ? null : ancien.joursRestants,
+      rappels: statut == 'depose' ? const [] : ancien.rappels,
+      suivi: suivi,
+      historique: _historiqueDepotRapport,
+    );
+    return suivi;
+  }
+
+  @override
   Future<List<OrdreCulteItem>> getOrdreCulte(String culteId) async {
     await _latence();
     _requireAuth();
@@ -6786,6 +6843,91 @@ class FauxApiService implements ApiService {
     String? adresse,
     String? ville,
   }) async => reglageBienvenuePourTest;
+
+  List<EgliseCarte> eglisesCartePourTest = const [
+    EgliseCarte(
+      id: 'eglise-carte-1',
+      code: 'ESC-0001',
+      nom: 'Temple Exemple',
+      ministereNom: 'Ministère Exemple',
+      ville: 'Bingerville',
+      pays: 'Côte d’Ivoire',
+      latitude: 5.355,
+      longitude: -3.889,
+      distanceMetres: 1200,
+      propreEglise: true,
+      memeMinistere: true,
+      bienvenueActive: true,
+      telephone: '+2250700000000',
+      whatsappLien:
+          'https://api.whatsapp.com/send?phone=2250700000000&text=Bonjour',
+    ),
+    EgliseCarte(
+      id: 'eglise-carte-2',
+      code: 'ESC-0002',
+      nom: 'Temple Voisin',
+      ville: 'Abidjan',
+      pays: 'Côte d’Ivoire',
+      latitude: 5.3599,
+      longitude: -4.0083,
+      distanceMetres: 8500,
+      bienvenueActive: true,
+    ),
+  ];
+  String? derniereVisiteCarte;
+  String? derniereEntreeBienvenue;
+
+  @override
+  Future<AnnuaireEglisesCarte> annuaireEglisesCarte({
+    String? recherche,
+    double? latitude,
+    double? longitude,
+    int rayonKm = 10,
+  }) async {
+    final q = (recherche ?? '').toLowerCase();
+    return AnnuaireEglisesCarte(
+      eglises:
+          eglisesCartePourTest
+              .where(
+                (e) =>
+                    q.isEmpty ||
+                    e.nom.toLowerCase().contains(q) ||
+                    (e.ville ?? '').toLowerCase().contains(q) ||
+                    e.code.toLowerCase().contains(q),
+              )
+              .toList(),
+      rayonUtiliseKm: latitude == null ? null : rayonKm,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> prevoirVisiteEglise(String egliseId) async {
+    derniereVisiteCarte = egliseId;
+    return {'message': 'Visite prévue.'};
+  }
+
+  @override
+  Future<CarteQrBienvenue> signalerEntreeBienvenue({
+    required String egliseId,
+    required double latitude,
+    required double longitude,
+    required double precisionMetres,
+  }) async {
+    derniereEntreeBienvenue = egliseId;
+    return carteQrBienvenue(egliseId);
+  }
+
+  @override
+  Future<CarteQrBienvenue> carteQrBienvenue(String egliseId) async =>
+      CarteQrBienvenue(
+        eglise: eglisesCartePourTest.firstWhere(
+          (e) => e.id == egliseId,
+          orElse: () => eglisesCartePourTest.first,
+        ),
+        jeton: 'ESC-BIENVENUE:test',
+        expireAt: DateTime.now().add(const Duration(seconds: 45)),
+        message: 'Bienvenue dans la maison du Seigneur.',
+      );
 
   @override
   Future<InvitationPresence> invitationPresence(String culteId) async =>

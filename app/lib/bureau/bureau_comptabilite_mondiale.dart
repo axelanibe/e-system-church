@@ -268,7 +268,7 @@ class _ComptabiliteMondialeDialogueState
                 const Text(
                   'Comptabilité mondiale',
                   style: TextStyle(
-                    fontSize: 19,
+                    fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: _texte,
                   ),
@@ -279,7 +279,7 @@ class _ComptabiliteMondialeDialogueState
                       : 'Modèle ${_etat['modele_financier'] ?? 'générique'} · '
                           '$_devise · ${_etat['ecritures'] ?? 0} écritures · '
                           '${_etat['equilibre'] == true ? 'équilibré' : 'à vérifier'}',
-                  style: const TextStyle(fontSize: 12.5, color: _attenue),
+                  style: const TextStyle(fontSize: 13, color: _attenue),
                 ),
               ],
             ),
@@ -680,7 +680,7 @@ class _ComptabiliteMondialeDialogueState
                             raison,
                             style: const TextStyle(
                               color: _rouge,
-                              fontSize: 12.5,
+                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -763,7 +763,7 @@ class _ComptabiliteMondialeDialogueState
           Text(
             'Balance $_annee · Débit ${_montant(_balance['total_debit'])} · '
             'Crédit ${_montant(_balance['total_credit'])}',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
           ),
           const SizedBox(height: 12),
           _tableau(
@@ -990,7 +990,7 @@ class _ComptabiliteMondialeDialogueState
                   'Lignes du relevé ${_releveDetail!['releve']?['libelle'] ?? ''}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: 16,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -1068,7 +1068,7 @@ class _ComptabiliteMondialeDialogueState
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
                   'Aucune suggestion journal même montant, saisir écriture ou ignorer.',
-                  style: TextStyle(color: _attenue, fontSize: 12.5),
+                  style: TextStyle(color: _attenue, fontSize: 13),
                 ),
               ),
             for (final s in suggestions)
@@ -1544,7 +1544,7 @@ class _ComptabiliteMondialeDialogueState
               Text(
                 _montant(valeur),
                 style: const TextStyle(
-                  fontSize: 17,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
               ),

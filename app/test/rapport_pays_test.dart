@@ -157,9 +157,8 @@ void main() {
       isNull,
     );
     expect(
-      modeleFinancierParCode(
-        'france_comptes',
-      ).echeanceDepot(2026, paysIso: 'FR'),
+      modeleFinancierParCode('france_comptes')
+          .echeanceDepot(2026, paysIso: 'FR'),
       isNull,
     );
     expect(modeleFinancierParCode('generique').echeanceDepot(2026), isNull);
@@ -260,6 +259,10 @@ void main() {
       ),
     );
     expect(find.text('Canada, T3010'), findsOneWidget);
+    expect(find.textContaining('SYCEBNL'), findsNothing);
+    expect(RapportVerrouilleMaquette.nomCourtModele('CA'), 'T3010');
+    expect(RapportVerrouilleMaquette.nomCourtModele('CI'), 'SYCEBNL');
+    expect(modeleFinancierPropose('SN'), 'generique');
     expect(find.text('Dépôt avant 30 juin 2027 · 191 jours'), findsOneWidget);
     expect(find.textContaining('SYCEBNL'), findsNothing);
     expect(find.textContaining('générique'), findsNothing);
