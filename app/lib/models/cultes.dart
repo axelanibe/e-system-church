@@ -35,6 +35,25 @@ class CulteType {
 }
 
 /// Culte daté (`cultes`).
+/// Vrai culte seulement. Anciens types Publier mélangés,
+/// Campagne, Jeunesse, Cellule, Formation, Musical, Social,
+/// Programme, Activité, jamais Prochain culte.
+bool estVraiCulte(Culte culte) {
+  final type = (culte.typeLibelle ?? '').trim();
+  if (type.isEmpty) return true;
+  const activites = {
+    'Campagne',
+    'Jeunesse',
+    'Cellule',
+    'Formation',
+    'Musical',
+    'Social',
+    'Programme',
+    'Activité',
+  };
+  return !activites.contains(type);
+}
+
 class Culte {
   final String id;
   final String? culteTypeId;

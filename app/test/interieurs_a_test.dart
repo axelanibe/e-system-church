@@ -109,7 +109,8 @@ void main() {
   testWidgets('Publier Activité exact puis Annonce serveur', (tester) async {
     final api = await _api(tester);
     await _pomper(tester, const PublierScreen(), api);
-    expect(find.text('Activité'), findsNWidgets(2));
+    expect(find.text('Culte'), findsOneWidget);
+    expect(find.text('Activité'), findsOneWidget);
     expect(find.text('Annonce'), findsOneWidget);
     expect(find.text('Changer'), findsOneWidget);
     expect(find.text('Thème'), findsOneWidget);
