@@ -3935,7 +3935,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           if (mounted) setState(() => _statutDirect = statut);
         },
       );
-      if (mounted) {
+      if (mounted && _moteurDirect.progression != null) {
         setState(
           () =>
               _statutDirect =

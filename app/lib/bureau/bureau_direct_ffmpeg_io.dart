@@ -16,6 +16,14 @@ class BureauMoteurDirect {
   final List<String> _lignesErreur = [];
   String? _encodeur;
   List<String> _secrets = const [];
+  Future<void>? _operation;
+  Timer? _surveillance;
+  BureauConfigDirect? _configActive;
+  void Function(String statut)? _surStatut;
+  DateTime? _demarreLe;
+  DateTime? _progressionLe;
+  bool _repliTente = false;
+  bool _arretDemande = false;
 
   bool get enCours => _processus != null;
   BureauProgressionDirect? get progression => _progression;
@@ -109,8 +117,24 @@ class BureauMoteurDirect {
   Future<void> demarrer(
     BureauConfigDirect config, {
     required void Function(String statut) surStatut,
+  }) {
+    // Double clic, un seul processus. Démarrage pendant arrêt,
+    // attendre fin arrêt avant relancer caméra ou capture.
+    final enCours = _operation;
+    if (enCours != null) return enCours;
+    if (_processus != null) return Future<void>.value();
+    final operation = _demarrer(config, surStatut);
+    _operation = operation;
+    return operation.whenComplete(() {
+      if (identical(_operation, operation)) _operation = null;
+    });
+  }
+
+  Future<void> _demarrer(
+    BureauConfigDirect config,
+    void Function(String statut) surStatut, {
+    bool repli = false,
   }) async {
-    if (_processus != null) return;
     final executable = await localiser();
     if (executable == null) {
       throw StateError(
@@ -121,22 +145,19 @@ class BureauMoteurDirect {
     if (encodeur.isEmpty) {
       throw StateError('Encodeur H.264 Windows indisponible.');
     }
-    final configReelle = BureauConfigDirect(
-      source: config.source,
-      qualite: config.qualite,
-      destinations: config.destinations,
-      camera: config.camera,
-      micro: config.micro,
-      titreProgramme: config.titreProgramme,
-      encodeur: encodeur,
-      captureProgramme: config.captureProgramme,
-    );
+    final configReelle = config.copie(encodeur: encodeur);
+    _configActive = configReelle;
+    _surStatut = surStatut;
+    _repliTente = repli;
+    _arretDemande = false;
     _secrets = [
       for (final d in config.destinations) ...[d.cle, d.url],
     ];
     _progression = null;
     _dernierJournal = '';
     _lignesErreur.clear();
+    _demarreLe = DateTime.now();
+    _progressionLe = null;
     final processus = await Process.start(
       executable,
       argumentsFfmpegDirect(configReelle),
@@ -144,20 +165,25 @@ class BureauMoteurDirect {
       mode: ProcessStartMode.normal,
     );
     _processus = processus;
-    surStatut('Direct en démarrage…');
+    surStatut(
+      repli
+          ? 'Direct en démarrage, capture de secours…'
+          : 'Direct en démarrage…',
+    );
     void ligne(String brut) {
       final propre = expurgerJournalDirect(brut, _secrets).trim();
       if (propre.isEmpty) return;
       _dernierJournal = propre;
-      // Garder causes, pas seulement dernière ligne.
-      // Stats exclues, clés déjà expurgées.
       if (!propre.contains('frame=')) {
         _lignesErreur.add(propre);
         if (_lignesErreur.length > 20) _lignesErreur.removeAt(0);
       }
       final progression = BureauProgressionDirect.depuisLigne(propre);
-      if (progression != null) {
+      if (progression != null && progression.images > 0) {
+        final avance =
+            _progression == null || progression.images > _progression!.images;
         _progression = progression;
+        if (avance) _progressionLe = DateTime.now();
         surStatut('Direct en cours · ${progression.debitKbps.round()} kbit/s');
       }
     }
@@ -165,25 +191,63 @@ class BureauMoteurDirect {
     _sortie = processus.stdout
         .transform(utf8.decoder)
         .transform(const LineSplitter())
-        .listen(ligne);
+        .listen(ligne, onError: (_) {});
     _erreur = processus.stderr
         .transform(utf8.decoder)
         .transform(const LineSplitter())
-        .listen(ligne);
+        .listen(ligne, onError: (_) {});
+    _surveillance?.cancel();
+    _surveillance = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_surveiller(processus)),
+    );
     unawaited(() async {
       final code = await processus.exitCode;
-      if (identical(_processus, processus)) {
-        _processus = null;
-        surStatut(
-          code == 0
-              ? 'Direct arrêté.'
-              : 'Direct interrompu. ${_lignesErreur.join(' ')}',
-        );
+      if (!identical(_processus, processus)) return;
+      _processus = null;
+      _surveillance?.cancel();
+      if (_arretDemande) return;
+      // Échec immédiat capture programme, un repli automatique.
+      if (code != 0 &&
+          _progression == null &&
+          decisionSurveillanceDirect(
+                config: configReelle,
+                depuisDemarrage: const Duration(seconds: 99),
+                depuisProgression: Duration.zero,
+                progressionRecue: false,
+                repliDejaTente: _repliTente,
+              ) ==
+              BureauDecisionDirect.relancerRepli) {
+        surStatut('Capture programme refusée. Repli automatique…');
+        try {
+          await _demarrer(
+            configReelle.copie(captureProgramme: 'gdigrab'),
+            surStatut,
+            repli: true,
+          );
+        } catch (e) {
+          surStatut(e.toString().replaceFirst('Bad state: ', ''));
+        }
+        return;
       }
+      surStatut(
+        code == 0
+            ? 'Direct arrêté.'
+            : 'Direct interrompu. ${_lignesErreur.join(' ')}',
+      );
     }());
-    // Laisser FFmpeg signaler une erreur immédiate, clé ou capture.
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    if (_processus == null) {
+    // Succès seulement première image reçue. Processus vivant
+    // sans image, watchdog décide, aucun faux En cours.
+    final limite = DateTime.now().add(const Duration(seconds: 8));
+    while (_progression == null &&
+        identical(_processus, processus) &&
+        DateTime.now().isBefore(limite)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (_progression == null && _processus == null && !_repliTente) {
+      // Repli éventuel déjà relancé par sortie processus.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (_processus != null) return;
       throw StateError(
         _lignesErreur.isEmpty
             ? 'Direct refusé par FFmpeg.'
@@ -192,10 +256,50 @@ class BureauMoteurDirect {
     }
   }
 
-  Future<void> arreter() async {
-    final processus = _processus;
-    if (processus == null) return;
-    _processus = null;
+  Future<void> _surveiller(Process processus) async {
+    if (!identical(_processus, processus) || _arretDemande) return;
+    final config = _configActive;
+    final surStatut = _surStatut;
+    if (config == null || surStatut == null) return;
+    final maintenant = DateTime.now();
+    final decision = decisionSurveillanceDirect(
+      config: config,
+      depuisDemarrage: _demarreLe == null
+          ? Duration.zero
+          : maintenant.difference(_demarreLe!),
+      depuisProgression: _progressionLe == null
+          ? Duration.zero
+          : maintenant.difference(_progressionLe!),
+      progressionRecue: _progression != null,
+      repliDejaTente: _repliTente,
+    );
+    if (decision == BureauDecisionDirect.continuer) return;
+    _surveillance?.cancel();
+    if (decision == BureauDecisionDirect.relancerRepli) {
+      surStatut('Aucune image reçue. Capture de secours…');
+      await _arreterProcessus(processus);
+      if (_arretDemande) return;
+      try {
+        await _demarrer(
+          config.copie(captureProgramme: 'gdigrab'),
+          surStatut,
+          repli: true,
+        );
+      } catch (e) {
+        surStatut(e.toString().replaceFirst('Bad state: ', ''));
+      }
+      return;
+    }
+    surStatut(
+      _progression == null
+          ? 'Direct sans image. Arrêté, vérifier source puis relancer.'
+          : 'Direct figé. Arrêté, vérifier source puis relancer.',
+    );
+    await _arreterProcessus(processus);
+  }
+
+  Future<void> _arreterProcessus(Process processus) async {
+    if (identical(_processus, processus)) _processus = null;
     try {
       processus.stdin.write('q');
       await processus.stdin.flush();
@@ -212,7 +316,27 @@ class BureauMoteurDirect {
       await _erreur?.cancel();
       _sortie = null;
       _erreur = null;
-      _secrets = const [];
     }
+  }
+
+  Future<void> arreter() {
+    final enCours = _operation;
+    if (enCours != null) {
+      // Arrêt demandé pendant démarrage, appliqué ensuite.
+      return enCours.then((_) => arreter(), onError: (_) => arreter());
+    }
+    _arretDemande = true;
+    final processus = _processus;
+    if (processus == null) return Future<void>.value();
+    _surveillance?.cancel();
+    final operation = _arreterProcessus(processus).whenComplete(() {
+      _secrets = const [];
+      _configActive = null;
+      _surStatut = null;
+    });
+    _operation = operation;
+    return operation.whenComplete(() {
+      if (identical(_operation, operation)) _operation = null;
+    });
   }
 }

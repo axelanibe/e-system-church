@@ -20,6 +20,7 @@ class BureauAutosave {
 
   Timer? _delai;
   bool _restaure = false;
+  bool _demarre = false;
   bool _sale = false;
   int _generation = 0;
   Future<void> _fileEcriture = Future<void>.value();
@@ -28,6 +29,12 @@ class BureauAutosave {
 
   /// Restaure le brouillon gardé, puis écoute chaque champ.
   Future<void> demarrer() async {
+    if (_demarre) return;
+    _demarre = true;
+    // Écoute avant lecture, saisie pendant restauration jamais perdue.
+    for (final champ in champs.values) {
+      champ.addListener(_planifier);
+    }
     try {
       final brut = await _coffre
           .read(key: _cle)
@@ -39,7 +46,10 @@ class BureauAutosave {
         );
         valeurs.forEach((nom, valeur) {
           final champ = champs[nom];
-          if (champ != null && valeur is String && valeur.isNotEmpty) {
+          if (champ != null &&
+              valeur is String &&
+              valeur.isNotEmpty &&
+              champ.text.isEmpty) {
             champ.text = valeur;
           }
         });
@@ -48,9 +58,6 @@ class BureauAutosave {
       }
     } catch (_) {
       // Cache illisible, formulaire de départ gardé.
-    }
-    for (final champ in champs.values) {
-      champ.addListener(_planifier);
     }
   }
 

@@ -749,11 +749,18 @@ class BureauSourceApi
     final groupes = <BureauGroupe>[];
     final affectations = <BureauAffectation>[];
     if (modules.contains(BureauModule.departements)) {
-      final deps = await _lire(api.getDepartements);
-      final fams = await _lire(api.getFamilles);
-      final cels = await _lire(api.getCellules);
-      final affDep = await _lire(() => api.getMembreDepartements());
-      final affCel = await _lire(() => api.getMembreCellules());
+      final resultatsGroupes = await Future.wait<Object?>([
+        _lire(api.getDepartements),
+        _lire(api.getFamilles),
+        _lire(api.getCellules),
+        _lire(() => api.getMembreDepartements()),
+        _lire(() => api.getMembreCellules()),
+      ]);
+      final deps = resultatsGroupes[0] as List<dynamic>?;
+      final fams = resultatsGroupes[1] as List<dynamic>?;
+      final cels = resultatsGroupes[2] as List<dynamic>?;
+      final affDep = resultatsGroupes[3] as List<dynamic>?;
+      final affCel = resultatsGroupes[4] as List<dynamic>?;
       if (affDep != null) {
         affectations.addAll(
           affDep.map(
@@ -829,8 +836,12 @@ class BureauSourceApi
     }
     final cultes = <BureauCulte>[];
     if (accesModuleBureau(etat.role, BureauModule.cultes)) {
-      final liste = await _lire(api.getCultes);
-      final stats = await _lire(() => api.getPresenceStats());
+      final resultatsCultes = await Future.wait<Object?>([
+        _lire(api.getCultes),
+        _lire(() => api.getPresenceStats()),
+      ]);
+      final liste = resultatsCultes[0] as List<dynamic>?;
+      final stats = resultatsCultes[1] as dynamic;
       final presents = <String, int>{};
       if (stats != null) {
         for (final e in stats.parCulte) {
@@ -1443,16 +1454,27 @@ class BureauSourceApi
     if (!etat.canReadFinances) return const BureauFinances();
     final api = etat.api;
     final annee = DateTime.now().year;
-    final contributions = await _lire(() => api.getContributions());
-    final depenses = await _lire(() => api.getDepenses());
-    final solde = await _lire(api.getCaisseSolde);
-    final mouvements = await _lire(() => api.getCaisseMouvements());
-    final suivi = await _lire(() => api.getCotisationsSuivi());
-    var config = suivi?.config;
-    config ??= await _lire<CotisationConfig?>(() => api.getCotisationsConfig());
-    final campagnes = await _lire(api.getCampagnes);
-    final sycebnl = await _lire(() => api.getDonneesSycebnl(annee: annee));
-    final rapport = await _lire(() => api.getRapportFinancier(annee: annee));
+    // Appels indépendants ensemble, démarrage finances raccourci.
+    final resultatsFinances = await Future.wait<Object?>([
+      _lire(() => api.getContributions()),
+      _lire(() => api.getDepenses()),
+      _lire(api.getCaisseSolde),
+      _lire(() => api.getCaisseMouvements()),
+      _lire(() => api.getCotisationsSuivi()),
+      _lire<CotisationConfig?>(() => api.getCotisationsConfig()),
+      _lire(api.getCampagnes),
+      _lire(() => api.getDonneesSycebnl(annee: annee)),
+      _lire(() => api.getRapportFinancier(annee: annee)),
+    ]);
+    final contributions = resultatsFinances[0] as dynamic;
+    final depenses = resultatsFinances[1] as List<dynamic>?;
+    final solde = resultatsFinances[2] as dynamic;
+    final mouvements = resultatsFinances[3] as List<dynamic>?;
+    final suivi = resultatsFinances[4] as dynamic;
+    final config = suivi?.config ?? resultatsFinances[5] as CotisationConfig?;
+    final campagnes = resultatsFinances[6] as List<dynamic>?;
+    final sycebnl = resultatsFinances[7] as EtatsSycebnl?;
+    final rapport = resultatsFinances[8] as dynamic;
 
     final ecritures = <BureauEcritureComptable>[
       if (contributions != null)
