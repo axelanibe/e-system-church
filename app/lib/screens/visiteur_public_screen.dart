@@ -12,11 +12,12 @@ import 'register_screen.dart';
 import '../config/icones_lucide.dart';
 import 'login_plateforme_screen.dart';
 import 'lecteur_enseignement_screen.dart';
+import '../widgets/carte_accueil_eglises.dart';
 
 /// Découvrir, visiteur public. Code église seul, activités
 /// publiques en une seule liste, aucun doublon calendrier,
-/// enseignements publics. Aucun membre, aucune finance,
-/// aucune carte, aucune messagerie.
+/// carte églises consenties après activités, enseignements
+/// publics. Aucun membre, aucune finance, aucune messagerie.
 class VisiteurPublicScreen extends StatefulWidget {
   const VisiteurPublicScreen({super.key, this.codeInitial});
 
@@ -371,6 +372,7 @@ class _VisiteurPublicScreenState extends State<VisiteurPublicScreen> {
                                   separateur: i < activites.length - 1,
                                 ),
                           ]),
+                          const CarteAccueilEglises(public: true),
                           _section('Enseignements publics', [
                             if (enseignementsBruts.isEmpty)
                               _vide('Aucun enseignement public.')

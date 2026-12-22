@@ -190,7 +190,8 @@ void main() {
       _Etat(api, admin: false, membre: true),
       hauteur: 3000,
     );
-    // Menu fidèle maquette refonte : huit portes, deux groupes.
+    // Menu fidèle maquette refonte : sept portes, deux groupes.
+    // Églises près de moi accueil et recherche seulement.
     // École biblique, Mes camps, Journal et Mes attestations
     // restent par la recherche globale, Se déconnecter en
     // Paramètres.
@@ -207,6 +208,7 @@ void main() {
       expect(find.text(present), findsWidgets, reason: present);
     }
     for (final absent in [
+      'Églises près de moi',
       'École biblique',
       'Mes camps',
       'Journal',

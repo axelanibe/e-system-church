@@ -4212,10 +4212,13 @@ class HttpApiService implements ApiService {
     double? latitude,
     double? longitude,
     int rayonKm = 10,
+    bool public = false,
   }) async => AnnuaireEglisesCarte.fromJson(
     await _call(
       'GET',
-      '/bienvenue-adresse/annuaire',
+      public
+          ? '/public/bienvenue-adresse/annuaire'
+          : '/bienvenue-adresse/annuaire',
       query: _q({
         'q': recherche,
         'latitude': latitude,
