@@ -49,13 +49,8 @@ statique (règle 1), pas l'exécution isolée.
 | 005 | `005_rapports_nombres.sql` | Rapports consolidés : agrégats en nombres, pas en chaînes. |
 | 011 | `011_ajout_sexe_membre.sql` | Sexe du membre (matricule, système du permis du Québec). |
 | 011 | `011_checkins_enfants.sql` | Check-ins enfants, double QR ECODIM. |
-| 111 | `111_carte_eglises_bienvenue.sql` | Carte églises, visites, géofence et scans QR Bienvenue (PR #320). |
-| 111 | `111_depot_rapport_pays.sql` | Dépôt rapport modèle pays et historique (PR #314). |
-
-Le doublon 111 vient des fusions rapprochées des PR #320 et #314 le
-21 décembre 2026. Les deux fichiers sont idempotents et leurs noms
-complets distincts les distinguent dans `schema_migrations`. Ne pas
-les renommer, la prochaine migration prend le numéro 112.
+| 111 | `111_carte_eglises_bienvenue.sql` | Carte églises, Bienvenue QR, géofence et scans. |
+| 111 | `111_depot_rapport_pays.sql` | Dépôt rapport, modèle pays propre et historique. |
 
 Deux fichiers partagent le même préfixe mais pas le même nom complet :
 `migrate.ts` les distingue par le nom de fichier. Tout renommage ou
