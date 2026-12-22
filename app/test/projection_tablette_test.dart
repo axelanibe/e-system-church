@@ -1017,7 +1017,11 @@ void main() {
     await testeur.pump(const Duration(milliseconds: 600));
     expect(find.byType(TelevisionIntelligenteScreen), findsOneWidget);
     expect(find.text('Même Wi-Fi requis'), findsOneWidget);
-    await _voir(testeur, find.byKey(const ValueKey('television-hdmi')));
+    // Recherche automatique en cours, indicateur animé sans fin en test.
+    await testeur.ensureVisible(
+      find.byKey(const ValueKey('television-hdmi')),
+    );
+    await testeur.pump(const Duration(milliseconds: 600));
     await testeur.tap(find.byKey(const ValueKey('television-hdmi')));
     await testeur.pump();
     await testeur.pump(const Duration(milliseconds: 600));
