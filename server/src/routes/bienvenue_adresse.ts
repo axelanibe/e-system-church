@@ -206,7 +206,7 @@ const SELECT_ANNUAIRE = `
          c.whatsapp_numero, c.whatsapp_consentement,
          culte.titre AS prochain_culte_titre,
          culte.date_heure AS prochain_culte_at,
-         c.id = $1 AS propre_eglise,
+         COALESCE(c.id = $1, false) AS propre_eglise,
          $1 IS NOT NULL AND COALESCE(c.parent_church_id, c.id) =
            COALESCE(propre.parent_church_id, propre.id) AS meme_ministere,
          $2 IS NOT NULL AND EXISTS (
