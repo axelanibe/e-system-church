@@ -11,13 +11,13 @@ import '../models/gouvernance.dart';
 import '../models/sycebnl.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
+import '../utils/modeles_financiers.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/finances_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/lot4_esc.dart';
 import '../config/icones_lucide.dart';
-import '../utils/modeles_financiers.dart';
 import '../utils/sycebnl_excel.dart';
 import 'depot_rapport_pays_screen.dart';
 import 'depot_sycebnl_screen.dart';
@@ -169,8 +169,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
           XFile.fromData(
             Uint8List.fromList(bytes),
             name: nom,
-            mimeType:
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           ),
         ],
         subject: 'États financiers ${modele.nomCourt} $annee',
@@ -182,11 +181,8 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
   Future<void> _ouvrir(Widget ecran) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder:
-            (context) => Theme(
-              data: AppTheme.themeAdmin(Theme.of(context)),
-              child: ecran,
-            ),
+        builder: (context) =>
+            Theme(data: AppTheme.themeAdmin(Theme.of(context)), child: ecran),
       ),
     );
     if (mounted) _generer();
@@ -218,21 +214,20 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
   Future<void> _annulerRapportDepose() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Annuler le dépôt'),
-            content: const Text('Le décompte reprendra pour cet exercice.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Garder'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Annuler le dépôt'),
-              ),
-            ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('Annuler le dépôt'),
+        content: const Text('Le décompte reprendra pour cet exercice.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Garder'),
           ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Annuler le dépôt'),
+          ),
+        ],
+      ),
     );
     if (ok != true || !mounted) return;
     setState(() => _depotEnCours = true);
@@ -254,8 +249,9 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     var total = 0;
     for (final ligne in _rapport?.parMois ?? const []) {
       final moisLigne = '${ligne['mois'] ?? ''}';
-      final moisChoisi =
-          _mois == null ? null : '$_annee-${_mois.toString().padLeft(2, '0')}';
+      final moisChoisi = _mois == null
+          ? null
+          : '$_annee-${_mois.toString().padLeft(2, '0')}';
       if (ligne['type'] == type &&
           (moisChoisi == null || moisLigne == moisChoisi)) {
         total += (ligne['total_fcfa'] as num?)?.toInt() ?? 0;
@@ -283,10 +279,9 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
       decoration: BoxDecoration(
-        border:
-            separateur
-                ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
-                : null,
+        border: separateur
+            ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
+            : null,
       ),
       child: Row(
         children: [
@@ -328,17 +323,17 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       ('Cotisations', _totalType('cotisation')),
     ];
     final totalRecettes = recettes.fold<int>(0, (t, l) => t + l.$2);
-    final depenses =
-        _mois == null
-            ? groupesDepensesMaquette(
-              (_plan?.parCategories ?? const []).map(
-                (ligne) => (code: ligne.categorieCode, montant: ligne.reelFcfa),
-              ),
-            )
-            : [('Dépenses du mois', _totalType('depense'))];
+    final depenses = _mois == null
+        ? groupesDepensesMaquette(
+            (_plan?.parCategories ?? const []).map(
+              (ligne) => (code: ligne.categorieCode, montant: ligne.reelFcfa),
+            ),
+          )
+        : [('Dépenses du mois', _totalType('depense'))];
     final totalDepenses = depenses.fold<int>(0, (t, l) => t + l.$2);
-    final equipements =
-        _biens.where((bien) => bien.categorie == 'equipement').toList();
+    final equipements = _biens
+        .where((bien) => bien.categorie == 'equipement')
+        .toList();
     final valeurEquipements = equipements.fold<int>(
       0,
       (total, bien) => total + (bien.valeurFcfa ?? 0),
@@ -349,10 +344,9 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
         eglise?.modeleFinancier,
       ),
     );
-    final pays =
-        modele.code == 'sycebnl'
-            ? '${RapportVerrouilleMaquette.nomPays(eglise?.paysRapportIso)}, SYCEBNL'
-            : modele.titre;
+    final pays = modele.code == 'sycebnl'
+        ? '${RapportVerrouilleMaquette.nomPays(eglise?.paysRapportIso)}, SYCEBNL'
+        : modele.titre;
     final sousTitre = [
       if ((eglise?.nomTemple ?? '').trim().isNotEmpty) eglise!.nomTemple!,
       if ((eglise?.commune ?? '').trim().isNotEmpty) eglise!.commune!,
@@ -391,11 +385,24 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child:
-                      (eglise?.logoUrl ?? '').trim().isEmpty
-                          ? Center(
+                  child: (eglise?.logoUrl ?? '').trim().isEmpty
+                      ? Center(
+                          child: Text(
+                            eglise?.initiales ?? '',
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: PaletteEsc.blanc,
+                            ),
+                          ),
+                        )
+                      : Image.network(
+                          eglise!.logoUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Center(
                             child: Text(
-                              eglise?.initiales ?? '',
+                              eglise.initiales,
                               style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 13,
@@ -403,23 +410,8 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                                 color: PaletteEsc.blanc,
                               ),
                             ),
-                          )
-                          : Image.network(
-                            eglise!.logoUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder:
-                                (_, _, _) => Center(
-                                  child: Text(
-                                    eglise.initiales,
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: PaletteEsc.blanc,
-                                    ),
-                                  ),
-                                ),
                           ),
+                        ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -647,23 +639,19 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                     LigneValeurEsc(
                       icone: 'scroll-text',
                       titre: 'Dépôt ${modele.nomCourt}',
-                      onTap:
-                          () => _ouvrir(
-                            modele.code == 'sycebnl'
-                                ? const DepotSycebnlScreen()
-                                : DepotRapportPaysScreen(
-                                  exerciceInitial: _annee,
-                                ),
-                          ),
+                      onTap: () => _ouvrir(
+                        modele.code == 'sycebnl'
+                            ? const DepotSycebnlScreen()
+                            : DepotRapportPaysScreen(exerciceInitial: _annee),
+                      ),
                     ),
                     LigneValeurEsc(
                       icone: 'folder',
                       titre: 'Registres ${modele.nomCourt}',
                       separateur: false,
-                      onTap:
-                          () => _ouvrir(
-                            RegistresSycebnlScreen(nomModele: modele.nomCourt),
-                          ),
+                      onTap: () => _ouvrir(
+                        RegistresSycebnlScreen(nomModele: modele.nomCourt),
+                      ),
                     ),
                   ],
                 );

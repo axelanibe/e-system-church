@@ -229,3 +229,45 @@ class DepotSycebnl {
     );
   }
 }
+
+/// Dépôt rapport modèle pays propre. Décompte arrêté si déposé.
+class DepotRapport {
+  final int annee;
+  final String paysIso;
+  final String modeleCode;
+  final String nomCourt;
+  final String? echeance;
+  final int? joursRestants;
+  final List<String> rappels;
+  final SuiviDepotSycebnl? suivi;
+  final List<Map<String, dynamic>> historique;
+  const DepotRapport({
+    required this.annee,
+    required this.paysIso,
+    required this.modeleCode,
+    required this.nomCourt,
+    required this.echeance,
+    required this.joursRestants,
+    required this.rappels,
+    required this.suivi,
+    required this.historique,
+  });
+  bool get estDepose => suivi?.estDepose ?? false;
+  factory DepotRapport.depuisJson(Map<String, dynamic> j) => DepotRapport(
+    annee: (j['annee'] as num).toInt(),
+    paysIso: '${j['pays_iso'] ?? ''}',
+    modeleCode: '${j['modele_code'] ?? ''}',
+    nomCourt: '${j['nom_court'] ?? ''}',
+    echeance: j['echeance'] as String?,
+    joursRestants: (j['jours_restants'] as num?)?.toInt(),
+    rappels: [for (final r in (j['rappels'] as List? ?? const [])) '$r'],
+    suivi:
+        j['suivi'] == null
+            ? null
+            : SuiviDepotSycebnl.depuisJson(j['suivi'] as Map<String, dynamic>),
+    historique: [
+      for (final h in (j['historique'] as List? ?? const []))
+        Map<String, dynamic>.from(h as Map),
+    ],
+  );
+}

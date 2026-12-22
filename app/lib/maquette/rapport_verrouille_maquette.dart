@@ -52,6 +52,11 @@ class RapportVerrouilleMaquette extends StatelessWidget {
         : 'generique';
   }
 
+  static String nomCourtModele(String? paysIso, [String? modeleCode]) {
+    return modeleFinancierParCode(codeModelePourPays(paysIso, modeleCode))
+        .nomCourt;
+  }
+
   static const _mois = [
     'janvier',
     'février',
@@ -115,10 +120,9 @@ class RapportVerrouilleMaquette extends StatelessWidget {
   Widget build(BuildContext context) {
     final code = codeModelePourPays(paysIso, modeleCode);
     final modele = modeleFinancierParCode(code);
-    final iso =
-        (paysIso ?? '').trim().isEmpty
-            ? modele.paysIso
-            : (paysIso ?? '').trim().toUpperCase();
+    final iso = (paysIso ?? '').trim().isEmpty
+        ? modele.paysIso
+        : (paysIso ?? '').trim().toUpperCase();
     final titre = code == 'sycebnl' ? '${nomPays(iso)}, SYCEBNL' : modele.titre;
     final decompte = rapportDepose ? _libelleDepose() : _decompte(modele, iso);
     return Column(

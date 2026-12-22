@@ -13,8 +13,8 @@ import 'identite_institutionnelle_screen.dart';
 import 'registres_sycebnl_screen.dart';
 import 'sycebnl_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
-import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
+import '../maquette/filtre_deroulant_maquette.dart';
 import '../config/icones_lucide.dart';
 
 /// Écran « Dépôt SYCEBNL » (tranche dépôt SYCEBNL, migration 043) :
@@ -79,16 +79,15 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   void _refresh() {
     final api = context.read<AppState>().api;
     setState(() {
-      _future = Future.wait([
-        api.getDepotSycebnl(annee: _annee),
-        api.getIdentite(),
-      ]).then((v) {
-        final depot = v[0] as DepotSycebnl;
-        _statut = depot.suivi?.statut ?? 'a_preparer';
-        _dateDepotController.text = depot.suivi?.dateDepot ?? '';
-        _referenceController.text = depot.suivi?.reference ?? '';
-        return (depot, v[1] as IdentiteInstitutionnelle);
-      });
+      _future =
+          Future.wait([api.getDepotSycebnl(annee: _annee), api.getIdentite()])
+              .then((v) {
+                final depot = v[0] as DepotSycebnl;
+                _statut = depot.suivi?.statut ?? 'a_preparer';
+                _dateDepotController.text = depot.suivi?.dateDepot ?? '';
+                _referenceController.text = depot.suivi?.reference ?? '';
+                return (depot, v[1] as IdentiteInstitutionnelle);
+              });
     });
   }
 
@@ -108,21 +107,20 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   Future<void> _annulerDepot() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text('Annuler le dépôt'),
-            content: const Text('Le décompte reprendra pour cet exercice.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Garder'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Annuler le dépôt'),
-              ),
-            ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('Annuler le dépôt'),
+        content: const Text('Le décompte reprendra pour cet exercice.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Garder'),
           ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Annuler le dépôt'),
+          ),
+        ],
+      ),
     );
     if (ok != true || !mounted) return;
     _statut = 'a_preparer';
@@ -146,14 +144,12 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
       await context.read<AppState>().api.updateDepotSycebnl(
         annee: _annee,
         statut: _statut,
-        dateDepot:
-            _dateDepotController.text.trim().isEmpty
-                ? null
-                : _dateDepotController.text.trim(),
-        reference:
-            _referenceController.text.trim().isEmpty
-                ? null
-                : _referenceController.text.trim(),
+        dateDepot: _dateDepotController.text.trim().isEmpty
+            ? null
+            : _dateDepotController.text.trim(),
+        reference: _referenceController.text.trim().isEmpty
+            ? null
+            : _referenceController.text.trim(),
       );
       if (mounted) showSuccess(context, 'Suivi du dépôt enregistré.');
       _refresh();
@@ -208,10 +204,9 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 11),
       decoration: BoxDecoration(
-        border:
-            separateur
-                ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
-                : null,
+        border: separateur
+            ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
+            : null,
       ),
       child: Row(
         children: [
@@ -242,48 +237,45 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
   Future<void> _menuDepot() async {
     final choix = await showModalBottomSheet<String>(
       context: context,
-      builder:
-          (ctx) => SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Dépôt SYCEBNL',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: PaletteEsc.texte,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  LigneMaquette(
-                    icone: 'file-text',
-                    titre: 'États SYCEBNL',
-                    onTap: () => Navigator.of(ctx).pop('etats'),
-                  ),
-                  LigneMaquette(
-                    icone: 'folder',
-                    titre: 'Registres',
-                    separateur: false,
-                    onTap: () => Navigator.of(ctx).pop('registres'),
-                  ),
-                ],
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Dépôt SYCEBNL',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: PaletteEsc.texte,
+                ),
               ),
-            ),
+              const SizedBox(height: 8),
+              LigneMaquette(
+                icone: 'file-text',
+                titre: 'États SYCEBNL',
+                onTap: () => Navigator.of(ctx).pop('etats'),
+              ),
+              LigneMaquette(
+                icone: 'folder',
+                titre: 'Registres',
+                separateur: false,
+                onTap: () => Navigator.of(ctx).pop('registres'),
+              ),
+            ],
           ),
+        ),
+      ),
     );
     if (!mounted || choix == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder:
-            (_) =>
-                choix == 'etats'
-                    ? const SycebnlScreen()
-                    : const RegistresSycebnlScreen(),
+        builder: (_) => choix == 'etats'
+            ? const SycebnlScreen()
+            : const RegistresSycebnlScreen(),
       ),
     );
   }
@@ -333,13 +325,12 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                   SegmentsMaquette(
                     libelles: [for (final a in annees) '$a'],
                     // Quatre années par rangée, toutes gardées.
-                    rangees:
-                        annees.length <= 4
-                            ? const []
-                            : [
-                              for (var i = 0; i < annees.length; i += 4)
-                                (annees.length - i).clamp(0, 4),
-                            ],
+                    rangees: annees.length <= 4
+                        ? const []
+                        : [
+                            for (var i = 0; i < annees.length; i += 4)
+                              (annees.length - i).clamp(0, 4),
+                          ],
                     index: annees.indexOf(_annee).clamp(0, annees.length - 1),
                     onChanged: (i) {
                       setState(() {
@@ -351,8 +342,10 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                   ),
                   RapportVerrouilleMaquette(
                     paysIso: context.watch<AppState>().church?.paysRapportIso,
-                    modeleCode:
-                        context.watch<AppState>().church?.modeleFinancier,
+                    modeleCode: context
+                        .watch<AppState>()
+                        .church
+                        ?.modeleFinancier,
                     exercice: _annee,
                     rapportDepose: depot.suivi?.estDepose ?? false,
                     deposeLe: depot.suivi?.dateDepot,
@@ -427,13 +420,12 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                   if (ncc.isEmpty) ...[
                     const SizedBox(height: 10),
                     OutlinedButton(
-                      onPressed:
-                          () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder:
-                                  (_) => const IdentiteInstitutionnelleScreen(),
-                            ),
-                          ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              const IdentiteInstitutionnelleScreen(),
+                        ),
+                      ),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(44, 48),
                         foregroundColor: PaletteEsc.bleu,
@@ -447,9 +439,8 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                     borderRadius: BorderRadius.circular(16),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap:
-                          () =>
-                              setState(() => _detailVisible = !_detailVisible),
+                      onTap: () =>
+                          setState(() => _detailVisible = !_detailVisible),
                       child: Container(
                         constraints: const BoxConstraints(minHeight: 52),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -467,10 +458,9 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                               ),
                             ),
                             IconeLucide(
-                              nom:
-                                  _detailVisible
-                                      ? 'chevron-up'
-                                      : 'chevron-down',
+                              nom: _detailVisible
+                                  ? 'chevron-up'
+                                  : 'chevron-down',
                               taille: 20,
                               couleur: PaletteEsc.texteSecondaire,
                             ),
@@ -517,9 +507,8 @@ class _DepotSycebnlScreenState extends State<DepotSycebnlScreen> {
                             'pret': 'Prêt',
                             'depose': 'Déposé',
                           },
-                          onChanged:
-                              (v) =>
-                                  setState(() => _statut = v ?? 'a_preparer'),
+                          onChanged: (v) =>
+                              setState(() => _statut = v ?? 'a_preparer'),
                         ),
                         dialogDateField(
                           context: context,

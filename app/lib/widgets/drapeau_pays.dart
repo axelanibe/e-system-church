@@ -14,6 +14,7 @@ class DrapeauPays extends StatelessWidget {
   Widget build(BuildContext context) {
     final code = iso.trim().toUpperCase();
     return Semantics(
+      container: true,
       label: 'Drapeau $code',
       child: ClipRRect(
         borderRadius: BorderRadius.circular(4),

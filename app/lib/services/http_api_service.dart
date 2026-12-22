@@ -3919,6 +3919,33 @@ class HttpApiService implements ApiService {
   );
 
   @override
+  Future<DepotRapport> getDepotRapport({required int annee}) async =>
+      DepotRapport.depuisJson(
+        await _call('GET', '/rapports/depot', query: _q({'annee': annee})),
+      );
+
+  @override
+  Future<SuiviDepotSycebnl> updateDepotRapport({
+    required int annee,
+    required String statut,
+    String? dateDepot,
+    String? reference,
+    String? finExercice,
+  }) async => SuiviDepotSycebnl.depuisJson(
+    await _call(
+      'PATCH',
+      '/rapports/depot',
+      body: {
+        'annee': annee,
+        'statut': statut,
+        if (dateDepot != null) 'date_depot': dateDepot,
+        if (reference != null) 'reference': reference,
+        if (finExercice != null) 'fin_exercice': finExercice,
+      },
+    ),
+  );
+
+  @override
   Future<List<OrdreCulteItem>> getOrdreCulte(String culteId) async => _items(
     await _call('GET', '/ordre-culte', query: {'culte_id': culteId}),
     OrdreCulteItem.fromJson,

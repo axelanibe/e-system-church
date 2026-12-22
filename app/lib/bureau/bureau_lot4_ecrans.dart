@@ -745,7 +745,7 @@ class _HorlogeDiscretState extends State<_HorlogeDiscret> {
         style: TextStyle(
           color: (widget.sombre ? BureauCouleurs.texte : Colors.white)
               .withValues(alpha: 0.72),
-          fontSize: 15,
+          fontSize: 16,
           fontWeight: FontWeight.w700,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
@@ -2405,7 +2405,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           for (final l in lignes.take(30))
-                            Text(l, style: const TextStyle(fontSize: 12.5)),
+                            Text(l, style: const TextStyle(fontSize: 13)),
                           if (lignes.length > 30)
                             Text('… ${lignes.length - 30} de plus'),
                           if (erreurs.isNotEmpty) ...[
@@ -3955,7 +3955,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w800,
                 color: BureauCouleurs.attenue,
               ),
@@ -3967,7 +3967,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               obscureText: secret && !_cleDirectVisible,
               autocorrect: false,
               enableSuggestions: false,
-              style: const TextStyle(fontSize: 12.5),
+              style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
                 isDense: true,
                 filled: true,
@@ -4342,7 +4342,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -4659,7 +4659,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           padding: EdgeInsets.only(top: 6, bottom: 2),
           child: Text(
             'Recadrage par côté',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
           ),
         ),
         _curseurCalque(
@@ -4860,7 +4860,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           Text(
             'Enregistrées, ${_scenes.keys.join(', ')}',
             style: const TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               color: BureauCouleurs.attenue,
             ),
           ),
@@ -5231,7 +5231,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             const SizedBox(width: 9),
             const Text(
               'Bible hors ligne',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
             ),
           ],
         ),
@@ -5328,7 +5328,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             color: BureauCouleurs.attenue,
                             height: 1.3,
                           ),
@@ -5443,7 +5443,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: Text(d.section, style: const TextStyle(fontSize: 12.5)),
+                title: Text(d.section, style: const TextStyle(fontSize: 13)),
                 subtitle: Text(
                   d.texte,
                   maxLines: 1,
@@ -5590,7 +5590,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   'Local hors ligne, aucun envoi serveur.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: BureauCouleurs.attenue,
                   ),
                 ),
@@ -5632,7 +5632,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -5874,7 +5874,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               nom,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
+              style: const TextStyle(fontSize: 13),
             ),
             onTap: () {
               _nomTemoignage.text = nom;
@@ -5888,7 +5888,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           visualDensity: VisualDensity.compact,
           title: const Text(
             'Afficher le nom, avec consentement',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           ),
           activeThumbColor: _palette.accent,
           activeTrackColor: _palette.accentDoux,
@@ -5924,7 +5924,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               child: Text(
                 _reglages.moment.isEmpty ? 'Aucune' : _reglages.moment,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w800,
                   color: _palette.accent,
                 ),
@@ -6005,7 +6005,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: 13,
                                   fontWeight:
                                       _reglages.moment == moments[i]
                                           ? FontWeight.w800
@@ -6142,7 +6142,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         const SizedBox(height: 4),
         const Text(
           'Régie, scènes et animations. Logo intact.',
-          style: TextStyle(fontSize: 11.5, color: BureauCouleurs.attenue),
+          style: TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -6263,7 +6263,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   '${palette.lisible ? 'Lisible' : 'Corrigé automatiquement'}',
                   style: TextStyle(
                     color: palette.texte,
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -6315,7 +6315,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             Text(
               '${e.langue} · ${e.licence} · ${e.taille}',
               style: const TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 color: BureauCouleurs.attenue,
               ),
             ),
@@ -6471,7 +6471,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 libelle,
                 softWrap: true,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: BureauCouleurs.texte,
                   height: 1.15,
@@ -6780,7 +6780,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       textAlign: TextAlign.center,
                       softWrap: true,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: _palette.accent,
                       ),
@@ -6865,7 +6865,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -6971,7 +6971,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       child: Text(
                         '${_programme.length} élément(s)',
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: BureauCouleurs.attenue,
                         ),
@@ -6981,7 +6981,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       Text(
                         '${_indexDirect + 1} / ${_programme.length}',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w800,
                           color: _palette.accent,
                         ),
@@ -7089,7 +7089,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                                         d.libelle,
                                                         softWrap: true,
                                                         style: const TextStyle(
-                                                          fontSize: 12.5,
+                                                          fontSize: 13,
                                                           fontWeight:
                                                               FontWeight.w800,
                                                         ),
@@ -7126,7 +7126,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                                             TextOverflow
                                                                 .ellipsis,
                                                         style: const TextStyle(
-                                                          fontSize: 11.5,
+                                                          fontSize: 12,
                                                           color:
                                                               BureauCouleurs
                                                                   .attenue,
@@ -7302,7 +7302,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: BureauCouleurs.attenue,
                       ),
                     ),
@@ -7314,7 +7314,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             const SizedBox(height: 12),
             const Text(
               'Récents',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 5),
             if (_recents.isEmpty)
@@ -7365,7 +7365,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             const SizedBox(height: 14),
             const Text(
               'Enchaînement',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Row(
@@ -7392,7 +7392,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             const SizedBox(height: 12),
             const Text(
               'Préparation',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
             _ligneResume(

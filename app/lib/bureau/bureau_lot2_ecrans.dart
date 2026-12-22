@@ -202,7 +202,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                                   ? TextAlign.right
                                   : TextAlign.left,
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             fontWeight:
                                 c == 0 ? FontWeight.w700 : FontWeight.w500,
                             color:
@@ -455,7 +455,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                           m.matricule,
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
-                            fontSize: 12.5,
+                            fontSize: 13,
                           ),
                         ),
                       ],
@@ -489,7 +489,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                               style: TextStyle(fontWeight: FontWeight.w800),
                             ),
                             for (final g in groupes)
-                              Text(g, style: const TextStyle(fontSize: 12.5)),
+                              Text(g, style: const TextStyle(fontSize: 13)),
                           ],
                           if (statuts.isNotEmpty) ...[
                             const SizedBox(height: 8),
@@ -500,7 +500,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                             for (final s in statuts.take(6))
                               Text(
                                 '${s.titre} · ${s.detail} · ${s.valeur}',
-                                style: const TextStyle(fontSize: 12.5),
+                                style: const TextStyle(fontSize: 13),
                               ),
                           ],
                           ..._historiqueLignes(historique, m.nom),
@@ -959,7 +959,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                       ),
                     ),
                     if (g.detail.isNotEmpty)
-                      Text(g.detail, style: const TextStyle(fontSize: 12.5)),
+                      Text(g.detail, style: const TextStyle(fontSize: 13)),
                     const SizedBox(height: 12),
                     const Text(
                       'Membres du groupe',
@@ -968,7 +968,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                     if (affectations.isEmpty)
                       const Text(
                         'Aucun membre affecté.',
-                        style: TextStyle(fontSize: 12.5),
+                        style: TextStyle(fontSize: 13),
                       ),
                     for (final a in affectations)
                       Row(
@@ -976,7 +976,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                           Expanded(
                             child: Text(
                               _nomMembre(a.membreId),
-                              style: const TextStyle(fontSize: 12.5),
+                              style: const TextStyle(fontSize: 13),
                             ),
                           ),
                           IconButton(
@@ -1144,7 +1144,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                                 ),
                                 subtitle: Text(
                                   membres[i].matricule,
-                                  style: const TextStyle(fontSize: 11.5),
+                                  style: const TextStyle(fontSize: 12),
                                 ),
                                 onTap: () => Navigator.pop(context, membres[i]),
                               ),
@@ -1624,7 +1624,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -1647,7 +1647,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                                         label: Text(
                                           s.$2,
                                           style: const TextStyle(
-                                            fontSize: 11.5,
+                                            fontSize: 12,
                                           ),
                                         ),
                                         selected: p?.statut == s.$1,
@@ -2128,7 +2128,7 @@ extension _Lot2Ecrans on _BureauCoquilleState {
                     Text(
                       titre,
                       style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
                     ),

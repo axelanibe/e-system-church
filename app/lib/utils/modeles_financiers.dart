@@ -88,7 +88,7 @@ class ModeleFinancier {
 const modelesFinanciers = <ModeleFinancier>[
   ModeleFinancier(
     'sycebnl',
-    'SYCEBNL, Côte d’Ivoire et UEMOA',
+    'Côte d’Ivoire, SYCEBNL',
     'Préparation SYCEBNL existante, bilan, recettes, dépenses et pièces.',
     'Source officielle OHADA vérifiée le 21 décembre 2026, https://www.ohada.org/en/availability-of-the-uniform-act-on-the-accounting-system-for-not-for-profit-entities/',
     type: 'Comptes annuels',
@@ -526,7 +526,7 @@ const modelesFinanciers = <ModeleFinancier>[
   ),
 ];
 
-const _uemoa = {'CI', 'SN', 'ML', 'BF', 'NE', 'TG', 'BJ', 'GW'};
+const _uemoa = {'CI'};
 
 /// Modèle proposé selon le pays stocké dans l'identité.
 String modeleFinancierPropose(String? isoPays) {
