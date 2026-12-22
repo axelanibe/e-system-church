@@ -145,6 +145,7 @@ void main() {
     final titres = _titresMenu(tester);
     expect(titres, [
       'Mon église',
+      'Églises près de moi',
       'Conseil',
       'Mes annexes',
       'Passer sous tutelle',
@@ -160,7 +161,7 @@ void main() {
       'Assistant',
       'Paramètres',
     ], reason: '$titres');
-    expect(titres.length, 15, reason: '$titres');
+    expect(titres.length, 16, reason: '$titres');
     for (final absent in [
       'Messages admin',
       'Serviteurs',

@@ -435,23 +435,41 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
         Positioned(
           right: 16,
           bottom: 112,
-          child: FloatingActionButton.extended(
-            heroTag: 'localise-moi-carte-eglises',
-            onPressed: _localisation ? null : _localiser,
-            backgroundColor: MaquetteTokens.bleu,
-            foregroundColor: MaquetteTokens.blanc,
-            icon:
-                _localisation
-                    ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: MaquetteTokens.blanc,
-                      ),
-                    )
-                    : const Icon(Icons.my_location),
-            label: Text(_localisation ? 'Recherche…' : 'Localise-moi'),
+          child: Material(
+            color: MaquetteTokens.bleu,
+            elevation: 6,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              onTap: _localisation ? null : _localiser,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _localisation
+                        ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: MaquetteTokens.blanc,
+                          ),
+                        )
+                        : const Icon(
+                          Icons.my_location,
+                          color: MaquetteTokens.blanc,
+                        ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _localisation ? 'Recherche…' : 'Localise-moi',
+                      style: const TextStyle(color: MaquetteTokens.blanc),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ],

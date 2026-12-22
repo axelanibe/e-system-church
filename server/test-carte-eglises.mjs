@@ -89,7 +89,7 @@ await compte("super@carte.example.ci", propre, "super_admin");
 const server = spawn("npx", ["tsx", "src/index.ts"], {
   cwd: process.cwd(),
   env: { ...process.env, PORT: "3199", DATABASE_URL: DB,
-    JWT_SECRET: "test-carte-eglises-secret" },
+    JWT_SECRET: "test-carte-eglises-secret-32-caracteres" },
   stdio: "ignore",
   detached: true,
 });
