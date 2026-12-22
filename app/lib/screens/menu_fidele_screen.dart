@@ -138,7 +138,7 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
     _ => id,
   };
 
-  /// Les 8 portes du Menu fidèle, dans l'ordre maquette.
+  /// Les 7 portes du Menu fidèle, dans l'ordre maquette.
   static const _portes = <_PorteMenu>[
     _PorteMenu(
       PortesMenuFidele.monEglise,
@@ -146,13 +146,6 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
       'Mon église',
       _GroupeMenu.vieEglise,
       MonEgliseScreen.new,
-    ),
-    _PorteMenu(
-      PortesMenuFidele.eglisesPresDeMoi,
-      'map-pin',
-      'Églises près de moi',
-      _GroupeMenu.vieEglise,
-      CarteEglisesScreen.new,
     ),
     _PorteMenu(
       PortesMenuFidele.maCellule,

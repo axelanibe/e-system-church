@@ -31,6 +31,7 @@ import { dbError, requireAuth, requireRole } from "../middleware.js";
  * POST  /bienvenue-adresse/revendiquer, attestation et pare-feu doublons.
  * GET   /bienvenue-adresse/annexes, mère voit, lecture seule.
  * GET   /bienvenue-adresse/annuaire, églises consenties seulement.
+ * GET   /public/bienvenue-adresse/annuaire, visiteur, consenties seulement.
  * POST  /bienvenue-adresse/visites, Je visite anti-doublon.
  * POST  /bienvenue-adresse/geofence/entree, entrée locale validée.
  * POST  /bienvenue-adresse/carte-qr, QR temporaire signé.
@@ -206,15 +207,15 @@ const SELECT_ANNUAIRE = `
          culte.titre AS prochain_culte_titre,
          culte.date_heure AS prochain_culte_at,
          c.id = $1 AS propre_eglise,
-         COALESCE(c.parent_church_id, c.id) =
+         $1 IS NOT NULL AND COALESCE(c.parent_church_id, c.id) =
            COALESCE(propre.parent_church_id, propre.id) AS meme_ministere,
-         EXISTS (
+         $2 IS NOT NULL AND EXISTS (
            SELECT 1 FROM bienvenue_visites v
             WHERE v.user_id = $2 AND v.church_id = c.id
               AND v.visite_date = CURRENT_DATE AND v.statut <> 'annulee'
          ) AS visite_prevue
     FROM churches c
-    JOIN churches propre ON propre.id = $1
+    LEFT JOIN churches propre ON propre.id = $1
     LEFT JOIN churches mere ON mere.id = c.parent_church_id
     LEFT JOIN eglise_parametres p ON p.church_id = c.id
     LEFT JOIN LATERAL (
@@ -230,8 +231,8 @@ const SELECT_ANNUAIRE = `
 
 async function lireAnnuaire(
   db: Pool | PoolClient,
-  churchId: string,
-  userId: string,
+  churchId: string | null,
+  userId: string | null,
   recherche: string,
 ): Promise<EgliseCarteBrute[]> {
   const q = recherche.trim();
@@ -553,10 +554,10 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
     } finally { client.release(); }
   });
 
-  app.get("/bienvenue-adresse/annuaire", {
-    preHandler: [requireAuth(db)],
-  }, async (req, reply) => {
-    if (refuserPlateforme(req, reply)) return;
+  const annuaire = async (
+    req: any, reply: any,
+    churchId: string | null, userId: string | null,
+  ) => {
     const parsed = annuaireSchema.safeParse(req.query);
     if (!parsed.success) { invalidInput(reply, parsed.error); return; }
     try {
@@ -567,7 +568,7 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
             longitude: parsed.data.longitude!,
           };
       const lignes = await lireAnnuaire(
-        db, req.session.churchId, req.session.userId, parsed.data.q ?? "");
+        db, churchId, userId, parsed.data.q ?? "");
       const vues = trierEglisesCarte(
         lignes.map((ligne) => vueEgliseCarte(ligne, position)));
       const filtre = filtrerRayonCarte(
@@ -585,7 +586,17 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
         },
       });
     } catch (e) { return dbError(reply, e); }
+  };
+
+  app.get("/bienvenue-adresse/annuaire", {
+    preHandler: [requireAuth(db)],
+  }, async (req, reply) => {
+    if (refuserPlateforme(req, reply)) return;
+    return annuaire(req, reply, req.session.churchId, req.session.userId);
   });
+
+  app.get("/public/bienvenue-adresse/annuaire", async (req, reply) =>
+    annuaire(req, reply, null, null));
 
   app.post("/bienvenue-adresse/visites", {
     preHandler: [requireAuth(db)],

@@ -341,9 +341,8 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         _EcranCherchable(
           'map-pin',
           'Églises près de moi',
-          'Menu',
+          'Accueil',
           () => const CarteEglisesScreen(),
-          porteMenuFidele: PortesMenuFidele.eglisesPresDeMoi,
         ),
         _EcranCherchable(
           'users-round',

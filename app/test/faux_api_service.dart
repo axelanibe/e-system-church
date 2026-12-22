@@ -6814,13 +6814,17 @@ class FauxApiService implements ApiService {
   String? derniereVisiteCarte;
   String? derniereEntreeBienvenue;
 
+  bool? dernierAnnuaireCartePublic;
+
   @override
   Future<AnnuaireEglisesCarte> annuaireEglisesCarte({
     String? recherche,
     double? latitude,
     double? longitude,
     int rayonKm = 10,
+    bool public = false,
   }) async {
+    dernierAnnuaireCartePublic = public;
     final q = (recherche ?? '').toLowerCase();
     return AnnuaireEglisesCarte(
       eglises:

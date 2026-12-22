@@ -163,6 +163,17 @@ try {
       && r.json.eglises[0].id === loin, r.texte);
   r = await appel("GET", "/bienvenue-adresse/annuaire", tokSuper);
   check("Plateforme hors carte église", r.status === 403, r.texte);
+  r = await appel(
+    "GET",
+    "/public/bienvenue-adresse/annuaire?latitude=5.355&longitude=-3.889&rayon_km=10",
+    null,
+  );
+  check("annuaire public visiteur, consenties seulement, aucun propre",
+    r.status === 200 && r.json.eglises.length === 2
+      && !r.texte.includes(masquee)
+      && r.json.eglises.every((e) => e.propre_eglise === false
+        && e.meme_ministere === false && e.visite_prevue === false),
+    r.texte);
 
   r = await appel("POST", "/bienvenue-adresse/carte-qr", tok,
     { eglise_id: soeur });
