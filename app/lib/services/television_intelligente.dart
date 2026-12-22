@@ -134,9 +134,28 @@ class ContenuTelevision {
   });
 }
 
+class DemandeAppairageTelevision {
+  final bool codeRequis;
+  final int longueurCode;
+  final String message;
+  final EtatTelevisionIntelligente? etat;
+
+  const DemandeAppairageTelevision({
+    this.codeRequis = false,
+    this.longueurCode = 8,
+    this.message = '',
+    this.etat,
+  });
+}
+
 abstract interface class ServiceTelevisionIntelligente {
   Future<EtatTelevisionIntelligente> etat();
   Future<List<TelevisionDecouverte>> rechercher();
+  Future<DemandeAppairageTelevision> demanderAppairage(String televisionId);
+  Future<EtatTelevisionIntelligente> confirmerCodeTelevision(
+    String televisionId,
+    String code,
+  );
   Future<EtatTelevisionIntelligente> connecter(String televisionId);
   Future<void> envoyer(ContenuTelevision contenu);
   Future<void> pauseLecture(bool pause);
@@ -207,6 +226,22 @@ class ServiceTelevisionIntelligenteNatif
         if (e is Map) TelevisionDecouverte.fromMap(e),
     ];
   }
+
+  @override
+  Future<DemandeAppairageTelevision> demanderAppairage(
+    String televisionId,
+  ) async => DemandeAppairageTelevision(
+    message: 'Autorisez la demande sur la télévision si elle apparaît.',
+    etat: await connecter(televisionId),
+  );
+
+  @override
+  Future<EtatTelevisionIntelligente> confirmerCodeTelevision(
+    String televisionId,
+    String code,
+  ) async => throw StateError(
+    'Cette télévision ne demande pas de code. Autorisez sur son écran.',
+  );
 
   @override
   Future<EtatTelevisionIntelligente> connecter(String televisionId) async {
@@ -357,6 +392,27 @@ class ServiceTelevisionIntelligenteCombine
           : a.nom.toLowerCase().compareTo(b.nom.toLowerCase());
     });
     return liste;
+  }
+
+  @override
+  Future<DemandeAppairageTelevision> demanderAppairage(
+    String televisionId,
+  ) async {
+    _route = _estLocale(televisionId) ? 'locale' : 'cast';
+    return _route == 'locale'
+        ? _locale.demanderAppairage(televisionId)
+        : _natif.demanderAppairage(televisionId);
+  }
+
+  @override
+  Future<EtatTelevisionIntelligente> confirmerCodeTelevision(
+    String televisionId,
+    String code,
+  ) async {
+    _route = _estLocale(televisionId) ? 'locale' : 'cast';
+    return _route == 'locale'
+        ? _locale.confirmerCodeTelevision(televisionId, code)
+        : _natif.confirmerCodeTelevision(televisionId, code);
   }
 
   @override
