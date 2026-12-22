@@ -227,7 +227,8 @@ void main() {
     );
     expect(find.text('Activités'), findsOneWidget);
     expect(find.text('Chaîne de prière'), findsWidgets);
-    _controleEcran(tester, boutonsBleus: 0, remplisBleusAttendus: 1);
+    // Deux remplis bleus, action accueil et Localise-moi carte.
+    _controleEcran(tester, boutonsBleus: 0, remplisBleusAttendus: 2);
     await _demonter(tester);
   });
 
