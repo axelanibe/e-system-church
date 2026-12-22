@@ -6,6 +6,7 @@ import 'package:esystem_church/screens/carte_eglises_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -29,6 +30,12 @@ class _TuilesTest extends TileProvider {
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
       MemoryImage(_png);
+}
+
+class _TuilesErreur extends TileProvider {
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
+      MemoryImage(Uint8List.fromList([0, 1, 2, 3]));
 }
 
 AnnuaireEglisesCarte _annuaire() => AnnuaireEglisesCarte(
@@ -73,6 +80,7 @@ Future<FauxApiService> _ouvrir(
   WidgetTester tester, {
   ModeCarteEglises mode = ModeCarteEglises.carte,
   FournisseurPositionCarte? position,
+  TileProvider? tuiles,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -89,15 +97,17 @@ Future<FauxApiService> _ouvrir(
           annuaireInitial: _annuaire(),
           modeInitial: mode,
           fournisseurPosition: position,
-          fournisseurTuiles: _TuilesTest(),
+          fournisseurTuiles: tuiles ?? _TuilesTest(),
         ),
       ),
     ),
   );
-  await tester.runAsync(
-    () => Future<void>.delayed(const Duration(milliseconds: 150)),
-  );
-  await tester.pump(const Duration(milliseconds: 300));
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+  }
   return api;
 }
 
@@ -112,10 +122,97 @@ void main() {
     expect(find.text('Localise-moi'), findsOneWidget);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     expect(find.byType(FlutterMap), findsOneWidget);
+    final carte = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(carte.options.backgroundGridOptions, isNull);
     await expectLater(
       find.byType(CarteEglisesScreen),
       matchesGoldenFile('goldens/carte_eglises_carte_390.png'),
     );
+  });
+
+  test('fournisseur tuiles production, cache et identification', () {
+    expect(
+      CarteEglisesScreen.urlTuilesDefaut,
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    );
+    expect(CarteEglisesScreen.userAgentTuiles, contains('e-System-Church'));
+    expect(
+      CarteEglisesScreen.userAgentTuiles,
+      contains('e-system@connexionprophetique.com'),
+    );
+    expect(CarteEglisesScreen.cacheTuilesMaxOctets, 100000000);
+    expect(CarteEglisesScreen.cacheTuilesFraicheur, const Duration(days: 7));
+    final annuaire = AnnuaireEglisesCarte.fromJson({
+      'fournisseur_carte': {
+        'nom': 'Fournisseur test',
+        'url_tuiles': 'https://tuiles.exemple.test/{z}/{x}/{y}.png',
+        'attribution': '© Fournisseur test',
+        'attribution_url': 'https://exemple.test/attribution',
+      },
+    });
+    expect(annuaire.fournisseurCarte.nom, 'Fournisseur test');
+    expect(
+      annuaire.fournisseurCarte.urlTuiles,
+      'https://tuiles.exemple.test/{z}/{x}/{y}.png',
+    );
+    final invalide = AnnuaireEglisesCarte.fromJson({
+      'fournisseur_carte': {
+        'url_tuiles': 'http://tuiles.exemple.test/{z}/{x}/{y}.png',
+      },
+    });
+    expect(
+      invalide.fournisseurCarte.urlTuiles,
+      CarteEglisesScreen.urlTuilesDefaut,
+    );
+  });
+
+  testWidgets('tuiles hors ligne, erreur visible, reprise et liste', (
+    tester,
+  ) async {
+    await _ouvrir(tester, tuiles: _TuilesErreur());
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Fond carte indisponible'), findsOneWidget);
+    expect(find.text('Réessayer'), findsOneWidget);
+    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+
+    await tester.tap(find.text('Réessayer'));
+    await tester.pump();
+    expect(find.text('Chargement carte'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Fond carte indisponible'), findsOneWidget);
+
+    await tester.tap(find.text('Liste'));
+    await tester.pumpAndSettle();
+    expect(find.text('Temple Exemple'), findsOneWidget);
+    expect(find.text('Fond carte indisponible'), findsNothing);
+  });
+
+  testWidgets('fournisseur production natif sans plantage en-têtes', (
+    tester,
+  ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async => '/tmp/e-system-carte-test-cache',
+        );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: _Etat(FauxApiService()),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.theme,
+          home: CarteEglisesScreen(annuaireInitial: _annuaire()),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Églises près de moi'), findsOneWidget);
+    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
   });
 
   testWidgets('390 liste, recherche, fiche et actions réelles', (tester) async {
