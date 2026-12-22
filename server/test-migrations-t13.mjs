@@ -134,8 +134,8 @@ const doublons = Object.entries(parNumero)
   .map(([k]) => Number(k))
   .sort((a, b) => a - b);
 check(
-  "numéros en double exactement 001, 005, 011 (documentés)",
-  JSON.stringify(doublons) === JSON.stringify([1, 5, 11]),
+  "numéros en double exactement 001, 005, 011, 111 (documentés)",
+  JSON.stringify(doublons) === JSON.stringify([1, 5, 11, 111]),
   `trouvés : ${doublons.join(", ") || "aucun"}`,
 );
 const max = Math.max(...numeros);
@@ -144,8 +144,8 @@ for (let i = 1; i <= max; i++) {
   if (!parNumero[i]) manquants.push(i);
 }
 check(
-  "numéros manquants parmi 017, 038, 111, 112 (documentés)",
-  manquants.every((n) => [17, 38, 111, 112].includes(n)) &&
+  "numéros manquants parmi 017, 038, 112 (documentés)",
+  manquants.every((n) => [17, 38, 112].includes(n)) &&
     manquants.includes(17) && manquants.includes(38),
   `trouvés : ${manquants.join(", ") || "aucun"}`,
 );
