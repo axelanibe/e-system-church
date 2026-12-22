@@ -2773,6 +2773,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           _chapitreActuel = reference.chapitre;
           _chargementBible = false;
         });
+        if (_estProjection && _projectionActive) {
+          _mettreDirect(_resultats.first);
+        }
         return;
       }
       final trouves = await _bible.rechercherBible(
@@ -2801,6 +2804,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 : '';
         _chargementBible = false;
       });
+      if (_estProjection && _projectionActive && _resultats.isNotEmpty) {
+        _mettreDirect(_resultats.first);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {

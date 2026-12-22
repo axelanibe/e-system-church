@@ -706,7 +706,8 @@ void main() {
     await _stabiliser(tester);
     await tester.tap(find.text('Chercher'));
     await _attendre(tester);
-    await tester.tap(find.text('Activer projection'));
+    // Projection déjà activée, nouvelle recherche affichée directement.
+    expect(find.text('Projection activée'), findsOneWidget);
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
