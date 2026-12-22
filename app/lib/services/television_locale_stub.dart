@@ -25,6 +25,17 @@ class _ServiceTelevisionLocaleIndisponible
   Future<List<TelevisionDecouverte>> rechercher() async => const [];
 
   @override
+  Future<DemandeAppairageTelevision> demanderAppairage(
+    String televisionId,
+  ) async => throw StateError(_raison);
+
+  @override
+  Future<EtatTelevisionIntelligente> confirmerCodeTelevision(
+    String televisionId,
+    String code,
+  ) async => throw StateError(_raison);
+
+  @override
   Future<EtatTelevisionIntelligente> connecter(String televisionId) async =>
       throw StateError(_raison);
 

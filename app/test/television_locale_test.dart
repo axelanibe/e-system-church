@@ -6,7 +6,8 @@ import 'package:esystem_church/services/television_intelligente.dart';
 import 'package:esystem_church/services/television_locale_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-String _description(String fabricant, String nom) => '''<?xml version="1.0"?>
+String _description(String fabricant, String nom) =>
+    '''<?xml version="1.0"?>
 <root xmlns="urn:schemas-upnp-org:device-1-0">
 <URLBase>http://192.168.1.50:9197</URLBase>
 <device>
@@ -135,18 +136,17 @@ void main() {
       final action = requete.headers.value('soapaction') ?? '';
       actions.add(action);
       if (action.contains('SetAVTransportURI')) {
-        urlContenu = RegExp(
-          r'<CurrentURI>(.*?)</CurrentURI>',
-        ).firstMatch(corps)?.group(1);
+        urlContenu = RegExp(r'<CurrentURI>(.*?)</CurrentURI>')
+            .firstMatch(corps)
+            ?.group(1);
       }
-      final reponse =
-          action.contains('GetVolume')
-              ? construireSoapTelevision(
-                'urn:schemas-upnp-org:service:RenderingControl:1',
-                'GetVolumeResponse',
-                {'CurrentVolume': '35'},
-              )
-              : '<ok/>';
+      final reponse = action.contains('GetVolume')
+          ? construireSoapTelevision(
+              'urn:schemas-upnp-org:service:RenderingControl:1',
+              'GetVolumeResponse',
+              {'CurrentVolume': '35'},
+            )
+          : '<ok/>';
       requete.response.headers.contentType = ContentType.parse('text/xml');
       requete.response.write(reponse);
       await requete.response.close();
@@ -275,5 +275,35 @@ void main() {
       ),
     );
     await expectLater(service.volume(50), throwsStateError);
+  });
+
+  test('appairage LG demande PIN puis confirmation code', () {
+    final demande = demandeAppairageLgTelevision();
+    expect(demande['type'], 'register');
+    expect((demande['payload'] as Map)['pairingType'], 'PIN');
+    final confirmation = confirmationCodeLgTelevision('12345678');
+    expect(confirmation['uri'], 'ssap://pairing/setPin');
+    expect((confirmation['payload'] as Map)['pin'], '12345678');
+    expect(
+      estTelevisionLgTelevision(
+        const TelevisionDecouverte(
+          id: 'dlna:lg',
+          nom: 'TV Salon',
+          fabricant: 'LG Electronics',
+          modele: 'webOS TV',
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      estTelevisionLgTelevision(
+        const TelevisionDecouverte(
+          id: 'roku:tcl',
+          nom: 'TCL Roku TV',
+          fabricant: 'TCL',
+        ),
+      ),
+      isFalse,
+    );
   });
 }

@@ -94,6 +94,7 @@ class _ServiceTelevision implements ServiceTelevisionIntelligente {
   Completer<void>? attenteRecherche;
   Completer<void>? attenteConnexion;
   bool modeRoku = false;
+  bool modeCodeTelevision = false;
   final List<String> actions = [];
   final List<ContenuTelevision> contenus = [];
 
@@ -178,6 +179,38 @@ class _ServiceTelevision implements ServiceTelevisionIntelligente {
         volume: volumeActuel,
       ),
     ];
+  }
+
+  @override
+  Future<DemandeAppairageTelevision> demanderAppairage(
+    String televisionId,
+  ) async {
+    actions.add('demander:$televisionId');
+    if (modeCodeTelevision) {
+      return const DemandeAppairageTelevision(
+        codeRequis: true,
+        longueurCode: 8,
+        message: 'Entrez le code affiché sur la télévision.',
+      );
+    }
+    return DemandeAppairageTelevision(
+      message: 'Demande envoyée à la télévision.',
+      etat: await connecter(televisionId),
+    );
+  }
+
+  @override
+  Future<EtatTelevisionIntelligente> confirmerCodeTelevision(
+    String televisionId,
+    String code,
+  ) async {
+    actions.add('code-tv:$code');
+    if (code != '12345678') {
+      throw StateError(
+        'Code télévision refusé. Touchez la télévision, réessayez.',
+      );
+    }
+    return connecter(televisionId);
   }
 
   @override
@@ -423,27 +456,17 @@ void main() {
 
   testWidgets('chaque bouton télévision répond', (testeur) async {
     await _taille(testeur);
-    final service = _ServiceTelevision()..trouve = false;
+    final service =
+        _ServiceTelevision()
+          ..trouve = false
+          ..modeCodeTelevision = true;
     final api = _ApiTelevision();
     await testeur.pumpWidget(_app(service, api));
     await testeur.pumpAndSettle();
 
-    expect(find.text('Contrôler la télévision'), findsOneWidget);
-    expect(
-      testeur
-          .widget<FilledButton>(
-            find.byKey(const ValueKey('television-appairer')),
-          )
-          .onPressed,
-      isNull,
-    );
-    expect(find.text('Choisissez d’abord une télévision.'), findsOneWidget);
-
-    await _toucher(
-      testeur,
-      find.byKey(const ValueKey('television-rechercher')),
-    );
+    expect(find.text('Télévisions'), findsOneWidget);
     expect(find.text('Aucune télévision trouvée'), findsOneWidget);
+    expect(find.byKey(const ValueKey('television-appairer')), findsNothing);
 
     service.trouve = true;
     await _toucher(
@@ -451,79 +474,39 @@ void main() {
       find.byKey(const ValueKey('television-rechercher')),
     );
     expect(find.text('TV Salle principale'), findsOneWidget);
-    await _toucher(testeur, find.byKey(const ValueKey('television-tv-1')));
-    await testeur.drag(find.byType(ListView), const Offset(0, 800));
-    await testeur.pumpAndSettle();
     await expectLater(
       find.byType(TelevisionIntelligenteScreen),
       matchesGoldenFile('goldens/television_intelligente_recherche_390.png'),
     );
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
-    await testeur.drag(find.byType(ListView), const Offset(0, 800));
-    await testeur.pumpAndSettle();
+    await _toucher(testeur, find.byKey(const ValueKey('television-tv-1')));
+    expect(service.actions, contains('demander:tv-1'));
+    expect(find.byKey(const ValueKey('television-code-tv')), findsOneWidget);
     await expectLater(
       find.byType(TelevisionIntelligenteScreen),
       matchesGoldenFile('goldens/television_intelligente_appairage_390.png'),
     );
-
-    expect(find.text('DLNA indisponible'), findsOneWidget);
-    expect(find.text('AirPlay à vérifier'), findsOneWidget);
-    expect(
-      testeur
-          .widget<ActionChip>(
-            find.byKey(const ValueKey('television-protocole-dlna')),
-          )
-          .onPressed,
-      isNull,
-    );
-    expect(
-      testeur
-          .widget<ActionChip>(
-            find.byKey(const ValueKey('television-protocole-airplay')),
-          )
-          .onPressed,
-      isNotNull,
-    );
-    expect(find.textContaining('Capacités selon télévision'), findsOneWidget);
-    await _toucher(
-      testeur,
-      find.byKey(const ValueKey('television-protocole-android-tv')),
-    );
-    expect(find.text('Android TV via Chromecast intégré.'), findsWidgets);
     await _toucher(
       testeur,
       find.byKey(const ValueKey('television-retour-liste')),
     );
-    expect(find.text('Liste des télévisions.'), findsWidgets);
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
-    await _toucher(
-      testeur,
-      find.byKey(const ValueKey('television-protocole-chromecast')),
-    );
-    await testeur.drag(find.byType(ListView), const Offset(0, 600));
-    await testeur.pumpAndSettle();
-    expect(find.text('Chromecast choisi.'), findsWidgets);
-
-    await _toucher(
-      testeur,
-      find.byKey(const ValueKey('television-refuser-appairage')),
-    );
-    expect(find.textContaining('Appairage refusé'), findsWidgets);
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
-
+    expect(find.text('Télévisions'), findsOneWidget);
+    await _toucher(testeur, find.byKey(const ValueKey('television-tv-1')));
     await testeur.enterText(
-      find.byKey(const ValueKey('television-code')),
-      '000000',
+      find.byKey(const ValueKey('television-code-tv')),
+      '00000000',
     );
     await _toucher(
       testeur,
-      find.byKey(const ValueKey('television-valider-code')),
+      find.byKey(const ValueKey('television-valider-code-tv')),
     );
-    expect(find.text('Code expiré ou déjà utilisé.'), findsWidgets);
-
+    expect(find.textContaining('Code télévision refusé'), findsWidgets);
+    await testeur.enterText(
+      find.byKey(const ValueKey('television-code-tv')),
+      '12345678',
+    );
     await _toucher(
       testeur,
-      find.byKey(const ValueKey('television-responsable-autoriser')),
+      find.byKey(const ValueKey('television-valider-code-tv')),
     );
     expect(
       find.textContaining('Connecté · TV Salle principale'),
@@ -666,15 +649,8 @@ void main() {
       testeur,
       find.byKey(const ValueKey('television-rechercher')),
     );
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
-    expect(
-      find.text('Appairage déjà autorisé pour cette télévision.'),
-      findsOneWidget,
-    );
-    await _toucher(
-      testeur,
-      find.byKey(const ValueKey('television-reconnecter')),
-    );
+    service.modeCodeTelevision = false;
+    await _toucher(testeur, find.byKey(const ValueKey('television-tv-1')));
     expect(
       find.textContaining('Connecté · TV Salle principale'),
       findsOneWidget,
@@ -706,14 +682,10 @@ void main() {
       testeur,
       find.byKey(const ValueKey('television-rechercher')),
     );
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
+    await _toucher(testeur, find.byKey(const ValueKey('television-tv-1')));
     expect(
-      testeur
-          .widget<FilledButton>(
-            find.byKey(const ValueKey('television-responsable-autoriser')),
-          )
-          .onPressed,
-      isNull,
+      find.byKey(const ValueKey('television-responsable-autoriser')),
+      findsNothing,
     );
     await testeur.enterText(
       find.byKey(const ValueKey('television-code')),
@@ -765,7 +737,13 @@ void main() {
     final api = _ApiTelevision();
     var scan = '__code_manuel__';
     await testeur.pumpWidget(
-      _app(service, api, route: true, scannerQr: () async => scan),
+      _app(
+        service,
+        api,
+        role: 'accueil_culte',
+        route: true,
+        scannerQr: () async => scan,
+      ),
     );
     await testeur.tap(find.byKey(const ValueKey('ouvrir-television')));
     await testeur.pumpAndSettle();
@@ -779,7 +757,7 @@ void main() {
       testeur,
       find.byKey(const ValueKey('television-rechercher')),
     );
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
+    await _toucher(testeur, find.byKey(const ValueKey('television-tv-1')));
     await _toucher(
       testeur,
       find.byKey(const ValueKey('television-scanner-qr')),
@@ -853,11 +831,9 @@ void main() {
     await _taille(testeur);
     final service = _ServiceTelevision()..attenteRecherche = Completer<void>();
     final api = _ApiTelevision();
-    await testeur.pumpWidget(_app(service, api));
-    await testeur.pumpAndSettle();
-    await _voir(testeur, find.byKey(const ValueKey('television-rechercher')));
-    await testeur.tap(find.byKey(const ValueKey('television-rechercher')));
+    await testeur.pumpWidget(_app(service, api, role: 'accueil_culte'));
     await testeur.pump();
+    await testeur.pump(const Duration(milliseconds: 100));
     expect(find.text('Recherche en cours'), findsOneWidget);
     expect(find.textContaining('Bouton désactivé'), findsOneWidget);
     service.attenteRecherche!.complete();
@@ -875,7 +851,7 @@ void main() {
       testeur,
       find.byKey(const ValueKey('television-rechercher')),
     );
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
+    await _toucher(testeur, find.byKey(const ValueKey('television-tv-1')));
 
     await testeur.enterText(
       find.byKey(const ValueKey('television-code')),
@@ -888,15 +864,15 @@ void main() {
     expect(find.text('Code responsable à 6 chiffres requis.'), findsWidgets);
 
     service.attenteConnexion = Completer<void>();
-    await _voir(
-      testeur,
-      find.byKey(const ValueKey('television-responsable-autoriser')),
+    await testeur.enterText(
+      find.byKey(const ValueKey('television-code')),
+      '123456',
     );
-    await testeur.tap(
-      find.byKey(const ValueKey('television-responsable-autoriser')),
-    );
+    await _voir(testeur, find.byKey(const ValueKey('television-valider-code')));
+    await testeur.tap(find.byKey(const ValueKey('television-valider-code')));
     await testeur.pump();
-    expect(find.text('Autorisation en cours'), findsWidgets);
+    await testeur.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('en cours'), findsWidgets);
     expect(find.textContaining('Action en cours'), findsWidgets);
     service.erreurConnexion = 'Télévision a refusé la connexion.';
     service.attenteConnexion!.complete();
@@ -908,7 +884,7 @@ void main() {
     api.journalEchoue = true;
     await _toucher(
       testeur,
-      find.byKey(const ValueKey('television-responsable-autoriser')),
+      find.byKey(const ValueKey('television-reconnecter')),
     );
     expect(find.textContaining('Journal serveur à vérifier'), findsWidgets);
     api.journalEchoue = false;
@@ -984,11 +960,7 @@ void main() {
       testeur,
       find.byKey(const ValueKey('television-rechercher')),
     );
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
-    await _toucher(
-      testeur,
-      find.byKey(const ValueKey('television-responsable-autoriser')),
-    );
+    await _toucher(testeur, find.byKey(const ValueKey('television-tv-1')));
     await _toucherAsync(
       testeur,
       find.byKey(const ValueKey('television-ecran-noir')),
@@ -1028,11 +1000,7 @@ void main() {
       testeur,
       find.byKey(const ValueKey('television-rechercher')),
     );
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
-    await _toucher(
-      testeur,
-      find.byKey(const ValueKey('television-responsable-autoriser')),
-    );
+    await _toucher(testeur, find.byKey(const ValueKey('television-tv-1')));
 
     expect(find.byKey(const ValueKey('television-verset')), findsNothing);
     expect(
@@ -1132,26 +1100,10 @@ void main() {
       matchesGoldenFile('goldens/television_roku_recherche_390.png'),
     );
     await _toucher(testeur, find.byKey(const ValueKey('television-roku:test')));
-    await _toucher(testeur, find.byKey(const ValueKey('television-appairer')));
-    expect(find.text('DLNA Media Player'), findsOneWidget);
-    expect(find.text('DIAL détecté'), findsOneWidget);
-    expect(find.text('AirPlay iPhone'), findsOneWidget);
+    expect(service.actions, contains('demander:roku:test'));
     expect(find.textContaining('Image via Roku Media Player'), findsWidgets);
-    await testeur.drag(find.byType(ListView), const Offset(0, 800));
-    await testeur.pumpAndSettle();
-    await expectLater(
-      find.byType(TelevisionIntelligenteScreen),
-      matchesGoldenFile('goldens/television_roku_appairage_390.png'),
-    );
-    await _toucher(
-      testeur,
-      find.byKey(const ValueKey('television-protocole-airplay')),
-    );
+    await _toucher(testeur, find.byKey(const ValueKey('television-airplay')));
     expect(service.actions, contains('airplay'));
-    await _toucher(
-      testeur,
-      find.byKey(const ValueKey('television-responsable-autoriser')),
-    );
     expect(find.textContaining('Connecté · TCL Roku TV'), findsOneWidget);
     expect(api.journaux.last['protocole'], 'roku');
     expect(
