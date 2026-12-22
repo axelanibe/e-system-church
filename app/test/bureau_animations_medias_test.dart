@@ -384,6 +384,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
     await tester.pump(const Duration(milliseconds: 800));
+    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump(const Duration(milliseconds: 800));
     for (final onglet in [
       'Bible',
       'Chants',
@@ -432,22 +434,37 @@ void main() {
       expect(find.text(controle), findsWidgets, reason: controle);
     }
     expect(find.text('Or'), findsNothing);
-    await tester.tap(find.text('Plus').last);
+    await tester.tap(find.byKey(const ValueKey('fusion-plus')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.scrollUntilVisible(
       find.text('Auto'),
       300,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('tiroir-plus-scroll')),
+        matching: find.byType(Scrollable),
+      ),
     );
     await tester.pump();
     for (final qualite in ['Auto', 'Max', '8K', '4K', '1440p', '1080p']) {
       expect(find.text(qualite), findsWidgets, reason: qualite);
     }
+    await tester.scrollUntilVisible(
+      find.textContaining('aucun faux natif'),
+      200,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('tiroir-plus-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.textContaining('aucun faux natif'), findsWidgets);
     await expectLater(
       find.byType(BureauCoquille),
       matchesGoldenFile('goldens/bureau_regie_animations_1440.png'),
     );
+    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Temps').first);
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Réponse').first);
     await tester.pump(const Duration(milliseconds: 300));
     for (final moment in ['Prière', 'Offrande', 'Sainte Cène', 'Baptême']) {

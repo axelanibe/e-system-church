@@ -80,7 +80,10 @@ void main() {
     expect(find.text('Programme du culte'), findsOneWidget);
     expect(find.text('Télévision maintenant'), findsOneWidget);
     expect(find.text('Sorties'), findsOneWidget);
-    expect(find.text('Envoyer télévision'), findsOneWidget);
+    expect(find.text('Projeter'), findsOneWidget);
+    expect(find.text('Régie'), findsOneWidget);
+    expect(find.text('Aucun écran'), findsOneWidget);
+    expect(find.byKey(const ValueKey('filtre-smart-fusion')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('fusion-fond')));
     await tester.pump(const Duration(milliseconds: 300));

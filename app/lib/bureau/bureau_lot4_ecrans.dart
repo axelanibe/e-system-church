@@ -1578,6 +1578,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   bool _sasVerrouille = false;
   int _transpositionStudio = 0;
   final _rechercheSmart = TextEditingController();
+  String _filtreSmart = 'tout';
 
   bool get _estProjection => widget.mode == BureauModeRegie.projection;
 
@@ -3641,7 +3642,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   if (_tiroirFusion.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     SizedBox(
-                      height: petit ? 240 : 320,
+                      height: petit ? 300 : 420,
                       child: _tiroirFusionWidget(),
                     ),
                   ],
@@ -6820,25 +6821,53 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
-  /// Barre haut espace fusion, essentiels seulement.
+  /// Barre haut V3 adaptée e-System, une seule ligne.
+  /// Onglets Régie Studio Bibliothèque, recherche smart
+  /// filtrée, état écran, Projeter, horloge unique.
   Widget _barreFusion() {
-    Widget bouton(String id, String libelle, IconData icone) {
-      final ouvert = _tiroirFusion == id;
-      return ouvert
-          ? FilledButton.icon(
-            key: ValueKey('fusion-$id'),
-            onPressed: () => setState(() => _tiroirFusion = ''),
-            icon: Icon(icone, size: 17),
-            label: Text(libelle),
-          )
-          : OutlinedButton.icon(
-            key: ValueKey('fusion-$id'),
-            onPressed: () => setState(() => _tiroirFusion = id),
-            icon: Icon(icone, size: 17),
-            label: Text(libelle),
-          );
+    Widget onglet(String id, String libelle) {
+      final actif = _tiroirFusion == id;
+      return TextButton(
+        key: ValueKey('fusion-${id.isEmpty ? 'regie' : id}'),
+        style: TextButton.styleFrom(
+          backgroundColor: actif ? Colors.white : Colors.transparent,
+          foregroundColor: BureauCouleurs.texte,
+          visualDensity: VisualDensity.compact,
+          minimumSize: const Size(0, 34),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        ),
+        onPressed:
+            () => setState(
+              () => _tiroirFusion = actif && id.isNotEmpty ? '' : id,
+            ),
+        child: Text(
+          libelle,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: actif ? FontWeight.w800 : FontWeight.w600,
+          ),
+        ),
+      );
     }
 
+    Widget icone(String id, String libelle, IconData iconeData) {
+      final ouvert = _tiroirFusion == id;
+      return IconButton(
+        key: ValueKey('fusion-$id'),
+        tooltip: libelle,
+        visualDensity: VisualDensity.compact,
+        style: IconButton.styleFrom(
+          backgroundColor:
+              ouvert ? BureauCouleurs.fondDoux : Colors.transparent,
+          side: const BorderSide(color: BureauCouleurs.bordure),
+        ),
+        onPressed: () => setState(() => _tiroirFusion = ouvert ? '' : id),
+        icon: Icon(iconeData, size: 18, color: _palette.accent),
+      );
+    }
+
+    final ecranPret = _ecrans.any((e) => !e.principal);
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
@@ -6846,30 +6875,117 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         side: const BorderSide(color: BureauCouleurs.bordure),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         child: Row(
           children: [
-            Expanded(
-              child: TextField(
-                key: const ValueKey('recherche-smart-fusion'),
-                controller: _rechercheSmart,
-                onSubmitted: (_) => _chercherSmart(),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  hintText: 'Recherche smart, Jean 1:1-5, chant, média',
-                  prefixIcon: Icon(Icons.search_rounded, size: 18),
-                  border: OutlineInputBorder(),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: BureauCouleurs.fondDoux,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: BureauCouleurs.bordure),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    onglet('', 'Régie'),
+                    onglet('studio', 'Studio'),
+                    onglet('bibliotheque', 'Bibliothèque'),
+                  ],
                 ),
               ),
             ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: BureauChampReferenceBible(
+                textFieldKey: const ValueKey('recherche-smart-fusion'),
+                controller: _rechercheSmart,
+                livres: _livres,
+                anglais: _anglaisBible,
+                hintText: 'Recherche smart, Jean 1:1-5, chant, média…',
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                onSubmitted: (_) => _chercherSmart(),
+                onReferenceComplete: (reference) {
+                  if (_filtreSmart == 'chant' || _filtreSmart == 'media') {
+                    return;
+                  }
+                  _recherche.text = reference;
+                  unawaited(_chercher());
+                },
+              ),
+            ),
+            const SizedBox(width: 6),
+            DropdownButton<String>(
+              key: const ValueKey('filtre-smart-fusion'),
+              value: _filtreSmart,
+              underline: const SizedBox.shrink(),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                color: BureauCouleurs.texte,
+                fontWeight: FontWeight.w600,
+              ),
+              items: const [
+                DropdownMenuItem(value: 'tout', child: Text('Tout')),
+                DropdownMenuItem(value: 'chant', child: Text('Chant')),
+                DropdownMenuItem(value: 'bible', child: Text('Bible')),
+                DropdownMenuItem(value: 'media', child: Text('Média')),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _filtreSmart = v);
+              },
+            ),
+            const SizedBox(width: 4),
+            icone('fond', 'Fond', Icons.wallpaper_rounded),
+            const SizedBox(width: 6),
+            icone('plus', 'Plus', Icons.more_horiz_rounded),
             const SizedBox(width: 8),
-            bouton('bibliotheque', 'Bibliothèque', Icons.library_books_rounded),
-            const SizedBox(width: 6),
-            bouton('fond', 'Fond', Icons.wallpaper_rounded),
-            const SizedBox(width: 6),
-            bouton('studio', 'Studio', Icons.music_note_rounded),
-            const SizedBox(width: 6),
-            bouton('plus', 'Plus', Icons.more_horiz_rounded),
+            OutlinedButton.icon(
+              key: const ValueKey('etat-ecran-fusion'),
+              onPressed: () {
+                if (ecranPret) {
+                  unawaited(
+                    _fenetre == null ? _ouvrirSortie() : _fermerSortie(),
+                  );
+                } else {
+                  unawaited(_chargerEcrans());
+                  setState(
+                    () =>
+                        _message =
+                            'Aucun écran. Branche la télévision, Win + P, Étendre.',
+                  );
+                }
+              },
+              icon: Icon(
+                Icons.circle,
+                size: 9,
+                color:
+                    _fenetre != null
+                        ? BureauCouleurs.rouge
+                        : ecranPret
+                        ? _palette.accent
+                        : BureauCouleurs.attenue,
+              ),
+              label: Text(
+                _fenetre != null
+                    ? 'TV en direct'
+                    : ecranPret
+                    ? 'Écran prêt'
+                    : 'Aucun écran',
+              ),
+            ),
+            if (_estProjection) ...[
+              const SizedBox(width: 6),
+              FilledButton(
+                key: const ValueKey('envoyer-television-fusion'),
+                onPressed: () {
+                  setState(() => _projectionActive = true);
+                  _mettreDirect(_apercu);
+                },
+                child: const Text('Projeter'),
+              ),
+            ],
             const SizedBox(width: 8),
             _HorlogeRegie(heureFixe: widget.heureFixe),
           ],
@@ -6882,33 +6998,49 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     final q = _rechercheSmart.text.trim();
     if (q.isEmpty) return;
     final bas = q.toLowerCase();
-    for (var i = 0; i < _programme.length; i++) {
-      if (_programme[i].libelle.toLowerCase().contains(bas)) {
-        _choisirContenu(_programme[i], index: i);
-        setState(() => _message = 'Préparation, ${_programme[i].libelle}');
+    if (_filtreSmart == 'tout' || _filtreSmart == 'bible') {
+      final completion = completionReference(q, _livres);
+      if (completion != null && completion.complete && !completion.ambigu) {
+        _recherche.text = completion.suggestion.saisie;
+        unawaited(_chercher());
         return;
       }
     }
-    for (final chant in _chants) {
-      if (chant.titre.toLowerCase().contains(bas) && chant.diapos.isNotEmpty) {
-        _choisirContenu(chant.diapos.first);
-        setState(() => _message = 'Préparation, ${chant.titre}');
-        return;
+    if (_filtreSmart == 'tout') {
+      for (var i = 0; i < _programme.length; i++) {
+        if (_programme[i].libelle.toLowerCase().contains(bas)) {
+          _choisirContenu(_programme[i], index: i);
+          setState(() => _message = 'Préparation, ${_programme[i].libelle}');
+          return;
+        }
       }
     }
-    for (final media in _medias) {
-      if (media.nom.toLowerCase().contains(bas)) {
-        _choisirContenu(media.versDiapo());
-        setState(() => _message = 'Préparation, ${media.nom}');
-        return;
+    if (_filtreSmart == 'tout' || _filtreSmart == 'chant') {
+      for (final chant in _chants) {
+        if (chant.titre.toLowerCase().contains(bas) &&
+            chant.diapos.isNotEmpty) {
+          _choisirContenu(chant.diapos.first);
+          setState(() => _message = 'Préparation, ${chant.titre}');
+          return;
+        }
       }
     }
-    // Référence Bible, texte automatique Bible intégrée.
+    if (_filtreSmart == 'tout' || _filtreSmart == 'media') {
+      for (final media in _medias) {
+        if (media.nom.toLowerCase().contains(bas)) {
+          _choisirContenu(media.versDiapo());
+          setState(() => _message = 'Préparation, ${media.nom}');
+          return;
+        }
+      }
+    }
+    if (_filtreSmart == 'chant' || _filtreSmart == 'media') {
+      setState(() => _message = 'Aucun résultat.');
+      return;
+    }
+    // Recherche Bible par mot, préparation directe,
+    // aucun tiroir imposé pendant le culte.
     _recherche.text = q;
-    setState(() {
-      _onglet = 0;
-      _tiroirFusion = 'bibliotheque';
-    });
     unawaited(_chercher());
   }
 
@@ -7259,6 +7391,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     return _panneau(
       'Plus',
       SingleChildScrollView(
+        key: const ValueKey('tiroir-plus-scroll'),
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -7307,6 +7440,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                         (_) => _majReglages(_reglages.copie(qualite: q)),
                   ),
               ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Source média gardée, aucun faux natif.',
+              style: TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -7653,18 +7791,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       ),
                     ),
                   ),
-                  if (_estProjection) ...[
-                    const SizedBox(height: 8),
-                    FilledButton.icon(
-                      key: const ValueKey('envoyer-television-fusion'),
-                      onPressed: () {
-                        setState(() => _projectionActive = true);
-                        _mettreDirect(_apercu);
-                      },
-                      icon: const Icon(Icons.tv_rounded, size: 18),
-                      label: const Text('Envoyer télévision'),
-                    ),
-                  ],
                   if (!_estProjection) ...[
                     const SizedBox(height: 8),
                     SizedBox(
