@@ -2772,6 +2772,8 @@ abstract class ApiService {
   /// Restaure une sauvegarde : les données de l'église reviennent à
   /// l'état sauvegardé (le journal d'audit n'est jamais réécrit).
   Future<void> restaurerSauvegarde(String id);
+  Future<Uint8List> exporterSauvegarde(String id);
+  Future<void> importerSauvegarde(Map<String, dynamic> enveloppe);
 
   /// Paramètres de confiance de l'église (`GET /confiance/parametres`).
   /// La clé du fournisseur n'est jamais renvoyée.

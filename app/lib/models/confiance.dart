@@ -76,7 +76,7 @@ class DriveStatut {
   });
 
   String get etatLabel {
-    if (!configure) return 'Non configurée';
+    if (!configure) return 'Non branché';
     if (connecte) return 'Connecté';
     return 'Non connecté';
   }

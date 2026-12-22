@@ -10,7 +10,13 @@ import { genererSecretTOTP, uriTOTP, verifierCodeTOTP } from "../totp.js";
 import { confirmerContribution, creerContribution } from "./contributions.js";
 import { statutsRichesAutorises } from "./us_restantes.js";
 import { matriculeDepuisQrCarte } from "../qr_carte.js";
-import { envoyerSauvegardeSurDrive } from "./drive.js";
+import {
+  creerEnveloppeDrive,
+  envoyerSauvegardeSurDrive,
+  lireEnveloppeDrive,
+  verifierEnveloppeDrive,
+  DriveError,
+} from "./drive.js";
 import { pointerPresence, pointerSchema } from "./presences.js";
 import { prochaineReferenceAutomatique } from "../references_automatiques.js";
 import {
@@ -359,29 +365,95 @@ export async function restaurerSauvegarde(
 
 let planificateurDemarre = false;
 
+export function minutesLocalesFuseau(date: Date, fuseau: string): number {
+  try {
+    const parties = new Intl.DateTimeFormat("fr-CA", {
+      timeZone: fuseau || "Africa/Abidjan",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(date);
+    const heure = Number(parties.find((p) => p.type === "hour")?.value ?? 0);
+    const minute = Number(parties.find((p) => p.type === "minute")?.value ?? 0);
+    return heure * 60 + minute;
+  } catch {
+    return date.getUTCHours() * 60 + date.getUTCMinutes();
+  }
+}
+
+export function sauvegardeAutomatiqueDue(entree: {
+  frequence: string;
+  heure: string;
+  fuseau: string;
+  derniere: Date | null;
+  maintenant: Date;
+}): boolean {
+  if (entree.frequence !== "quotidienne" && entree.frequence !== "hebdomadaire") return false;
+  const periodeMs =
+    entree.frequence === "quotidienne"
+      ? 23 * 3600 * 1000
+      : 6 * 24 * 3600 * 1000 + 20 * 3600 * 1000;
+  const ageMs = entree.derniere
+    ? entree.maintenant.getTime() - entree.derniere.getTime()
+    : Number.POSITIVE_INFINITY;
+  if (ageMs <= periodeMs) return false;
+  if (ageMs > periodeMs + 24 * 3600 * 1000) return true;
+  const [h, m] = entree.heure.split(":").map(Number);
+  const voulues = (Number.isFinite(h) ? h : 6) * 60 + (Number.isFinite(m) ? m : 0);
+  return minutesLocalesFuseau(entree.maintenant, entree.fuseau) >= voulues;
+}
+
 async function verifierSauvegardesAuto(db: Pool): Promise<void> {
   const { rows } = await db.query(
-    `SELECT church_id, sauvegarde_frequence, sauvegarde_heure, sauvegarde_auto_derniere_at
-       FROM eglise_parametres
-      WHERE sauvegarde_frequence IN ('quotidienne', 'hebdomadaire')`,
+    `SELECT p.church_id, p.sauvegarde_frequence, p.sauvegarde_heure,
+            p.sauvegarde_auto_derniere_at, c.fuseau_horaire
+       FROM eglise_parametres p
+       JOIN churches c ON c.id = p.church_id
+      WHERE p.sauvegarde_frequence IN ('quotidienne', 'hebdomadaire')`,
   );
   const maintenant = new Date();
-  const heureActuelle = maintenant.getUTCHours();
   for (const p of rows) {
-    const frequence = p.sauvegarde_frequence as string;
-    const heureVoulue = Number(String(p.sauvegarde_heure as string).slice(0, 2));
-    const derniere = p.sauvegarde_auto_derniere_at as Date | null;
-    const ageMs = derniere ? maintenant.getTime() - new Date(derniere).getTime() : Number.POSITIVE_INFINITY;
-    const periodeMs = frequence === "quotidienne" ? 23 * 3600 * 1000 : 6 * 24 * 3600 * 1000 + 20 * 3600 * 1000;
-    // Due quand la période est dépassée et que l'heure voulue est atteinte,
-    // ou en rattrapage quand la période est dépassée de plus d'un jour.
-    const due =
-      ageMs > periodeMs && (heureActuelle >= heureVoulue || ageMs > periodeMs + 24 * 3600 * 1000);
+    const frequence = String(p.sauvegarde_frequence);
+    const periodeMs =
+      frequence === "quotidienne"
+        ? 23 * 3600 * 1000
+        : 6 * 24 * 3600 * 1000 + 20 * 3600 * 1000;
+    const due = sauvegardeAutomatiqueDue({
+      frequence,
+      heure: String(p.sauvegarde_heure),
+      fuseau: String(p.fuseau_horaire ?? "Africa/Abidjan"),
+      derniere: p.sauvegarde_auto_derniere_at
+        ? new Date(p.sauvegarde_auto_derniere_at as Date)
+        : null,
+      maintenant,
+    });
     if (!due) continue;
+    // Réclamation atomique, une instance seulement. Échec réessayable
+    // après quinze minutes, succès bloque toute la période.
+    const claim = await db.query(
+      `UPDATE eglise_parametres
+          SET sauvegarde_auto_tentative_at = now(),
+              sauvegarde_auto_statut = 'en_cours',
+              sauvegarde_auto_erreur = NULL
+        WHERE church_id = $1
+          AND sauvegarde_frequence = $2
+          AND (sauvegarde_auto_derniere_at IS NULL
+               OR sauvegarde_auto_derniere_at <= now() - ($3::bigint * interval '1 millisecond'))
+          AND (sauvegarde_auto_tentative_at IS NULL
+               OR sauvegarde_auto_tentative_at <= now() - interval '15 minutes'
+               OR sauvegarde_auto_statut = 'reussie')
+        RETURNING sauvegarde_auto_tentative_at`,
+      [p.church_id, frequence, periodeMs],
+    );
+    if (claim.rows.length === 0) continue;
     try {
       const svg = await creerSauvegarde(db, p.church_id as string, null);
       await db.query(
-        `UPDATE eglise_parametres SET sauvegarde_auto_derniere_at = now() WHERE church_id = $1`,
+        `UPDATE eglise_parametres
+            SET sauvegarde_auto_derniere_at = now(),
+                sauvegarde_auto_statut = 'reussie',
+                sauvegarde_auto_erreur = NULL
+          WHERE church_id = $1`,
         [p.church_id],
       );
       await db.query(
@@ -398,20 +470,23 @@ async function verifierSauvegardesAuto(db: Pool): Promise<void> {
         action: "sauvegarde.auto",
         details: { sauvegarde_id: svg.id },
       });
-      // T7 — Envoi automatique sur le Drive de l'église, si connecté :
-      // meilleur effort, un échec d'envoi ne fait jamais échouer la
-      // sauvegarde elle-même (ni les autres églises).
       try {
-        await envoyerSauvegardeSurDrive(
-          db,
-          p.church_id as string,
-          svg.id as string,
-        );
+        await envoyerSauvegardeSurDrive(db, p.church_id as string, svg.id as string, {
+          automatique: true,
+        });
       } catch {
-        // Ignoré : la sauvegarde locale est déjà créée et journalisée.
+        // Statut Drive marqué par envoyerSauvegardeSurDrive.
+        // Sauvegarde locale gardée, autres églises continuent.
       }
-    } catch {
-      // Une église en échec ne bloque pas les autres.
+    } catch (e) {
+      await db.query(
+        `UPDATE eglise_parametres
+            SET sauvegarde_auto_statut = 'echouee',
+                sauvegarde_auto_erreur = $2
+          WHERE church_id = $1`,
+        [p.church_id, "Sauvegarde automatique échouée. Réessayez depuis Sauvegarde."],
+      ).catch(() => undefined);
+      void e;
     }
   }
 }
@@ -440,10 +515,14 @@ function demarrerPlanificateurSauvegarde(db: Pool): void {
   if (planificateurDemarre) return;
   planificateurDemarre = true;
   if (process.env.SAUVEGARDE_AUTO === "off") return;
-  const timer = setInterval(() => {
-    void verifierSauvegardesAuto(db);
-    void purgerGroupesExpires(db);
-  }, 60 * 60 * 1000);
+  const verifier = () => {
+    // Démarrage immédiat : base pas encore migrée ou indisponible ne
+    // doit jamais faire tomber l'API. Nouvel essai dans quinze minutes.
+    void verifierSauvegardesAuto(db).catch(() => undefined);
+    void purgerGroupesExpires(db).catch(() => undefined);
+  };
+  verifier();
+  const timer = setInterval(verifier, 15 * 60 * 1000);
   timer.unref();
 }
 
@@ -2476,11 +2555,146 @@ export function registerConfianceRoutes(app: FastifyInstance, db: Pool) {
     },
   );
 
+  app.get(
+    "/sauvegardes/:id/exporter",
+    { preHandler: [requireAuth(db), requireRole(...ADMIN)] },
+    async (req, reply) => {
+      try {
+        const { rows } = await db.query(
+          `SELECT id, contenu_chiffre, iv, tag, empreinte, taille_octets,
+                  nb_tables, tables, created_at
+             FROM sauvegardes WHERE id = $1 AND church_id = $2`,
+          [(req.params as { id: string }).id, req.session.churchId],
+        );
+        if (rows.length === 0) {
+          return reply.code(404).send({ error: "not_found", message: "Sauvegarde introuvable." });
+        }
+        const r = rows[0];
+        const creee = new Date(r.created_at as Date);
+        const enveloppe = creerEnveloppeDrive({
+          type: "eglise",
+          proprietaire_id: req.session.churchId,
+          sauvegarde_id: String(r.id),
+          created_at: creee.toISOString(),
+          taille_octets: Number(r.taille_octets ?? 0),
+          empreinte: String(r.empreinte),
+          nb_tables: Number(r.nb_tables ?? 0),
+          tables: Array.isArray(r.tables) ? r.tables.map(String) : [],
+          contenu_chiffre: String(r.contenu_chiffre),
+          iv: String(r.iv),
+          tag: String(r.tag),
+        });
+        await auditLog(db, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "sauvegarde.exportee",
+          details: { sauvegarde_id: r.id },
+        });
+        return reply
+          .header("content-type", "application/json; charset=utf-8")
+          .header(
+            "content-disposition",
+            `attachment; filename="sauvegarde-eglise-${creee.toISOString().replace(/[:.]/g, "-")}.chiffre.json"`,
+          )
+          .send(enveloppe);
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.post(
+    "/sauvegardes/importer",
+    {
+      preHandler: [requireAuth(db), requireRole(...ADMIN)],
+      bodyLimit: 64 * 1024 * 1024,
+    },
+    async (req, reply) => {
+      const parsed = z.object({
+        enveloppe: z.union([z.record(z.string(), z.unknown()), z.string().max(64 * 1024 * 1024)]),
+        confirmation: z.literal("RESTAURER"),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: "confirmation_requise",
+          message: "Confirmation forte requise. Écris RESTAURER.",
+        });
+      }
+      try {
+        const brut = typeof parsed.data.enveloppe === "string"
+          ? parsed.data.enveloppe
+          : JSON.stringify(parsed.data.enveloppe);
+        if (Buffer.byteLength(brut, "utf8") > 64 * 1024 * 1024) {
+          return reply.code(422).send({ error: "drive_fichier_trop_gros", message: "Cette sauvegarde est trop volumineuse." });
+        }
+        const enveloppe = lireEnveloppeDrive(Buffer.from(brut, "utf8"));
+        if (enveloppe.type !== "eglise" || enveloppe.proprietaire_id !== req.session.churchId) {
+          return reply.code(403).send({ error: "forbidden", message: "Cette sauvegarde appartient à une autre église." });
+        }
+        if (!enveloppe.sauvegarde_id || !uuid.safeParse(enveloppe.sauvegarde_id).success) {
+          return reply.code(422).send({ error: "drive_fichier_illisible", message: "Cette sauvegarde est incomplète." });
+        }
+        verifierEnveloppeDrive(enveloppe);
+        const existante = await db.query(
+          `SELECT church_id, empreinte FROM sauvegardes WHERE id = $1`,
+          [enveloppe.sauvegarde_id],
+        );
+        if (existante.rows.length > 0 && existante.rows[0].church_id !== req.session.churchId) {
+          return reply.code(403).send({ error: "forbidden", message: "Cette sauvegarde appartient à une autre église." });
+        }
+        if (existante.rows.length > 0 && existante.rows[0].empreinte !== enveloppe.empreinte) {
+          return reply.code(409).send({ error: "conflit", message: "Cette sauvegarde existe déjà avec une autre empreinte." });
+        }
+        if (existante.rows.length === 0) {
+          await db.query(
+            `INSERT INTO sauvegardes
+               (id, church_id, cree_par, taille_octets, empreinte, nb_tables, tables,
+                contenu_chiffre, iv, tag, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+            [
+              enveloppe.sauvegarde_id,
+              req.session.churchId,
+              req.session.userId,
+              enveloppe.taille_octets,
+              enveloppe.empreinte,
+              enveloppe.nb_tables ?? enveloppe.tables.length,
+              enveloppe.tables,
+              enveloppe.contenu_chiffre,
+              enveloppe.iv,
+              enveloppe.tag,
+              enveloppe.created_at,
+            ],
+          );
+        }
+        const resultat = await restaurerSauvegarde(
+          db,
+          req.session.churchId,
+          enveloppe.sauvegarde_id,
+        );
+        await auditLog(db, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "sauvegarde.importee_restauree",
+          details: { sauvegarde_id: enveloppe.sauvegarde_id, ...resultat },
+        });
+        return reply.send({ ok: true, sauvegarde_id: enveloppe.sauvegarde_id, ...resultat });
+      } catch (e) {
+        if (e instanceof DriveError) {
+          return reply.code(e.statut).send({ error: e.code, message: e.message });
+        }
+        if (e instanceof ErreurMetier) {
+          return reply.code(e.statut).send({ error: e.code, message: e.message });
+        }
+        return dbError(reply, e);
+      }
+    },
+  );
+
   app.post(
     "/sauvegardes/restaurer",
     { preHandler: [requireAuth(db), requireRole(...ADMIN)] },
     async (req, reply) => {
-      const parsed = z.object({ sauvegarde_id: uuid }).safeParse(req.body);
+      const parsed = z.object({ sauvegarde_id: uuid, confirmation: z.literal("RESTAURER").optional() }).safeParse(req.body);
       if (!parsed.success) {
         return reply.code(400).send({ error: "invalid_input", message: "Sauvegarde requise." });
       }

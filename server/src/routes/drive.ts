@@ -19,7 +19,8 @@ export const DRIVE_REDIRECT_URI_PAR_DEFAUT =
   "https://e-system-church.onrender.com/drive/oauth/callback";
 const DOSSIER_NOM = "e-System Church";
 const DOSSIER_MIME = "application/vnd.google-apps.folder";
-export const MESSAGE_DRIVE_NON_CONFIGURE = "Indisponible pour le moment.";
+export const MESSAGE_DRIVE_NON_CONFIGURE =
+  "Drive plateforme non branché. Sauvegarde locale disponible.";
 const CONFIRMATION_RESTAURATION = "RESTAURER";
 const TAILLE_MAX_PERSONNEL = 5 * 1024 * 1024;
 const TAILLE_MAX_FICHIER = 64 * 1024 * 1024;
@@ -175,6 +176,10 @@ export function lireEnveloppeDrive(contenu: Buffer): EnveloppeDrive {
     throw new DriveError("drive_fichier_illisible", 422, "Cette sauvegarde Drive est incomplète.");
   }
   return e as EnveloppeDrive;
+}
+
+export function verifierEnveloppeDrive(enveloppe: EnveloppeDrive): string {
+  return dechiffrerEnveloppe(enveloppe);
 }
 
 function dechiffrerEnveloppe(enveloppe: EnveloppeDrive): string {
@@ -559,12 +564,20 @@ export async function envoyerSauvegardeSurDrive(
   db: Pool,
   churchId: string,
   sauvegardeId: string,
+  options: { automatique?: boolean } = {},
 ): Promise<{ envoye: boolean; fichier_id?: string }> {
-  const config = configGoogleDrive();
-  if (!config) throw driveNonConfigure();
   const cible: CibleDrive = { type: "eglise", id: churchId };
+  const config = configGoogleDrive();
+  // Envoi manuel : plateforme non branchée = 503 explicite, même sans
+  // connexion. Envoi automatique : sans connexion, rien à marquer.
+  if (!config && !options.automatique) throw driveNonConfigure();
   const connexion = await chargerConnexion(db, cible);
   if (!connexion) return { envoye: false };
+  if (!config) {
+    const erreur = driveNonConfigure();
+    await marquerEchec(db, cible, erreur);
+    throw erreur;
+  }
   const { rows } = await db.query(
     `SELECT id, contenu_chiffre, iv, tag, empreinte, taille_octets, nb_tables, tables, created_at
        FROM sauvegardes WHERE id = $1 AND church_id = $2`,
@@ -658,7 +671,11 @@ async function statutDrive(db: Pool, cible: CibleDrive) {
     sauvegarde_frequence: frequence,
     sauvegarde_heure: heure,
     sauvegarde_chiffree: true,
-    message: config ? null : MESSAGE_DRIVE_NON_CONFIGURE,
+    message: config
+      ? null
+      : cible.type === "eglise"
+        ? MESSAGE_DRIVE_NON_CONFIGURE
+        : "Drive plateforme non branché.",
   };
 }
 
