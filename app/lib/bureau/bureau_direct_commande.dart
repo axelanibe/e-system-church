@@ -41,7 +41,8 @@ class BureauDestinationDirect {
         uri.scheme == 'rtmps' &&
         uri.host.isNotEmpty &&
         cle.trim().isNotEmpty &&
-        !cle.contains(RegExp(r'\s'));
+        !cle.contains(RegExp(r'[\s?#]')) &&
+        !serveur.contains(RegExp(r'[\s?#|]'));
   }
 }
 
@@ -78,7 +79,7 @@ String _echapperFiltre(String valeur) => valeur
 // Tee analyse deux fois, échappement double obligatoire.
 // Simple, fifo_options fuit vers flv, Option not found.
 String _echapperTee(String valeur) =>
-    valeur.replaceAll('\\', '\\\\\\\\').replaceAll('|', '\\\\|');
+    valeur.replaceAll('\\', '\\\\').replaceAll('|', '\\|');
 
 List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
   final destinations = config.destinations.where((d) => d.valide).toList();
@@ -195,25 +196,19 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
     '-ac',
     '2',
   ]);
-  if (destinations.length == 1) {
-    args.addAll([
-      '-f',
-      'flv',
-      '-flvflags',
-      'no_duration_filesize',
-      destinations.single.url,
-    ]);
-  } else {
-    final tee = destinations
-        .map(
-          (d) =>
-              '[f=flv:flvflags=no_duration_filesize:onfail=ignore:'
-              'use_fifo=1:fifo_options=queue_size=600'
-              '\\\\:drop_pkts_on_overflow=1]${_echapperTee(d.url)}',
-        )
-        .join('|');
-    args.addAll(['-f', 'tee', tee]);
-  }
+  final tee = destinations
+      .map(
+        (d) =>
+            '[f=flv:flvflags=no_duration_filesize:onfail=ignore:'
+            'use_fifo=1:fifo_options=queue_size=600'
+            '\\\\:drop_pkts_on_overflow=1'
+            '\\\\:attempt_recovery=1'
+            '\\\\:recover_any_error=1'
+            '\\\\:restart_with_keyframe=1'
+            '\\\\:recovery_wait_time=1]${_echapperTee(d.url)}',
+      )
+      .join('|');
+  args.addAll(['-f', 'tee', tee]);
   return args;
 }
 

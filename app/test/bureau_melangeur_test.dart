@@ -171,7 +171,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Mélangeur direct'), findsOneWidget);
+    expect(find.text('Régie direct'), findsOneWidget);
     expect(find.text('Prévisualisation'), findsOneWidget);
     expect(find.text('Programme direct'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ajouter-calque-apercu')));

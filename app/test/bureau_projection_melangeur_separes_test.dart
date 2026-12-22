@@ -41,18 +41,14 @@ void main() {
     );
     expect(
       modulesPourRole('regie_culte'),
-      containsAll([
-        BureauModule.projection,
-        BureauModule.melangeurDirect,
-        BureauModule.projectionTablette,
-      ]),
+      containsAll([BureauModule.projection, BureauModule.melangeurDirect]),
     );
     expect(
       modulesPourRole('accueil_culte'),
-      contains(BureauModule.projectionTablette),
+      contains(BureauModule.projection),
     );
     expect(
-      accesModuleBureau('accueil_culte', BureauModule.projectionTablette),
+      accesModuleBureau('accueil_culte', BureauModule.projection),
       isTrue,
     );
     expect(accesModuleBureau('regie_culte', BureauModule.projection), isTrue);
@@ -121,7 +117,7 @@ void main() {
       expect(find.text('Sources'), findsNothing);
       expect(find.text('Calques'), findsNothing);
       expect(find.text('Ajouter calque'), findsNothing);
-      expect(find.text('Mélangeur direct'), findsNothing);
+      expect(find.text('Régie direct'), findsNothing);
       // Télévision haut, aperçu bas, bouton smart entre.
       final tv = tester.getTopLeft(find.text('Programme télévision')).dy;
       final bouton =
@@ -129,7 +125,7 @@ void main() {
       final apercu = tester.getTopLeft(find.text('Prévisualisation')).dy;
       expect(tv, lessThan(bouton));
       expect(bouton, lessThan(apercu));
-      expect(find.text('Projeter'), findsOneWidget);
+      expect(find.text('Activer projection'), findsOneWidget);
       expect(find.text('À suivre'), findsOneWidget);
       expect(find.text('Récents'), findsOneWidget);
       // Tablette visible droite, sans chercher.
@@ -173,7 +169,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Mélangeur direct'), findsOneWidget);
+      expect(find.text('Régie direct'), findsOneWidget);
       await tester.tap(find.text('Réglages'));
       await tester.pump();
       expect(find.text('Aucun calque choisi.'), findsOneWidget);
