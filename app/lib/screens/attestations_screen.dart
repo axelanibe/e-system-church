@@ -15,6 +15,7 @@ import '../services/api_service.dart';
 import '../state/app_state.dart';
 import '../utils/annees_reelles.dart';
 import '../utils/format.dart';
+import '../utils/logo_eglise.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/correction_erreur.dart';
 import '../widgets/membres_esc.dart';
@@ -45,7 +46,8 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
   final Set<int> _anneesConnues = {};
   Future<void>? _anneesFuture;
 
-  List<int> get _annees => anneesReelles(
+  List<int> get _annees =>
+      anneesReelles(
         anneesContributions: _anneesConnues,
         anneeCourante: DateTime.now().year,
         anneeSelectionnee: _annee,
@@ -82,8 +84,9 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
   }
 
   Future<void> _chargerAnnees() async {
-    final annees =
-        await chargerAnneesContributions(context.read<AppState>().api);
+    final annees = await chargerAnneesContributions(
+      context.read<AppState>().api,
+    );
     if (!mounted || annees.isEmpty) return;
     setState(() => _anneesConnues.addAll(annees));
   }
@@ -1108,7 +1111,8 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
       temple,
       commune,
     ].where((v) => v.isNotEmpty && v != nom).join(' · ');
-    final logoUrl = (church?.logoUrl ?? '').trim();
+    final logoUrl =
+        resoudreUrlLogoEglise(church?.logoUrl, baseUrl: state.apiBaseUrl) ?? '';
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1391,7 +1395,9 @@ class _AttestationsScreenState extends State<AttestationsScreen> {
         ),
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         floatingActionButton: Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).padding.bottom,
+          ),
           child: BoutonFlottantMaquette(
             tooltip: 'Nouvel acte',
             icone: 'plus',

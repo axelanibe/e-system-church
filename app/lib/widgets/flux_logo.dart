@@ -98,6 +98,8 @@ Future<String?> choisirEtTeleverserLogo(
   BuildContext context, {
   required ApiService api,
   required String churchId,
+  Future<String> Function(String base64)? envoyer,
+  ValueChanged<bool>? onEnvoi,
 }) async {
   final result = await FilePicker.platform.pickFiles(
     type: FileType.image,
@@ -131,26 +133,52 @@ Future<String?> choisirEtTeleverserLogo(
     if (context.mounted) {
       showApiError(
         context,
-        'Ce fichier image n’est pas accepté ou il est corrompu.',
+        'Format non accepté, HEIC inclus. Choisissez JPG ou PNG.',
       );
     }
     return null;
   }
   final rognes = await rognerLogo(context, bytes);
   if (rognes == null) return null;
+  if (!context.mounted) return null;
+  onEnvoi?.call(true);
+  try {
+    return await _compresserEtEnvoyer(
+      context,
+      api: api,
+      churchId: churchId,
+      envoyer: envoyer,
+      rognes: rognes,
+      nomFichier: file.name,
+    );
+  } finally {
+    onEnvoi?.call(false);
+  }
+}
+
+Future<String?> _compresserEtEnvoyer(
+  BuildContext context, {
+  required ApiService api,
+  required String churchId,
+  required Future<String> Function(String base64)? envoyer,
+  required Uint8List rognes,
+  required String nomFichier,
+}) async {
   final compresses = compresserLogo(rognes);
   if (compresses == null) {
     if (context.mounted) {
       showApiError(
         context,
-        'Ce fichier image n’est pas accepté ou il est corrompu.',
+        'Format non accepté, HEIC inclus. Choisissez JPG ou PNG.',
       );
     }
     return null;
   }
+  final base64 = base64Encode(compresses);
+  if (envoyer != null) return envoyer(base64);
   return api.uploadLogo(
     churchId: churchId,
-    base64: base64Encode(compresses),
-    filename: file.name,
+    base64: base64,
+    filename: nomFichier,
   );
 }

@@ -158,6 +158,38 @@ class Church {
     paysFacturationDate: _dateFacturationJson(json),
   );
 
+  /// Copie immédiate après téléversement logo, autres champs gardés.
+  Church avecLogo(String? nouveauLogoUrl) => Church(
+    id: id,
+    code: code,
+    codeFidele: codeFidele,
+    name: name,
+    parentChurchId: parentChurchId,
+    aDesAnnexes: aDesAnnexes,
+    city: city,
+    phone: phone,
+    email: email,
+    status: status,
+    role: role,
+    logoUrl: nouveauLogoUrl,
+    banniereUrl: banniereUrl,
+    couleurPrincipale: couleurPrincipale,
+    devise: devise,
+    fuseauHoraire: fuseauHoraire,
+    description: description,
+    horairesCultes: horairesCultes,
+    nomTemple: nomTemple,
+    templeReduit: templeReduit,
+    abreviation: abreviation,
+    commune: commune,
+    paysIso: paysIso,
+    country: country,
+    prefereTempleReduit: prefereTempleReduit,
+    modeleFinancier: modeleFinancier,
+    paysFacturationIso: paysFacturationIso,
+    paysFacturationDate: paysFacturationDate,
+  );
+
   /// Une église sans mère est une église mère (racine de son réseau).
   bool get isMere => parentChurchId == null;
 

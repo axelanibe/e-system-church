@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../models/identite.dart';
 import '../state/app_state.dart';
+import '../utils/logo_eglise.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/flux_logo.dart';
 import '../widgets/selecteur_indicatif_pays.dart';
@@ -34,6 +35,7 @@ class _IdentiteInstitutionnelleScreenState
   final Map<String, TextEditingController> _controleurs = {};
   String _statut = 'brouillon';
   bool _enregistrement = false;
+  bool _logoEnvoi = false;
 
   /// Clés JSON des champs éditables, dans l'ordre d'affichage.
   // Tranche Formulaires (21 nov. 2026) : chaque champ porte son aide
@@ -147,7 +149,7 @@ class _IdentiteInstitutionnelleScreenState
     if (identite == null) {
       return false;
     }
-    return context.read<AppState>().isAdmin;
+    return context.read<AppState>().role == 'admin_eglise';
   }
 
   Future<void> _enregistrer() async {
@@ -184,25 +186,29 @@ class _IdentiteInstitutionnelleScreenState
 
   /// Logo : même flux que « Mon église » (sélecteur, 25 Mo max,
   /// rognage, compression, envoi base64 par `uploadLogo`), puis
-  /// l'URL renvoyée est enregistrée par `PATCH /identite` et
-  /// l'identité est rechargée.
+  /// Le téléversement enregistre déjà partout. Aucun PATCH
+  /// redondant, identité rechargée après succès.
   Future<void> _changerLogo() async {
     final identite = _identite;
-    if (identite == null) return;
-    final api = context.read<AppState>().api;
+    if (identite == null || _logoEnvoi) return;
+    final state = context.read<AppState>();
     try {
       final url = await choisirEtTeleverserLogo(
         context,
-        api: api,
+        api: state.api,
         churchId: identite.egliseId,
+        envoyer: (base64) => state.changerLogoEglise(identite.egliseId, base64),
+        onEnvoi: (envoi) {
+          if (mounted) setState(() => _logoEnvoi = envoi);
+        },
       );
-      if (url == null) return;
-      await api.patchIdentite({'logo_url': url});
-      if (!mounted) return;
-      showSuccess(context, 'Logo téléversé.');
+      if (url == null || !mounted) return;
+      showSuccess(context, 'Logo mis à jour partout.');
       setState(_charger);
     } catch (e) {
       if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _logoEnvoi = false);
     }
   }
 
@@ -431,7 +437,10 @@ class _IdentiteInstitutionnelleScreenState
                         ClipRRect(
                           borderRadius: BorderRadius.circular(16),
                           child: Image.network(
-                            identite.logoUrl!,
+                            resoudreUrlLogoEglise(
+                              identite.logoUrl,
+                              baseUrl: context.watch<AppState>().apiBaseUrl,
+                            )!,
                             width: 48,
                             height: 48,
                             fit: BoxFit.contain,
@@ -472,9 +481,20 @@ class _IdentiteInstitutionnelleScreenState
                   ),
                   if (peutModifier)
                     OutlinedButton.icon(
-                      onPressed: _changerLogo,
-                      icon: const Icon(Icons.image_outlined),
-                      label: const Text('Changer le logo'),
+                      onPressed: _logoEnvoi ? null : _changerLogo,
+                      icon:
+                          _logoEnvoi
+                              ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                              : const Icon(Icons.image_outlined),
+                      label: Text(
+                        _logoEnvoi ? 'Envoi du logo…' : 'Changer le logo',
+                      ),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
                         foregroundColor: PaletteEsc.bleu,

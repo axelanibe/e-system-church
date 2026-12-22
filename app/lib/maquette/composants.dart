@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../config/icones_lucide.dart';
+import '../utils/logo_eglise.dart';
 import 'tokens.dart';
 
 /// Nom entier sur une seule ligne. La taille baisse si besoin.
@@ -193,12 +194,7 @@ class MaquetteLogoEglise extends StatelessWidget {
   final String? baseUrl;
   final double taille;
 
-  String get _url {
-    final brut = (logoUrl ?? '').trim();
-    if (brut.isEmpty || brut.startsWith('http')) return brut;
-    final base = (baseUrl ?? '').trim();
-    return base.isEmpty ? brut : '$base$brut';
-  }
+  String get _url => resoudreUrlLogoEglise(logoUrl, baseUrl: baseUrl) ?? '';
 
   Widget _repli() {
     return Image.asset(

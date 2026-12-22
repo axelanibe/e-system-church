@@ -498,6 +498,7 @@ export function registerAttestationsRoutes(app: FastifyInstance, db: Pool) {
         const logo = await chargerLogo(
           (att.contenu as { eglise: { logo_url: string | null } }).eglise
             .logo_url,
+          db,
         );
         // Signature électronique V1 : le PDF porte le bloc signature
         // (tracé, nom, fonction, date, empreinte) quand elle est signée.

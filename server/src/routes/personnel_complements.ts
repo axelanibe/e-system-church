@@ -776,6 +776,7 @@ export function registerPersonnelComplementsRoutes(
         const montant = (n: number) => `${formaterMontant(n)} FCFA`;
         const logo = await chargerLogo(
           (eglise?.logo_url as string | null) ?? null,
+          db,
         );
         const pdf = genererRapportPdf({
           titre: `Rapport annuel Personnel ${annee}`,

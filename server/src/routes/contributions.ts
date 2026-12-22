@@ -660,6 +660,7 @@ export function registerContributionsRoutes(app: FastifyInstance, db: Pool) {
         }
         const logo = await chargerLogo(
           contribution.eglise_logo_url ?? null,
+          db,
         );
         const pdf = genererRecuPdf({
           egliseNom: contribution.eglise_nom,

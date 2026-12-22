@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../models/church.dart';
 import '../services/preferences_locales.dart';
 import '../state/app_state.dart';
+import '../utils/logo_eglise.dart';
 
 /// Avatar de l'église active : logo (NetworkImage) quand l'église en a un,
 /// sinon ses initiales sur fond de sa couleur principale. Le logo est
@@ -71,8 +72,11 @@ class ChurchAvatar extends StatelessWidget {
     final economique =
         context.watch<PreferencesLocales?>()?.modeEconomique ?? false;
     if (logoUrl != null && logoUrl.isNotEmpty && !economique) {
-      final baseUrl = context.read<AppState>().apiBaseUrl;
-      final fullUrl = logoUrl.startsWith('http') ? logoUrl : '$baseUrl$logoUrl';
+      final fullUrl =
+          resoudreUrlLogoEglise(
+            logoUrl,
+            baseUrl: Provider.of<AppState?>(context)?.apiBaseUrl,
+          )!;
       return CircleAvatar(
         radius: radius,
         backgroundColor: fond,
@@ -121,8 +125,11 @@ class LogoEgliseEntete extends StatelessWidget {
         context.watch<PreferencesLocales?>()?.modeEconomique ?? false;
     final logoUrl = c?.logoUrl;
     if (c != null && logoUrl != null && logoUrl.isNotEmpty && !economique) {
-      final baseUrl = context.read<AppState>().apiBaseUrl;
-      final fullUrl = logoUrl.startsWith('http') ? logoUrl : '$baseUrl$logoUrl';
+      final fullUrl =
+          resoudreUrlLogoEglise(
+            logoUrl,
+            baseUrl: Provider.of<AppState?>(context)?.apiBaseUrl,
+          )!;
       return ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: Image.network(

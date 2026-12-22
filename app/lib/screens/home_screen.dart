@@ -350,6 +350,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                     onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
                     afficherRecherche: false,
+                    logoUrl: church?.logoUrl,
+                    logoBaseUrl: state.apiBaseUrl,
                     onLogo: _accueil,
                   ),
                   if (state.lectureSeule) const BandeauLectureSeule(),
