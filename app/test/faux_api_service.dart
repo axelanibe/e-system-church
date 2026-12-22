@@ -841,7 +841,7 @@ class FauxApiService implements ApiService {
   Future<String> adminResetLink({required String email}) async {
     await _latence();
     _requireAuth();
-    return 'https://demo.esystem-church.local/reinitialiser/${_nextId('rst')}';
+    return 'Lien envoyé au destinataire. Expire dans 1 heure.';
   }
 
   @override
@@ -1229,6 +1229,12 @@ class FauxApiService implements ApiService {
 
   @override
   String? get token => 'faux-jeton';
+
+  @override
+  String? get ticketUrl => 'faux-ticket';
+
+  @override
+  Future<void> assurerTicketUrl() async {}
 
   @override
   Future<List<ConversationMessagerie>> getConversationsMessagerie() async {
@@ -2345,7 +2351,7 @@ class FauxApiService implements ApiService {
   String urlMediaTemoignage(Temoignage temoignage) {
     final chemin = temoignage.urlMedia;
     if (chemin == null || chemin.isEmpty) return '';
-    return '$baseUrl$chemin?token=faux-jeton';
+    return '$baseUrl$chemin?ticket=faux-jeton';
   }
 
   @override
@@ -8556,6 +8562,7 @@ class FauxApiService implements ApiService {
     required String checkinId,
     required String codeEnfant,
     required String codeParent,
+    required String secretSortie,
   }) async {
     throw const ApiException('Sortie enfants non disponible en démo.');
   }

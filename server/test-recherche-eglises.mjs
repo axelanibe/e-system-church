@@ -202,9 +202,8 @@ try {
   );
   const parTutellePartiel = await recherche("ESC-T-RECH0");
   check(
-    "code tutelle partiel trouve sans exposer le code complet",
-    parTutellePartiel.j.ministeres?.[0]?.id === racine.id &&
-      !("code_tutelle" in parTutellePartiel.j.ministeres[0]),
+    "code tutelle partiel oracle fermé, aucun résultat",
+    parTutellePartiel.j.ministeres?.length === 0,
     JSON.stringify(parTutellePartiel.j),
   );
   const parTutelleAnnule = await recherche("ESC-T-RECH02");

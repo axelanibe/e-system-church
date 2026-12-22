@@ -26,7 +26,7 @@ import {
  *   chiffré AES-256-GCM, code exigé à la connexion quand il est actif.
  * - Journal d'audit immuable à hash chaîné (lecture seule, vérifiable),
  *   lectures sensibles journalisées à part (US17).
- * - Sauvegarde chiffrée (toutes les tables à church_id) avec restauration
+ * - Sauvegarde chiffrée (tables église liste blanche, secrets exclus) avec restauration
  *   testée, et sauvegarde automatique horaire (meilleur effort sur
  *   l'offre gratuite : le service s'endort, le déclenchement manuel
  *   reste toujours disponible).
@@ -147,7 +147,12 @@ async function listerTablesEglise(client: Pool | PoolClient): Promise<string[]> 
         ON t.table_schema = c.table_schema AND t.table_name = c.table_name
       WHERE c.table_schema = 'public' AND c.column_name = 'church_id'
         AND t.table_type = 'BASE TABLE'
-        AND c.table_name NOT IN ('sauvegardes', 'audit_logs', 'drive_connexions')
+        AND c.table_name NOT IN (
+          'sauvegardes', 'audit_logs', 'drive_connexions',
+          'codes_tutelle', 'eglise_paiement_secrets',
+          'centre_accueil_sessions_qr', 'projection_tablette_sessions',
+          'courriels_suppression_eglise', 'auth_2fa', 'refresh_tokens'
+        )
       ORDER BY c.table_name`,
   );
   return rows.map((r) => r.table_name).filter(nomTableValide);
@@ -190,6 +195,17 @@ async function ordreTables(client: Pool | PoolClient, tables: string[]): Promise
   return ordre;
 }
 
+const COLONNE_SENSIBLE =
+  /(secret|token|password|mot_de_passe|code_hash|cle_chiffree|valeur_chiffree|iv$|tag$|code_fidele)/i;
+
+function ligneSansSecrets(
+  ligne: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(ligne).filter(([c]) => !COLONNE_SENSIBLE.test(c)),
+  );
+}
+
 async function insererLigne(client: PoolClient, table: string, ligne: Record<string, unknown>): Promise<void> {
   const colonnes = Object.keys(ligne).filter(nomTableValide);
   const valeurs = colonnes.map((c) => ligne[c]);
@@ -206,14 +222,32 @@ export async function creerSauvegarde(
   churchId: string,
   userId: string | null,
 ): Promise<Record<string, unknown>> {
-  const tables = await listerTablesEglise(db);
-  const ordre = await ordreTables(db, tables);
+  const client = await db.connect();
+  let tables: string[];
+  let ordre: string[];
   const contenu: Record<string, unknown[]> = {};
-  const eglise = await db.query(`SELECT * FROM churches WHERE id = $1`, [churchId]);
-  contenu["churches"] = eglise.rows;
-  for (const table of tables) {
-    const { rows } = await db.query(`SELECT * FROM ${table} WHERE church_id = $1`, [churchId]);
-    contenu[table] = rows;
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    tables = await listerTablesEglise(client);
+    ordre = await ordreTables(client, tables);
+    const eglise = await client.query(
+      `SELECT * FROM churches WHERE id = $1`,
+      [churchId],
+    );
+    contenu["churches"] = eglise.rows.map(ligneSansSecrets);
+    for (const table of tables) {
+      const { rows } = await client.query(
+        `SELECT * FROM ${table} WHERE church_id = $1`,
+        [churchId],
+      );
+      contenu[table] = rows.map(ligneSansSecrets);
+    }
+    await client.query("COMMIT");
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw e;
+  } finally {
+    client.release();
   }
   const clair = JSON.stringify(contenu);
   const chiffre = encryptSecret(clair);
@@ -234,6 +268,14 @@ export async function creerSauvegarde(
       chiffre.iv,
       chiffre.tag,
     ],
+  );
+  await db.query(
+    `DELETE FROM sauvegardes
+      WHERE church_id = $1 AND id NOT IN (
+        SELECT id FROM sauvegardes WHERE church_id = $1
+         ORDER BY created_at DESC LIMIT 10
+      )`,
+    [churchId],
   );
   return rows[0] as Record<string, unknown>;
 }
@@ -266,7 +308,10 @@ export async function restaurerSauvegarde(
     throw new ErreurMetier("invalid_input", "Sauvegarde corrompue (empreinte différente).");
   }
   const contenu = JSON.parse(clair) as Record<string, Record<string, unknown>[]>;
-  const tables = Object.keys(contenu).filter((t) => t !== "churches" && nomTableValide(t));
+  const autorisees = new Set(await listerTablesEglise(db));
+  const tables = Object.keys(contenu).filter(
+    (t) => t !== "churches" && nomTableValide(t) && autorisees.has(t),
+  );
   const client = await db.connect();
   try {
     await client.query("BEGIN");
@@ -276,20 +321,26 @@ export async function restaurerSauvegarde(
       await client.query(`DELETE FROM ${table} WHERE church_id = $1`, [churchId]);
     }
     let lignes = 0;
-    for (const ligne of contenu["churches"] ?? []) {
+    for (const ligneBrute of contenu["churches"] ?? []) {
+      if (ligneBrute["id"] !== churchId) continue;
+      const ligne = ligneSansSecrets(ligneBrute);
       const colonnes = Object.keys(ligne).filter((c) => c !== "id" && nomTableValide(c));
       const valeurs = colonnes.map((c) => ligne[c]);
       const sets = colonnes.map((c, i) => `${c} = $${i + 2}`).join(", ");
+      // UPDATE seulement : secrets exclus de la sauvegarde, dont
+      // code_fidele NOT NULL, gardés tels quels en base.
       await client.query(
-        `INSERT INTO churches (id, ${colonnes.join(", ")}) VALUES ($1, ${colonnes.map((_, i) => `$${i + 2}`).join(", ")})
-         ON CONFLICT (id) DO UPDATE SET ${sets}`,
+        `UPDATE churches SET ${sets} WHERE id = $1`,
         [ligne["id"], ...valeurs],
       );
       lignes += 1;
     }
     for (const table of ordre) {
       for (const ligne of contenu[table] ?? []) {
-        await insererLigne(client, table, ligne);
+        await insererLigne(client, table, {
+          ...ligneSansSecrets(ligne),
+          church_id: churchId,
+        });
         lignes += 1;
       }
     }

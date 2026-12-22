@@ -21,6 +21,9 @@ class CheckinEnfant {
   final String? parentNom;
   /// Culte de rattachement du check-in (migration 055), facultatif.
   final String? culteId;
+  /// Secret de sortie remis au parent, renvoyé une seule fois par le
+  /// serveur à l'arrivée (migration 113). Jamais relu ensuite.
+  final String? secretSortie;
 
   const CheckinEnfant({
     required this.id,
@@ -39,6 +42,7 @@ class CheckinEnfant {
     this.enfantNom,
     this.parentNom,
     this.culteId,
+    this.secretSortie,
   });
 
   bool get enClasse => statut == 'IN_CLASS';
@@ -63,5 +67,6 @@ class CheckinEnfant {
         enfantNom: json['enfant_nom'] as String?,
         parentNom: json['parent_nom'] as String?,
         culteId: json['culte_id'] as String?,
+        secretSortie: json['secret_sortie'] as String?,
       );
 }

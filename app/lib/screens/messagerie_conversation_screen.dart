@@ -279,7 +279,11 @@ class _MessagerieConversationScreenState
     final api = context.read<AppState>().api;
     final tempsReel = MessagerieTempsReel(
       baseUrl: api.baseUrl,
-      jeton: () => context.read<AppState>().api.token,
+      jeton: () async {
+        final api = context.read<AppState>().api;
+        await api.assurerTicketUrl();
+        return api.ticketUrl;
+      },
     );
     _tempsReel = tempsReel;
     _abonnementMessages = tempsReel.messages.listen((message) {

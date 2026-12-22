@@ -167,30 +167,15 @@ async function main() {
 
     const r1 = await demanderLien(jetonAdminA, 'membre-a-lien@example.com');
     verifier(
-      'admin vers membre propre église, 200 lien',
-      r1.statut === 200 &&
-        typeof r1.json?.lien === 'string' &&
-        typeof r1.json?.expires_at === 'string',
+      'admin vers membre, aucun lien brut retourné',
+      (r1.statut === 200 || r1.statut === 502) && !r1.json?.lien,
       r1.texte,
     );
-    const jetonReset = new URL(r1.json?.lien ?? '', base).searchParams.get(
-      'token',
-    );
-    verifier('jeton extrait du lien', Boolean(jetonReset), r1.json?.lien ?? '');
-    const reset = await appel('POST', '/auth/reinitialiser-mot-de-passe', null, {
-      token: jetonReset,
-      mot_de_passe: 'NouveauMot123!',
-    });
-    verifier('réinitialisation membre, 200', reset.statut === 200, reset.texte);
-    const loginNouveau = await appel('POST', '/auth/login', null, {
+    const loginAncien = await appel('POST', '/auth/login', null, {
       email: 'membre-a-lien@example.com',
-      password: 'NouveauMot123!',
+      password: 'Test1234!',
     });
-    verifier(
-      'connexion nouveau mot de passe, 200',
-      loginNouveau.statut === 200,
-      loginNouveau.texte,
-    );
+    verifier('mot de passe membre intact', loginAncien.statut === 200, loginAncien.texte);
 
     const r2 = await demanderLien(jetonAdminA, 'admin-b-lien@example.com');
     verifier('admin vers autre église, 404', r2.statut === 404, r2.texte);
@@ -224,7 +209,7 @@ async function main() {
     verifier('admin vers inconnu, même 404', r5.statut === 404, r5.texte);
 
     const r6 = await demanderLien(
-      loginNouveau.json?.token,
+      jetonMembre,
       'membre-a-lien@example.com',
     );
     verifier('membre appelant route admin, 403', r6.statut === 403, r6.texte);

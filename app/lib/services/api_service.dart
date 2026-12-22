@@ -180,7 +180,7 @@ abstract class ApiService {
     String? fullName,
   });
 
-  /// Lien de réinitialisation généré par l'admin (sans SMTP).
+  /// Réinitialisation admin envoyée au destinataire seulement.
   Future<String> adminResetLink({required String email});
 
   /// Inscription fidèle par matricule : liée immédiatement (avec session)
@@ -1972,6 +1972,7 @@ abstract class ApiService {
     required String checkinId,
     required String codeEnfant,
     required String codeParent,
+    required String secretSortie,
   });
 
   Future<CheckinEnfant> alerteCheckinEnfant({
@@ -3077,7 +3078,7 @@ abstract class ApiService {
   Future<List<UtilisateurBloque>> getUtilisateursBloques();
 
   /// Base de l'API et jeton JWT courant : le client WebSocket s'y
-  /// connecte (`wss://<base>/messagerie/ws?token=<jeton>`).
+  /// connecte (`wss://<base>/messagerie/ws?ticket=<ticket>`).
   /// Import projection paroles et Bible, lot idempotent.
   Future<Map<String, dynamic>> importerChantsProjection(
     Map<String, dynamic> lot,
@@ -3253,4 +3254,6 @@ abstract class ApiService {
 
   String get baseUrl;
   String? get token;
+  String? get ticketUrl;
+  Future<void> assurerTicketUrl();
 }

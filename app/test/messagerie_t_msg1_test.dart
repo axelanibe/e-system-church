@@ -179,14 +179,14 @@ void main() {
   });
 
   group('MessagerieTempsReel', () {
-    test('urlWebSocket : https devient wss, jeton en requête', () {
+    test('urlWebSocket : https devient wss, ticket en requête', () {
       final uri = MessagerieTempsReel.urlWebSocket(
         'https://e-system-church.onrender.com',
         'jeton-123',
       );
       expect(uri.scheme, 'wss');
       expect(uri.path, '/messagerie/ws');
-      expect(uri.queryParameters['token'], 'jeton-123');
+      expect(uri.queryParameters['ticket'], 'jeton-123');
     });
 
     test('urlWebSocket : http devient ws, sans jeton sans requête', () {

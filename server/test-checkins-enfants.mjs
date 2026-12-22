@@ -67,6 +67,8 @@ try {
   check("check-in jumelé 201", r.status === 201, `${r.status} ${JSON.stringify(d)}`);
   check("statut IN_CLASS, code et salle conservés", d.statut === "IN_CLASS" && d.code_enfant === "KIDS-AB12" && d.salle === "Salle 2", JSON.stringify(d));
   const id = d.id;
+  const secret = d.secret_sortie;
+  check("secret de sortie renvoyé une fois, hachage absent", typeof secret === "string" && secret.length === 9 && !("secret_sortie_hash" in d), JSON.stringify(d));
   r = await fetch(`${BASE}/checkins-enfants/checkin`, { method: "POST", headers: H(tokA), body: JSON.stringify({ enfant_member_id: enfantA, parent_member_id: parentA, code_parent: "P-0001", code_enfant: "KIDS-CD34" }) });
   check("deuxième check-in le même jour refusé (409)", r.status === 409, String(r.status));
 
@@ -85,12 +87,12 @@ try {
   check("1 présent du jour, noms joints", r.status === 200 && d.total === 1 && d.items[0].enfant_nom === "KOFFI MARIE", JSON.stringify(d));
 
   console.log("Sortie sécurisée :");
-  r = await fetch(`${BASE}/checkins-enfants/${id}/sortie`, { method: "POST", headers: H(tokA), body: JSON.stringify({ code_enfant: "KIDS-ZZ99", code_parent: "P-0001" }) });
+  r = await fetch(`${BASE}/checkins-enfants/${id}/sortie`, { method: "POST", headers: H(tokA), body: JSON.stringify({ code_enfant: "KIDS-ZZ99", code_parent: "P-0001", secret_sortie: secret }) });
   check("sortie avec mauvais code refusée (403)", r.status === 403, String(r.status));
-  r = await fetch(`${BASE}/checkins-enfants/${id}/sortie`, { method: "POST", headers: H(tokA), body: JSON.stringify({ code_enfant: "KIDS-AB12", code_parent: "P-0001" }) });
+  r = await fetch(`${BASE}/checkins-enfants/${id}/sortie`, { method: "POST", headers: H(tokA), body: JSON.stringify({ code_enfant: "KIDS-AB12", code_parent: "P-0001", secret_sortie: secret }) });
   d = await j(r);
   check("sortie avec le bon code 200, CHECKED_OUT", r.status === 200 && d.statut === "CHECKED_OUT", `${r.status} ${JSON.stringify(d)}`);
-  r = await fetch(`${BASE}/checkins-enfants/${id}/sortie`, { method: "POST", headers: H(tokA), body: JSON.stringify({ code_enfant: "KIDS-AB12", code_parent: "P-0001" }) });
+  r = await fetch(`${BASE}/checkins-enfants/${id}/sortie`, { method: "POST", headers: H(tokA), body: JSON.stringify({ code_enfant: "KIDS-AB12", code_parent: "P-0001", secret_sortie: secret }) });
   check("sortie deux fois refusée (409)", r.status === 409, String(r.status));
 
   const audit = await q(`SELECT action FROM audit_logs WHERE church_id=$1 AND action LIKE 'checkin_enfant.%' ORDER BY created_at`, [churchA]);

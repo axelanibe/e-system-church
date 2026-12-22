@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
-import { bearerToken, dbError, requireAuth, requireRole } from "../middleware.js";
+import { authOuTicketRequete, dbError, requireAuth, requireRole } from "../middleware.js";
 import {
   LIMITE_CORPS_PUBLICATION_TEMOIGNAGE_OCTETS,
   LIMITE_PUBLICATIONS_TEMOIGNAGE_PAR_HEURE,
@@ -87,25 +87,6 @@ export async function gardeTemoignages(
   }
 }
 
-/**
- * Authentification pour le téléchargement du média : le lecteur vidéo
- * et l'afficheur d'image ne peuvent pas envoyer d'en-tête
- * Authorization, le jeton passe donc en paramètre `?token=` — même
- * motif que le WebSocket de messagerie (`?token=`). Le jeton est
- * vérifié exactement comme un Bearer (rôle relu en base).
- */
-function authOuJetonRequete(db: Pool) {
-  const auth = requireAuth(db);
-  return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    if (!bearerToken(req)) {
-      const jeton = (req.query as { token?: string }).token;
-      if (typeof jeton === "string" && jeton.length > 0) {
-        req.headers.authorization = `Bearer ${jeton}`;
-      }
-    }
-    await auth(req, reply);
-  };
-}
 
 const COLONNES_PUBLIQUES = `id, auteur_nom, texte, type_media, type_mime,
   statut, cree_le,
@@ -339,7 +320,7 @@ export function registerTemoignagesRoutes(app: FastifyInstance, db: Pool) {
   // l'admin. Hors de ces cas : 404, sans révéler l'existence.
   app.get(
     "/temoignages/:id/media",
-    { preHandler: [authOuJetonRequete(db), gardeTemoignages] },
+    { preHandler: [authOuTicketRequete(db), gardeTemoignages] },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
       if (!uuid.safeParse(id).success) {

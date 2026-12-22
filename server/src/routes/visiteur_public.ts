@@ -72,7 +72,8 @@ export function registerVisiteurPublicRoutes(
   /**
    * Recherche publique ministère et temple.
    * Champs cherchés, accents ignorés : nom ministère, nom temple,
-   * ville, code église, code fidèle, code tutelle ESC-T actif.
+   * ville, code église. Codes fidèle et tutelle exacts seulement,
+   * jamais cherchés par sous-chaîne, oracle public fermé.
    * Églises actives seulement. Le code fidèle n'est jamais renvoyé.
    * Le code tutelle n'est renvoyé qu'en correspondance exacte.
    * Ministère : racine parente ou soi. Temples : racine et enfants.
@@ -97,7 +98,6 @@ export function registerVisiteurPublicRoutes(
       "c.city",
       "c.commune",
       "c.code",
-      "c.code_fidele",
     ]
       .map((colonne) => `${colonnePliee(colonne)} LIKE $1 ESCAPE '\\'`)
       .join(" OR ");
@@ -119,10 +119,11 @@ export function registerVisiteurPublicRoutes(
              FROM churches c
             WHERE c.status = 'active'
               AND (${champs}
+                   OR upper(coalesce(c.code_fidele, '')) = upper($2)
                    OR EXISTS (
                      SELECT 1 FROM codes_tutelle ct
                       WHERE ct.church_id = c.id AND ct.status = 'actif'
-                        AND ${colonnePliee("ct.code")} LIKE $1 ESCAPE '\\'
+                        AND upper(ct.code) = upper($2)
                    ))
            UNION ALL
            SELECT a.match_id, parent.id, parent.parent_church_id,

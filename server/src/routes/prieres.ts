@@ -102,6 +102,18 @@ export function registerPrieresRoutes(app: FastifyInstance, db: Pool) {
     readRoles: READ_ALL,
     writeRoles: WRITE_STD,
     audit: "message_interne",
+    // Tranche sécurité 1 : un message interne n'est lisible que par son
+    // expéditeur, son destinataire, l'admin ou le responsable de culte.
+    // Un destinataire nul (message à la gestion) reste réservé à ceux-ci.
+    readScope: async (_db2, session, paramOffset) => {
+      if (session.role === "admin_eglise" || session.role === "responsable_culte") {
+        return null;
+      }
+      return {
+        condition: `expediteur_id = $${paramOffset + 1} OR destinataire_id = $${paramOffset + 1}`,
+        values: [session.userId],
+      };
+    },
     filters: { destinataire_id: "destinataire_id", lu: "lu" },
     validate: async (db2, churchId, data, userId) => {
       // L'expéditeur doit être l'utilisateur connecté.

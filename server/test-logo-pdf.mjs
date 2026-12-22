@@ -15,6 +15,8 @@ import {
   chargerLogo,
   decoderImage,
   dimensionsJpeg,
+  estAdressePublique,
+  validerUrlLogoPublique,
 } from "./dist/logo_pdf.js";
 
 let ok = 0;
@@ -91,6 +93,10 @@ check(
   decoderImage(Buffer.from("ceci n'est pas une image")) === null,
 );
 
+check("SSRF adresse privée refusée", estAdressePublique("10.0.0.1") === false && estAdressePublique("169.254.169.254") === false && estAdressePublique("::1") === false);
+check("SSRF adresse publique acceptée", estAdressePublique("8.8.8.8") === true);
+check("SSRF http refusé", (await validerUrlLogoPublique("http://8.8.8.8/logo.png")) === null);
+check("SSRF https IP privée refusé", (await validerUrlLogoPublique("https://127.0.0.1/logo.png")) === null);
 check("chargerLogo(null) : null", (await chargerLogo(null)) === null);
 check(
   "chargerLogo('') : null",

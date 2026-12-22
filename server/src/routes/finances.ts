@@ -86,7 +86,7 @@ export function registerFinancesRoutes(app: FastifyInstance, db: Pool) {
       annee: z.number().int().min(2000).max(2100),
       montant_prevu: z.number().int().min(0).max(100_000_000),
     }),
-    readRoles: READ_ALL,
+    readRoles: LECTURE_FINANCES,
     writeRoles: WRITE_FINANCES,
     audit: "budget",
     filters: { poste_id: "poste_id", annee: "annee" },
@@ -111,7 +111,7 @@ export function registerFinancesRoutes(app: FastifyInstance, db: Pool) {
       statut: z.enum(["soumise", "validee_tresorier", "validee_pasteur", "payee", "refusee"]).default("soumise"),
       date_depense: z.string().regex(dateRe, "Date au format AAAA-MM-JJ.").optional(),
     }),
-    readRoles: READ_ALL,
+    readRoles: LECTURE_FINANCES,
     writeRoles: WRITE_FINANCES,
     audit: "depense",
     filters: { poste_id: "poste_id", statut: "statut" },
@@ -248,7 +248,7 @@ export function registerFinancesRoutes(app: FastifyInstance, db: Pool) {
       );
       return null;
     },
-    readRoles: READ_ALL,
+    readRoles: LECTURE_FINANCES,
     writeRoles: WRITE_FINANCES,
     audit: "caisse",
     filters: { type: "type", canal: "canal", source: "source" },
@@ -293,7 +293,7 @@ export function registerFinancesRoutes(app: FastifyInstance, db: Pool) {
   // -- Solde de caisse : entrées − sorties. ----------------------------------
   app.get(
     "/finances/caisse",
-    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    { preHandler: [requireAuth(db), requireRole(...LECTURE_FINANCES)] },
     async (req, reply) => {
       try {
         const { rows } = await db.query(

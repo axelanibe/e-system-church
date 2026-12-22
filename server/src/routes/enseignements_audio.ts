@@ -27,7 +27,7 @@ import {
   type MimeEnseignementAudio,
   type StatutEnseignementAudio,
 } from "../enseignements_audio.js";
-import { bearerToken, dbError, requireAuth, requireRole } from "../middleware.js";
+import { authOuTicketRequete, dbError, requireAuth, requireRole } from "../middleware.js";
 import {
   ErreurStockageAudio,
   stockageAudioDepuisEnv,
@@ -352,21 +352,6 @@ function erreurStockage(reply: FastifyReply, e: unknown): boolean {
   return false;
 }
 
-/** Jeton en requête accepté pour l'écoute et le téléchargement,
- * le lecteur audio ne pose pas d'en-tête Authorization. Même
- * motif que les médias de témoignages. */
-function authOuJetonRequete(db: Pool) {
-  const auth = requireAuth(db);
-  return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    if (!bearerToken(req)) {
-      const jeton = (req.query as { token?: string }).token;
-      if (typeof jeton === "string" && jeton.length > 0) {
-        req.headers.authorization = `Bearer ${jeton}`;
-      }
-    }
-    await auth(req, reply);
-  };
-}
 
 export function registerEnseignementsAudioRoutes(
   app: FastifyInstance,
@@ -513,7 +498,7 @@ export function registerEnseignementsAudioRoutes(
   // -- Écoute et téléchargement relayés depuis R2, plages gardées.
   app.get(
     "/enseignements-audio/:id/audio",
-    { preHandler: [authOuJetonRequete(db), requireRole(...READ_ALL)] },
+    { preHandler: [authOuTicketRequete(db), requireRole(...READ_ALL)] },
     async (req, reply) => {
       try {
         const id = (req.params as { id: string }).id;

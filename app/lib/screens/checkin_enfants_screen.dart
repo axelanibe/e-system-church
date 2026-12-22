@@ -257,6 +257,25 @@ class _ContenuCheckinEnfantsState extends State<ContenuCheckinEnfants> {
         '(${checkin.codeAffiche}).',
         succes: true,
       );
+      if (checkin.secretSortie != null && mounted) {
+        await showDialog<void>(
+          context: context,
+          builder:
+              (context) => AlertDialog(
+                title: const Text('Secret de sortie'),
+                content: Text(
+                  'Remettez ce secret au parent, il sera exigé à la '
+                  'sortie :\n\n${checkin.secretSortie}',
+                ),
+                actions: [
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Compris'),
+                  ),
+                ],
+              ),
+        );
+      }
       _refreshPresents();
     } catch (e) {
       if (mounted) setState(() => _enCours = false);
@@ -272,6 +291,7 @@ class _ContenuCheckinEnfantsState extends State<ContenuCheckinEnfants> {
     }
     final codeEnfant = TextEditingController(text: _codeEnfant.text);
     final codeParent = TextEditingController(text: _codeParent.text);
+    final secretSortie = TextEditingController();
     var ok = false;
     await showDialog<void>(
       context: context,
@@ -301,6 +321,15 @@ class _ContenuCheckinEnfantsState extends State<ContenuCheckinEnfants> {
                   ),
                   textCapitalization: TextCapitalization.characters,
                 ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: secretSortie,
+                  decoration: const InputDecoration(
+                    labelText: 'Secret de sortie',
+                    hintText: 'XXXX-XXXX remis à l’arrivée',
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                ),
               ],
             ),
             actions: [
@@ -324,6 +353,7 @@ class _ContenuCheckinEnfantsState extends State<ContenuCheckinEnfants> {
         checkinId: checkin.id,
         codeEnfant: codeEnfant.text.trim().toUpperCase(),
         codeParent: codeParent.text.trim(),
+        secretSortie: secretSortie.text.trim().toUpperCase(),
       );
       if (!mounted) return;
       _afficher(

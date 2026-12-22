@@ -375,7 +375,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                   Navigator.of(dialogContext).pop(email);
                 },
                 child: const Text(
-                  'Générer le lien',
+                  'Envoyer le lien',
                   style: TextStyle(fontSize: 13.5),
                 ),
               ),
@@ -385,57 +385,20 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     if (saisie == null) return;
     if (!mounted) return;
     try {
-      final lien = await context.read<AppState>().api.adminResetLink(
+      final message = await context.read<AppState>().api.adminResetLink(
         email: saisie,
       );
       if (!mounted) return;
-      _afficherLienReinitialisation(lien);
+      showSuccess(context, message);
     } catch (e) {
       if (mounted) {
         showApiError(
           context,
-          'Impossible de générer le lien : ${e.toString()} '
+          'Impossible d’envoyer le lien : ${e.toString()} '
           '(vérifiez que l’e-mail correspond à un compte existant).',
         );
       }
     }
-  }
-
-  /// Affiche le lien de réinitialisation à copier et transmettre.
-  void _afficherLienReinitialisation(String lien) {
-    showDialog<void>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: const Text('Lien de réinitialisation'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Expire dans 1 heure.'),
-                const SizedBox(height: 12),
-                SelectableText(lien),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: lien));
-                  Navigator.of(dialogContext).pop();
-                  showSuccess(context, 'Lien copié.');
-                },
-                child: const Text(
-                  'Copier le lien',
-                  style: TextStyle(fontSize: 13.5),
-                ),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Fermer', style: TextStyle(fontSize: 13.5)),
-              ),
-            ],
-          ),
-    );
   }
 
   /// Affiche le lien d'invitation à copier et transmettre.

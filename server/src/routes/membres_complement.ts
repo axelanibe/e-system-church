@@ -235,7 +235,7 @@ export function registerMembresComplementRoutes(app: FastifyInstance, db: Pool) 
       lien: z.enum(["pere", "mere", "tuteur", "autre"]),
       statut: z.enum(["en_attente", "valide", "refuse"]).default("en_attente"),
     }),
-    readRoles: READ_ALL,
+    readRoles: WRITE_STD, // tranche sécurité 1 : liens parent-enfant, personnel seulement
     writeRoles: WRITE_STD,
     audit: "lien_parent_enfant",
     filters: { enfant_member_id: "enfant_member_id", parent_member_id: "parent_member_id", statut: "statut" },

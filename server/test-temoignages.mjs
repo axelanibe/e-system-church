@@ -78,7 +78,7 @@ async function appel(methode, chemin, jeton, corps) {
 }
 
 async function appelOctets(chemin, jeton) {
-  const url = jeton ? `${BASE}${chemin}?token=${jeton}` : `${BASE}${chemin}`;
+  const url = jeton ? `${BASE}${chemin}?ticket=${jeton}` : `${BASE}${chemin}`;
   const reponse = await fetch(url);
   const tampon = Buffer.from(await reponse.arrayBuffer());
   return {
@@ -377,9 +377,16 @@ async function main() {
         mediaAuteur.octets.equals(PNG_1X1_OCTETS),
       `statut ${mediaAuteur.statut}, type ${mediaAuteur.typeContenu}`,
     );
-    const mediaJetonRequete = await appelOctets(`/temoignages/${idPhoto}/media`, jetonFideleA);
+    const mediaSessionRequete = await appelOctets(`/temoignages/${idPhoto}/media`, jetonFideleA);
     verifier(
-      'média par ?token= (200)',
+      'média JWT session en requête refusé (401)',
+      mediaSessionRequete.statut === 401,
+      `statut ${mediaSessionRequete.statut}`,
+    );
+    const ticketMedia = await appel('POST', '/auth/ticket-url', jetonFideleA, {});
+    const mediaJetonRequete = await appelOctets(`/temoignages/${idPhoto}/media`, ticketMedia.json?.ticket);
+    verifier(
+      'média par ticket court (200)',
       mediaJetonRequete.statut === 200 && mediaJetonRequete.octets.equals(PNG_1X1_OCTETS),
       `statut ${mediaJetonRequete.statut}`,
     );

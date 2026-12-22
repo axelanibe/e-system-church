@@ -234,7 +234,34 @@ function signToken(
   payload: { sub: string; churchId: string; role: string; v: number },
   channel: Channel,
 ): string {
-  return jwt.sign(payload, getJwtSecret(), { expiresIn: SESSION_TTL[channel] });
+  return jwt.sign({ ...payload, typ: "session" }, getJwtSecret(), {
+    expiresIn: SESSION_TTL[channel],
+  });
+}
+
+/** Ticket URL court, jamais JWT session dans une URL. */
+export async function creerTicketUrl(
+  db: Pool,
+  session: { userId: string; churchId: string; role: string },
+): Promise<{ ticket: string; expiresIn: number }> {
+  const { rows } = await db.query<{ token_version: number }>(
+    `SELECT token_version FROM users WHERE id = $1`,
+    [session.userId],
+  );
+  const expiresIn = 600;
+  const ticket = jwt.sign(
+    {
+      sub: session.userId,
+      churchId: session.churchId,
+      role: session.role,
+      v: rows[0]?.token_version ?? 0,
+      typ: "ticket_url",
+      jti: randomBytes(16).toString("hex"),
+    },
+    getJwtSecret(),
+    { expiresIn },
+  );
+  return { ticket, expiresIn };
 }
 
 /**
@@ -1479,7 +1506,15 @@ export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
 
   // Mot de passe correct et, le cas échéant, code 2FA correct : le
   // compteur d'échecs est remis à zéro seulement maintenant.
-  await db.query(`UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1`, [user.id]);
+  const resetCompteur = await db.query(
+    `UPDATE users SET failed_logins = 0, locked_until = NULL
+      WHERE id = $1 AND (locked_until IS NULL OR locked_until <= now())
+      RETURNING id`,
+    [user.id],
+  );
+  if ((resetCompteur.rowCount ?? 0) === 0) {
+    return { ok: false, reason: "locked", retryAfterSeconds: LOCK_MINUTES * 60 };
+  }
 
   const eglises = await chargerEglises(db, user.id as string);
 
@@ -1573,15 +1608,22 @@ export async function recordFailedAttempt(
   db: Pool,
   user: { id: string; failed_logins: number },
 ): Promise<boolean> {
-  const attempts = user.failed_logins + 1;
-  const lock = attempts >= MAX_FAILED_LOGINS;
-  await db.query(
+  const { rows } = await db.query<{ verrouille: boolean }>(
     `UPDATE users
-        SET failed_logins = $2,
-            locked_until = CASE WHEN $3 THEN now() + make_interval(mins => $4) ELSE NULL END
-      WHERE id = $1`,
-    [user.id, lock ? 0 : attempts, lock, LOCK_MINUTES],
+        SET failed_logins = CASE
+              WHEN failed_logins + 1 >= $2 THEN 0
+              ELSE failed_logins + 1
+            END,
+            locked_until = CASE
+              WHEN failed_logins + 1 >= $2
+                THEN now() + make_interval(mins => $3)
+              ELSE locked_until
+            END
+      WHERE id = $1
+      RETURNING locked_until > now() AS verrouille`,
+    [user.id, MAX_FAILED_LOGINS, LOCK_MINUTES],
   );
+  const lock = rows[0]?.verrouille === true;
   await auditLog(db, {
     churchId: null,
     userId: user.id,
@@ -1708,11 +1750,15 @@ export async function consumeAuthToken(db: Pool, tokenId: string): Promise<void>
 
 // ---------------------------------------------------------------------------
 // Jetons de rafraîchissement (session gardée, migration 014) : un par
-// appareil, 365 jours, rotation à chaque usage. Seul le hash SHA-256 est
+// appareil, web 14 jours plafond 30, natif 90 jours plafond 180.
+// Rotation à chaque usage. Seul le hash SHA-256 est
 // stocké, jamais le jeton en clair (même principe que `auth_tokens`).
 // ---------------------------------------------------------------------------
-/** Durée de vie d'un jeton de rafraîchissement, renouvelée à chaque rotation. */
-const REFRESH_TTL_JOURS = 365;
+const REFRESH_TTL_JOURS: Record<Channel, number> = { web: 14, mobile: 90 };
+const REFRESH_PLAFOND_JOURS: Record<Channel, number> = {
+  web: 30,
+  mobile: 180,
+};
 
 /** Crée un jeton de rafraîchissement et le stocke hashé. Renvoie le jeton brut. */
 export async function createRefreshToken(
@@ -1721,12 +1767,29 @@ export async function createRefreshToken(
   churchId: string,
   channel: Channel,
   tokenVersion: number,
+  debutSession: Date = new Date(),
 ): Promise<string> {
   const raw = randomBytes(32).toString("hex");
+  const plafond =
+    debutSession.getTime() + REFRESH_PLAFOND_JOURS[channel] * 86_400_000;
+  const expiration = Math.min(
+    Date.now() + REFRESH_TTL_JOURS[channel] * 86_400_000,
+    plafond,
+  );
   await db.query(
-    `INSERT INTO refresh_tokens (user_id, token_hash, church_id, channel, token_version, expires_at)
-     VALUES ($1, $2, $3, $4, $5, now() + make_interval(days => $6))`,
-    [userId, hashAuthToken(raw), churchId, channel, tokenVersion, REFRESH_TTL_JOURS],
+    `INSERT INTO refresh_tokens
+       (user_id, token_hash, church_id, channel, token_version, expires_at,
+        session_created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      userId,
+      hashAuthToken(raw),
+      churchId,
+      channel,
+      tokenVersion,
+      new Date(expiration),
+      debutSession,
+    ],
   );
   return raw;
 }
@@ -1769,7 +1832,7 @@ export async function refreshSession(db: Pool, rawToken: string): Promise<Refres
     await client.query("BEGIN");
     const { rows } = await client.query(
       `SELECT rt.id, rt.user_id, rt.church_id, rt.channel, rt.token_version,
-              rt.expires_at, rt.used_at,
+              rt.expires_at, rt.used_at, rt.session_created_at,
               u.token_version AS version_actuelle, u.full_name, u.email
          FROM refresh_tokens rt JOIN users u ON u.id = rt.user_id
         WHERE rt.token_hash = $1 FOR UPDATE`,
@@ -1804,7 +1867,25 @@ export async function refreshSession(db: Pool, rawToken: string): Promise<Refres
       return { ok: false, reason: "sans_eglise" };
     }
     const channel = (t.channel as Channel) ?? "mobile";
-    const refreshToken = await createRefreshToken(client, userId, chosen.church.id, channel, versionActuelle);
+    const debutSession = t.session_created_at
+      ? new Date(t.session_created_at as string)
+      : new Date();
+    if (
+      debutSession.getTime() + REFRESH_PLAFOND_JOURS[channel] * 86_400_000 <=
+      Date.now()
+    ) {
+      await client.query(`DELETE FROM refresh_tokens WHERE id = $1`, [t.id]);
+      await client.query("COMMIT");
+      return { ok: false, reason: "expire" };
+    }
+    const refreshToken = await createRefreshToken(
+      client,
+      userId,
+      chosen.church.id,
+      channel,
+      versionActuelle,
+      debutSession,
+    );
     await client.query(`UPDATE refresh_tokens SET used_at = now() WHERE id = $1`, [t.id]);
     const token = signToken(
       { sub: userId, churchId: chosen.church.id, role: chosen.role, v: versionActuelle },
@@ -1846,6 +1927,7 @@ export async function rotateRefreshTokenForChurch(
 ): Promise<string | null> {
   const { rows } = await db.query(
     `SELECT rt.id, rt.channel, rt.token_version, rt.expires_at, rt.used_at,
+            rt.session_created_at,
             u.token_version AS version_actuelle
        FROM refresh_tokens rt JOIN users u ON u.id = rt.user_id
       WHERE rt.token_hash = $1 AND rt.user_id = $2`,
@@ -1856,15 +1938,20 @@ export async function rotateRefreshTokenForChurch(
   if (new Date(t.expires_at as string) <= new Date()) return null;
   const versionActuelle = (t.version_actuelle as number) ?? 0;
   if ((t.token_version as number) !== versionActuelle) return null;
-  const nouveau = await createRefreshToken(
+  const claim = await db.query(
+    `UPDATE refresh_tokens SET used_at = now()
+      WHERE id = $1 AND used_at IS NULL RETURNING id`,
+    [t.id],
+  );
+  if ((claim.rowCount ?? 0) === 0) return null;
+  return createRefreshToken(
     db,
     userId,
     churchId,
     (t.channel as Channel) ?? "mobile",
     versionActuelle,
+    t.session_created_at ? new Date(t.session_created_at as string) : new Date(),
   );
-  await db.query(`UPDATE refresh_tokens SET used_at = now() WHERE id = $1`, [t.id]);
-  return nouveau;
 }
 
 /**
@@ -1890,4 +1977,20 @@ export async function setPassword(db: Pool, userId: string, password: string): P
     [userId, hash],
   );
   await revokeAllRefreshTokens(db, userId);
+}
+
+/** Claim atomique jeton usage unique avant changement mot de passe. */
+export async function claimAuthToken(
+  db: Pool,
+  rawToken: string,
+  type: AuthTokenType,
+): Promise<{ ok: true; userId: string } | { ok: false }> {
+  const { rows } = await db.query<{ user_id: string }>(
+    `UPDATE auth_tokens SET used_at = now()
+      WHERE token_hash = $1 AND type = $2
+        AND used_at IS NULL AND expires_at > now()
+      RETURNING user_id`,
+    [hashAuthToken(rawToken), type],
+  );
+  return rows[0] ? { ok: true, userId: rows[0].user_id } : { ok: false };
 }

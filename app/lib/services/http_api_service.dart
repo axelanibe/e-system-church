@@ -85,6 +85,10 @@ class HttpApiService implements ApiService {
   /// Jeton de rafraîchissement (un par appareil) : renouvelle le JWT sans
   /// ressaisir le mot de passe, jusqu'à déconnexion manuelle.
   String? _refreshToken;
+  String? _ticketUrl;
+  DateTime? _ticketUrlExpire;
+  Future<void>? _ticketUrlEnCours;
+  Future<AuthResult?>? _refreshEnCours;
 
   /// Appelée après chaque rotation réussie (nouveau JWT + nouveau jeton),
   /// pour que l'appelant persiste les deux. Jamais appelée sur un échec.
@@ -135,7 +139,13 @@ class HttpApiService implements ApiService {
   /// client sinon.
   final http.Client _client;
 
-  void setToken(String? token) => _token = token;
+  void setToken(String? token) {
+    if (_token != token) {
+      _ticketUrl = null;
+      _ticketUrlExpire = null;
+    }
+    _token = token;
+  }
 
   void setRefreshToken(String? token) => _refreshToken = token;
 
@@ -316,7 +326,14 @@ class HttpApiService implements ApiService {
             : brut is List<dynamic>
             ? <String, dynamic>{'items': brut}
             : <String, dynamic>{};
-    if (res.statusCode >= 200 && res.statusCode < 300) return data;
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      if (_token != null &&
+          path != '/auth/ticket-url' &&
+          !path.startsWith('/auth/')) {
+        await assurerTicketUrl();
+      }
+      return data;
+    }
     if (res.statusCode == 401 &&
         rafraichir &&
         _token != null &&
@@ -346,7 +363,7 @@ class HttpApiService implements ApiService {
   /// Appel `/auth/refresh` : nouveau JWT + nouveau jeton (rotation).
   /// Renvoie null si la session est expirée. Un échec réseau ne
   /// déconnecte pas : l'erreur est relayée telle quelle.
-  Future<AuthResult?> _refreshCall() async {
+  Future<AuthResult?> _refreshCallInterne() async {
     final refreshToken = _refreshToken;
     if (refreshToken == null) return null;
     try {
@@ -357,18 +374,57 @@ class HttpApiService implements ApiService {
         rafraichir: false,
       );
       final result = AuthResult.fromJson(data);
-      _token = result.token;
+      setToken(result.token);
       _refreshToken = result.refreshToken;
       onTokensRefreshed?.call(result.token, result.refreshToken);
       return result;
     } on ApiException catch (e) {
       if (e.statusCode == 401) {
-        _token = null;
+        setToken(null);
         _refreshToken = null;
         return null;
       }
       rethrow;
     }
+  }
+
+  Future<AuthResult?> _refreshCall() {
+    final enCours = _refreshEnCours;
+    if (enCours != null) return enCours;
+    final futur = _refreshCallInterne().whenComplete(() {
+      _refreshEnCours = null;
+    });
+    _refreshEnCours = futur;
+    return futur;
+  }
+
+  @override
+  String? get ticketUrl =>
+      _ticketUrlExpire != null &&
+              _ticketUrlExpire!.isAfter(DateTime.now())
+          ? _ticketUrl
+          : null;
+
+  @override
+  Future<void> assurerTicketUrl() {
+    if (ticketUrl != null || _token == null) return Future.value();
+    final enCours = _ticketUrlEnCours;
+    if (enCours != null) return enCours;
+    final futur = () async {
+      try {
+        final data = await _call('POST', '/auth/ticket-url');
+        _ticketUrl = data['ticket'] as String?;
+        final secondes = (data['expires_in'] as num?)?.toInt() ?? 600;
+        _ticketUrlExpire = DateTime.now().add(
+          Duration(seconds: secondes > 60 ? secondes - 60 : secondes),
+        );
+      } catch (_) {
+        _ticketUrl = null;
+        _ticketUrlExpire = null;
+      }
+    }().whenComplete(() => _ticketUrlEnCours = null);
+    _ticketUrlEnCours = futur;
+    return futur;
   }
 
   /// Rafraîchit le JWT par le jeton de rafraîchissement (rotation).
@@ -405,7 +461,7 @@ class HttpApiService implements ApiService {
       // Hors ligne ou session déjà expirée : la déconnexion locale a lieu
       // quand même, le jeton serveur expire seul.
     }
-    _token = null;
+    setToken(null);
     _refreshToken = null;
   }
 
@@ -473,7 +529,7 @@ class HttpApiService implements ApiService {
       },
     );
     final result = AuthResult.fromJson(data);
-    _token = result.token;
+    setToken(result.token);
     _refreshToken = result.refreshToken;
     return result;
   }
@@ -529,7 +585,7 @@ class HttpApiService implements ApiService {
       },
     );
     final result = AuthResult.fromJson(data);
-    _token = result.token;
+    setToken(result.token);
     _refreshToken = result.refreshToken;
     if (logoBase64 != null) {
       // Logo choisi à l'inscription : téléversé après la création,
@@ -676,7 +732,7 @@ class HttpApiService implements ApiService {
       '/auth/admin/lien-reinitialisation',
       body: {'email': email},
     );
-    return data['lien'] as String;
+    return data['message'] as String? ?? 'Lien envoyé au destinataire.';
   }
 
   @override
@@ -700,7 +756,7 @@ class HttpApiService implements ApiService {
     );
     final result = FideleInscriptionResult.fromJson(data);
     if (result.auth != null) {
-      _token = result.auth!.token;
+      setToken(result.auth!.token);
       _refreshToken = result.auth!.refreshToken;
     }
     return result;
@@ -743,7 +799,7 @@ class HttpApiService implements ApiService {
     );
     final result = FideleInscriptionResult.fromJson(data);
     if (result.auth != null) {
-      _token = result.auth!.token;
+      setToken(result.auth!.token);
       _refreshToken = result.auth!.refreshToken;
     }
     return result;
@@ -1495,11 +1551,14 @@ class HttpApiService implements ApiService {
   String urlMediaTemoignage(Temoignage temoignage) {
     final chemin = temoignage.urlMedia;
     if (chemin == null || chemin.isEmpty) return '';
-    final jeton = _token;
-    if (jeton == null || jeton.isEmpty) return '$baseUrl$chemin';
+    final ticket = ticketUrl;
+    if (ticket == null || ticket.isEmpty) {
+      unawaited(assurerTicketUrl());
+      return '$baseUrl$chemin';
+    }
     return Uri.parse(
       '$baseUrl$chemin',
-    ).replace(queryParameters: {'token': jeton}).toString();
+    ).replace(queryParameters: {'ticket': ticket}).toString();
   }
 
   @override
@@ -5614,11 +5673,16 @@ class HttpApiService implements ApiService {
     required String checkinId,
     required String codeEnfant,
     required String codeParent,
+    required String secretSortie,
   }) async => CheckinEnfant.fromJson(
     await _call(
       'POST',
       '/checkins-enfants/$checkinId/sortie',
-      body: {'code_enfant': codeEnfant, 'code_parent': codeParent},
+      body: {
+        'code_enfant': codeEnfant,
+        'code_parent': codeParent,
+        'secret_sortie': secretSortie,
+      },
     ),
   );
 
@@ -5745,7 +5809,7 @@ class HttpApiService implements ApiService {
       '$baseUrl/enseignements-audio/${enseignement.id}/audio',
     );
     final parametres = <String, String>{
-      if (_token != null && _token!.isNotEmpty) 'token': _token!,
+      if (ticketUrl != null && ticketUrl!.isNotEmpty) 'ticket': ticketUrl!,
       if (telecharger) 'telecharger': '1',
     };
     return uri.replace(queryParameters: parametres).toString();

@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
-import { READ_ALL } from "../crud.js";
+import { READ_ALL, READ_GOUVERNANCE } from "../crud.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import {
   genererProcesVerbalPdf,
@@ -22,8 +22,9 @@ import { chargerLogo } from "../logo_pdf.js";
  *
  * POST /attestations/:id/signer    — admin_eglise, tresorier.
  * POST /proces-verbaux/:id/signer  — admin_eglise, responsable_culte.
- * GET  /signatures/:type/:id       — rôles d'église (lecture).
- * GET  /proces-verbaux/:id/pdf     — rôles d'église, PDF avec signature.
+ * GET  /signatures/:type/:id       — rôles d'église (lecture) ; signature
+ *                                    de PV réservée à la gouvernance.
+ * GET  /proces-verbaux/:id/pdf     — gouvernance, PDF avec signature.
  *
  * Un membre simple (rôle membre) ne signe jamais un document
  * d'administration : requireRole le refuse en 403 avant toute écriture.
@@ -326,8 +327,9 @@ export function registerSignaturesRoutes(app: FastifyInstance, db: Pool) {
   );
 
   // -- Lecture d'une signature (rôles d'église). Un membre ne lit que la
-  // signature de ses propres attestations ; les PV sont lisibles par
-  // tous les rôles de l'église, comme en GET /proces-verbaux/:id.
+  // signature de ses propres attestations ; les signatures de PV sont
+  // réservées à la gouvernance, comme GET /proces-verbaux (tranche
+  // sécurité 1 du 20/12).
   app.get(
     "/signatures/:document_type/:document_id",
     { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
@@ -353,6 +355,12 @@ export function registerSignaturesRoutes(app: FastifyInstance, db: Pool) {
         }
         if (sig.church_id !== req.session.churchId) {
           return reply.code(403).send({ error: "forbidden", message: "Signature d'une autre église." });
+        }
+        if (req.session.role === "membre" && document_type === "proces_verbal") {
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Signature de procès-verbal réservée à la gouvernance.",
+          });
         }
         if (req.session.role === "membre" && document_type === "attestation") {
           const { rows } = await db.query<{ member_id: string }>(
@@ -385,10 +393,12 @@ export function registerSignaturesRoutes(app: FastifyInstance, db: Pool) {
   );
 
   // -- PDF d'un procès-verbal : contenu, date, réunion liée, bloc
-  // signature quand il est signé (ligne vierge sinon). Rôles d'église.
+  // signature quand il est signé (ligne vierge sinon). Gouvernance
+  // seulement, comme GET /proces-verbaux (tranche sécurité 1 du
+  // 20/12) : le PDF contient le contenu du PV et le tracé de signature.
   app.get(
     "/proces-verbaux/:id/pdf",
-    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    { preHandler: [requireAuth(db), requireRole(...READ_GOUVERNANCE)] },
     async (req, reply) => {
       try {
         const { rows } = await db.query(

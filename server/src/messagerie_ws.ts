@@ -65,8 +65,9 @@ async function verifierJetonWs(db: Pool, token: string): Promise<Session | { ref
   } catch {
     return { refus: "Jeton invalide ou expiré." };
   }
-  const p = payload as { sub?: string; churchId?: string; role?: string; v?: number };
-  if (!p.sub || !p.churchId || !p.role) return { refus: "Jeton incomplet." };
+  const p = payload as { sub?: string; churchId?: string; role?: string; v?: number; typ?: string };
+  if (p.typ !== "ticket_url") return { refus: "Ticket requis." };
+  if (!p.sub || !p.churchId || !p.role) return { refus: "Ticket incomplet." };
   const { rows: versionRows } = await db.query<{ token_version: number }>(
     `SELECT token_version FROM users WHERE id = $1`,
     [p.sub],
@@ -194,9 +195,9 @@ export function registerMessagerieWs(app: FastifyInstance, db: Pool) {
     // req.query n'est pas renseigné sur les routes WebSocket : le jeton
     // se lit dans l'URL brute de la demande de mise à niveau.
     const url = new URL(req.raw.url ?? "", "http://localhost");
-    const token = url.searchParams.get("token") ?? undefined;
+    const token = url.searchParams.get("ticket") ?? undefined;
     if (!token) {
-      app.log.warn("WebSocket messagerie : connexion sans jeton, fermée.");
+      app.log.warn("WebSocket messagerie : connexion sans ticket, fermée.");
       socket.close(FERMETURE_NON_AUTORISE, "Jeton manquant.");
       return;
     }
