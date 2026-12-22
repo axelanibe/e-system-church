@@ -151,7 +151,7 @@ async function listerTablesEglise(client: Pool | PoolClient): Promise<string[]> 
           'sauvegardes', 'audit_logs', 'drive_connexions',
           'codes_tutelle', 'eglise_paiement_secrets',
           'centre_accueil_sessions_qr', 'projection_tablette_sessions',
-          'courriels_suppression_eglise', 'auth_2fa'
+          'courriels_suppression_eglise', 'auth_2fa', 'refresh_tokens'
         )
       ORDER BY c.table_name`,
   );
@@ -327,9 +327,10 @@ export async function restaurerSauvegarde(
       const colonnes = Object.keys(ligne).filter((c) => c !== "id" && nomTableValide(c));
       const valeurs = colonnes.map((c) => ligne[c]);
       const sets = colonnes.map((c, i) => `${c} = $${i + 2}`).join(", ");
+      // UPDATE seulement : secrets exclus de la sauvegarde, dont
+      // code_fidele NOT NULL, gardés tels quels en base.
       await client.query(
-        `INSERT INTO churches (id, ${colonnes.join(", ")}) VALUES ($1, ${colonnes.map((_, i) => `$${i + 2}`).join(", ")})
-         ON CONFLICT (id) DO UPDATE SET ${sets}`,
+        `UPDATE churches SET ${sets} WHERE id = $1`,
         [ligne["id"], ...valeurs],
       );
       lignes += 1;
