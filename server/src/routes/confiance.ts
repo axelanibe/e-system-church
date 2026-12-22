@@ -450,7 +450,7 @@ export function rolesRejeuHorsLigne(typeAction: string): string[] {
     return [];
   }
   if (typeAction.startsWith("centre_accueil.")) {
-    return ["admin_eglise", "responsable_culte", "accueil_culte", "regie_culte"];
+    return ["super_admin", "admin_eglise", "responsable_culte", "accueil_culte", "regie_culte"];
   }
   return TYPES_FINANCES_REJEU.has(typeAction)
     ? ["admin_eglise", "tresorier"]

@@ -1,9 +1,7 @@
 import 'package:esystem_church/config/app_config.dart';
 import 'package:esystem_church/config/app_theme.dart';
 import 'package:esystem_church/models/church.dart';
-import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../maquette/composants.dart';
 import 'church_avatar.dart';
@@ -108,19 +106,6 @@ class EnteteEspace extends StatelessWidget {
       eglise.code,
       eglise.city,
     ].where((v) => (v ?? '').isNotEmpty).join(' · ');
-    // Église mère, depuis les églises de l'état (annexe, admin
-    // seulement : l'en-tête fidèle ne change pas).
-    final state = context.watch<AppState>();
-    Church? mere;
-    if (!eglise.isMere && state.isAdmin) {
-      final parentId = eglise.parentChurchId;
-      for (final m in state.eglises) {
-        if (m.church.id == parentId) {
-          mere = m.church;
-          break;
-        }
-      }
-    }
     return Row(
       children: [
         LogoAccueilMaquette(
@@ -159,49 +144,6 @@ class EnteteEspace extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(fontSize: 11.5),
                 ),
-              if (mere != null) ...[
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const Chip(
-                      label: Text(
-                        'Annexe',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: PaletteAdmin.violet,
-                          fontWeight: FontWeight.bold,
-                          // Maquette, écran 36 : pastille 11,5 px.
-                          fontSize: 11.5,
-                        ),
-                      ),
-                      backgroundColor: PaletteAdmin.orClair,
-                      side: BorderSide.none,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        state.roleLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        // Maquette, écran 36 : rôle 11,5 px EXPL.
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(fontSize: 11.5),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Église mère : ${mere.name} · ${mere.code}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  // Maquette, écran 36 : ligne mère 12 px EXPL.
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(fontSize: 12),
-                ),
-              ],
             ],
           ),
         ),

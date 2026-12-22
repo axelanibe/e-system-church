@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
-import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { dbError, refuserSiTutelle, requireAuth, requireRole } from "../middleware.js";
 import { estDescendante } from "../identite.js";
+import { auditLog } from "../auth.js";
+import { notifierAdminsEglise } from "../tutelle.js";
 import {
   MODULES_ACTIVABLES,
   MODULES_NOYAU,
@@ -34,9 +36,9 @@ import {
  * Admin de la mère seulement. L'annexe doit être une descendante de
  * l'église de la session, sinon 403 : l'annexe ne voit ni ses sœurs
  * ni l'intérieur de la mère, un membre ne voit rien de tout cela.
- * Décision d'Axel (12 déc. 2026) : la mère voit le nominatif de ses
- * annexes, en lecture seule. Aucune route d'écriture ici, la mère
- * n'écrit jamais dans l'annexe.
+ * Décision Axel, mère voit tutelle et peut relever une personne
+ * de ses fonctions. Aucune nomination mère, autonomie quotidienne
+ * tutelle préservée, révocation auditée effet immédiat.
  */
 
 /** Pagination réelle : page bornée, suite par `next_offset`, jamais
@@ -101,6 +103,7 @@ export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
     async (req, reply) => {
       try {
+        if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
         const q = ((req.query as { q?: string }).q ?? "").trim();
         const params: unknown[] = [req.session.churchId];
         let filtre = "";
@@ -173,6 +176,59 @@ export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
              (SELECT count(*)::int FROM announcements a WHERE a.church_id = $1) AS annonces`,
           [id],
         );
+        // Supervision mère, lecture seule. Activité Projection,
+        // Mélangeur et Direct de la tutelle, sans contenu média,
+        // sans jeton, sans clé, sans chemin local.
+        // L'annexe garde son accès autonome, la mère ne bloque rien.
+        const { rows: projectionRows } = await db.query(
+          `SELECT
+             count(*)::int AS demandes,
+             count(*) FILTER (WHERE statut = 'en_attente')::int AS en_attente,
+             count(*) FILTER (WHERE statut = 'projetee')::int AS projetees,
+             count(*) FILTER (WHERE direct = TRUE)::int AS directes,
+             count(*) FILTER (WHERE transport = 'local')::int AS locales
+           FROM projection_tablette_demandes
+           WHERE church_id = $1
+             AND cree_le > now() - interval '30 days'`,
+          [id],
+        );
+        const { rows: sessionsRows } = await db.query(
+          `SELECT count(*)::int AS sessions_actives
+             FROM projection_tablette_sessions
+            WHERE church_id = $1
+              AND appaire_le IS NOT NULL
+              AND revoquee = FALSE
+              AND session_expire_le > now()`,
+          [id],
+        );
+        const { rows: recentesRows } = await db.query(
+          `SELECT titre, type, statut, transport, direct,
+                  envoyeur_nom, envoyeur_role, cree_le
+             FROM projection_tablette_demandes
+            WHERE church_id = $1
+              AND cree_le > now() - interval '30 days'
+            ORDER BY cree_le DESC
+            LIMIT 10`,
+          [id],
+        );
+        const projection = {
+          demandes: Number(projectionRows[0]?.demandes ?? 0),
+          en_attente: Number(projectionRows[0]?.en_attente ?? 0),
+          projetees: Number(projectionRows[0]?.projetees ?? 0),
+          directes: Number(projectionRows[0]?.directes ?? 0),
+          locales: Number(projectionRows[0]?.locales ?? 0),
+          sessions_actives: Number(sessionsRows[0]?.sessions_actives ?? 0),
+          recentes: recentesRows.map((r) => ({
+            titre: r.titre,
+            type: r.type,
+            statut: r.statut,
+            transport: r.transport,
+            direct: r.direct === true,
+            envoyeur_nom: r.envoyeur_nom,
+            envoyeur_role: r.envoyeur_role,
+            cree_le: r.cree_le,
+          })),
+        };
         // Tous les modules sont actifs pour toutes les églises (règle
         // du 11/11/2026) : plus d'état à lire en base.
         const modules: (ModuleInfo & { actif: boolean })[] = [
@@ -197,6 +253,7 @@ export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
           presences: Number(c.presences),
           annonces: Number(c.annonces),
           modules,
+          projection,
         });
       } catch (e) {
         return dbError(reply, e);
@@ -241,11 +298,14 @@ export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
           values,
         );
         const { rows } = await db.query(
-          `SELECT m.id, m.full_name, m.matricule, m.fonction,
+          `SELECT m.id, m.user_id, cu.role AS role_acces,
+                  m.full_name, m.matricule, m.fonction,
                   COALESCE(NULLIF(m.department, ''), dept.noms) AS department,
                   dept.noms AS departements,
                   m.phone, m.email, m.status
              FROM members m
+             LEFT JOIN church_users cu
+               ON cu.user_id = m.user_id AND cu.church_id = m.church_id
              LEFT JOIN LATERAL (
                SELECT string_agg(dep.nom, ', ' ORDER BY dep.nom) AS noms
                  FROM membre_departements md
@@ -272,6 +332,537 @@ export function registerAnnexesRoutes(app: FastifyInstance, db: Pool) {
         });
       } catch (e) {
         return dbError(reply, e);
+      }
+    },
+  );
+
+
+  // -- Mère relève une personne de ses fonctions tutelle. ----------
+  // Portée exacte, révocation seulement. Aucune nomination, aucune
+  // gestion quotidienne. Rôle membre, fonction retirée, responsables
+  // retirés, accès Personnel et sessions Projection révoqués.
+  // Dernier admin protégé, autonomie tutelle jamais bloquée.
+  app.post(
+    "/annexes/:id/membres/:memberId/relever-fonctions",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      const { id, memberId } = req.params as { id: string; memberId: string };
+      const corps = (req.body ?? {}) as {
+        motif?: unknown;
+        mode?: unknown;
+        confirmation?: unknown;
+      };
+      const motif = typeof corps.motif === "string" ? corps.motif.trim() : "";
+      const mode = corps.mode === "urgence" ? "urgence" : "definitive";
+      const confirmationAttendue = mode === "urgence" ? "URGENCE" : "RELEVER";
+      if (motif.length < 10 || motif.length > 500) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Motif de révocation requis, 10 à 500 caractères.",
+        });
+      }
+      if (corps.confirmation !== confirmationAttendue) {
+        return reply.code(400).send({
+          error: "confirmation_forte_requise",
+          message: `Confirmation forte requise, saisir ${confirmationAttendue}.`,
+        });
+      }
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        const tutelle = await client.query(
+          `SELECT id, parent_church_id FROM churches WHERE id = $1 FOR UPDATE`,
+          [id],
+        );
+        if (tutelle.rows.length === 0) {
+          await client.query("ROLLBACK");
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Église introuvable.",
+          });
+        }
+        if (tutelle.rows[0].parent_church_id !== req.session.churchId) {
+          await client.query("ROLLBACK");
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Révocation réservée à l’église mère directe.",
+          });
+        }
+        const membre = await client.query(
+          `SELECT m.id, m.user_id, m.full_name, m.fonction, cu.role
+             FROM members m
+             LEFT JOIN church_users cu
+               ON cu.user_id = m.user_id AND cu.church_id = m.church_id
+            WHERE m.id = $1 AND m.church_id = $2
+            FOR UPDATE OF m`,
+          [memberId, id],
+        );
+        if (membre.rows.length === 0) {
+          await client.query("ROLLBACK");
+          return reply.code(404).send({
+            error: "not_found",
+            message: "Personne introuvable dans cette tutelle.",
+          });
+        }
+        const cible = membre.rows[0];
+        if (cible.role === "admin_eglise") {
+          const admins = await client.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM church_users
+              WHERE church_id = $1 AND role = 'admin_eglise'`,
+            [id],
+          );
+          if (Number(admins.rows[0]?.n ?? 0) <= 1) {
+            await client.query("ROLLBACK");
+            return reply.code(409).send({
+              error: "dernier_admin_tutelle",
+              message:
+                "Dernier administrateur tutelle protégé. Nommer un autre administrateur local d’abord.",
+            });
+          }
+        }
+        const instantaneRows = await client.query(
+          `SELECT
+             COALESCE((SELECT jsonb_agg(id) FROM departements
+                        WHERE church_id = $1 AND responsable_member_id = $2), '[]'::jsonb) AS departements,
+             COALESCE((SELECT jsonb_agg(id) FROM cellules
+                        WHERE church_id = $1 AND responsable_member_id = $2), '[]'::jsonb) AS cellules,
+             COALESCE((SELECT jsonb_agg(id) FROM tribus
+                        WHERE church_id = $1 AND responsable_member_id = $2), '[]'::jsonb) AS tribus,
+             COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                          'departement_id', departement_id, 'role', role))
+                         FROM membre_departements
+                        WHERE church_id = $1 AND member_id = $2
+                          AND statut = 'active' AND role <> 'membre'), '[]'::jsonb) AS membre_departements`,
+          [id, memberId],
+        );
+        const instantane = instantaneRows.rows[0];
+        const responsablesRetires =
+          instantane.departements.length +
+          instantane.cellules.length +
+          instantane.tribus.length;
+        await client.query(
+          `UPDATE members SET fonction = NULL WHERE id = $1 AND church_id = $2`,
+          [memberId, id],
+        );
+        for (const table of ["departements", "cellules", "tribus"]) {
+          await client.query(
+            `UPDATE ${table} SET responsable_member_id = NULL
+              WHERE church_id = $1 AND responsable_member_id = $2`,
+            [id, memberId],
+          );
+        }
+        await client.query(
+          `UPDATE membre_departements SET role = 'membre'
+            WHERE church_id = $1 AND member_id = $2 AND statut = 'active'`,
+          [id, memberId],
+        );
+        let accesPersonnelRevoques = 0;
+        let sessionsProjectionRevoquees = 0;
+        if (cible.user_id) {
+          await client.query(
+            `UPDATE church_users SET role = 'membre'
+              WHERE user_id = $1 AND church_id = $2`,
+            [cible.user_id, id],
+          );
+          const acces = await client.query(
+            `UPDATE acces_personnel
+                SET statut = 'revoque', revoque_par = $1,
+                    revoque_le = now(), updated_at = now()
+              WHERE church_id = $2 AND user_id = $3 AND statut = 'actif'`,
+            [req.session.userId, id, cible.user_id],
+          );
+          accesPersonnelRevoques = acces.rowCount ?? 0;
+          const sessions = await client.query(
+            `UPDATE projection_tablette_sessions SET revoquee = TRUE
+              WHERE church_id = $1 AND appaire_user = $2 AND revoquee = FALSE`,
+            [id, cible.user_id],
+          );
+          sessionsProjectionRevoquees = sessions.rowCount ?? 0;
+        }
+        const historique = await client.query<{ id: string }>(
+          `INSERT INTO revocations_fonctions_tutelle
+             (mere_id, tutelle_id, member_id, user_id, decide_par, mode,
+              motif, role_avant, fonction_avant, responsables_retires,
+              acces_personnel_revoques, sessions_projection_revoquees,
+              instantane)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+           RETURNING id`,
+          [
+            req.session.churchId,
+            id,
+            memberId,
+            cible.user_id,
+            req.session.userId,
+            mode,
+            motif,
+            cible.role,
+            cible.fonction,
+            responsablesRetires,
+            accesPersonnelRevoques,
+            sessionsProjectionRevoquees,
+            JSON.stringify(instantane),
+          ],
+        );
+        const revocationId = historique.rows[0].id;
+        const titreNotification =
+          mode === "urgence"
+            ? "Suspension urgence fonctions"
+            : "Personne relevée de ses fonctions";
+        const messageNotification =
+          `${cible.full_name}, effet immédiat. Motif, ${motif}`;
+        await notifierAdminsEglise(client, {
+          churchId: id,
+          type: "revocation_fonctions_tutelle",
+          referenceId: revocationId,
+          titre: titreNotification,
+          message: messageNotification,
+        });
+        await notifierAdminsEglise(client, {
+          churchId: req.session.churchId,
+          type: "revocation_fonctions_tutelle",
+          referenceId: revocationId,
+          titre: titreNotification,
+          message: messageNotification,
+        });
+        if (cible.user_id) {
+          await client.query(
+            `INSERT INTO notifications
+               (church_id, user_id, canal, titre, message, statut, type,
+                reference_id, cle_dedoublonnage)
+             VALUES ($1,$2,'application',$3,$4,'en_attente',
+                     'revocation_fonctions_tutelle',$5,$6)
+             ON CONFLICT DO NOTHING`,
+            [
+              id,
+              cible.user_id,
+              titreNotification,
+              messageNotification,
+              revocationId,
+              `revocation_fonctions_tutelle:${revocationId}:personne`,
+            ],
+          );
+        }
+        const details = {
+          revocation_id: revocationId,
+          mode,
+          mere_id: req.session.churchId,
+          tutelle_id: id,
+          member_id: memberId,
+          user_id: cible.user_id,
+          motif,
+          role_avant: cible.role,
+          fonction_avant: cible.fonction,
+          responsables_retires: responsablesRetires,
+          acces_personnel_revoques: accesPersonnelRevoques,
+          sessions_projection_revoquees: sessionsProjectionRevoquees,
+        };
+        await auditLog(client, {
+          churchId: id,
+          userId: req.session.userId,
+          action: "annexe.personne_relevee_fonctions",
+          details,
+        });
+        await auditLog(client, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "annexe.personne_relevee_fonctions",
+          details,
+        });
+        await client.query("COMMIT");
+        return reply.send({
+          releve: true,
+          revocation_id: revocationId,
+          mode,
+          statut: "active",
+          member_id: memberId,
+          role_acces: cible.user_id ? "membre" : null,
+          fonction: null,
+          responsables_retires: details.responsables_retires,
+          acces_personnel_revoques: accesPersonnelRevoques,
+          sessions_projection_revoquees: sessionsProjectionRevoquees,
+        });
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally {
+        client.release();
+      }
+    },
+  );
+
+
+  // -- Historique révocations, mère directe et tutelle concernée. --
+  app.get(
+    "/annexes/:id/revocations-fonctions",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      try {
+        const id = (req.params as { id: string }).id;
+        const tutelle = await db.query(
+          `SELECT parent_church_id FROM churches WHERE id = $1`,
+          [id],
+        );
+        if (tutelle.rows.length === 0) {
+          return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
+        }
+        if (tutelle.rows[0].parent_church_id !== req.session.churchId) {
+          return reply.code(403).send({
+            error: "forbidden",
+            message: "Historique réservé à l’église mère directe.",
+          });
+        }
+        const { rows } = await db.query(
+          `SELECT r.*, m.full_name AS membre_nom
+             FROM revocations_fonctions_tutelle r
+             JOIN members m ON m.id = r.member_id
+            WHERE r.tutelle_id = $1 AND r.mere_id = $2
+            ORDER BY r.created_at DESC`,
+          [id, req.session.churchId],
+        );
+        return reply.send({ revocations: rows });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  app.get(
+    "/moi/revocations-fonctions",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      try {
+        const { rows } = await db.query(
+          `SELECT r.*, m.full_name AS membre_nom
+             FROM revocations_fonctions_tutelle r
+             JOIN members m ON m.id = r.member_id
+            WHERE r.tutelle_id = $1
+            ORDER BY r.created_at DESC`,
+          [req.session.churchId],
+        );
+        return reply.send({ revocations: rows });
+      } catch (e) {
+        return dbError(reply, e);
+      }
+    },
+  );
+
+  // -- Contestation tutelle. Suspension maintenue pendant examen,
+  // quotidien autres personnes inchangé, mère notifiée auditée.
+  app.post(
+    "/moi/revocations-fonctions/:id/contester",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      const id = (req.params as { id: string }).id;
+      const motif =
+        typeof (req.body as { motif?: unknown } | null)?.motif === "string"
+          ? (req.body as { motif: string }).motif.trim()
+          : "";
+      if (motif.length < 10 || motif.length > 500) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Motif contestation requis, 10 à 500 caractères.",
+        });
+      }
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+          `UPDATE revocations_fonctions_tutelle
+              SET statut = 'contestee', contestation_motif = $1,
+                  contestee_par = $2, contestee_le = now(),
+                  updated_at = now()
+            WHERE id = $3 AND tutelle_id = $4 AND statut = 'active'
+            RETURNING *`,
+          [motif, req.session.userId, id, req.session.churchId],
+        );
+        if (rows.length === 0) {
+          await client.query("ROLLBACK");
+          return reply.code(409).send({
+            error: "contestation_impossible",
+            message: "Révocation introuvable ou déjà traitée.",
+          });
+        }
+        const revocation = rows[0];
+        await notifierAdminsEglise(client, {
+          churchId: revocation.mere_id,
+          type: "contestation_revocation_tutelle",
+          referenceId: id,
+          titre: "Contestation révocation tutelle",
+          message: motif,
+        });
+        const details = {
+          revocation_id: id,
+          tutelle_id: req.session.churchId,
+          mere_id: revocation.mere_id,
+          motif,
+        };
+        await auditLog(client, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "annexe.revocation_contestee",
+          details,
+        });
+        await auditLog(client, {
+          churchId: revocation.mere_id,
+          userId: req.session.userId,
+          action: "annexe.revocation_contestee",
+          details,
+        });
+        await client.query("COMMIT");
+        return reply.send({ revocation });
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally {
+        client.release();
+      }
+    },
+  );
+
+  // -- Décision mère après contestation. Maintenir ou annuler,
+  // motif confirmation forte, restauration instantané si annulation.
+  app.post(
+    "/annexes/:id/revocations-fonctions/:revocationId/decision",
+    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    async (req, reply) => {
+      const { id, revocationId } = req.params as {
+        id: string;
+        revocationId: string;
+      };
+      const corps = (req.body ?? {}) as {
+        decision?: unknown;
+        motif?: unknown;
+        confirmation?: unknown;
+      };
+      const decision =
+        corps.decision === "annuler" ? "annuler" : corps.decision === "maintenir" ? "maintenir" : null;
+      const motif = typeof corps.motif === "string" ? corps.motif.trim() : "";
+      if (!decision || motif.length < 10 || motif.length > 500) {
+        return reply.code(400).send({
+          error: "invalid_input",
+          message: "Décision et motif requis, 10 à 500 caractères.",
+        });
+      }
+      if (corps.confirmation !== "DECIDER") {
+        return reply.code(400).send({
+          error: "confirmation_forte_requise",
+          message: "Confirmation forte requise, saisir DECIDER.",
+        });
+      }
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+          `SELECT * FROM revocations_fonctions_tutelle
+            WHERE id = $1 AND tutelle_id = $2 AND mere_id = $3
+              AND statut = 'contestee'
+            FOR UPDATE`,
+          [revocationId, id, req.session.churchId],
+        );
+        if (rows.length === 0) {
+          await client.query("ROLLBACK");
+          return reply.code(409).send({
+            error: "decision_impossible",
+            message: "Contestation introuvable ou déjà décidée.",
+          });
+        }
+        const revocation = rows[0];
+        if (decision === "annuler") {
+          await client.query(
+            `UPDATE members SET fonction = $1
+              WHERE id = $2 AND church_id = $3`,
+            [revocation.fonction_avant, revocation.member_id, id],
+          );
+          if (revocation.user_id && revocation.role_avant) {
+            await client.query(
+              `UPDATE church_users SET role = $1
+                WHERE user_id = $2 AND church_id = $3`,
+              [revocation.role_avant, revocation.user_id, id],
+            );
+          }
+          const instantane = revocation.instantane ?? {};
+          for (const table of ["departements", "cellules", "tribus"]) {
+            const ids = Array.isArray(instantane[table]) ? instantane[table] : [];
+            if (ids.length > 0) {
+              await client.query(
+                `UPDATE ${table} SET responsable_member_id = $1
+                  WHERE church_id = $2 AND id = ANY($3::uuid[])
+                    AND responsable_member_id IS NULL`,
+                [revocation.member_id, id, ids],
+              );
+            }
+          }
+          const affectations = Array.isArray(instantane.membre_departements)
+            ? instantane.membre_departements
+            : [];
+          for (const affectation of affectations) {
+            await client.query(
+              `UPDATE membre_departements SET role = $1
+                WHERE church_id = $2 AND member_id = $3
+                  AND departement_id = $4 AND statut = 'active'`,
+              [
+                affectation.role,
+                id,
+                revocation.member_id,
+                affectation.departement_id,
+              ],
+            );
+          }
+          if (
+            revocation.user_id &&
+            Number(revocation.acces_personnel_revoques) > 0 &&
+            !["admin_eglise", "tresorier"].includes(revocation.role_avant)
+          ) {
+            await client.query(
+              `INSERT INTO acces_personnel
+                 (church_id, user_id, niveau, motif, attribue_par)
+               VALUES ($1,$2,'gestion',$3,$4)
+               ON CONFLICT DO NOTHING`,
+              [id, revocation.user_id, motif, req.session.userId],
+            );
+          }
+        }
+        const statut = decision === "annuler" ? "annulee" : "maintenue";
+        const maj = await client.query(
+          `UPDATE revocations_fonctions_tutelle
+              SET statut = $1, decision_motif = $2,
+                  decidee_le = now(), updated_at = now()
+            WHERE id = $3 RETURNING *`,
+          [statut, motif, revocationId],
+        );
+        await notifierAdminsEglise(client, {
+          churchId: id,
+          type: "decision_contestation_revocation",
+          referenceId: revocationId,
+          titre: "Décision contestation révocation",
+          message: motif,
+        });
+        const details = {
+          revocation_id: revocationId,
+          tutelle_id: id,
+          mere_id: req.session.churchId,
+          decision,
+          motif,
+        };
+        await auditLog(client, {
+          churchId: id,
+          userId: req.session.userId,
+          action: "annexe.revocation_decision",
+          details,
+        });
+        await auditLog(client, {
+          churchId: req.session.churchId,
+          userId: req.session.userId,
+          action: "annexe.revocation_decision",
+          details,
+        });
+        await client.query("COMMIT");
+        return reply.send({ revocation: maj.rows[0] });
+      } catch (e) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        return dbError(reply, e);
+      } finally {
+        client.release();
       }
     },
   );

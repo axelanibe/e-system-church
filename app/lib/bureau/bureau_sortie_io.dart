@@ -227,17 +227,14 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
   }
   String diagnostic;
   if (signal != null && signal['pleinEcran'] == true) {
-    diagnostic =
-        'Plein écran confirmé sur ${ecran.nom}'
-        '${signal['bornes'] != null ? ', bornes ${signal['bornes']}' : ''}.';
+    diagnostic = 'Plein écran confirmé sur ${ecran.nom}.';
   } else {
     // Repli visible, cadre exact de l'écran choisi.
     try {
       await controleur.setFrame(_cadreSetFrame(ecran));
       await controleur.show();
       diagnostic =
-          'Sortie visible sur ${ecran.nom}, plein écran non confirmé. '
-          '${signal?['erreur'] ?? 'Diagnostic exportable en régie.'}';
+          'Sortie visible sur ${ecran.nom}, plein écran non confirmé.';
     } catch (erreur) {
       diagnostic = 'Sortie non affichée, $erreur';
       _journal(diagnostic);
@@ -245,6 +242,70 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
   }
   _journal(diagnostic);
   final fenetre = _FenetreSortie(controleur, diagnostic);
+  await fenetre.envoyer(etat);
+  await _rendreFocusRegie();
+  return fenetre;
+}
+
+/// Fenêtre programme direct 720p, capturée par FFmpeg.
+/// Visible mais inactive, peut rester derrière la régie.
+/// Aucun curseur télévision, aucune prise de focus.
+Future<BureauFenetreSortie> ouvrirFenetreProgrammeDirect(
+  BureauEtatSortie etat,
+) async {
+  if (!_bureau) {
+    throw UnsupportedError('Programme direct, logiciel natif seulement.');
+  }
+  _installerEcouteRegie();
+  final ecrans = await ecransSortie();
+  final principal =
+      ecrans.where((e) => e.principal).firstOrNull ??
+      (ecrans.isEmpty
+          ? const BureauEcranSortie(
+            id: 'principal',
+            nom: 'Écran principal',
+            x: 0,
+            y: 0,
+            largeur: 1280,
+            hauteur: 720,
+            principal: true,
+          )
+          : ecrans.first);
+  final cadre = BureauEcranSortie(
+    id: principal.id,
+    nom: 'Programme direct',
+    x: principal.x + 40,
+    y: principal.y + 40,
+    largeur: 1280,
+    hauteur: 720,
+    principal: principal.principal,
+    echelle: principal.echelle,
+  );
+  final controleur = await DesktopMultiWindow.createWindow(
+    jsonEncode({
+      'type': 'programme-direct',
+      'ecran': cadre.toJson(),
+      'etat': etat.versJson(),
+    }),
+  );
+  await controleur.setTitle('e-System Church · Programme direct');
+  try {
+    await controleur.setFrame(_cadreSetFrame(cadre));
+  } catch (_) {}
+  final completer = Completer<Map<String, dynamic>>();
+  _pretes[controleur.windowId] = completer;
+  try {
+    await completer.future.timeout(const Duration(seconds: 6));
+  } on TimeoutException {
+    _pretes.remove(controleur.windowId);
+  }
+  try {
+    await controleur.show();
+  } catch (_) {}
+  final fenetre = _FenetreSortie(
+    controleur,
+    'Programme direct 720p prêt, fenêtre inactive.',
+  );
   await fenetre.envoyer(etat);
   await _rendreFocusRegie();
   return fenetre;
@@ -266,7 +327,10 @@ Future<bool> demarrerFenetreSortie(
   } catch (_) {
     return false;
   }
-  if (arguments['type'] != 'sortie-television') return false;
+  final programmeDirect = arguments['type'] == 'programme-direct';
+  if (!programmeDirect && arguments['type'] != 'sortie-television') {
+    return false;
+  }
   final ecran = BureauEcranSortie.fromJson(
     Map<String, dynamic>.from(arguments['ecran'] as Map),
   );
@@ -316,6 +380,12 @@ Future<bool> demarrerFenetreSortie(
         windowButtonVisibility: false,
       ),
     );
+    if (programmeDirect) {
+      await etape(
+        'titre programme direct',
+        () => windowManager.setTitle('e-System Church · Programme direct'),
+      );
+    }
     // Position et taille en un seul setBounds, bornes exactes
     // de l'écran choisi. Sur Windows, window_manager multiplie
     // par le devicePixelRatio de l'écran actuel de la fenêtre.
@@ -349,10 +419,12 @@ Future<bool> demarrerFenetreSortie(
     await Future<void>.delayed(const Duration(milliseconds: 180));
     await etape('cadre exact après DPI', poserCadreExact);
     var pleinEcran = false;
-    await etape('plein écran', () async {
-      await windowManager.setFullScreen(true);
-      pleinEcran = await windowManager.isFullScreen();
-    });
+    if (!programmeDirect) {
+      await etape('plein écran', () async {
+        await windowManager.setFullScreen(true);
+        pleinEcran = await windowManager.isFullScreen();
+      });
+    }
     await etape('sortie non activable plein écran', _reaffirmerSortie);
     await Future<void>.delayed(const Duration(milliseconds: 180));
     // Vérification bornes réelles. Taille logique attendue,

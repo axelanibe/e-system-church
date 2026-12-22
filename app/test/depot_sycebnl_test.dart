@@ -306,6 +306,7 @@ void main() {
           egliseCode: 'ESC-0411',
           egliseNom: 'Église Grâce Divine',
           nomOfficiel: 'Église Grâce Divine',
+          pays: 'Côte d’Ivoire',
           ncc: 'NCC-EXEMPLE-123',
         ),
       );

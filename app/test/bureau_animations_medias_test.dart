@@ -264,7 +264,6 @@ void main() {
     expect(titre8k.style!.fontSize, greaterThan(300));
   });
 
-
   testWidgets('nom témoignage consentement, long, sortie TV', (tester) async {
     const nomLong =
         'Marie-Claire Exemple Nom Très Long Pour Vérifier La Taille Automatique';
@@ -391,7 +390,7 @@ void main() {
       'Médias',
       'Bibliothèque',
       'Annonces',
-      'Récents',
+      'Temps',
     ]) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
@@ -405,12 +404,8 @@ void main() {
       matchesGoldenFile('goldens/bureau_regie_medias_1440.png'),
     );
 
-    await tester.tap(find.text('Bibliothèque').first);
+    await tester.tap(find.text('Temps').first);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(
-      find.byKey(const ValueKey('sources-bibliotheque-defilement')),
-      findsOneWidget,
-    );
     expect(find.text('Animations'), findsOneWidget);
     for (final groupe in ['Début', 'Parole', 'Réponse', 'Clôture']) {
       expect(find.text(groupe), findsWidgets, reason: groupe);
@@ -437,6 +432,14 @@ void main() {
       expect(find.text(controle), findsWidgets, reason: controle);
     }
     expect(find.text('Or'), findsNothing);
+    await tester.tap(find.text('Plus').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.scrollUntilVisible(
+      find.text('Auto'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pump();
     for (final qualite in ['Auto', 'Max', '8K', '4K', '1440p', '1080p']) {
       expect(find.text(qualite), findsWidgets, reason: qualite);
     }

@@ -150,12 +150,11 @@ class SuiviDepotSycebnl {
 
   bool get estDepose => statut == 'depose';
 
-  String get statutLibelle =>
-      switch (statut) {
-        'pret' => 'Prêt',
-        'depose' => 'Déposé',
-        _ => 'À préparer',
-      };
+  String get statutLibelle => switch (statut) {
+    'pret' => 'Prêt',
+    'depose' => 'Déposé',
+    _ => 'À préparer',
+  };
 
   factory SuiviDepotSycebnl.depuisJson(Map<String, dynamic> json) {
     return SuiviDepotSycebnl(
@@ -177,6 +176,7 @@ class DepotSycebnl {
   final bool requis;
   final String echeance;
   final SuiviDepotSycebnl? suivi;
+  final List<SuiviDepotSycebnl> historique;
 
   const DepotSycebnl({
     required this.annee,
@@ -185,6 +185,7 @@ class DepotSycebnl {
     required this.requis,
     required this.echeance,
     required this.suivi,
+    this.historique = const [],
   });
 
   DateTime get echeanceDate =>
@@ -206,8 +207,7 @@ class DepotSycebnl {
   int get pourcentageSeuil => (progressionSeuil * 100).round();
 
   /// Montant restant avant le seuil, 0 quand le seuil est atteint.
-  int get resteAvantSeuil =>
-      seuil - ressources <= 0 ? 0 : seuil - ressources;
+  int get resteAvantSeuil => seuil - ressources <= 0 ? 0 : seuil - ressources;
 
   factory DepotSycebnl.depuisJson(Map<String, dynamic> json) {
     return DepotSycebnl(
@@ -222,6 +222,10 @@ class DepotSycebnl {
               : SuiviDepotSycebnl.depuisJson(
                 json['suivi'] as Map<String, dynamic>,
               ),
+      historique: [
+        for (final h in (json['historique'] as List? ?? const []))
+          SuiviDepotSycebnl.depuisJson(h as Map<String, dynamic>),
+      ],
     );
   }
 }

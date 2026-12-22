@@ -8,6 +8,7 @@ import { z } from "zod";
 import { auditLog, basculeAutorisee, issueTokenForChurch, rotateRefreshTokenForChurch } from "../auth.js";
 import { invalidInput } from "../crud.js";
 import { synchroniserParametresIdentite } from "../identite.js";
+import { lienWhatsappVisite } from "../bienvenue_adresse.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 
 /**
@@ -72,7 +73,7 @@ const profilSchema = z.object({
   pays: z.string().regex(/^[A-Z]{2}$/).optional(),
   country: z.string().max(120).optional(),
   prefere_temple_reduit: z.boolean().optional(),
-  modele_financier: z.enum(["sycebnl","canada_t3010","france_comptes","royaume_uni_annual_return","etats_unis_eglise","generique"]).optional(),
+  modele_financier: z.enum(["sycebnl","canada_t3010","france_comptes","royaume_uni_annual_return","etats_unis_eglise","belgique_ipm","suisse_formule_7","allemagne_kst1_gem","espagne_modelo_200","italie_redditi_enc","portugal_modelo_22","pays_bas_anbi_eglise","irlande_annual_report","autriche_k2","pologne_cit8","roumanie_etats_financiers","grece_formulaire_n","suede_inkomstdeklaration_3","norvege_organisations","danemark_oplysningsskema","finlande_veroilmoitus_6c","mexique_declaration_annuelle","bresil_ecf_sped","argentine_ganancias","chili_formulario_22_1945","colombie_formulario_110","perou_formulario_710","republique_dominicaine_isfl01","haiti_ong_employeur","coree_publication_reglement","japon_personne_morale_religieuse","philippines_bir_1702","indonesie_spt_badan","inde_form_10b_10bb","australie_acnc_ais","nouvelle_zelande_annual_return","generique"]).optional(),
 });
 
 const egliseActiveSchema = z.object({
@@ -157,14 +158,32 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
         `SELECT id, code, name, city, country, address, phone, email, status,
                 logo_url, banniere_url, couleur_principale, devise, fuseau_horaire,
                 description, horaires_cultes, nom_temple, temple_reduit,
-                abreviation, commune, pays, prefere_temple_reduit, modele_financier
-           FROM churches WHERE code = $1`,
+                abreviation, commune, pays, prefere_temple_reduit, modele_financier,
+                annuaire_visibilite, adresse_revendication_statut,
+                whatsapp_numero, whatsapp_consentement
+           FROM churches WHERE code = $1 AND status = 'active'`,
         [code],
       );
       if (rows.length === 0) {
         return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
       }
       const eglise = rows[0];
+      // Consentement annuaire, adresse exacte seulement si vérifiée.
+      if (eglise.annuaire_visibilite !== "exact"
+          || eglise.adresse_revendication_statut !== "verifiee") {
+        eglise.address = null;
+      }
+      if (eglise.annuaire_visibilite === "masque") {
+        eglise.phone = null;
+        eglise.email = null;
+      }
+      eglise.whatsapp_lien = eglise.whatsapp_consentement
+          && eglise.whatsapp_numero
+          && eglise.annuaire_visibilite !== "masque"
+        ? lienWhatsappVisite(
+            eglise.whatsapp_numero, eglise.nom_temple || eglise.name)
+        : null;
+      delete eglise.whatsapp_numero;
       const { rows: pasteurRows } = await db.query(
         `SELECT u.full_name FROM church_users cu
            JOIN users u ON u.id = cu.user_id
@@ -206,13 +225,11 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
       }
       const parent = cibleRows[0].parent_church_id;
       const autorise =
-        (req.session.role === "admin_eglise" && churchId === req.session.churchId) ||
-        (req.session.role === "admin_eglise" && parent === req.session.churchId) ||
-        (req.session.role === "super_admin" && parent !== null);
+        req.session.role === "admin_eglise" && churchId === req.session.churchId;
       if (!autorise) {
         return reply.code(403).send({
           error: "forbidden",
-          message: "On ne modifie que le profil de sa propre église ou d'une de ses annexes directes.",
+          message: "Profil de sa propre église seulement.",
         });
       }
       const parsed = profilSchema.safeParse(req.body);
@@ -249,7 +266,9 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
              id, code, code_fidele, name, parent_church_id, city, country, address, phone, email, status,
              logo_url, banniere_url, couleur_principale, devise, fuseau_horaire,
              description, horaires_cultes, nom_temple, temple_reduit,
-             abreviation, commune, pays, prefere_temple_reduit, modele_financier`,
+             abreviation, commune, pays, prefere_temple_reduit, modele_financier,
+             pays_facturation_iso,
+             pays_facturation_date_effet::text AS pays_facturation_date_effet`,
           values,
         );
         if (rows.length === 0) {
@@ -264,14 +283,12 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
         if (data.city !== undefined) syncChamps.ville = data.city;
         if (data.phone !== undefined) syncChamps.telephone = data.phone;
         if (data.email !== undefined) syncChamps.email = data.email;
-        if (parent === null) {
-          if (data.logo_url !== undefined) syncChamps.logo_url = data.logo_url;
-          if (data.couleur_principale !== undefined) {
-            syncChamps.couleurs = { principale: data.couleur_principale };
-          }
-          if (data.devise !== undefined) syncChamps.devise = data.devise;
-          if (data.fuseau_horaire !== undefined) syncChamps.fuseau_horaire = data.fuseau_horaire;
+        if (data.logo_url !== undefined) syncChamps.logo_url = data.logo_url;
+        if (data.couleur_principale !== undefined) {
+          syncChamps.couleurs = { principale: data.couleur_principale };
         }
+        if (data.devise !== undefined) syncChamps.devise = data.devise;
+        if (data.fuseau_horaire !== undefined) syncChamps.fuseau_horaire = data.fuseau_horaire;
         await synchroniserParametresIdentite(db, churchId, syncChamps);
         await auditLog(db, {
           churchId,

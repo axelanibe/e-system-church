@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
 import { envoiCourrielDisponible, sendMail } from "../mailer.js";
-import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { dbError, refuserSiTutelle, requireAuth, requireRole } from "../middleware.js";
 import { formaterMontant, genererRapportPdf } from "../pdf.js";
 import { chargerLogo, type LogoPdf } from "../logo_pdf.js";
 
@@ -231,6 +231,7 @@ export function registerRapportsAnnexeRoutes(app: FastifyInstance, db: Pool) {
     { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
     async (req, reply) => {
       try {
+        if (await refuserSiTutelle(db, req.session.churchId, reply)) return reply;
         const { rows } = await db.query(RACINE_SQL, [req.session.churchId]);
         if (rows.length === 0) {
           return reply.code(404).send({

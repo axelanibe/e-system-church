@@ -10,6 +10,7 @@ import '../models/anniversaire.dart';
 import '../models/announcement.dart';
 import '../models/auth.dart';
 import '../models/biens.dart';
+import '../models/bienvenue_adresse.dart';
 import '../models/bible.dart';
 import '../models/campagne.dart';
 import '../models/church.dart';
@@ -344,6 +345,13 @@ abstract class ApiService {
     Map<String, dynamic> corps,
   );
   Future<Map<String, dynamic>> contenuDemandeProjectionTablette(String id);
+  Future<DemandeProjectionTablette> creerDemandeProjectionTabletteBinaire(
+    Map<String, dynamic> corps,
+    Uint8List octets, {
+    void Function(double progression)? surProgression,
+  });
+  Future<Uint8List> contenuBinaireDemandeProjectionTablette(String id);
+  Future<void> journalTelevisionIntelligente(Map<String, dynamic> corps);
 
   Future<Temoignage> publierTemoignage({
     String? texte,
@@ -660,6 +668,33 @@ abstract class ApiService {
     int depensesOffset = 0,
   });
 
+  Future<Map<String, dynamic>> releverFonctionsTutelle(
+    String annexeId,
+    String memberId, {
+    required String motif,
+    required String mode,
+    required String confirmation,
+  });
+
+  Future<List<Map<String, dynamic>>> getRevocationsFonctionsAnnexe(
+    String annexeId,
+  );
+
+  Future<List<Map<String, dynamic>>> getMesRevocationsFonctions();
+
+  Future<void> contesterRevocationFonctions(
+    String revocationId, {
+    required String motif,
+  });
+
+  Future<void> deciderContestationRevocation(
+    String annexeId,
+    String revocationId, {
+    required String decision,
+    required String motif,
+    required String confirmation,
+  });
+
   Future<List<CodeTutelle>> getCodesTutelle();
 
   Future<CodeTutelle> createCodeTutelle();
@@ -682,6 +717,84 @@ abstract class ApiService {
 
   Future<SuppressionEgliseResultat> executerSuppressionEglise({
     String? egliseId,
+  });
+
+  Future<SuppressionEgliseApercu> getCycleEglise();
+
+  Future<Map<String, dynamic>> exporterCycleEglise();
+
+  Future<Map<String, dynamic>> desactiverEglise({
+    required String motDePasse,
+    String? code2fa,
+    required String duree,
+  });
+
+  Future<Map<String, dynamic>> reactiverEglise({
+    required String motDePasse,
+    String? code2fa,
+  });
+
+  Future<Map<String, dynamic>> demanderSuppressionEglise({
+    required String motDePasse,
+    String? code2fa,
+    required String nomExact,
+    String? raison,
+    required bool exportFait,
+    required List<Map<String, dynamic>> annexes,
+  });
+
+  Future<Map<String, dynamic>> annulerSuppressionEglise({
+    required String motDePasse,
+    String? code2fa,
+  });
+
+  Future<Map<String, dynamic>> refuserPropositionSuppression();
+
+  Future<Map<String, dynamic>> contesterSuspensionEglise(String motif);
+
+  Future<List<Map<String, dynamic>>> getTransfertsAnnexeCycle();
+
+  Future<Map<String, dynamic>> deciderTransfertAnnexeCycle(
+    String id, {
+    required bool accepter,
+  });
+
+  Future<Map<String, dynamic>> plateformeCycleEglise(
+    String egliseId,
+    String action, {
+    required String motDePasse,
+    String? code2fa,
+    required String motif,
+    String typeCas = 'fraude_suspectee',
+    bool dangerProuve = false,
+    String? nomExact,
+  });
+
+  Future<Map<String, dynamic>> getPlateformeSuppressionDefinitiveApercu(
+    String egliseId,
+  );
+
+  Future<Map<String, dynamic>> supprimerDefinitivementPlateforme(
+    String egliseId, {
+    required String motDePasse,
+    String? code2fa,
+    required String codeExact,
+    String? destinationRattachementId,
+  });
+
+  Future<Map<String, dynamic>> reprendreCourrielsSuppressionPlateforme();
+
+  Future<Map<String, dynamic>> getContestationSuppression(String token);
+
+  Future<Map<String, dynamic>> contesterSuppressionLien(
+    String token,
+    String motif,
+  );
+
+  Future<Map<String, dynamic>> plateformeDecisionContestation(
+    String egliseId, {
+    required String decision,
+    required String motif,
   });
 
   Future<TransfertsResult> getTransferts();
@@ -1340,6 +1453,17 @@ abstract class ApiService {
     bool effacerCoordonnees = false,
     bool effacerBalise = false,
   });
+  Future<ReglageBienvenueAdresse> reglageBienvenueAdresse();
+  Future<ReglageBienvenueAdresse> enregistrerBienvenueAdresse(
+    Map<String, dynamic> corps,
+  );
+  Future<ApercuImportAdresse> apercuImportAdresse(String lienMap);
+  Future<ReglageBienvenueAdresse> revendiquerFicheAdresse({
+    required String lienMap,
+    required bool attestationPropriete,
+    String? adresse,
+    String? ville,
+  });
   Future<InvitationPresence> invitationPresence(String culteId);
   Future<VueQrPresence> renouvelerSessionQrPresence(String sessionId);
   Future<Map<String, dynamic>> pointerBorneQrPresence(
@@ -1409,7 +1533,13 @@ abstract class ApiService {
   });
 
   // -- Finances (contributions, existant) ------------------------------------
-  Future<ContributionPage> getContributions({String? type, String? status});
+  Future<ContributionPage> getContributions({
+    String? type,
+    String? status,
+    String? from,
+    String? to,
+    bool toutesPages = false,
+  });
 
   Future<Contribution> getReceipt(String id);
 
@@ -3017,6 +3147,85 @@ abstract class ApiService {
     String id, {
     required String statut,
   });
+
+  // -- Comptabilité mondiale partie double, logiciel bureau ---------------
+  /// État, modèle pays, devise, comptes, équilibre.
+  Future<Map<String, dynamic>> comptaMondialeEtat();
+
+  /// Installe le plan de départ du modèle pays de l'église.
+  Future<Map<String, dynamic>> comptaMondialeInstallerPlan();
+
+  /// Comptes du plan, triés classe puis code.
+  Future<List<Map<String, dynamic>>> comptaMondialeComptes();
+
+  /// Crée un compte libre, code, libellé, classe, nature, sens.
+  Future<Map<String, dynamic>> comptaMondialeCreerCompte(
+    Map<String, dynamic> champs,
+  );
+
+  /// Périodes ouvertes et clôturées.
+  Future<List<Map<String, dynamic>>> comptaMondialePeriodes();
+
+  /// Crée une période, mois 1 à 12, zéro pour l'année entière.
+  Future<Map<String, dynamic>> comptaMondialeCreerPeriode({
+    required int annee,
+    required int mois,
+  });
+
+  /// Clôture définitive d'une période, confirmation serveur exigée.
+  Future<Map<String, dynamic>> comptaMondialeCloturerPeriode(String id);
+
+  /// Journal des écritures immuables avec leurs lignes.
+  Future<List<Map<String, dynamic>>> comptaMondialeJournal({int? annee});
+
+  /// Écriture manuelle équilibrée, débit égal crédit.
+  Future<Map<String, dynamic>> comptaMondialeCreerEcriture(
+    Map<String, dynamic> champs,
+  );
+
+  /// Contrepassation, seule correction d'une écriture.
+  Future<Map<String, dynamic>> comptaMondialeContrepasser(
+    String id, {
+    String? dateEcriture,
+  });
+
+  /// Reprise idempotente contributions confirmées, dépenses payées.
+  Future<Map<String, dynamic>> comptaMondialeRepriseAncien();
+
+  /// Balance par compte, totaux débit crédit.
+  Future<Map<String, dynamic>> comptaMondialeBalance({int? annee});
+
+  /// Grand livre d'un compte, solde progressif.
+  Future<Map<String, dynamic>> comptaMondialeGrandLivre(
+    String compteId, {
+    int? annee,
+  });
+
+  /// Bilan, résultat, balance, modèle pays.
+  Future<Map<String, dynamic>> comptaMondialeRapports({int? annee});
+
+  /// Relevés de trésorerie et avancement rapprochement.
+  Future<List<Map<String, dynamic>>> comptaMondialeReleves();
+
+  /// Crée un relevé avec ses lignes.
+  Future<Map<String, dynamic>> comptaMondialeCreerReleve(
+    Map<String, dynamic> champs,
+  );
+
+  /// Détail relevé, lignes et suggestions de rapprochement.
+  Future<Map<String, dynamic>> comptaMondialeReleve(String id);
+
+  /// Rapproche une ligne de relevé à une ligne de journal.
+  Future<Map<String, dynamic>> comptaMondialeRapprocher(
+    String releveLigneId,
+    String ligneId,
+  );
+
+  /// Statut ligne relevé, a_rapprocher ou ignoree.
+  Future<Map<String, dynamic>> comptaMondialeStatutReleveLigne(
+    String id,
+    String statut,
+  );
 
   String get baseUrl;
   String? get token;

@@ -6,7 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
@@ -14,8 +14,114 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/projection_tablette.dart';
+import '../services/api_service.dart';
 import '../services/projection_locale.dart';
+import '../services/projection_locale_client.dart';
+import '../services/projection_locale_crypto.dart';
 import '../state/app_state.dart';
+import 'television_intelligente_screen.dart';
+
+enum _EtatReseauProjection { verification, local, internet, horsLigne }
+
+class _EnvoiProjectionFile {
+  final String clientUuid;
+  final String sessionId;
+  final String type;
+  final String titre;
+  final String nomFichier;
+  final String mime;
+  final String place;
+  final bool direct;
+  final int taille;
+  final Uint8List? octets;
+  final String contenuBase64;
+  final String endpointLocal;
+  final String jetonLocal;
+  final bool localRecu;
+  final String? erreur;
+  final DateTime creeLe;
+
+  const _EnvoiProjectionFile({
+    required this.clientUuid,
+    required this.sessionId,
+    required this.type,
+    required this.titre,
+    required this.nomFichier,
+    required this.mime,
+    required this.place,
+    required this.direct,
+    this.taille = 0,
+    this.octets,
+    required this.contenuBase64,
+    required this.endpointLocal,
+    required this.jetonLocal,
+    required this.localRecu,
+    required this.creeLe,
+    this.erreur,
+  });
+
+  _EnvoiProjectionFile copie({
+    bool? localRecu,
+    String? erreur,
+    String? contenuBase64,
+  }) => _EnvoiProjectionFile(
+    clientUuid: clientUuid,
+    sessionId: sessionId,
+    type: type,
+    titre: titre,
+    nomFichier: nomFichier,
+    mime: mime,
+    place: place,
+    direct: direct,
+    taille: taille,
+    octets: octets,
+    contenuBase64: contenuBase64 ?? this.contenuBase64,
+    endpointLocal: endpointLocal,
+    jetonLocal: jetonLocal,
+    localRecu: localRecu ?? this.localRecu,
+    creeLe: creeLe,
+    erreur: erreur,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'client_uuid': clientUuid,
+    'session_id': sessionId,
+    'type': type,
+    'titre': titre,
+    'nom_fichier': nomFichier,
+    'mime': mime,
+    'place': place,
+    'direct': direct,
+    'taille': taille,
+    'contenu_base64': contenuBase64,
+    'endpoint_local': endpointLocal,
+    // Jeton QR éphémère jamais persisté, champ gardé vide compatibilité.
+    'jeton_local': '',
+    'local_recu': localRecu,
+    'erreur': erreur,
+    'cree_le': creeLe.toIso8601String(),
+  };
+
+  factory _EnvoiProjectionFile.fromJson(Map<String, dynamic> j) =>
+      _EnvoiProjectionFile(
+        clientUuid: '${j['client_uuid'] ?? ''}',
+        sessionId: '${j['session_id'] ?? ''}',
+        type: '${j['type'] ?? 'photo'}',
+        titre: '${j['titre'] ?? 'Média'}',
+        nomFichier: '${j['nom_fichier'] ?? ''}',
+        mime: '${j['mime'] ?? ''}',
+        place: '${j['place'] ?? 'plein_ecran'}',
+        direct: j['direct'] == true,
+        taille: (j['taille'] as num?)?.toInt() ?? 0,
+        contenuBase64: '${j['contenu_base64'] ?? ''}',
+        endpointLocal: '${j['endpoint_local'] ?? ''}',
+        // Ancien jeton local ignoré, purgé à la prochaine sauvegarde.
+        jetonLocal: '',
+        localRecu: j['local_recu'] == true,
+        erreur: j['erreur']?.toString(),
+        creeLe: DateTime.tryParse('${j['cree_le'] ?? ''}') ?? DateTime.now(),
+      );
+}
 
 /// Média prêt à projeter, transmis à la régie mélangeur.
 class MediaProjectionTablette {
@@ -24,29 +130,57 @@ class MediaProjectionTablette {
   final String chemin;
   final String place;
   final String texte;
+  final String demandeId;
+  final String statut;
+  final bool direct;
+  final int sequence;
   const MediaProjectionTablette({
     required this.titre,
     required this.type,
     this.chemin = '',
     this.place = 'plein_ecran',
     this.texte = '',
+    this.demandeId = '',
+    this.statut = 'validee',
+    this.direct = false,
+    this.sequence = 0,
   });
 }
 
-/// Projection depuis la tablette, copie maquette validée par Axel.
-/// Appairer, choisir, envoyer, valider, projeter.
-/// Pasteur principal direct après confirmation, régie reprend.
+/// Projection smart, Menu seulement hors Cultes.
+/// Essentiel visible, détails trois points.
 class ProjectionTabletteScreen extends StatefulWidget {
   final bool bureau;
   final void Function(MediaProjectionTablette media)? onProjeter;
+  final void Function(MediaProjectionTablette media)? onMediaAutomatique;
   final VoidCallback? onEcranNoir;
+
+  /// Demandes en attente, badge logiciel même écran masqué.
+  final void Function(int attente)? onAttenteChange;
   final DateTime? heureFixe;
+  @visibleForTesting
+  final String sessionInitiale;
+  @visibleForTesting
+  final String mediaInitialNom;
+  @visibleForTesting
+  final Uint8List? mediaInitialOctets;
+  @visibleForTesting
+  final bool envoiInitial;
+  @visibleForTesting
+  final String? erreurInitiale;
   const ProjectionTabletteScreen({
     super.key,
     this.bureau = false,
     this.onProjeter,
+    this.onMediaAutomatique,
     this.onEcranNoir,
+    this.onAttenteChange,
     this.heureFixe,
+    this.sessionInitiale = '',
+    this.mediaInitialNom = '',
+    this.mediaInitialOctets,
+    this.envoiInitial = false,
+    this.erreurInitiale,
   });
 
   @override
@@ -65,14 +199,24 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   bool _chargement = true;
   String? _erreur;
   int _onglet = 0;
-  String _reseau = 'local';
+  _EtatReseauProjection _etatReseau = _EtatReseauProjection.verification;
+  bool? _localOk;
+  bool? _internetOk;
+  bool _testReseauEnCours = false;
+  String _messageReseau = 'Test régie…';
+  DateTime? _dernierTestReseau;
 
   // Tablette appairée.
   String _sessionId = '';
+  bool _sessionVerifiee = false;
   bool _directAutorise = false;
   String _endpointLocal = '';
   String _jetonLocal = '';
   final _code = TextEditingController();
+  final _codeFocus = FocusNode();
+  bool _appairageEnCours = false;
+  String? _erreurAppairage;
+  bool _scanEnCours = false;
 
   // Média choisi.
   String _type = 'photo';
@@ -81,6 +225,34 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   Uint8List? _octets;
   String _place = 'plein_ecran';
   bool _envoi = false;
+  // Null, phase sans mesure octets, barre indéterminée honnête.
+  double? _progression;
+  double? _progressionPrecharge;
+  bool _prechargePret = false;
+  MesuresReceptionProjection _mesuresReception =
+      const MesuresReceptionProjection();
+  int _attenteNotifiee = -1;
+  String _phaseEnvoi = 'Envoi…';
+  String? _erreurEnvoi;
+  String _clientUuidCourant = '';
+  final _clientLocal = ClientProjectionLocale();
+  String _signaturePrecharge = '';
+  String _groupeWifiDirect = '';
+  bool _choixEnCours = false;
+  String? _recentEnCoursId;
+
+  // File persistante, reprise automatique, client_uuid stable.
+  final List<_EnvoiProjectionFile> _file = [];
+  bool _fileEnCours = false;
+  bool _ajoutFileEnCours = false;
+  String? _messageFile;
+
+  // Actions régie, retour visible immédiat.
+  String? _actionDemandeId;
+  bool _creationQrEnCours = false;
+  String? _erreurRegie;
+  bool _directEnCours = false;
+  String? _revocationId;
 
   // Régie bureau.
   AppairageProjection? _appairageRegie;
@@ -88,83 +260,157 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   final List<DemandeProjectionTablette> _locales = [];
   DemandeProjectionTablette? _enDirect;
   Timer? _sondage;
+  Timer? _sondageReseau;
   final Set<String> _directsTraites = {};
+  final Set<String> _demandesVues = {};
+  bool _premierChargementDemandes = true;
+  bool _chargementServeurEnCours = false;
+  bool _dernierChargementOk = false;
+  String _signatureDemandes = '';
+  int _sequenceMedia = 0;
+  final Map<String, Future<MediaProjectionTablette?>> _mediasPrepares = {};
+  final Map<String, DateTime> _echecsPreparation = {};
+  final Map<String, String> _cheminsLocauxParClient = {};
+  String _receptionEtat = '';
+  String? _receptionErreur;
+  double _prechargementProgression = 0;
   static const _stockage = FlutterSecureStorage();
 
   @override
   void initState() {
     super.initState();
-    _restaurerSession();
-    _charger();
+    _sessionId = widget.sessionInitiale;
+    _nomFichier = widget.mediaInitialNom;
+    _titre = widget.mediaInitialNom.replaceAll(RegExp(r'\.[^.]+$'), '');
+    _type = _typeDepuisNom(widget.mediaInitialNom);
+    _octets = widget.mediaInitialOctets;
+    _envoi = widget.envoiInitial;
+    _progression = widget.envoiInitial ? 0.62 : null;
+    _erreurEnvoi = widget.erreurInitiale;
+    _demarrer();
+    _sondageReseau = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => _testerReseau(silencieux: true),
+    );
     if (widget.bureau) {
       _demarrerLocal();
-      _sondage = Timer.periodic(
-        const Duration(seconds: 3),
-        (_) => _charger(silencieux: true),
-      );
+      _planifierSondage(const Duration(milliseconds: 250));
     }
   }
 
   @override
   void dispose() {
     _code.dispose();
+    _codeFocus.dispose();
     _sondage?.cancel();
+    _sondageReseau?.cancel();
     _serveurLocal.arreter();
+    _clientLocal.fermer();
     super.dispose();
   }
 
-  Future<void> _demarrerLocal() async {
-    await _serveurLocal.demarrer((recue) {
-      if (!mounted) return;
-      final demande = DemandeProjectionTablette(
-        id: 'local-${DateTime.now().microsecondsSinceEpoch}',
-        type: recue.type,
-        titre: recue.titre.isEmpty ? recue.nomFichier : recue.titre,
-        nomFichier: recue.nomFichier,
-        taille: recue.taille,
-        place: recue.place.isEmpty ? 'plein_ecran' : recue.place,
-        statut: 'en_attente',
-        direct: false,
-        transport: 'local',
-        envoyeurNom: recue.envoyeurNom,
-        envoyeurRole: recue.envoyeurRole,
-        aContenu: true,
-        cheminLocal: recue.chemin,
-        creeLe: DateTime.now(),
-      );
-      setState(() => _locales.insert(0, demande));
-      // Direct local jamais automatique: rôle déclaré non prouvé.
-      // Régie valide, ou direct pasteur confirmé par serveur.
+  Future<void> _demarrer() async {
+    await _restaurerSessionEtFile();
+    if (!mounted) return;
+    await _testerReseau(silencieux: true);
+  }
+
+  void _notifierAttente() {
+    final attente =
+        [
+          ..._locales,
+          ...?_data?.demandes,
+        ].where((d) => d.statut == 'en_attente').length;
+    if (attente == _attenteNotifiee) return;
+    _attenteNotifiee = attente;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onAttenteChange?.call(attente);
     });
+  }
+
+  void _planifierSondage([Duration? delai]) {
+    _sondage?.cancel();
+    if (!widget.bureau || !mounted) return;
+    final actif =
+        _data?.demandes.any(
+          (d) => d.statut == 'en_attente' || d.statut == 'validee',
+        ) ??
+        false;
+    _sondage = Timer(
+      delai ??
+          (actif
+              ? const Duration(milliseconds: 700)
+              : const Duration(seconds: 2)),
+      () async {
+        await _charger(silencieux: true);
+        if (mounted) _planifierSondage();
+      },
+    );
+  }
+
+  Future<void> _demarrerLocal() async {
+    await _serveurLocal.demarrer(
+      (recue) {
+        if (!mounted) return;
+        final idLocal =
+            recue.clientUuid.isEmpty
+                ? 'local-${DateTime.now().microsecondsSinceEpoch}'
+                : 'local-${recue.clientUuid}';
+        if (_locales.any((d) => d.id == idLocal)) return;
+        final demande = DemandeProjectionTablette(
+          id: idLocal,
+          type: recue.type,
+          titre: recue.titre.isEmpty ? recue.nomFichier : recue.titre,
+          nomFichier: recue.nomFichier,
+          taille: recue.taille,
+          place: recue.place.isEmpty ? 'plein_ecran' : recue.place,
+          statut: 'en_attente',
+          direct: false,
+          transport: 'local',
+          envoyeurNom: recue.envoyeurNom,
+          envoyeurRole: recue.envoyeurRole,
+          aContenu: true,
+          cheminLocal: recue.chemin,
+          creeLe: DateTime.now(),
+          clientUuid: recue.clientUuid,
+        );
+        if (recue.clientUuid.isNotEmpty) {
+          _cheminsLocauxParClient[recue.clientUuid] = recue.chemin;
+        }
+        setState(() {
+          _locales.insert(0, demande);
+          _receptionEtat = 'Reçu · préparation aperçu…';
+          _receptionErreur = null;
+        });
+        _notifierAttente();
+        _message('Média tablette reçu · ${demande.titre}');
+        // Aperçu programme automatiques, direct local jamais automatique.
+        unawaited(_mediaAutomatique(demande));
+        unawaited(_charger(silencieux: true));
+      },
+      surMesures: (mesures) {
+        if (!mounted) return;
+        final avant = _mesuresReception.progression;
+        final apres = mesures.progression;
+        if (avant != null &&
+            apres != null &&
+            (avant * 100).round() == (apres * 100).round() &&
+            mesures.enCours == _mesuresReception.enCours) {
+          _mesuresReception = mesures;
+          return;
+        }
+        setState(() => _mesuresReception = mesures);
+      },
+    );
     if (mounted) setState(() {});
   }
 
-  Future<void> _charger({bool silencieux = false}) async {
-    try {
-      final data = await context.read<AppState>().api.getProjectionTablette();
-      if (!mounted) return;
-      setState(() {
-        _data = data;
-        _directAutorise = data.directAutorise;
-        _chargement = false;
-        _erreur = null;
-      });
-      if (widget.bureau && widget.onProjeter != null) {
-        for (final demande in data.demandes) {
-          if (demande.direct &&
-              demande.statut == 'validee' &&
-              _directsTraites.add(demande.id)) {
-            await _projeterDemande(demande);
-          }
-        }
-      }
-    } catch (e) {
-      if (!mounted || silencieux) return;
-      setState(() {
-        _chargement = false;
-        _erreur = e.toString();
-      });
-    }
+  bool get _peutEnvoyer {
+    final role = context.read<AppState>().role;
+    return role == 'admin_eglise' ||
+        role == 'responsable_culte' ||
+        role == 'accueil_culte' ||
+        role == 'regie_culte';
   }
 
   bool get _peutRegie {
@@ -179,247 +425,1224 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     'regie_culte' => 'Régie',
     'responsable_culte' => 'Responsable de culte',
     'accueil_culte' => 'Accueil',
+    'tresorier' => 'Trésorier',
     _ => 'Fidèle',
   };
 
-  void _message(String texte) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(texte)));
+  bool get _directEffectif =>
+      _directAutorise && context.read<AppState>().role == 'admin_eglise';
+
+  String get _reseauLibelle => switch (_etatReseau) {
+    _EtatReseauProjection.local => 'Local direct',
+    _EtatReseauProjection.internet => 'Internet secours',
+    _EtatReseauProjection.horsLigne =>
+      _file.isEmpty ? 'Hors ligne' : 'Hors ligne · file ${_file.length}',
+    _EtatReseauProjection.verification => 'Test régie…',
+  };
+
+  IconData get _reseauIcone => switch (_etatReseau) {
+    _EtatReseauProjection.local => Icons.wifi_rounded,
+    _EtatReseauProjection.internet => Icons.public_rounded,
+    _EtatReseauProjection.horsLigne => Icons.cloud_off_rounded,
+    _EtatReseauProjection.verification => Icons.sync_rounded,
+  };
+
+  void _majEtatReseau() {
+    _etatReseau =
+        _localOk == true
+            ? _EtatReseauProjection.local
+            : _internetOk == true
+            ? _EtatReseauProjection.internet
+            : _internetOk == false
+            ? _EtatReseauProjection.horsLigne
+            : _EtatReseauProjection.verification;
+    _messageReseau = switch (_etatReseau) {
+      _EtatReseauProjection.local => 'Régie locale joignable',
+      _EtatReseauProjection.internet => 'Serveur joignable',
+      _EtatReseauProjection.horsLigne =>
+        _file.isEmpty ? 'Aucun chemin joignable' : 'File persistante active',
+      _EtatReseauProjection.verification => 'Test régie…',
+    };
   }
+
+  void _message(String texte) {
+    if (!mounted) return;
+    final messager = ScaffoldMessenger.maybeOf(context);
+    messager?.clearSnackBars();
+    messager?.showSnackBar(
+      SnackBar(content: Text(texte), duration: const Duration(seconds: 2)),
+    );
+  }
+
+  String _messageErreur(Object e) {
+    if (e is ApiException) return e.message;
+    final texte = e.toString().replaceFirst('Exception: ', '').trim();
+    return texte.isEmpty ? 'Action impossible. Réessayez.' : texte;
+  }
+
+  bool _estHorsLigne(Object e) =>
+      e is ApiException && (e.code == 'hors_ligne' || e.statusCode == null);
 
   Future<String> _lireStockage(String cle) async {
     try {
       return await _stockage.read(key: cle) ?? '';
-    } on MissingPluginException {
-      return '';
-    } on PlatformException {
+    } catch (_) {
       return '';
     }
   }
 
-  Future<void> _ecrireStockage(String cle, String valeur) async {
+  Future<bool> _ecrireStockage(String cle, String valeur) async {
     try {
       await _stockage.write(key: cle, value: valeur);
-    } on MissingPluginException {
-      // Session mémoire gardée, appairage à refaire au prochain lancement.
-    } on PlatformException {
-      // Session mémoire gardée, appairage à refaire au prochain lancement.
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
-  Future<void> _restaurerSession() async {
+  Future<void> _supprimerStockage(String cle) async {
+    try {
+      await _stockage.delete(key: cle);
+    } catch (_) {}
+  }
+
+  String get _cleFile {
+    final etat = context.read<AppState>();
+    final user = etat.user?.id ?? 'local';
+    final eglise = etat.church?.id ?? 'sans-eglise';
+    return 'projection_file_${user}_$eglise';
+  }
+
+  Future<bool> _sauverFile() async {
+    if (_file.isEmpty) {
+      await _supprimerStockage(_cleFile);
+      return true;
+    }
+    return _ecrireStockage(
+      _cleFile,
+      jsonEncode(_file.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> _restaurerSessionEtFile() async {
     final session = await _lireStockage('projection_session_id');
-    if (!mounted || session.isEmpty) return;
     final endpoint = await _lireStockage('projection_endpoint');
-    final jetonLocal = await _lireStockage('projection_jeton_local');
+    // Ancien jeton QR durable purgé, appairage chiffré seul fait foi.
+    await _supprimerStockage('projection_jeton_local');
+    final sessionLocale = await _lireStockage('projection_session_locale');
+    final cleLocale = await _lireStockage('projection_cle_locale');
+    final expireLocale = await _lireStockage('projection_expire_locale');
+    if (endpoint.isNotEmpty &&
+        sessionLocale.isNotEmpty &&
+        cleLocale.isNotEmpty) {
+      try {
+        var propre = cleLocale.replaceAll('-', '+').replaceAll('_', '/');
+        while (propre.length % 4 != 0) {
+          propre += '=';
+        }
+        _clientLocal.restaurer(
+          SessionLocaleChiffree(
+            endpoint: endpoint,
+            sessionId: sessionLocale,
+            cle: base64Decode(propre),
+            expireLe:
+                DateTime.tryParse(expireLocale) ??
+                DateTime.fromMillisecondsSinceEpoch(0),
+          ),
+        );
+      } catch (_) {}
+    }
+    final fileBrute = await _lireStockage(_cleFile);
     if (!mounted) return;
+    final file = <_EnvoiProjectionFile>[];
+    if (fileBrute.isNotEmpty) {
+      try {
+        final decode = jsonDecode(fileBrute);
+        if (decode is List) {
+          for (final item in decode.whereType<Map>()) {
+            final entree = _EnvoiProjectionFile.fromJson(
+              Map<String, dynamic>.from(item),
+            );
+            if (entree.clientUuid.isNotEmpty &&
+                entree.contenuBase64.isNotEmpty) {
+              file.add(entree);
+            }
+          }
+        }
+      } catch (_) {
+        _messageFile = 'File illisible, aucun envoi inventé';
+      }
+    }
     setState(() {
-      _sessionId = session;
-      _endpointLocal = endpoint;
-      _jetonLocal = jetonLocal;
+      if (_sessionId.isEmpty && session.isNotEmpty) {
+        _sessionId = session;
+        _endpointLocal = endpoint;
+        _jetonLocal = '';
+        _sessionVerifiee = false;
+      }
+      _file
+        ..clear()
+        ..addAll(file);
+      if (_file.isNotEmpty) {
+        _messageFile = '${_file.length} en file, reprise automatique';
+      }
     });
   }
 
-  Future<void> _appairer({String? jeton}) async {
+  Future<void> _oublierSession(String message) async {
+    setState(() {
+      _sessionId = '';
+      _sessionVerifiee = false;
+      _directAutorise = false;
+      _endpointLocal = '';
+      _jetonLocal = '';
+      _localOk = false;
+      _erreurAppairage = message;
+      _majEtatReseau();
+    });
+    await _supprimerStockage('projection_session_id');
+    await _supprimerStockage('projection_endpoint');
+    await _supprimerStockage('projection_jeton_local');
+    await _supprimerStockage('projection_session_locale');
+    await _supprimerStockage('projection_cle_locale');
+    await _supprimerStockage('projection_expire_locale');
+  }
+
+  Future<bool> _charger({bool silencieux = false}) async {
+    if (_chargementServeurEnCours) return _dernierChargementOk;
+    _chargementServeurEnCours = true;
     try {
-      final resultat = await context
-          .read<AppState>()
-          .api
-          .appairerProjectionTablette({
-            if (jeton != null) 'jeton': jeton,
-            if (jeton == null) 'code': _code.text.trim(),
-            'appareil': widget.bureau ? 'Logiciel bureau' : 'Tablette',
+      final ok = await _chargerInterne(silencieux: silencieux);
+      _dernierChargementOk = ok;
+      return ok;
+    } finally {
+      _chargementServeurEnCours = false;
+    }
+  }
+
+  Future<bool> _chargerInterne({bool silencieux = false}) async {
+    if (!_peutEnvoyer && !widget.bureau) {
+      try {
+        await context.read<AppState>().api.getSante();
+        if (!mounted) return false;
+        setState(() {
+          _data = const ProjectionTabletteData();
+          _chargement = false;
+          _erreur = null;
+          _internetOk = true;
+          _majEtatReseau();
+        });
+        return true;
+      } catch (e) {
+        if (!mounted) return false;
+        setState(() {
+          _data = const ProjectionTabletteData();
+          _chargement = false;
+          _erreur = null;
+          _internetOk = false;
+          _majEtatReseau();
+        });
+        return false;
+      }
+    }
+    try {
+      final brut = await context.read<AppState>().api.getProjectionTablette();
+      if (!mounted) return false;
+      // Fichier local déjà reçu, aucun retéléchargement Internet.
+      final demandes = [
+        for (final d in brut.demandes)
+          _cheminsLocauxParClient[d.clientUuid]?.isNotEmpty == true
+              ? d.copie(cheminLocal: _cheminsLocauxParClient[d.clientUuid])
+              : d,
+      ];
+      final data = ProjectionTabletteData(
+        demandes: demandes,
+        sessions: brut.sessions,
+        journal: brut.journal,
+        directPasteur: brut.directPasteur,
+        directAutorise: brut.directAutorise,
+        role: brut.role,
+      );
+      var sessionExpiree = false;
+      if (_sessionId.isNotEmpty) {
+        final session =
+            data.sessions.where((s) => s.id == _sessionId).firstOrNull;
+        sessionExpiree =
+            session == null ||
+            !session.activeA(widget.heureFixe ?? DateTime.now());
+      }
+      final premier = _premierChargementDemandes;
+      final nouvelles = <DemandeProjectionTablette>[];
+      for (final demande in data.demandes) {
+        if (_demandesVues.add(demande.id) && !premier) {
+          nouvelles.add(demande);
+        }
+      }
+      _premierChargementDemandes = false;
+      final signature = [
+        for (final d in data.demandes)
+          '${d.id}|${d.statut}|${d.place}|${d.direct}|${d.clientUuid}|${d.cheminLocal}',
+        for (final session in data.sessions)
+          '${session.id}|${session.revoquee}|${session.expireLe}',
+        '${data.directPasteur}|${data.directAutorise}|${data.role}',
+      ].join(';');
+      final inchange = signature == _signatureDemandes && _data != null;
+      _signatureDemandes = signature;
+      if (!inchange || _chargement || _internetOk != true) {
+        setState(() {
+          _data = data;
+          _directAutorise = data.directAutorise;
+          _chargement = false;
+          _erreur = null;
+          _internetOk = true;
+          if (_sessionId.isNotEmpty && !sessionExpiree) {
+            _sessionVerifiee = true;
+            _erreurAppairage = null;
+          }
+          _majEtatReseau();
+        });
+      } else {
+        _data = data;
+        _directAutorise = data.directAutorise;
+      }
+      if (sessionExpiree) {
+        await _oublierSession(
+          'Session expirée ou révoquée. Appairez à nouveau.',
+        );
+        _message('Session expirée. Appairage requis.');
+      }
+      _notifierAttente();
+      if (widget.bureau &&
+          (widget.onProjeter != null || widget.onMediaAutomatique != null)) {
+        // Direct pasteur validé serveur, télévision automatique.
+        for (final demande in data.demandes) {
+          final recent =
+              demande.creeLe == null ||
+              DateTime.now().difference(demande.creeLe!) <
+                  const Duration(minutes: 10);
+          if (demande.direct &&
+              demande.statut == 'validee' &&
+              recent &&
+              _directsTraites.add(demande.id)) {
+            unawaited(_projeterDemande(demande));
+          }
+        }
+        // Nouvelles demandes ordinaires, aperçu programme automatiques.
+        // Trois préparations maximum, ordre réception gardé.
+        final ordinaires = nouvelles
+            .where(
+              (d) =>
+                  !d.direct &&
+                  (d.statut == 'en_attente' || d.statut == 'validee'),
+            )
+            .toList()
+            .reversed
+            .take(3);
+        for (final demande in ordinaires) {
+          if (_locales.any((d) => d.clientUuid == demande.clientUuid) &&
+              demande.clientUuid.isNotEmpty) {
+            continue;
+          }
+          unawaited(_mediaAutomatique(demande));
+        }
+      }
+      if (_file.isNotEmpty) {
+        unawaited(_rejouerFile());
+      }
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      final horsLigne = _estHorsLigne(e);
+      setState(() {
+        _chargement = false;
+        _internetOk = horsLigne ? false : true;
+        if (horsLigne) {
+          _data ??= const ProjectionTabletteData();
+          _erreur = null;
+          if (_file.isNotEmpty) {
+            _messageFile = '${_file.length} en file, reprise automatique';
+          }
+        } else if (!silencieux || _data == null) {
+          _erreur = _messageErreur(e);
+        }
+        _majEtatReseau();
+      });
+      return false;
+    }
+  }
+
+  Future<bool> _testerLocal() async {
+    if (widget.bureau && _serveurLocal.endpoint.isNotEmpty) {
+      _localOk = true;
+      return true;
+    }
+    _localOk =
+        _clientLocal.appaire &&
+        (_clientLocal.poulsRecentOk || await _clientLocal.mesurerLatence());
+    return _localOk == true;
+  }
+
+  Future<void> _testerReseau({bool silencieux = false}) async {
+    if (_testReseauEnCours || !mounted) return;
+    setState(() {
+      _testReseauEnCours = true;
+      if (!silencieux) {
+        _etatReseau = _EtatReseauProjection.verification;
+        _messageReseau = 'Test régie…';
+      }
+    });
+    await _testerLocal();
+    final internet = await _charger(silencieux: silencieux);
+    if (!mounted) return;
+    setState(() {
+      _testReseauEnCours = false;
+      _dernierTestReseau = widget.heureFixe ?? DateTime.now();
+      _majEtatReseau();
+    });
+    if (!silencieux) {
+      _message(
+        _etatReseau == _EtatReseauProjection.local
+            ? 'Local direct joignable'
+            : internet
+            ? 'Internet secours joignable'
+            : 'Hors ligne, file active',
+      );
+    }
+    if (_localOk == true && _octets != null && !_prechargePret) {
+      unawaited(_prechargerMedia());
+    }
+    if (_file.isNotEmpty && (_localOk == true || _internetOk == true)) {
+      unawaited(_rejouerFile());
+    }
+  }
+
+  Future<void> _appairer({
+    String? jeton,
+    String endpointLocal = '',
+    AppairageLocalQr? qrLocal,
+  }) async {
+    if (_appairageEnCours) return;
+    final code = _code.text.trim();
+    if (jeton == null && !RegExp(r'^\d{6}$').hasMatch(code)) {
+      setState(() => _erreurAppairage = 'Code régie à 6 chiffres requis.');
+      _codeFocus.requestFocus();
+      return;
+    }
+    if (jeton != null && jeton.trim().length < 16 && qrLocal == null) {
+      setState(() => _erreurAppairage = 'QR régie invalide ou expiré.');
+      _codeFocus.requestFocus();
+      return;
+    }
+    final api = context.read<AppState>().api;
+    setState(() {
+      _appairageEnCours = true;
+      _erreurAppairage = null;
+    });
+    var localOk = false;
+    if (qrLocal != null) {
+      localOk = await _clientLocal.appairer(qrLocal);
+      if (localOk) {
+        final session = _clientLocal.session!;
+        _endpointLocal = session.endpoint;
+        _jetonLocal = '';
+        await _ecrireStockage('projection_endpoint', session.endpoint);
+        await _ecrireStockage('projection_session_locale', session.sessionId);
+        await _ecrireStockage(
+          'projection_cle_locale',
+          base64UrlEncode(session.cle).replaceAll('=', ''),
+        );
+        await _ecrireStockage(
+          'projection_expire_locale',
+          session.expireLe.toUtc().toIso8601String(),
+        );
+        if (mounted) {
+          setState(() {
+            _localOk = true;
+            _majEtatReseau();
           });
+          _message('Régie locale connectée');
+        }
+      }
+    }
+    try {
+      final resultat = await api.appairerProjectionTablette({
+        if (jeton != null && jeton.trim().length >= 16) 'jeton': jeton.trim(),
+        if (jeton == null || jeton.trim().length < 16) 'code': code,
+        'appareil': widget.bureau ? 'Logiciel bureau' : 'Tablette',
+      });
       if (!mounted) return;
       setState(() {
         _sessionId = resultat.sessionId;
+        _sessionVerifiee = true;
         _directAutorise = resultat.directAutorise;
+        if (endpointLocal.isNotEmpty) _endpointLocal = endpointLocal;
+        _jetonLocal = '';
+        _code.clear();
       });
       await _ecrireStockage('projection_session_id', _sessionId);
       await _ecrireStockage('projection_endpoint', _endpointLocal);
-      await _ecrireStockage('projection_jeton_local', _jetonLocal);
-      _message('Connectée à la régie. Session ce culte seulement.');
-      _charger();
+      await _supprimerStockage('projection_jeton_local');
+      _message('Régie connectée');
+      await _testerReseau(silencieux: true);
     } catch (e) {
-      if (mounted) _message(e.toString());
+      if (mounted && localOk) {
+        setState(() {
+          _erreurAppairage = null;
+          _localOk = true;
+          _majEtatReseau();
+        });
+        _message('Local connecté, trace serveur en attente');
+        unawaited(_rejouerFile());
+      } else if (mounted) {
+        setState(() => _erreurAppairage = _messageErreur(e));
+        _codeFocus.requestFocus();
+      }
+    } finally {
+      if (mounted) setState(() => _appairageEnCours = false);
     }
   }
 
   Future<void> _scannerQr() async {
-    final valeur = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const _ScannerQrProjection()),
-    );
-    if (valeur == null || !mounted) return;
-    _lireQr(valeur);
+    if (_scanEnCours) return;
+    setState(() {
+      _scanEnCours = true;
+      _erreurAppairage = null;
+    });
+    try {
+      final valeur = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => const _ScannerQrProjection()),
+      );
+      if (!mounted || valeur == null) {
+        if (mounted) _message('Scan annulé, code manuel disponible');
+        return;
+      }
+      if (valeur == '__code_manuel__') {
+        _codeFocus.requestFocus();
+        _message('Entrez le code régie');
+        return;
+      }
+      _lireQr(valeur);
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () =>
+              _erreurAppairage = 'Caméra indisponible. Utilisez le code régie.',
+        );
+        _codeFocus.requestFocus();
+      }
+    } finally {
+      if (mounted) setState(() => _scanEnCours = false);
+    }
   }
 
   void _lireQr(String valeur) {
     try {
       final json = jsonDecode(valeur) as Map<String, dynamic>;
-      _endpointLocal = '${json['local'] ?? ''}';
-      _jetonLocal = '${json['jeton_local'] ?? ''}';
-      _appairer(jeton: '${json['jeton'] ?? ''}');
+      if (json['type'] != 'esystem-projection-tablette') {
+        throw const FormatException('QR autre');
+      }
+      _appairer(
+        jeton: '${json['jeton'] ?? ''}',
+        endpointLocal: '${json['local'] ?? ''}',
+        qrLocal: AppairageLocalQr.fromJson(json),
+      );
     } catch (_) {
-      _appairer(jeton: valeur);
+      setState(
+        () => _erreurAppairage = 'QR régie invalide. Code manuel possible.',
+      );
+      _codeFocus.requestFocus();
     }
   }
 
+  String _typeDepuisNom(String nom) => switch (nom
+      .split('.')
+      .last
+      .toLowerCase()) {
+    'mp4' || 'mov' || 'webm' || 'm4v' => 'video',
+    'pdf' => 'pdf',
+    'pptx' || 'ppt' || 'odp' || 'key' => 'presentation',
+    _ => 'photo',
+  };
+
   Future<void> _choisirFichier() async {
-    final extensions = switch (_type) {
-      'video' => ['mp4', 'mov', 'webm', 'm4v'],
-      'pdf' => ['pdf'],
-      'presentation' => ['pptx', 'ppt', 'odp', 'key'],
-      _ => ['jpg', 'jpeg', 'png', 'webp', 'heic'],
-    };
-    final resultat = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: extensions,
-      withData: true,
-    );
-    final fichier = resultat?.files.singleOrNull;
-    if (fichier == null || fichier.bytes == null) return;
+    if (_choixEnCours || _envoi) {
+      _message(_envoi ? 'Envoi en cours' : 'Choix média en cours');
+      return;
+    }
     setState(() {
-      _octets = fichier.bytes;
-      _nomFichier = fichier.name;
-      _titre = fichier.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+      _choixEnCours = true;
+      _erreurEnvoi = null;
     });
+    try {
+      final resultat = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const [
+          'jpg',
+          'jpeg',
+          'png',
+          'webp',
+          'heic',
+          'mp4',
+          'mov',
+          'webm',
+          'm4v',
+          'pdf',
+          'pptx',
+          'ppt',
+          'odp',
+          'key',
+        ],
+        withData: true,
+      );
+      final fichier = resultat?.files.singleOrNull;
+      if (!mounted) return;
+      if (fichier == null) {
+        _message('Aucun média choisi');
+        return;
+      }
+      final octets =
+          fichier.bytes != null && fichier.bytes!.isNotEmpty
+              ? fichier.bytes
+              : await lireFichierLocal(fichier.path);
+      if (!mounted) return;
+      if (octets == null || octets.isEmpty) {
+        setState(
+          () => _erreurEnvoi = 'Média illisible. Choisissez un autre fichier.',
+        );
+        return;
+      }
+      final typeChoisi = _typeDepuisNom(fichier.name);
+      final limiteMo = switch (typeChoisi) {
+        'video' => 60,
+        'pdf' || 'presentation' => 30,
+        _ => 15,
+      };
+      if (octets.length > limiteMo * 1024 * 1024) {
+        setState(
+          () =>
+              _erreurEnvoi =
+                  'Média trop lourd. Maximum $limiteMo Mo pour ce type.',
+        );
+        return;
+      }
+      setState(() {
+        _octets = octets;
+        _nomFichier = fichier.name;
+        _titre = fichier.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+        _type = _typeDepuisNom(fichier.name);
+        _erreurEnvoi = null;
+        _clientUuidCourant = _nouveauClientUuid();
+        _signaturePrecharge = '';
+        _prechargePret = false;
+        _progressionPrecharge = null;
+      });
+      unawaited(_prechargerMedia());
+      _message('Média prêt');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _erreurEnvoi = 'Choix média impossible. Réessayez.');
+      }
+    } finally {
+      if (mounted) setState(() => _choixEnCours = false);
+    }
+  }
+
+  void _retirerMedia() {
+    setState(() {
+      _octets = null;
+      _nomFichier = '';
+      _titre = '';
+      _erreurEnvoi = null;
+      _clientUuidCourant = '';
+      _signaturePrecharge = '';
+      _prechargePret = false;
+      _progressionPrecharge = null;
+    });
+    _message('Média retiré');
+  }
+
+  Future<void> _reprendreDemande(DemandeProjectionTablette demande) async {
+    if (_recentEnCoursId != null) return;
+    if (_sessionId.isEmpty) {
+      setState(
+        () => _erreurAppairage = 'Appairage requis avant reprise du média.',
+      );
+      _codeFocus.requestFocus();
+      _message('Appairage requis');
+      return;
+    }
+    if (!demande.aContenu) {
+      setState(
+        () => _erreurEnvoi = 'Média local bureau, reprise tablette impossible.',
+      );
+      return;
+    }
+    setState(() {
+      _recentEnCoursId = demande.id;
+      _erreurEnvoi = null;
+    });
+    try {
+      final api = context.read<AppState>().api;
+      Uint8List octets;
+      try {
+        octets = await api.contenuBinaireDemandeProjectionTablette(demande.id);
+      } on ApiException catch (e) {
+        if (e.statusCode != 404) rethrow;
+        final contenu = await api.contenuDemandeProjectionTablette(demande.id);
+        octets = base64Decode('${contenu['contenu_base64'] ?? ''}');
+      }
+      if (!mounted) return;
+      if (octets.isEmpty) {
+        setState(() => _erreurEnvoi = 'Média indisponible');
+        return;
+      }
+      setState(() {
+        _octets = octets;
+        _nomFichier =
+            demande.nomFichier.isEmpty ? demande.titre : demande.nomFichier;
+        _titre = demande.titre;
+        _type = demande.type == 'image' ? 'photo' : demande.type;
+        _place = demande.place;
+        _erreurEnvoi = null;
+        _clientUuidCourant = _nouveauClientUuid();
+        _signaturePrecharge = '';
+        _prechargePret = false;
+        _progressionPrecharge = null;
+      });
+      unawaited(_prechargerMedia());
+      _message('Média repris');
+    } catch (e) {
+      if (mounted) setState(() => _erreurEnvoi = _messageErreur(e));
+    } finally {
+      if (mounted) setState(() => _recentEnCoursId = null);
+    }
   }
 
   String get _mime => switch (_nomFichier.split('.').last.toLowerCase()) {
     'jpg' || 'jpeg' => 'image/jpeg',
     'png' => 'image/png',
     'webp' => 'image/webp',
+    'heic' => 'image/heic',
     'mp4' => 'video/mp4',
     'mov' => 'video/quicktime',
     'webm' => 'video/webm',
+    'm4v' => 'video/x-m4v',
     'pdf' => 'application/pdf',
     'pptx' =>
       'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'ppt' => 'application/vnd.ms-powerpoint',
+    'odp' => 'application/vnd.oasis.opendocument.presentation',
+    'key' => 'application/vnd.apple.keynote',
     _ => 'application/octet-stream',
   };
 
-  Future<bool> _envoyerLocal(bool direct) async {
-    if (_endpointLocal.isEmpty || _jetonLocal.isEmpty || _octets == null) {
+  String _nouveauClientUuid() =>
+      'proj-${DateTime.now().microsecondsSinceEpoch}-${identityHashCode(this).abs()}';
+
+  Map<String, dynamic> _manifesteLocalEntree(_EnvoiProjectionFile entree) {
+    final etat = context.read<AppState>();
+    return {
+      'client_uuid': entree.clientUuid,
+      'session_id': entree.sessionId,
+      'type': entree.type,
+      'titre': entree.titre,
+      'nom_fichier': entree.nomFichier,
+      'place': entree.place,
+      'direct': entree.direct,
+      'nom': etat.user?.fullName ?? '',
+      'role': etat.role ?? '',
+      'mime': entree.mime,
+      'taille':
+          entree.taille > 0
+              ? entree.taille
+              : entree.octets?.length ?? (entree.contenuBase64.length * 3 ~/ 4),
+    };
+  }
+
+  Future<void> _prechargerMedia() async {
+    if (!_clientLocal.appaire ||
+        _octets == null ||
+        _clientUuidCourant.isEmpty) {
+      return;
+    }
+    // Signature octets seulement, titre place mis à jour activation.
+    final signature = '$_clientUuidCourant|${_octets!.length}';
+    if (_signaturePrecharge == signature && _prechargePret) return;
+    final entree = _entreeCourante(direct: false, encoder: false);
+    if (mounted) {
+      setState(() {
+        _prechargePret = false;
+        _progressionPrecharge = 0;
+        _prechargementProgression = 0;
+      });
+    }
+    final ok = await _clientLocal.envoyer(
+      requeteId: entree.clientUuid,
+      manifeste: _manifesteLocalEntree(entree),
+      octets: _octets!,
+      priorite: PrioriteProjectionLocale.prechargement,
+      surProgression: (valeur) {
+        if (mounted) {
+          setState(() {
+            _progressionPrecharge = valeur;
+            _prechargementProgression = valeur;
+          });
+        }
+      },
+    );
+    // Échec jamais figé, prochain test réseau relance préchargement.
+    _signaturePrecharge = ok ? signature : '';
+    if (mounted) {
+      setState(() {
+        _prechargePret = ok;
+        _progressionPrecharge = ok ? 1 : null;
+        _prechargementProgression = ok ? 1 : 0;
+        _majEtatReseau();
+      });
+    }
+  }
+
+  Future<bool> _envoyerLocalEntree(
+    _EnvoiProjectionFile entree, {
+    void Function(double progression)? surProgression,
+  }) async {
+    final octets =
+        entree.octets ??
+        (entree.contenuBase64.isEmpty
+            ? null
+            : base64Decode(entree.contenuBase64));
+    if (!_clientLocal.appaire || octets == null || octets.isEmpty) {
       return false;
     }
     try {
-      final etat = context.read<AppState>();
-      final reponse = await http
-          .post(
-            Uri.parse('$_endpointLocal/demande'),
-            headers: {
-              'x-projection-jeton': _jetonLocal,
-              'x-projection-type': _type,
-              'x-projection-titre': Uri.encodeComponent(_titre),
-              'x-projection-fichier': Uri.encodeComponent(_nomFichier),
-              'x-projection-place': _place,
-              'x-projection-direct': direct ? '1' : '0',
-              'x-projection-nom': Uri.encodeComponent(
-                etat.user?.fullName ?? '',
-              ),
-              'x-projection-role': etat.role ?? '',
-              'content-type': _mime,
-            },
-            body: _octets,
-          )
-          .timeout(const Duration(seconds: 6));
-      return reponse.statusCode == 200;
+      final ok = await _clientLocal.envoyer(
+        requeteId: entree.clientUuid,
+        manifeste: _manifesteLocalEntree(entree),
+        octets: octets,
+        priorite:
+            entree.direct
+                ? PrioriteProjectionLocale.urgente
+                : PrioriteProjectionLocale.normale,
+        surProgression: surProgression,
+      );
+      _localOk = ok;
+      return ok;
     } catch (_) {
+      _localOk = false;
       return false;
     }
   }
 
-  Future<void> _envoyer({required bool direct}) async {
+  Future<bool> _mettreEnFile(_EnvoiProjectionFile entreeBrute) async {
+    final entree =
+        entreeBrute.contenuBase64.isEmpty && entreeBrute.octets != null
+            ? entreeBrute.copie(
+              contenuBase64: base64Encode(entreeBrute.octets!),
+            )
+            : entreeBrute;
+    final i = _file.indexWhere((e) => e.clientUuid == entree.clientUuid);
+    setState(() {
+      if (i < 0) {
+        _file.add(entree);
+      } else {
+        _file[i] = entree;
+      }
+      _messageFile = '${_file.length} en file, reprise automatique';
+      _majEtatReseau();
+    });
+    final ok = await _sauverFile();
+    if (!ok && mounted) {
+      setState(() {
+        _messageFile = 'File impossible, média gardé à l’écran';
+        _erreurEnvoi = 'File impossible sur cet appareil. Média gardé.';
+      });
+    }
+    return ok;
+  }
+
+  Future<void> _retirerFile(String clientUuid) async {
+    setState(() {
+      _file.removeWhere((e) => e.clientUuid == clientUuid);
+      _messageFile = _file.isEmpty ? 'File vide' : '${_file.length} en file';
+      _majEtatReseau();
+    });
+    await _sauverFile();
+    _message('Envoi retiré de la file');
+  }
+
+  _EnvoiProjectionFile _entreeCourante({
+    required bool direct,
+    bool encoder = true,
+  }) {
+    if (_clientUuidCourant.isEmpty) {
+      _clientUuidCourant = _nouveauClientUuid();
+    }
+    return _EnvoiProjectionFile(
+      clientUuid: _clientUuidCourant,
+      sessionId: _sessionId,
+      type: _type,
+      titre: _titre.isEmpty ? 'Média' : _titre,
+      nomFichier: _nomFichier,
+      mime: _mime,
+      place: _place,
+      direct: direct,
+      taille: _octets!.length,
+      octets: _octets,
+      contenuBase64: encoder ? base64Encode(_octets!) : '',
+      endpointLocal: _endpointLocal,
+      jetonLocal: _jetonLocal,
+      localRecu: false,
+      creeLe: DateTime.now(),
+    );
+  }
+
+  Future<void> _ajouterAFile() async {
+    if (_ajoutFileEnCours || _envoi) {
+      _message(_envoi ? _phaseEnvoi : 'Ajout file en cours…');
+      return;
+    }
     if (_sessionId.isEmpty) {
-      _message('Appairez d’abord la tablette à la régie.');
+      setState(() => _erreurAppairage = 'Appairage requis avant file.');
+      _codeFocus.requestFocus();
+      _message('Appairage requis');
       return;
     }
     if (_octets == null) {
-      _message('Choisissez un média.');
+      setState(() => _erreurEnvoi = 'Média requis avant file.');
+      _message('Média requis');
+      return;
+    }
+    final deja = _file.indexWhere(
+      (e) =>
+          e.clientUuid == _clientUuidCourant && _clientUuidCourant.isNotEmpty,
+    );
+    if (deja >= 0) {
+      _message('Déjà en file · position ${deja + 1}');
+      return;
+    }
+    setState(() {
+      _ajoutFileEnCours = true;
+      _erreurEnvoi = null;
+    });
+    try {
+      final entree = _entreeCourante(direct: _directEffectif);
+      final ok = await _mettreEnFile(entree);
+      if (!mounted) return;
+      if (!ok) return;
+      final position =
+          _file.indexWhere((e) => e.clientUuid == entree.clientUuid) + 1;
+      setState(() {
+        _octets = null;
+        _nomFichier = '';
+        _titre = '';
+        _clientUuidCourant = '';
+        _messageFile = '${_file.length} en file, reprise automatique';
+      });
+      _message('Ajouté à la file · position $position');
+      if (_internetOk == true || _localOk == true) {
+        unawaited(_rejouerFile());
+      }
+    } finally {
+      if (mounted) setState(() => _ajoutFileEnCours = false);
+    }
+  }
+
+  Future<void> _deplacerFile(String clientUuid, int delta) async {
+    final i = _file.indexWhere((e) => e.clientUuid == clientUuid);
+    final j = i + delta;
+    if (i < 0 || j < 0 || j >= _file.length) {
+      _message(i == 0 ? 'Déjà en premier' : 'Déjà en dernier');
+      return;
+    }
+    setState(() {
+      final entree = _file.removeAt(i);
+      _file.insert(j, entree);
+      _messageFile = '${_file.length} en file, reprise automatique';
+    });
+    await _sauverFile();
+    _message('File · position ${j + 1}');
+  }
+
+  Future<void> _rejouerFile({bool manuel = false}) async {
+    if (_fileEnCours || _file.isEmpty || !mounted) {
+      if (manuel && _file.isEmpty) _message('File vide');
+      return;
+    }
+    setState(() {
+      _fileEnCours = true;
+      _messageFile = 'Reprise file…';
+    });
+    var envoyees = 0;
+    final api = context.read<AppState>().api;
+    try {
+      for (final initiale in List<_EnvoiProjectionFile>.from(_file)) {
+        var entree = initiale;
+        if (!entree.localRecu && _clientLocal.appaire) {
+          if (await _testerLocal()) {
+            if (mounted) {
+              setState(() {
+                _messageFile = 'Envoi local direct…';
+                _majEtatReseau();
+              });
+            }
+            if (await _envoyerLocalEntree(entree)) {
+              entree = entree.copie(localRecu: true);
+              final i = _file.indexWhere(
+                (e) => e.clientUuid == entree.clientUuid,
+              );
+              if (i >= 0) _file[i] = entree;
+              await _sauverFile();
+            }
+          }
+        }
+        if (_internetOk != true) {
+          final internet = await _charger(silencieux: true);
+          if (!internet) break;
+        }
+        try {
+          await api.creerDemandeProjectionTablette({
+            'session_id': _sessionId.isNotEmpty ? _sessionId : entree.sessionId,
+            'type': entree.type,
+            'titre': entree.titre,
+            'nom_fichier': entree.nomFichier,
+            'mime': entree.mime,
+            'taille':
+                entree.taille > 0
+                    ? entree.taille
+                    : entree.octets?.length ??
+                        (entree.contenuBase64.length * 3 ~/ 4),
+            'place': entree.place,
+            'transport': entree.localRecu ? 'local' : 'internet',
+            'direct': entree.direct,
+            'client_uuid': entree.clientUuid,
+            if (!entree.localRecu) 'contenu_base64': entree.contenuBase64,
+          });
+          _file.removeWhere((e) => e.clientUuid == entree.clientUuid);
+          await _sauverFile();
+          envoyees++;
+        } catch (e) {
+          if (_estHorsLigne(e)) {
+            _internetOk = false;
+            break;
+          }
+          final i = _file.indexWhere((x) => x.clientUuid == entree.clientUuid);
+          if (i >= 0) {
+            _file[i] = entree.copie(erreur: _messageErreur(e));
+            await _sauverFile();
+          }
+          break;
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _fileEnCours = false;
+          _majEtatReseau();
+          _messageFile =
+              _file.isEmpty
+                  ? (envoyees > 0 ? 'File envoyée' : 'File vide')
+                  : _file.first.erreur ??
+                      '${_file.length} en file, reprise automatique';
+        });
+      }
+    }
+    if (envoyees > 0) {
+      _message('File envoyée');
+      await _charger(silencieux: true);
+    } else if (manuel && _file.isNotEmpty) {
+      _message(_messageFile ?? 'File gardée, reprise automatique');
+    }
+  }
+
+  Future<void> _envoyer({required bool direct}) async {
+    if (_envoi) return;
+    if (_sessionId.isEmpty) {
+      setState(() => _erreurAppairage = 'Appairage requis avant envoi.');
+      _codeFocus.requestFocus();
+      _message('Appairage requis');
+      return;
+    }
+    if (_octets == null) {
+      setState(() => _erreurEnvoi = 'Média requis avant envoi.');
+      _message('Média requis');
       return;
     }
     if (direct) {
       final confirme = await showDialog<bool>(
         context: context,
-        builder: (dialogue) => AlertDialog(
-          title: const Text('Projeter maintenant'),
-          content: const Text(
-            'Cette image part directement à la télévision. '
-            'Permission pasteur principal seulement. Aucune validation régie.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogue, false),
-              child: const Text('Annuler'),
+        builder:
+            (dialogue) => AlertDialog(
+              title: const Text('Projeter'),
+              content: const Text('Télévision directe ?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogue, false),
+                  child: const Text('Annuler'),
+                ),
+                FilledButton(
+                  key: const ValueKey('projection-confirmer-direct'),
+                  onPressed: () => Navigator.pop(dialogue, true),
+                  child: const Text('Projeter'),
+                ),
+              ],
             ),
-            FilledButton(
-              key: const ValueKey('projection-confirmer-direct'),
-              onPressed: () => Navigator.pop(dialogue, true),
-              child: const Text('Confirmer projection'),
-            ),
-          ],
-        ),
       );
-      if (confirme != true) return;
+      if (confirme != true) {
+        _message('Projection annulée');
+        return;
+      }
     }
     if (!mounted) return;
-    final api = context.read<AppState>().api;
-    setState(() => _envoi = true);
+    var entree = _entreeCourante(direct: direct, encoder: false);
+    setState(() {
+      _envoi = true;
+      _progression = 0.02;
+      _phaseEnvoi = 'Test régie…';
+      _erreurEnvoi = null;
+    });
     try {
-      var transport = 'internet';
-      if (_reseau == 'local' && await _envoyerLocal(direct)) {
-        transport = 'local';
-      }
-      // Trace serveur, file, journal, notifications régie.
-      // Local, contenu déjà au bureau, qualité originale.
-      // Internet, contenu joint, limites serveur par type.
-      await api.creerDemandeProjectionTablette({
-        'session_id': _sessionId,
-        'type': _type,
-        'titre': _titre,
-        'nom_fichier': _nomFichier,
-        'mime': _mime,
-        'taille': _octets!.length,
-        'place': _place,
-        'transport': transport,
-        'direct': direct,
-        'client_uuid':
-            'proj-${DateTime.now().microsecondsSinceEpoch}-${_nomFichier.hashCode}',
-        if (transport == 'internet')
-          'contenu_base64': base64Encode(_octets!),
-      });
+      final localJoignable = await _testerLocal();
       if (!mounted) return;
-      _message(
-        direct
-            ? 'Projection directe en cours. Journal gardé.'
-            : 'Envoyé à la régie. Validation avant télévision.',
-      );
-      _charger();
-    } catch (e) {
-      if (mounted) {
-        _message(
-          _reseau == 'hors_ligne'
-              ? 'Hors ligne. Gardez le média, renvoyez au retour du réseau.'
-              : e.toString(),
+      setState(_majEtatReseau);
+      if (localJoignable) {
+        setState(() {
+          _progression = _prechargePret ? 0.8 : 0.05;
+          _phaseEnvoi =
+              _prechargePret
+                  ? 'Cache régie, activation…'
+                  : 'Envoi local direct…';
+        });
+        if (await _envoyerLocalEntree(
+          entree,
+          surProgression: (progression) {
+            if (!mounted) return;
+            setState(() {
+              _progression = 0.05 + progression * 0.75;
+              _phaseEnvoi = 'Envoi local ${(progression * 100).round()} %';
+            });
+          },
+        )) {
+          entree = entree.copie(localRecu: true);
+        } else {
+          _localOk = false;
+          setState(() {
+            _progression = 0.08;
+            _phaseEnvoi = 'Bascule Internet secours…';
+            _majEtatReseau();
+          });
+        }
+      } else {
+        setState(() {
+          _progression = 0.05;
+          _phaseEnvoi = 'Internet secours…';
+        });
+      }
+      if (!mounted) return;
+      setState(() {
+        _progression = entree.localRecu ? 0.85 : 0.08;
+        _phaseEnvoi =
+            entree.localRecu ? 'Enregistrement régie…' : 'Envoi Internet…';
+      });
+      final corps = <String, dynamic>{
+        'session_id': entree.sessionId,
+        'type': entree.type,
+        'titre': entree.titre,
+        'nom_fichier': entree.nomFichier,
+        'mime': entree.mime,
+        'taille': _octets!.length,
+        'place': entree.place,
+        'transport': entree.localRecu ? 'local' : 'internet',
+        'direct': entree.direct,
+        'client_uuid': entree.clientUuid,
+      };
+      if (entree.localRecu) {
+        await context.read<AppState>().api.creerDemandeProjectionTablette(
+          corps,
         );
+      } else {
+        await context
+            .read<AppState>()
+            .api
+            .creerDemandeProjectionTabletteBinaire(
+              corps,
+              _octets!,
+              surProgression: (progression) {
+                if (mounted) {
+                  setState(() {
+                    _progression = 0.08 + progression * 0.9;
+                    _phaseEnvoi =
+                        'Envoi Internet ${(progression * 100).round()} %';
+                  });
+                }
+              },
+            );
+      }
+      if (!mounted) return;
+      _internetOk = true;
+      setState(() {
+        _progression = 1;
+        _phaseEnvoi =
+            entree.localRecu ? 'Envoyé local direct' : 'Envoyé Internet';
+        _clientUuidCourant = '';
+        _majEtatReseau();
+      });
+      _message(
+        entree.localRecu ? 'Envoyé local direct' : 'Envoyé Internet secours',
+      );
+      await _charger(silencieux: true);
+    } catch (e) {
+      if (!mounted) return;
+      if (_estHorsLigne(e)) {
+        _internetOk = false;
+        final enFile = await _mettreEnFile(entree);
+        if (!mounted) return;
+        setState(() {
+          _progression = 1;
+          _phaseEnvoi = enFile ? 'En file, reprise automatique' : 'Média gardé';
+          _erreurEnvoi = enFile ? null : _erreurEnvoi;
+          _majEtatReseau();
+        });
+        if (enFile) _message('Hors ligne, média en file');
+      } else {
+        setState(() {
+          _phaseEnvoi = 'Envoi impossible';
+          _erreurEnvoi = _messageErreur(e);
+        });
       }
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
   }
 
-  Future<void> _creerSessionRegie() async {
+  Future<bool> _creerSessionRegie() async {
+    if (_creationQrEnCours) return false;
+    setState(() {
+      _creationQrEnCours = true;
+      _erreurRegie = null;
+    });
+    final api = context.read<AppState>().api;
     try {
-      final session = await context
-          .read<AppState>()
-          .api
-          .creerSessionProjectionTablette();
-      if (!mounted) return;
+      if (widget.bureau &&
+          (_serveurLocal.appairage == null ||
+              _serveurLocal.appairage!.expire)) {
+        await _serveurLocal.renouvelerAppairage().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        );
+      }
+      final session = await api.creerSessionProjectionTablette();
+      if (!mounted) return false;
       setState(() => _appairageRegie = session);
-      _message('QR appairage affiché. Code cinq minutes.');
+      if (!widget.bureau) _message('QR régie prêt, 5 minutes');
+      return true;
     } catch (e) {
-      if (mounted) _message(e.toString());
+      if (mounted) {
+        setState(() => _erreurRegie = _messageErreur(e));
+        _message(_messageErreur(e));
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _creationQrEnCours = false);
     }
   }
 
@@ -428,71 +1651,193 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     'jeton': _appairageRegie?.jeton ?? '',
     'code': _appairageRegie?.code ?? '',
     'local': _serveurLocal.endpoint,
-    'jeton_local': _serveurLocal.jeton,
+    ...?_serveurLocal.appairage?.toJson(),
   });
 
-  Future<void> _projeterDemande(DemandeProjectionTablette demande) async {
-    var chemin = demande.cheminLocal;
-    var texte = '';
-    try {
-      if (chemin.isEmpty && demande.aContenu) {
-        final contenu = await context
-            .read<AppState>()
-            .api
-            .contenuDemandeProjectionTablette(demande.id);
-        final octets = base64Decode('${contenu['contenu_base64'] ?? ''}');
-        chemin =
-            await ecrireFichierTemporaire(demande.nomFichier, octets) ?? '';
-        if (demande.type == 'pdf' && octets.isNotEmpty) {
-          await for (final page in Printing.raster(octets, dpi: 150)) {
+  Future<MediaProjectionTablette?> _preparerMedia(
+    DemandeProjectionTablette demande,
+  ) {
+    final cle =
+        demande.clientUuid.isNotEmpty
+            ? 'client-${demande.clientUuid}'
+            : demande.id;
+    final api = context.read<AppState>().api;
+    return _mediasPrepares.putIfAbsent(cle, () async {
+      try {
+        var chemin = demande.cheminLocal;
+        if (chemin.isEmpty && demande.clientUuid.isNotEmpty) {
+          chemin = _cheminsLocauxParClient[demande.clientUuid] ?? '';
+        }
+        if (chemin.isEmpty && demande.type != 'presentation') {
+          chemin =
+              await cheminCacheProjection(demande.id, demande.nomFichier) ?? '';
+        }
+        var texte = '';
+        Uint8List? octets;
+        if (chemin.isNotEmpty &&
+            (demande.type == 'pdf' || demande.type == 'presentation')) {
+          octets = lireFichierLocalSync(chemin);
+        }
+        if (chemin.isEmpty && demande.aContenu) {
+          try {
+            octets = await api.contenuBinaireDemandeProjectionTablette(
+              demande.id,
+            );
+          } on ApiException catch (e) {
+            if (e.statusCode != 404) rethrow;
+            final contenu = await api.contenuDemandeProjectionTablette(
+              demande.id,
+            );
+            octets = base64Decode('${contenu['contenu_base64'] ?? ''}');
+          }
+          if (octets.isNotEmpty) {
+            chemin =
+                await ecrireFichierCacheProjection(
+                  demande.id,
+                  demande.nomFichier,
+                  octets,
+                ) ??
+                '';
+          }
+        }
+        if (demande.type == 'pdf' && octets != null && octets.isNotEmpty) {
+          await for (final page in Printing.raster(octets, dpi: 192)) {
             final png = await page.toPng();
             chemin =
-                await ecrireFichierTemporaire('${demande.titre}.png', png) ??
+                await ecrireFichierCacheProjection(
+                  '${demande.id}-pdf',
+                  '${demande.titre}.png',
+                  png,
+                ) ??
                 chemin;
             break;
           }
         }
-        if (demande.type == 'presentation') {
+        if (demande.type == 'presentation' &&
+            octets != null &&
+            octets.isNotEmpty) {
           texte = _textePresentation(octets);
         }
-      } else if (demande.type == 'presentation' && chemin.isNotEmpty) {
-        texte = demande.titre;
+        if (chemin.isEmpty && texte.isEmpty) return null;
+        return MediaProjectionTablette(
+          titre: demande.titre,
+          type: demande.type,
+          chemin: chemin,
+          place: demande.place,
+          texte: texte,
+          demandeId: demande.id,
+          statut: demande.statut,
+          direct: demande.direct,
+        );
+      } catch (e) {
+        _echecsPreparation[cle] = DateTime.now();
+        if (mounted) {
+          setState(() {
+            _receptionErreur = _messageErreur(e);
+            _receptionEtat = 'Réception impossible, reprise automatique';
+            _erreurRegie = _messageErreur(e);
+          });
+        }
+        return null;
       }
-    } catch (e) {
-      if (mounted) _message(e.toString());
-      return;
+    });
+  }
+
+  Future<void> _mediaAutomatique(DemandeProjectionTablette demande) async {
+    if (mounted) {
+      setState(() {
+        _receptionEtat = 'Reçu · préparation aperçu…';
+        _receptionErreur = null;
+      });
     }
-    if (!mounted) return;
-    setState(() => _enDirect = demande);
+    final media = await _preparerMedia(demande);
+    if (!mounted || media == null) return;
+    final pret = MediaProjectionTablette(
+      titre: media.titre,
+      type: media.type,
+      chemin: media.chemin,
+      place: media.place,
+      texte: media.texte,
+      demandeId: demande.id,
+      statut: demande.statut,
+      direct: demande.direct,
+      sequence: ++_sequenceMedia,
+    );
+    setState(() {
+      _receptionEtat =
+          demande.statut == 'en_attente'
+              ? 'Reçu · aperçu prêt, validation régie'
+              : 'Reçu · aperçu prêt';
+      _receptionErreur = null;
+    });
+    (widget.onMediaAutomatique ?? widget.onProjeter)?.call(pret);
+  }
+
+  Future<bool> _projeterDemande(DemandeProjectionTablette demande) async {
+    if (widget.onProjeter == null && widget.onMediaAutomatique == null) {
+      final ok = await _majDemande(demande, 'validee');
+      if (ok) _message('Demande validée, régie bureau projettera');
+      return ok;
+    }
+    if (mounted) {
+      setState(() {
+        _receptionEtat = 'Préparation télévision…';
+        _receptionErreur = null;
+      });
+    }
+    final media = await _preparerMedia(demande);
+    if (!mounted || media == null) return false;
+    setState(() {
+      _enDirect = demande;
+      _receptionEtat = 'Télévision automatique';
+    });
     widget.onProjeter?.call(
       MediaProjectionTablette(
-        titre: demande.titre,
-        type: demande.type,
-        chemin: chemin,
-        place: demande.place,
-        texte: texte,
+        titre: media.titre,
+        type: media.type,
+        chemin: media.chemin,
+        place: media.place,
+        texte: media.texte,
+        demandeId: demande.id,
+        statut: 'projetee',
+        direct: true,
+        sequence: ++_sequenceMedia,
       ),
     );
+    if (!widget.bureau) _message('Projection télévision lancée');
     if (!demande.id.startsWith('local-')) {
-      await context.read<AppState>().api.majDemandeProjectionTablette(
-        demande.id,
-        {'statut': 'projetee', 'place': demande.place},
-      );
-      _charger();
+      try {
+        await context.read<AppState>().api.majDemandeProjectionTablette(
+          demande.id,
+          {'statut': 'projetee', 'place': demande.place},
+        );
+        await _charger(silencieux: true);
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _erreurRegie = _messageErreur(e);
+            _receptionErreur = 'Projeté, statut non enregistré';
+          });
+          _message('Projeté, statut non enregistré');
+        }
+        return false;
+      }
     }
+    return true;
   }
 
   String _textePresentation(Uint8List octets) {
     try {
       final archive = ZipDecoder().decodeBytes(octets);
-      final diapos = archive.files
-          .where(
-            (f) =>
-                f.name.startsWith('ppt/slides/slide') &&
-                f.name.endsWith('.xml'),
-          )
-          .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
+      final diapos =
+          archive.files
+              .where(
+                (f) =>
+                    f.name.startsWith('ppt/slides/slide') &&
+                    f.name.endsWith('.xml'),
+              )
+              .toList()
+            ..sort((a, b) => a.name.compareTo(b.name));
       final textes = <String>[];
       for (final diapo in diapos) {
         final xml = utf8.decode(diapo.content as List<int>);
@@ -509,27 +1854,144 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     }
   }
 
-  Future<void> _majDemande(
+  void _remplacerDemandeLocale(DemandeProjectionTablette demande) {
+    final data = _data;
+    if (data == null) return;
+    _data = ProjectionTabletteData(
+      demandes: [
+        for (final d in data.demandes) d.id == demande.id ? demande : d,
+      ],
+      sessions: data.sessions,
+      journal: data.journal,
+      directPasteur: data.directPasteur,
+      directAutorise: data.directAutorise,
+      role: data.role,
+    );
+  }
+
+  Future<bool> _majDemande(
     DemandeProjectionTablette demande,
     String statut,
   ) async {
-    if (demande.id.startsWith('local-')) {
-      setState(() {
-        final i = _locales.indexWhere((d) => d.id == demande.id);
-        if (i >= 0) _locales[i] = demande.copie(statut: statut);
+    if (_actionDemandeId != null) return false;
+    setState(() {
+      _actionDemandeId = demande.id;
+      _erreurRegie = null;
+    });
+    try {
+      if (demande.id.startsWith('local-')) {
+        setState(() {
+          final i = _locales.indexWhere((d) => d.id == demande.id);
+          if (i >= 0) _locales[i] = demande.copie(statut: statut);
+        });
+      } else {
+        final maj = await context
+            .read<AppState>()
+            .api
+            .majDemandeProjectionTablette(demande.id, {'statut': statut});
+        if (!mounted) return false;
+        setState(() => _remplacerDemandeLocale(maj));
+        await _charger(silencieux: true);
+      }
+      _message(switch (statut) {
+        'refusee' => 'Demande refusée',
+        'plus_tard' => 'Demande gardée pour plus tard',
+        'en_attente' => 'Demande remise en file',
+        'validee' => 'Demande validée',
+        'terminee' => 'Projection terminée',
+        _ => 'Demande mise à jour',
       });
-      return;
+      _notifierAttente();
+      return true;
+    } catch (e) {
+      if (mounted) {
+        setState(() => _erreurRegie = _messageErreur(e));
+        _message(_messageErreur(e));
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _actionDemandeId = null);
     }
-    await context.read<AppState>().api.majDemandeProjectionTablette(
-      demande.id,
-      {'statut': statut},
-    );
-    _charger();
   }
+
+  Future<void> _refuserDemande(DemandeProjectionTablette demande) async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogue) => AlertDialog(
+            title: const Text('Refuser'),
+            content: Text(_titrePropre(demande.titre)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogue, false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                key: ValueKey('projection-confirmer-refus-${demande.id}'),
+                onPressed: () => Navigator.pop(dialogue, true),
+                child: const Text('Refuser'),
+              ),
+            ],
+          ),
+    );
+    if (confirme == true) {
+      await _majDemande(demande, 'refusee');
+    } else {
+      _message('Refus annulé');
+    }
+  }
+
+  Future<void> _actionProjeterDemande(
+    DemandeProjectionTablette demande, {
+    VoidCallback? fermer,
+  }) async {
+    if (_actionDemandeId != null) return;
+    setState(() {
+      _actionDemandeId = demande.id;
+      _erreurRegie = null;
+    });
+    try {
+      final ok = await _projeterDemande(demande);
+      if (ok) fermer?.call();
+    } finally {
+      if (mounted) setState(() => _actionDemandeId = null);
+    }
+  }
+
+  String _titrePropre(String brut) {
+    var titre = brut.trim().replaceAll(RegExp(r'\.[^.]+$'), '');
+    final uuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    );
+    final technique = RegExp(r'^[0-9a-fA-F_-]{16,}$');
+    if (titre.isEmpty || uuid.hasMatch(titre) || technique.hasMatch(titre)) {
+      return 'Média';
+    }
+    return titre.replaceAll('_', ' ');
+  }
+
+  String _statutCourt(String statut) => switch (statut) {
+    'en_attente' => 'En attente',
+    'plus_tard' => 'Plus tard',
+    'validee' => 'Validée',
+    'projetee' => 'Projetée',
+    'refusee' => 'Refusée',
+    'terminee' => 'Terminée',
+    _ => 'En attente',
+  };
+
+  IconData _iconeType(String type) => switch (type) {
+    'video' => Icons.videocam_rounded,
+    'pdf' => Icons.picture_as_pdf_rounded,
+    'presentation' => Icons.slideshow_rounded,
+    _ => Icons.photo_rounded,
+  };
 
   @override
   Widget build(BuildContext context) {
     final data = _data;
+    final largeur = MediaQuery.of(context).size.width;
+    final telephone = !widget.bureau && largeur < 700;
     return Theme(
       data: Theme.of(context).copyWith(
         colorScheme: ColorScheme.fromSeed(seedColor: _bleu),
@@ -537,211 +1999,1040 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
           selectedColor: Color(0xFFD6E8F7),
           backgroundColor: Colors.white,
           side: BorderSide(color: _bordure),
-          labelStyle: TextStyle(color: _texte, fontWeight: FontWeight.w600),
+          labelStyle: TextStyle(
+            color: _texte,
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w600,
+          ),
         ),
         filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(backgroundColor: _bleu, foregroundColor: Colors.white),
+          style: FilledButton.styleFrom(
+            backgroundColor: _bleu,
+            foregroundColor: Colors.white,
+          ),
         ),
       ),
       child: Scaffold(
-      backgroundColor: _fond,
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _charger,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              widget.bureau ? 24 : 16,
-              18,
-              widget.bureau ? 24 : 16,
-              28,
-            ),
-            children: [
-              _entete(),
-              const SizedBox(height: 14),
-              _etapes(),
-              const SizedBox(height: 12),
-              _reseauRole(),
-              const SizedBox(height: 16),
-              if (_chargement)
-                const Padding(
-                  padding: EdgeInsets.all(48),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (_erreur != null)
-                _carte(
-                  child: Column(
-                    children: [
-                      Text(_erreur!, style: const TextStyle(color: _texte)),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _charger,
-                        child: const Text('Réessayer'),
-                      ),
-                    ],
+        backgroundColor: _fond,
+        body: SafeArea(
+          child: RefreshIndicator(
+            onRefresh: () => _testerReseau(silencieux: true),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                telephone ? 14 : 24,
+                12,
+                telephone ? 14 : 24,
+                telephone ? 112 : 28,
+              ),
+              children: [
+                _entete(data),
+                if (widget.bureau &&
+                    (_receptionEtat.isNotEmpty ||
+                        _receptionErreur != null)) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    key: const ValueKey('projection-reception-etat'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _bordure),
+                    ),
+                    child: Row(
+                      children: [
+                        if (_receptionEtat.contains('préparation') ||
+                            _receptionEtat.contains('Préparation'))
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        else
+                          Icon(
+                            _receptionErreur == null
+                                ? Icons.check_circle_rounded
+                                : Icons.error_outline_rounded,
+                            color: _bleu,
+                            size: 20,
+                          ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            _receptionErreur ?? _receptionEtat,
+                            style: const TextStyle(
+                              color: _texte,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (_receptionErreur != null)
+                          TextButton(
+                            key: const ValueKey('projection-reception-reprise'),
+                            onPressed: () => _charger(silencieux: true),
+                            child: const Text('Reprendre'),
+                          ),
+                      ],
+                    ),
                   ),
-                )
-              else if (data != null)
-                LayoutBuilder(
-                  builder: (context, c) {
-                    if (c.maxWidth >= 1000) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: _tablette(data)),
-                          const SizedBox(width: 16),
-                          Expanded(child: _regie(data)),
-                          const SizedBox(width: 16),
-                          Expanded(child: _television(data)),
-                        ],
-                      );
-                    }
-                    return Column(
+                ],
+                const SizedBox(height: 12),
+                if (_chargement)
+                  const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_erreur != null)
+                  _carte(
+                    child: Column(
+                      children: [
+                        const Icon(Icons.wifi_off_rounded, color: _doux),
+                        const SizedBox(height: 8),
+                        Text(
+                          _erreur!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: _texte),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          key: const ValueKey('projection-reessayer'),
+                          onPressed:
+                              _testReseauEnCours ? null : () => _testerReseau(),
+                          icon:
+                              _testReseauEnCours
+                                  ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                  : const Icon(Icons.refresh_rounded),
+                          label: Text(
+                            _testReseauEnCours ? 'Test…' : 'Réessayer',
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (data != null)
+                  if (!_peutEnvoyer && !widget.bureau)
+                    _accesRefuse()
+                  else if (telephone)
+                    _tablette(data)
+                  else if (largeur >= 1000)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _tablette(data)),
+                        const SizedBox(width: 16),
+                        Expanded(child: _regie(data)),
+                        const SizedBox(width: 16),
+                        Expanded(child: _television(data)),
+                      ],
+                    )
+                  else
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _ongletsMobile(),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         switch (_onglet) {
                           1 => _regie(data),
                           2 => _television(data),
                           _ => _tablette(data),
                         },
                       ],
-                    );
-                  },
-                ),
-              const SizedBox(height: 18),
-              _commentPermissions(data),
-            ],
-          ),
-        ),
-      ),
-    ),
-    );
-  }
-
-  Widget _entete() => const Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        'Projection depuis la tablette',
-        style: TextStyle(
-          color: _texte,
-          fontSize: 32,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-      SizedBox(height: 4),
-      Text(
-        'Application tablette et téléphone, même compte église. '
-        'Photo, vidéo, PDF, présentation.',
-        style: TextStyle(color: _doux, fontSize: 15),
-      ),
-    ],
-  );
-
-  Widget _etapes() {
-    const etapes = ['Appairer', 'Choisir', 'Envoyer', 'Valider', 'Projeter'];
-    final active = _sessionId.isEmpty
-        ? 0
-        : _octets == null
-        ? 1
-        : 2;
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (var i = 0; i < etapes.length; i++)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: i == active ? const Color(0xFFE3EEF9) : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: i == active ? _bleu : _bordure),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircleAvatar(
-                  radius: 12,
-                  backgroundColor: _bleu,
-                  child: Text(
-                    '${i + 1}',
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  etapes[i],
-                  style: const TextStyle(
-                    color: _texte,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                    ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _entete(ProjectionTabletteData? data) {
+    final attente =
+        (data == null
+            ? 0
+            : [
+              ..._locales,
+              ...data.demandes,
+            ].where((d) => d.statut == 'en_attente').length) +
+        _file.length;
+    return Row(
+      children: [
+        if (Navigator.of(context).canPop())
+          TextButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: const Text('Retour'),
+          ),
+        const Expanded(
+          child: Text(
+            'Projection',
+            maxLines: 1,
+            style: TextStyle(
+              color: _texte,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('projection-details'),
+          tooltip: 'Réglages projection',
+          onPressed: () => _details(data ?? const ProjectionTabletteData()),
+          icon: Badge(
+            isLabelVisible: attente > 0,
+            label: Text('$attente'),
+            child: const Icon(Icons.more_vert_rounded, color: _texte),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _reseauRole() => _carte(
+  Widget _accesRefuse() => _carte(
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            const SizedBox(
-              width: 56,
-              child: Text('Réseau', style: TextStyle(color: _doux, fontWeight: FontWeight.w700)),
-            ),
-            for (final item in const [
-              ('local', 'Wi-Fi local'),
-              ('internet', 'Internet secours'),
-              ('hors_ligne', 'Hors ligne'),
-            ]) ...[
-              ChoiceChip(
-                key: ValueKey('projection-reseau-${item.$1}'),
-                label: Text(item.$2),
-                selected: _reseau == item.$1,
-                onSelected: (_) => setState(() => _reseau = item.$1),
-              ),
-            ],
-          ],
-        ),
+        const Icon(Icons.lock_rounded, color: _bleu, size: 34),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            const SizedBox(
-              width: 56,
-              child: Text('Rôle', style: TextStyle(color: _doux, fontWeight: FontWeight.w700)),
-            ),
-            Chip(label: Text(_roleLibelle)),
-            Chip(
-              label: Text(
-                _sessionId.isEmpty ? 'En attente appairage' : 'Connectée à la régie',
-              ),
-            ),
-          ],
+        const Text(
+          'Projection réservée',
+          style: TextStyle(
+            color: _texte,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '$_roleLibelle · envoi non autorisé',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: _doux),
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          key: const ValueKey('projection-voir-permissions'),
+          onPressed: () => _details(_data ?? const ProjectionTabletteData()),
+          icon: const Icon(Icons.lock_open_rounded),
+          label: const Text('Voir permissions'),
         ),
       ],
     ),
   );
 
+  Widget _marquePermission(bool ok) => Icon(
+    ok ? Icons.check_circle_rounded : Icons.close_rounded,
+    size: 20,
+    color: ok ? _bleu : const Color(0xFF9AA9B5),
+  );
+
+  Widget _titreSection(String titre) => Text(
+    titre,
+    style: const TextStyle(
+      color: _texte,
+      fontSize: 15,
+      fontWeight: FontWeight.w800,
+    ),
+  );
+
+  Future<void> _basculerDirect(bool valeur) async {
+    if (_directEnCours) return;
+    setState(() {
+      _directEnCours = true;
+      _erreurRegie = null;
+    });
+    try {
+      await context.read<AppState>().api.reglagesProjectionTablette(valeur);
+      await _charger(silencieux: true);
+      _message(valeur ? 'Direct pasteur activé' : 'Direct pasteur désactivé');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _erreurRegie = _messageErreur(e));
+        _message(_messageErreur(e));
+      }
+    } finally {
+      if (mounted) setState(() => _directEnCours = false);
+    }
+  }
+
+  Future<void> _revoquerSession(SessionProjectionTablette session) async {
+    if (_revocationId != null) return;
+    setState(() {
+      _revocationId = session.id;
+      _erreurRegie = null;
+    });
+    try {
+      await context.read<AppState>().api.revoquerSessionProjectionTablette(
+        session.id,
+      );
+      await _charger(silencieux: true);
+      _message('Session fermée');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _erreurRegie = _messageErreur(e));
+        _message(_messageErreur(e));
+      }
+    } finally {
+      if (mounted) setState(() => _revocationId = null);
+    }
+  }
+
+  Future<void> _details(ProjectionTabletteData dataInitiale) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder:
+          (sheet) => StatefulBuilder(
+            builder: (sheet, setSheet) {
+              final data = _data ?? dataInitiale;
+              final demandes = [..._locales, ...data.demandes];
+              final attente =
+                  demandes.where((d) => d.statut == 'en_attente').length;
+              return SafeArea(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(sheet).size.height * 0.88,
+                  ),
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(18, 2, 18, 18),
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFD6E8F7),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.monitor_rounded,
+                              color: _bleu,
+                              size: 21,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'Projection',
+                              style: TextStyle(
+                                color: _texte,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(_roleLibelle),
+                          ),
+                          IconButton(
+                            tooltip: 'Fermer',
+                            onPressed: () => Navigator.of(sheet).pop(),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(child: _titreSection('Réseau automatique')),
+                          Chip(
+                            key: const ValueKey('projection-etat-reseau'),
+                            visualDensity: VisualDensity.compact,
+                            avatar: Icon(_reseauIcone, size: 16, color: _bleu),
+                            label: Text(_reseauLibelle),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4F8FB),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: _bordure),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(_reseauIcone, color: _bleu, size: 22),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _messageReseau,
+                                        style: const TextStyle(
+                                          color: _texte,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      Text(
+                                        _sessionId.isEmpty
+                                            ? 'À appairer${_dernierTestReseau == null ? '' : ' · test ${_dernierTestReseau!.hour.toString().padLeft(2, '0')}:${_dernierTestReseau!.minute.toString().padLeft(2, '0')}:${_dernierTestReseau!.second.toString().padLeft(2, '0')}'}'
+                                            : _sessionVerifiee
+                                            ? 'Session vérifiée${_dernierTestReseau == null ? '' : ' · test ${_dernierTestReseau!.hour.toString().padLeft(2, '0')}:${_dernierTestReseau!.minute.toString().padLeft(2, '0')}:${_dernierTestReseau!.second.toString().padLeft(2, '0')}'}'
+                                            : 'Session gardée, test requis',
+                                        style: const TextStyle(
+                                          color: _doux,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                FilledButton.icon(
+                                  key: const ValueKey(
+                                    'projection-tester-regie',
+                                  ),
+                                  onPressed:
+                                      _testReseauEnCours
+                                          ? null
+                                          : () async {
+                                            final test = _testerReseau();
+                                            if (sheet.mounted) {
+                                              setSheet(() {});
+                                            }
+                                            await test;
+                                            if (sheet.mounted) {
+                                              setSheet(() {});
+                                            }
+                                          },
+                                  icon:
+                                      _testReseauEnCours
+                                          ? const SizedBox(
+                                            width: 17,
+                                            height: 17,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                          : const Icon(
+                                            Icons.network_check_rounded,
+                                            size: 18,
+                                          ),
+                                  label: Text(
+                                    _testReseauEnCours ? 'Test…' : 'Tester',
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (_file.isNotEmpty) ...[
+                              const Divider(height: 22),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'File hors ligne · ${_file.length}',
+                                      style: const TextStyle(
+                                        color: _texte,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton.icon(
+                                    key: const ValueKey(
+                                      'projection-envoyer-file',
+                                    ),
+                                    onPressed:
+                                        _fileEnCours
+                                            ? null
+                                            : () async {
+                                              await _rejouerFile(manuel: true);
+                                              if (sheet.mounted) {
+                                                setSheet(() {});
+                                              }
+                                            },
+                                    icon:
+                                        _fileEnCours
+                                            ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                            : const Icon(
+                                              Icons.cloud_upload_rounded,
+                                            ),
+                                    label: Text(
+                                      _fileEnCours ? 'Envoi…' : 'Envoyer file',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              for (final (indexFile, entree) in _file.indexed)
+                                ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: Icon(
+                                    _iconeType(entree.type),
+                                    color: _bleu,
+                                  ),
+                                  title: Text(
+                                    '${indexFile + 1}. ${_titrePropre(entree.titre)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(
+                                    entree.erreur ??
+                                        (entree.localRecu
+                                            ? 'Local reçu, trace en attente'
+                                            : 'Reprise automatique'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  trailing: IconButton(
+                                    key: ValueKey(
+                                      'projection-retirer-file-${entree.clientUuid}',
+                                    ),
+                                    tooltip: 'Retirer file',
+                                    onPressed: () async {
+                                      await _retirerFile(entree.clientUuid);
+                                      if (sheet.mounted) setSheet(() {});
+                                    },
+                                    icon: const Icon(Icons.close_rounded),
+                                  ),
+                                ),
+                            ] else if (_messageFile != null) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                _messageFile!,
+                                style: const TextStyle(color: _doux),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Text(
+                              _clientLocal.appaire
+                                  ? _clientLocal.mesures.libelle
+                                  : 'Local chiffré, Wi-Fi église, Internet, file hors ligne.',
+                              style: const TextStyle(
+                                color: _doux,
+                                fontSize: 12,
+                              ),
+                            ),
+                            if (widget.bureau) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                _mesuresReception.libelle,
+                                key: const ValueKey(
+                                  'projection-mesures-reception',
+                                ),
+                                style: const TextStyle(
+                                  color: _doux,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              if (_mesuresReception.progression != null) ...[
+                                const SizedBox(height: 6),
+                                LinearProgressIndicator(
+                                  key: const ValueKey(
+                                    'projection-progression-reception',
+                                  ),
+                                  value: _mesuresReception.progression,
+                                  minHeight: 6,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ],
+                            ],
+                            if (widget.bureau) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  OutlinedButton.icon(
+                                    key: const ValueKey(
+                                      'projection-point-acces-windows',
+                                    ),
+                                    onPressed: () async {
+                                      final ok = await launchUrl(
+                                        Uri.parse(
+                                          'ms-settings:network-mobilehotspot',
+                                        ),
+                                      );
+                                      if (!ok) {
+                                        _message(
+                                          'Réglages point d’accès indisponibles',
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(Icons.wifi_tethering),
+                                    label: const Text('Point d’accès régie'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    key: const ValueKey(
+                                      'projection-renouveler-qr-local',
+                                    ),
+                                    onPressed: () async {
+                                      await _serveurLocal.renouvelerAppairage();
+                                      if (mounted) setState(() {});
+                                      if (sheet.mounted) setSheet(() {});
+                                      _message(
+                                        _serveurLocal.appairage == null
+                                            ? 'Aucun réseau local détecté'
+                                            : 'Nouveau QR local prêt',
+                                      );
+                                    },
+                                    icon: const Icon(Icons.qr_code_2_rounded),
+                                    label: const Text('Nouveau QR local'),
+                                  ),
+                                ],
+                              ),
+                              if (_serveurLocal.interfaces.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                for (final interface
+                                    in _serveurLocal.interfaces)
+                                  ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      interface.pointAcces
+                                          ? Icons.wifi_tethering
+                                          : Icons.wifi_rounded,
+                                      color: _bleu,
+                                    ),
+                                    title: Text(interface.libelle),
+                                    trailing:
+                                        _serveurLocal.endpoint.contains(
+                                              interface.adresse,
+                                            )
+                                            ? const Icon(
+                                              Icons.check_circle_rounded,
+                                              color: _bleu,
+                                            )
+                                            : null,
+                                    onTap: () async {
+                                      await _serveurLocal.renouvelerAppairage(
+                                        adresse: interface.adresse,
+                                      );
+                                      if (mounted) setState(() {});
+                                      if (sheet.mounted) setSheet(() {});
+                                    },
+                                  ),
+                              ],
+                            ] else ...[
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                key: const ValueKey(
+                                  'projection-wifi-direct-android',
+                                ),
+                                onPressed: () async {
+                                  try {
+                                    final resultat = await const MethodChannel(
+                                      'ci.esystemchurch/wifi_direct',
+                                    ).invokeMapMethod<String, dynamic>(
+                                      'creerGroupe',
+                                    );
+                                    if (!mounted) return;
+                                    setState(
+                                      () =>
+                                          _groupeWifiDirect =
+                                              '${resultat?['nom'] ?? ''}',
+                                    );
+                                    if (sheet.mounted) setSheet(() {});
+                                  } on PlatformException catch (e) {
+                                    _message(
+                                      e.message ?? 'Wi-Fi Direct indisponible',
+                                    );
+                                  } on MissingPluginException {
+                                    _message(
+                                      'Wi-Fi Direct Android seulement. '
+                                      'Rejoindre le point d’accès régie.',
+                                    );
+                                  }
+                                },
+                                icon: const Icon(Icons.wifi_tethering),
+                                label: Text(
+                                  _groupeWifiDirect.isEmpty
+                                      ? 'Wi-Fi Direct'
+                                      : 'Groupe $_groupeWifiDirect',
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF4F8FB),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: _bordure),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: _titreSection('Permissions')),
+                                const SizedBox(
+                                  width: 72,
+                                  child: Text(
+                                    'Envoyer',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: _doux,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(
+                                  width: 72,
+                                  child: Text(
+                                    'Direct',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: _doux,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            for (final ligne in const [
+                              ('Pasteur', true, true),
+                              ('Régie', true, false),
+                              ('Accueil', true, false),
+                              ('Fidèle', false, false),
+                            ])
+                              SizedBox(
+                                height: 36,
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        ligne.$1,
+                                        style: TextStyle(
+                                          color: _texte,
+                                          fontWeight:
+                                              _roleLibelle.startsWith(ligne.$1)
+                                                  ? FontWeight.w800
+                                                  : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 72,
+                                      child: Center(
+                                        child: _marquePermission(ligne.$2),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 72,
+                                      child: Center(
+                                        child: _marquePermission(ligne.$3),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (_directEffectif && _sessionId.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        OutlinedButton.icon(
+                          key: const ValueKey(
+                            'projection-envoyer-regie-details',
+                          ),
+                          onPressed:
+                              _envoi
+                                  ? null
+                                  : () {
+                                    Navigator.of(sheet).pop();
+                                    _envoyer(direct: false);
+                                  },
+                          icon:
+                              _envoi
+                                  ? const SizedBox(
+                                    width: 17,
+                                    height: 17,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                  : const Icon(Icons.send_rounded),
+                          label: Text(_envoi ? _phaseEnvoi : 'Envoyer régie'),
+                        ),
+                      ],
+                      if (_peutRegie) ...[
+                        const Divider(height: 22),
+                        Row(
+                          children: [
+                            Expanded(child: _titreSection('Régie')),
+                            if (attente > 0)
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text('$attente en attente'),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        if (_erreurRegie != null) ...[
+                          Text(
+                            _erreurRegie!,
+                            style: const TextStyle(
+                              color: Color(0xFFB3261E),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        if (_appairageRegie == null)
+                          FilledButton.icon(
+                            key: const ValueKey('projection-creer-qr'),
+                            onPressed:
+                                _creationQrEnCours
+                                    ? null
+                                    : () async {
+                                      await _creerSessionRegie();
+                                      if (sheet.mounted) setSheet(() {});
+                                    },
+                            icon:
+                                _creationQrEnCours
+                                    ? const SizedBox(
+                                      width: 17,
+                                      height: 17,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                    : const Icon(Icons.qr_code_2_rounded),
+                            label: Text(
+                              _creationQrEnCours ? 'Création…' : 'Afficher QR',
+                            ),
+                          )
+                        else
+                          Row(
+                            children: [
+                              Container(
+                                width: 112,
+                                height: 112,
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: _bordure),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: QrImageView(
+                                  key: const ValueKey('projection-qr-regie'),
+                                  data: _qrRegie,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _appairageRegie!.code.split('').join(' '),
+                                      style: const TextStyle(
+                                        color: _texte,
+                                        fontSize: 25,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Chip(
+                                      visualDensity: VisualDensity.compact,
+                                      avatar: Icon(
+                                        Icons.timer_rounded,
+                                        size: 16,
+                                      ),
+                                      label: Text('5 min'),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    OutlinedButton(
+                                      key: const ValueKey(
+                                        'projection-creer-qr',
+                                      ),
+                                      onPressed:
+                                          _creationQrEnCours
+                                              ? null
+                                              : () async {
+                                                await _creerSessionRegie();
+                                                if (sheet.mounted) {
+                                                  setSheet(() {});
+                                                }
+                                              },
+                                      child: Text(
+                                        _creationQrEnCours
+                                            ? 'Création…'
+                                            : 'Nouveau QR',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        SwitchListTile(
+                          key: const ValueKey('projection-direct-pasteur'),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(
+                            _directEnCours
+                                ? 'Direct pasteur…'
+                                : 'Direct pasteur',
+                          ),
+                          secondary:
+                              _directEnCours
+                                  ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                  : null,
+                          value: data.directPasteur,
+                          onChanged:
+                              _directEnCours
+                                  ? null
+                                  : (valeur) async {
+                                    await _basculerDirect(valeur);
+                                    if (sheet.mounted) setSheet(() {});
+                                  },
+                        ),
+                        ExpansionTile(
+                          key: const PageStorageKey('projection-file-details'),
+                          tilePadding: EdgeInsets.zero,
+                          childrenPadding: EdgeInsets.zero,
+                          leading: const Icon(
+                            Icons.inbox_rounded,
+                            color: _bleu,
+                          ),
+                          title: Text('File · ${demandes.length}'),
+                          children: [
+                            if (demandes.isEmpty)
+                              const ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                title: Text('Aucune demande'),
+                              ),
+                            for (final demande in demandes.take(12))
+                              _demandeRegie(
+                                demande,
+                                fermer: () {
+                                  if (Navigator.of(sheet).canPop()) {
+                                    Navigator.of(sheet).pop();
+                                  }
+                                },
+                                rafraichir: () {
+                                  if (sheet.mounted) setSheet(() {});
+                                },
+                              ),
+                            for (final session in data.sessions)
+                              ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  session.revoquee
+                                      ? Icons.link_off_rounded
+                                      : Icons.link_rounded,
+                                  color: _bleu,
+                                ),
+                                title: Text(
+                                  session.nom.isEmpty
+                                      ? session.appareil
+                                      : session.nom,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  session.revoquee ||
+                                          !session.activeA(
+                                            widget.heureFixe ?? DateTime.now(),
+                                          )
+                                      ? 'Fermée ou expirée'
+                                      : 'Active',
+                                ),
+                                trailing:
+                                    session.revoquee ||
+                                            !session.activeA(
+                                              widget.heureFixe ??
+                                                  DateTime.now(),
+                                            )
+                                        ? const Chip(label: Text('Fermée'))
+                                        : IconButton(
+                                          key: ValueKey(
+                                            'projection-revoquer-${session.id}',
+                                          ),
+                                          tooltip: 'Révoquer',
+                                          onPressed:
+                                              _revocationId != null
+                                                  ? null
+                                                  : () async {
+                                                    await _revoquerSession(
+                                                      session,
+                                                    );
+                                                    if (sheet.mounted) {
+                                                      setSheet(() {});
+                                                    }
+                                                  },
+                                          icon:
+                                              _revocationId == session.id
+                                                  ? const SizedBox(
+                                                    width: 18,
+                                                    height: 18,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                        ),
+                                                  )
+                                                  : const Icon(
+                                                    Icons.close_rounded,
+                                                  ),
+                                        ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+    );
+  }
+
   Widget _ongletsMobile() => Row(
     children: [
-      for (final item in const [(0, 'Tablette'), (1, 'Régie'), (2, 'Télévision')])
+      for (final item in const [(0, 'Média'), (1, 'Régie'), (2, 'TV')])
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: ChoiceChip(
               key: ValueKey('projection-onglet-${item.$1}'),
-              label: SizedBox(width: double.infinity, child: Text(item.$2, textAlign: TextAlign.center)),
+              label: SizedBox(
+                width: double.infinity,
+                child: Text(item.$2, textAlign: TextAlign.center),
+              ),
               selected: _onglet == item.$1,
               onSelected: (_) => setState(() => _onglet = item.$1),
             ),
@@ -751,7 +3042,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   );
 
   Widget _carte({required Widget child}) => Container(
-    padding: const EdgeInsets.all(18),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
@@ -760,455 +3051,1131 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     child: Material(type: MaterialType.transparency, child: child),
   );
 
-  Widget _titreCarte(String titre, String sous, String badge) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _titreCarte(String titre, String badge) => Row(
     children: [
       Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              titre,
-              style: const TextStyle(
-                color: _texte,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(sous, style: const TextStyle(color: _doux)),
-          ],
+        child: Text(
+          titre,
+          style: const TextStyle(
+            color: _texte,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
       Chip(label: Text(badge)),
     ],
   );
 
-  Widget _tablette(ProjectionTabletteData data) {
-    final etat = context.watch<AppState>();
+  String get _tailleMedia {
+    final octets = _octets?.length ?? 0;
+    if (octets <= 0) return '';
+    final mo = octets / 1024 / 1024;
+    return mo >= 0.1
+        ? '${mo.toStringAsFixed(1).replaceAll('.', ',')} Mo'
+        : '${(octets / 1024).round()} Ko';
+  }
+
+  String get _typeLibelle => switch (_type) {
+    'video' => 'Vidéo',
+    'pdf' => 'PDF',
+    'presentation' => 'Présentation',
+    _ => 'Photo',
+  };
+
+  Widget _pastilleStatut(
+    IconData icone,
+    String texte, {
+    bool actif = false,
+    VoidCallback? onTap,
+    Key? key,
+    bool chargement = false,
+  }) {
+    final contenu = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: actif ? const Color(0xFFD6E8F7) : const Color(0xFFF0F5F9),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (chargement)
+            const SizedBox(
+              width: 15,
+              height: 15,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            Icon(icone, size: 15, color: actif ? _bleu : _doux),
+          const SizedBox(width: 5),
+          Text(
+            texte,
+            style: TextStyle(
+              color: actif ? _bleu : _texte,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (onTap == null) return contenu;
+    return InkWell(
+      key: key,
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: contenu,
+    );
+  }
+
+  Widget _apercu() {
+    final image = (_type == 'photo' || _type == 'image') && _octets != null;
+    final connecte = _sessionId.isNotEmpty;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('projection-apercu'),
+        borderRadius: BorderRadius.circular(20),
+        onTap: () {
+          if (_envoi) {
+            _message(_phaseEnvoi);
+          } else {
+            _choisirFichier();
+          }
+        },
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF0B2A4A), Color(0xFF0B5CAD)],
+                    ),
+                  ),
+                ),
+                if (image) Image.memory(_octets!, fit: BoxFit.contain),
+                if (!image)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Icon(
+                              _choixEnCours
+                                  ? Icons.hourglass_top_rounded
+                                  : !connecte
+                                  ? Icons.qr_code_scanner_rounded
+                                  : _octets == null
+                                  ? Icons.add_rounded
+                                  : _iconeType(_type),
+                              color: Colors.white,
+                              size: 30,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _choixEnCours
+                                ? 'Choix média…'
+                                : !connecte
+                                ? 'Choisir un média'
+                                : _octets == null
+                                ? 'Choisir un média'
+                                : _titrePropre(_titre),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            !connecte
+                                ? 'QR ou code'
+                                : _octets == null
+                                ? ''
+                                : '$_typeLibelle · $_tailleMedia',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (image)
+                  Positioned(
+                    left: 12,
+                    bottom: 12,
+                    child: _pastilleStatut(
+                      _iconeType(_type),
+                      '$_typeLibelle · $_tailleMedia',
+                      actif: true,
+                    ),
+                  ),
+                if (_octets != null && !_envoi)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Row(
+                      children: [
+                        IconButton.filledTonal(
+                          key: const ValueKey('projection-remplacer'),
+                          tooltip: 'Remplacer',
+                          onPressed: _choixEnCours ? null : _choisirFichier,
+                          icon:
+                              _choixEnCours
+                                  ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                  : const Icon(Icons.swap_horiz_rounded),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
+                          key: const ValueKey('projection-retirer'),
+                          tooltip: 'Retirer',
+                          onPressed: _retirerMedia,
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniTelevision(String place, String libelle) {
+    final choisi = _place == place;
+    return Expanded(
+      child: InkWell(
+        key: ValueKey('projection-place-$place'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          setState(() => _place = place);
+          _message('Place $libelle');
+        },
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: choisi ? const Color(0xFFD6E8F7) : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: choisi ? _bleu : _bordure,
+              width: choisi ? 1.6 : 1,
+            ),
+          ),
+          child: Column(
+            children: [
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B2A4A),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Align(
+                    alignment: switch (place) {
+                      'bas_ecran' => Alignment.bottomCenter,
+                      'cote_droit' => Alignment.centerRight,
+                      _ => Alignment.center,
+                    },
+                    child: Container(
+                      width: place == 'cote_droit' ? 22 : double.infinity,
+                      height: place == 'bas_ecran' ? 12 : double.infinity,
+                      margin: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: _bleu,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                libelle,
+                style: TextStyle(
+                  color: choisi ? _bleu : _texte,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _recents(ProjectionTabletteData data) {
+    final demandes = [..._locales, ...data.demandes].take(6).toList();
+    if (demandes.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: _titreSection('Récents')),
+            Text(
+              '${demandes.length}',
+              style: const TextStyle(color: _doux, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 76,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: demandes.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final demande = demandes[i];
+              return InkWell(
+                key: ValueKey('projection-recent-${demande.id}'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _reprendreDemande(demande),
+                child: Container(
+                  width: 150,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _bordure),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            _iconeType(demande.type),
+                            color: _bleu,
+                            size: 19,
+                          ),
+                          const Spacer(),
+                          if (_recentEnCoursId == demande.id)
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          else
+                            Text(
+                              _statutCourt(demande.statut),
+                              style: const TextStyle(
+                                color: _doux,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text(
+                        _titrePropre(demande.titre),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _texte,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        demande.tailleLisible.isEmpty
+                            ? demande.libelleType
+                            : '${demande.libelleType} · ${demande.tailleLisible}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _doux, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _fileSection(ProjectionTabletteData data) {
+    if (_file.isEmpty) return const SizedBox.shrink();
     return _carte(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _titreCarte(
-            'Tablette',
-            'Application e-System Church',
-            _sessionId.isEmpty ? 'Non appairée' : 'Appairée',
+          Row(
+            children: [
+              const Icon(Icons.playlist_play_rounded, color: _bleu),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'File · ${_file.length}',
+                  style: const TextStyle(
+                    color: _texte,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                key: const ValueKey('projection-envoyer-file-principal'),
+                onPressed:
+                    _fileEnCours ? null : () => _rejouerFile(manuel: true),
+                icon:
+                    _fileEnCours
+                        ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                        : const Icon(Icons.cloud_upload_rounded, size: 18),
+                label: Text(_fileEnCours ? 'Envoi…' : 'Envoyer'),
+              ),
+            ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 6),
+          for (final (indexFile, entree) in _file.indexed)
+            ListTile(
+              key: ValueKey('projection-file-entree-${entree.clientUuid}'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                radius: 15,
+                backgroundColor: const Color(0xFFD6E8F7),
+                child: Text(
+                  '${indexFile + 1}',
+                  style: const TextStyle(
+                    color: _bleu,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              title: Text(
+                _titrePropre(entree.titre),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _texte,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                entree.erreur ??
+                    (entree.localRecu
+                        ? 'Local reçu'
+                        : _fileEnCours && indexFile == 0
+                        ? 'Envoi…'
+                        : 'En attente'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: ValueKey(
+                      'projection-file-monter-${entree.clientUuid}',
+                    ),
+                    tooltip: 'Monter',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _deplacerFile(entree.clientUuid, -1),
+                    icon: const Icon(Icons.arrow_upward_rounded, size: 19),
+                  ),
+                  IconButton(
+                    key: ValueKey(
+                      'projection-file-descendre-${entree.clientUuid}',
+                    ),
+                    tooltip: 'Descendre',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _deplacerFile(entree.clientUuid, 1),
+                    icon: const Icon(Icons.arrow_downward_rounded, size: 19),
+                  ),
+                  IconButton(
+                    key: ValueKey(
+                      'projection-file-retirer-${entree.clientUuid}',
+                    ),
+                    tooltip: 'Retirer',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _retirerFile(entree.clientUuid),
+                    icon: const Icon(Icons.close_rounded, size: 19),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _actionPrincipale(ProjectionTabletteData data) {
+    if (_envoi) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LinearProgressIndicator(
+            key: const ValueKey('projection-progression'),
+            value: _progression,
+            minHeight: 7,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          const SizedBox(height: 8),
           Text(
-            etat.user?.fullName ?? '',
+            _phaseEnvoi,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _bleu, fontWeight: FontWeight.w800),
+          ),
+        ],
+      );
+    }
+    if (_octets == null) {
+      return FilledButton.icon(
+        key: const ValueKey('projection-choisir-media'),
+        onPressed: _choixEnCours ? null : _choisirFichier,
+        icon:
+            _choixEnCours
+                ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+                : const Icon(Icons.add_rounded),
+        label: Text(_choixEnCours ? 'Choix média…' : 'Choisir média'),
+      );
+    }
+    final direct = _directEffectif;
+    final horsLigne = _etatReseau == _EtatReseauProjection.horsLigne;
+    final dejaEnFile =
+        _clientUuidCourant.isNotEmpty &&
+        _file.any((e) => e.clientUuid == _clientUuidCourant);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_prechargementProgression > 0 && _prechargementProgression < 1) ...[
+          LinearProgressIndicator(
+            key: const ValueKey('projection-prechargement-progression'),
+            value: _prechargementProgression,
+            minHeight: 5,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Préchargement régie ${(_prechargementProgression * 100).round()} %',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _doux, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+        ],
+        FilledButton.icon(
+          key: ValueKey(
+            direct ? 'projection-direct' : 'projection-envoyer-regie',
+          ),
+          onPressed:
+              dejaEnFile
+                  ? () => _details(data)
+                  : () => _envoyer(direct: direct),
+          icon: Icon(
+            dejaEnFile
+                ? Icons.inbox_rounded
+                : horsLigne
+                ? Icons.cloud_off_rounded
+                : direct
+                ? Icons.monitor_rounded
+                : Icons.send_rounded,
+          ),
+          label: Text(
+            dejaEnFile
+                ? 'En file · voir'
+                : _erreurEnvoi != null
+                ? 'Réessayer'
+                : horsLigne
+                ? 'Mettre en file'
+                : direct
+                ? 'Projeter'
+                : 'Envoyer régie',
+          ),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('projection-ajouter-file'),
+          onPressed: _ajoutFileEnCours ? null : _ajouterAFile,
+          icon:
+              _ajoutFileEnCours
+                  ? const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                  : Icon(
+                    dejaEnFile
+                        ? Icons.check_rounded
+                        : Icons.playlist_add_rounded,
+                  ),
+          label: Text(
+            _ajoutFileEnCours
+                ? 'Ajout file…'
+                : dejaEnFile
+                ? 'Ajouté à la file'
+                : 'Ajouter à la file',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tablette(ProjectionTabletteData data) {
+    final connecte = _sessionId.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            _pastilleStatut(
+              connecte ? Icons.link_rounded : Icons.link_off_rounded,
+              !connecte
+                  ? 'À appairer'
+                  : _sessionVerifiee
+                  ? 'Connectée'
+                  : 'Session gardée',
+              actif: connecte && _sessionVerifiee,
+            ),
+            _pastilleStatut(Icons.person_rounded, _roleLibelle),
+            _pastilleStatut(
+              _reseauIcone,
+              _reseauLibelle,
+              key: const ValueKey('projection-reseau-chip'),
+              chargement: _testReseauEnCours,
+              onTap: () {
+                if (_testReseauEnCours) {
+                  _message('Test régie…');
+                } else {
+                  _testerReseau();
+                }
+              },
+            ),
+          ],
+        ),
+        if (!widget.bureau) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('projection-television-intelligente'),
+            onPressed: () async {
+              final hdmi = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => const TelevisionIntelligenteScreen(),
+                ),
+              );
+              if (mounted && hdmi == true) {
+                _message('Régie HDMI active');
+              }
+            },
+            icon: const Icon(Icons.cast_rounded),
+            label: const Text('Télévision intelligente'),
+          ),
+        ],
+        const SizedBox(height: 12),
+        _apercu(),
+        if (_progressionPrecharge != null) ...[
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+            key: const ValueKey('projection-progression-precharge'),
+            value: _progressionPrecharge,
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _prechargePret
+                ? 'Cache régie prêt, envoi immédiat'
+                : 'Préchargement régie · '
+                    '${((_progressionPrecharge ?? 0) * 100).round()} %',
+            key: const ValueKey('projection-etat-precharge'),
+            textAlign: TextAlign.center,
             style: const TextStyle(
-              color: _texte,
-              fontSize: 17,
+              color: _bleu,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
             ),
           ),
-          Text('$_roleLibelle. Salle principale', style: const TextStyle(color: _doux)),
-          const SizedBox(height: 16),
-          if (_sessionId.isEmpty) ...[
-            const Text(
-              'Appairer à la régie',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            const Text(
-              'Scannez le QR affiché sur le logiciel. '
-              'Session sécurisée, ce culte seulement.',
-              style: TextStyle(color: _doux),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            IconButton.filledTonal(
               key: const ValueKey('projection-scanner-qr'),
-              onPressed: kIsWeb ? null : _scannerQr,
-              icon: const Icon(Icons.qr_code_scanner_rounded),
-              label: const Text('Scanner le QR régie'),
-              style: FilledButton.styleFrom(backgroundColor: _bleu),
+              tooltip: 'Scanner QR',
+              onPressed: _scanEnCours ? null : _scannerQr,
+              icon:
+                  _scanEnCours
+                      ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : const Icon(Icons.qr_code_scanner_rounded),
             ),
-            const SizedBox(height: 14),
-            const Text('Ou code manuel', style: TextStyle(color: _doux)),
-            Row(
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                key: const ValueKey('projection-code'),
+                controller: _code,
+                focusNode: _codeFocus,
+                onChanged: (valeur) {
+                  if (_erreurAppairage != null) {
+                    setState(() => _erreurAppairage = null);
+                  }
+                  if (valeur.trim().length == 6 && !_appairageEnCours) {
+                    _appairer();
+                  }
+                },
+                onSubmitted: (_) => _appairer(),
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 4,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Code 6 chiffres',
+                  counterText: '',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              key: const ValueKey('projection-appairer'),
+              onPressed: _appairageEnCours ? null : () => _appairer(),
+              icon:
+                  _appairageEnCours
+                      ? const SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                      : const Icon(Icons.link_rounded, size: 18),
+              label: Text(
+                _appairageEnCours
+                    ? 'Appairage…'
+                    : connecte
+                    ? 'Reconnecter'
+                    : 'Appairer',
+              ),
+            ),
+          ],
+        ),
+        if (_erreurAppairage != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            key: const ValueKey('projection-erreur-appairage'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF1F1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFF0C4C4)),
+            ),
+            child: Row(
               children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: Color(0xFFB3261E),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: TextField(
-                    key: const ValueKey('projection-code'),
-                    controller: _code,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    decoration: const InputDecoration(
-                      hintText: '482913',
-                      counterText: '',
-                      border: OutlineInputBorder(),
+                  child: Text(
+                    _erreurAppairage!,
+                    style: const TextStyle(
+                      color: Color(0xFF7A1F1A),
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                FilledButton(
-                  key: const ValueKey('projection-appairer'),
-                  onPressed: () => _appairer(),
-                  child: const Text('Appairer'),
-                ),
               ],
             ),
-            const SizedBox(height: 10),
-            const Text(
-              'Même compte église exigé. Aucun câble, aucune clé USB.',
-              style: TextStyle(color: _doux),
-            ),
-          ] else ...[
-            const Text(
-              'Connectée à la régie',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            Text(
-              _reseau == 'local'
-                  ? 'Wi-Fi local. Qualité originale gardée.'
-                  : _reseau == 'internet'
-                  ? 'Internet secours. Limites fichiers appliquées.'
-                  : 'Hors ligne. Envoi au retour du réseau.',
-              style: const TextStyle(color: _doux),
-            ),
-            if (_directAutorise) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4E0),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Accès direct télévision. Permission pasteur principal '
-                  'seulement. Aucune validation régie.',
-                  style: TextStyle(color: _texte),
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            const Text(
-              'Choisir un média',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final item in const [
-                  ('photo', 'Photo', Icons.photo_rounded),
-                  ('image', 'Image', Icons.image_rounded),
-                  ('video', 'Vidéo', Icons.videocam_rounded),
-                  ('pdf', 'PDF', Icons.picture_as_pdf_rounded),
-                  ('presentation', 'Présentation', Icons.slideshow_rounded),
-                ])
-                  ChoiceChip(
-                    key: ValueKey('projection-type-${item.$1}'),
-                    avatar: Icon(item.$3, size: 17),
-                    label: Text(item.$2),
-                    selected: _type == item.$1,
-                    onSelected: (_) => setState(() {
-                      _type = item.$1;
-                      _octets = null;
-                      _nomFichier = '';
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              key: const ValueKey('projection-choisir'),
-              onPressed: _choisirFichier,
-              icon: const Icon(Icons.folder_open_rounded),
-              label: Text(
-                _nomFichier.isEmpty
-                    ? 'Galerie tablette. Choisir le fichier'
-                    : '$_nomFichier. Aperçu télévision identique',
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Place sur l’écran',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final item in const [
-                  ('plein_ecran', 'Plein écran'),
-                  ('bas_ecran', 'Bas écran'),
-                  ('cote_droit', 'Côté droit'),
-                ])
-                  ChoiceChip(
-                    key: ValueKey('projection-place-${item.$1}'),
-                    label: Text(item.$2),
-                    selected: _place == item.$1,
-                    onSelected: (_) => setState(() => _place = item.$1),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            if (_directAutorise)
-              FilledButton.icon(
-                key: const ValueKey('projection-direct'),
-                onPressed: _envoi ? null : () => _envoyer(direct: true),
-                icon: const Icon(Icons.monitor_rounded),
-                label: const Text('Projeter maintenant'),
-                style: FilledButton.styleFrom(backgroundColor: _bleu),
-              ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              key: const ValueKey('projection-envoyer-regie'),
-              onPressed: _envoi ? null : () => _envoyer(direct: false),
-              icon: const Icon(Icons.send_rounded),
-              label: const Text('Envoyer à la régie'),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Rien ne passe à la télévision sans validation du responsable, '
-              'sauf pasteur principal confirmé.',
-              style: TextStyle(color: _doux),
-            ),
-          ],
+          ),
         ],
-      ),
+        if (_erreurEnvoi != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            key: const ValueKey('projection-erreur'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF1F1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFF0C4C4)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: Color(0xFFB3261E),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _erreurEnvoi!,
+                    style: const TextStyle(
+                      color: Color(0xFF7A1F1A),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (connecte && _octets != null) ...[
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _miniTelevision('plein_ecran', 'Plein'),
+              const SizedBox(width: 8),
+              _miniTelevision('bas_ecran', 'Bas'),
+              const SizedBox(width: 8),
+              _miniTelevision('cote_droit', 'Droit'),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        _actionPrincipale(data),
+        if (_file.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _fileSection(data),
+        ],
+        const SizedBox(height: 16),
+        _recents(data),
+      ],
     );
   }
 
   Widget _regie(ProjectionTabletteData data) {
-    final demandes = [..._locales, ...data.demandes];
-    final attente = demandes.where((d) => d.statut == 'en_attente').length;
+    final attente =
+        [
+          ..._locales,
+          ...data.demandes,
+        ].where((d) => d.statut == 'en_attente').length;
     return _carte(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _titreCarte('Régie', 'Logiciel ordinateur', 'File. $attente demande'),
-          const SizedBox(height: 16),
-          if (_peutRegie) ...[
+          _titreCarte('Régie', '$attente'),
+          const SizedBox(height: 14),
+          if (_peutRegie)
+            _regieContenu(data)
+          else
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 132,
-                  height: 132,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: _bordure),
-                    borderRadius: BorderRadius.circular(14),
+                const Icon(Icons.lock_rounded, color: _doux),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Régie seulement',
+                    style: TextStyle(color: _doux),
                   ),
-                  child: _appairageRegie == null
-                      ? const Icon(Icons.qr_code_2_rounded, size: 96, color: _doux)
-                      : QrImageView(
-                          key: const ValueKey('projection-qr-regie'),
-                          data: _qrRegie,
-                        ),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Appairage tablette',
-                        style: TextStyle(
-                          color: _texte,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const Text(
-                        'La tablette scanne ce QR. Le code change à chaque culte.',
-                        style: TextStyle(color: _doux),
-                      ),
-                      if (_appairageRegie != null) ...[
-                        Text(
-                          _appairageRegie!.code.split('').join(' '),
-                          style: const TextStyle(
-                            color: _texte,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                        const Text(
-                          'Expire dans 05:00',
-                          style: TextStyle(color: Color(0xFFB7791F)),
-                        ),
-                      ],
-                      const SizedBox(height: 8),
-                      FilledButton(
-                        key: const ValueKey('projection-creer-qr'),
-                        onPressed: _creerSessionRegie,
-                        style: FilledButton.styleFrom(backgroundColor: _bleu),
-                        child: Text(
-                          _appairageRegie == null
-                              ? 'Afficher le QR'
-                              : 'Nouveau QR',
-                        ),
-                      ),
-                      if (_serveurLocal.endpoint.isNotEmpty)
-                        Text(
-                          'Wi-Fi local actif. ${_serveurLocal.endpoint}',
-                          style: const TextStyle(color: _doux, fontSize: 12),
-                        ),
-                    ],
-                  ),
+                TextButton(
+                  key: const ValueKey('projection-permissions-regie'),
+                  onPressed: () => _details(data),
+                  child: const Text('Permissions'),
                 ),
               ],
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF4E0),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      data.directPasteur
-                          ? 'Accès direct pasteur principal. Actif. '
-                                'Projection immédiate, journal gardé.'
-                          : 'Accès direct pasteur principal. Révoqué.',
-                      style: const TextStyle(color: _texte),
-                    ),
-                  ),
-                  OutlinedButton(
-                    key: const ValueKey('projection-revoquer-direct'),
-                    onPressed: () async {
-                      await context
-                          .read<AppState>()
-                          .api
-                          .reglagesProjectionTablette(!data.directPasteur);
-                      _charger();
-                    },
-                    child: Text(data.directPasteur ? 'Révoquer' : 'Réactiver'),
-                  ),
-                ],
-              ),
-            ),
-            if (_enDirect?.direct == true) ...[
-              const SizedBox(height: 12),
-              const Text(
-                'Projection directe en cours. Pasteur principal projette '
-                'sans validation. La régie peut reprendre à tout moment.',
-                style: TextStyle(color: _texte, fontWeight: FontWeight.w700),
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  FilledButton(
-                    key: const ValueKey('projection-reprendre'),
-                    onPressed: () async {
-                      final demande = _enDirect!;
-                      setState(() => _enDirect = null);
-                      await _majDemande(demande, 'terminee');
-                      widget.onEcranNoir?.call();
-                    },
-                    child: const Text('Reprendre contrôle'),
-                  ),
-                  OutlinedButton(
-                    key: const ValueKey('projection-noir'),
-                    onPressed: widget.onEcranNoir,
-                    child: const Text('Écran noir urgence'),
-                  ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 18),
-            const Text(
-              'File de validation',
-              style: TextStyle(
-                color: _texte,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (demandes.isEmpty)
-              const Text('Aucune demande.', style: TextStyle(color: _doux)),
-            for (final demande in demandes.take(12))
-              _demandeRegie(demande),
-            const SizedBox(height: 16),
-            const Text(
-              'Mélangeur. Image en direct',
-              style: TextStyle(
-                color: _texte,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              _enDirect == null
-                  ? 'Aucune image projetée. Validez une demande pour commencer.'
-                  : '${_enDirect!.titre}. ${_enDirect!.libellePlace}. '
-                        'Qualité originale, mélangeur télévision.',
-              style: const TextStyle(color: _doux),
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton(
-                  onPressed: widget.onEcranNoir,
-                  child: const Text('Écran noir'),
-                ),
-                OutlinedButton(
-                  onPressed: () => setState(() => _enDirect = null),
-                  child: const Text('Arrêter projection'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Sessions appairées',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            for (final session in data.sessions)
-              ListTile(
-                dense: true,
-                title: Text(
-                  session.nom.isEmpty ? session.appareil : session.nom,
-                ),
-                subtitle: Text(
-                  session.revoquee
-                      ? 'Session révoquée'
-                      : 'Session sécurisée. Fin du culte, session fermée.',
-                ),
-                trailing: session.revoquee
-                    ? null
-                    : TextButton(
-                        onPressed: () async {
-                          await context
-                              .read<AppState>()
-                              .api
-                              .revoquerSessionProjectionTablette(session.id);
-                          _charger();
-                        },
-                        child: const Text('Révoquer'),
-                      ),
-              ),
-            const SizedBox(height: 12),
-            const Text(
-              'Journal des envois',
-              style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
-            ),
-            for (final ligne in data.journal.take(8))
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  '${ligne['detail'] ?? ligne['action'] ?? ''}',
-                  style: const TextStyle(color: _doux),
-                ),
-              ),
-          ] else
-            const Text(
-              'File régie réservée aux responsables. '
-              'Votre envoi attend validation.',
-              style: TextStyle(color: _doux),
             ),
         ],
       ),
     );
   }
 
-  Widget _demandeRegie(DemandeProjectionTablette demande) => Container(
+  Widget _regieContenu(
+    ProjectionTabletteData data, {
+    bool compact = false,
+    VoidCallback? fermer,
+  }) {
+    final demandes = [..._locales, ...data.demandes];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_erreurRegie != null) ...[
+          Text(
+            _erreurRegie!,
+            style: const TextStyle(
+              color: Color(0xFFB3261E),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_appairageRegie != null) ...[
+              Container(
+                width: compact ? 104 : 132,
+                height: compact ? 104 : 132,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  border: Border.all(color: _bordure),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: QrImageView(
+                  key: const ValueKey('projection-qr-regie'),
+                  data: _qrRegie,
+                ),
+              ),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Appairage',
+                    style: TextStyle(
+                      color: _texte,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (_appairageRegie != null) ...[
+                    Text(
+                      _appairageRegie!.code.split('').join(' '),
+                      style: const TextStyle(
+                        color: _texte,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2,
+                      ),
+                    ),
+                    const Chip(
+                      avatar: Icon(Icons.timer_rounded, size: 16),
+                      label: Text('5 min'),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    key: const ValueKey('projection-creer-qr'),
+                    onPressed: _creationQrEnCours ? null : _creerSessionRegie,
+                    icon:
+                        _creationQrEnCours
+                            ? const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                            : const Icon(Icons.qr_code_2_rounded, size: 18),
+                    label: Text(
+                      _creationQrEnCours
+                          ? 'Création…'
+                          : _appairageRegie == null
+                          ? 'Afficher QR'
+                          : 'Nouveau QR',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SwitchListTile(
+          key: const ValueKey('projection-direct-pasteur'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(_directEnCours ? 'Direct pasteur…' : 'Direct pasteur'),
+          secondary:
+              _directEnCours
+                  ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                  : null,
+          value: data.directPasteur,
+          onChanged: _directEnCours ? null : _basculerDirect,
+        ),
+        if (_enDirect != null) ...[
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.monitor_rounded, color: _bleu),
+            title: Text(
+              _titrePropre(_enDirect!.titre),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(_enDirect!.libellePlace),
+            trailing: Wrap(
+              children: [
+                if (widget.onEcranNoir != null) ...[
+                  IconButton(
+                    key: const ValueKey('projection-reprendre'),
+                    tooltip: 'Reprendre',
+                    onPressed:
+                        _actionDemandeId != null
+                            ? null
+                            : () async {
+                              final demande = _enDirect!;
+                              setState(() => _enDirect = null);
+                              await _majDemande(demande, 'terminee');
+                              widget.onEcranNoir?.call();
+                              fermer?.call();
+                            },
+                    icon:
+                        _actionDemandeId == _enDirect!.id
+                            ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                            : const Icon(Icons.stop_circle_rounded),
+                  ),
+                  IconButton(
+                    key: const ValueKey('projection-noir'),
+                    tooltip: 'Écran noir',
+                    onPressed: () {
+                      widget.onEcranNoir?.call();
+                      _message('Écran noir télévision');
+                    },
+                    icon: const Icon(Icons.dark_mode_rounded),
+                  ),
+                ] else
+                  TextButton.icon(
+                    key: const ValueKey('projection-terminer'),
+                    onPressed:
+                        _actionDemandeId != null
+                            ? null
+                            : () async {
+                              final demande = _enDirect!;
+                              setState(() => _enDirect = null);
+                              await _majDemande(demande, 'terminee');
+                              fermer?.call();
+                            },
+                    icon:
+                        _actionDemandeId == _enDirect!.id
+                            ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                            : const Icon(Icons.stop_circle_rounded),
+                    label: const Text('Terminer'),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        const Text(
+          'File',
+          style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        if (demandes.isEmpty)
+          const Text('Aucune demande', style: TextStyle(color: _doux)),
+        for (final demande in demandes.take(12))
+          _demandeRegie(demande, fermer: fermer),
+        if (data.sessions.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          const Text(
+            'Sessions',
+            style: TextStyle(color: _texte, fontWeight: FontWeight.w800),
+          ),
+          for (final session in data.sessions)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                session.revoquee ? Icons.link_off_rounded : Icons.link_rounded,
+                color: _bleu,
+              ),
+              title: Text(
+                session.nom.isEmpty ? session.appareil : session.nom,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                session.revoquee ||
+                        !session.activeA(widget.heureFixe ?? DateTime.now())
+                    ? 'Fermée ou expirée'
+                    : 'Active',
+              ),
+              trailing:
+                  session.revoquee ||
+                          !session.activeA(widget.heureFixe ?? DateTime.now())
+                      ? const Chip(label: Text('Fermée'))
+                      : IconButton(
+                        key: ValueKey('projection-revoquer-${session.id}'),
+                        tooltip: 'Révoquer',
+                        onPressed:
+                            _revocationId != null
+                                ? null
+                                : () => _revoquerSession(session),
+                        icon:
+                            _revocationId == session.id
+                                ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                                : const Icon(Icons.close_rounded),
+                      ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _demandeRegie(
+    DemandeProjectionTablette demande, {
+    VoidCallback? fermer,
+    VoidCallback? rafraichir,
+  }) => Container(
     margin: const EdgeInsets.only(bottom: 10),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
@@ -1219,46 +4186,110 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          demande.titre,
-          style: const TextStyle(color: _texte, fontWeight: FontWeight.w800),
-        ),
-        Text(
-          '${demande.libelleType}. Envoyé par ${demande.envoyeurNom}. '
-          'Place demandée. ${demande.libellePlace}. '
-          '${demande.transport == 'local' ? 'Wi-Fi local' : 'Internet secours'}'
-          '${demande.tailleLisible.isEmpty ? '' : '. ${demande.tailleLisible}'}',
-          style: const TextStyle(color: _doux),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        Row(
           children: [
-            if (demande.statut == 'en_attente' ||
-                demande.statut == 'plus_tard')
-              FilledButton(
-                key: ValueKey('projection-valider-${demande.id}'),
-                onPressed: () => _projeterDemande(demande),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0E7C66),
+            Icon(_iconeType(demande.type), color: _bleu),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _titrePropre(demande.titre),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _texte,
+                  fontWeight: FontWeight.w800,
                 ),
-                child: const Text('Valider et projeter'),
               ),
-            if (demande.statut == 'en_attente')
-              OutlinedButton(
-                onPressed: () => _majDemande(demande, 'plus_tard'),
-                child: const Text('Plus tard'),
-              ),
-            if (demande.statut == 'en_attente' ||
-                demande.statut == 'plus_tard')
-              TextButton(
-                onPressed: () => _majDemande(demande, 'refusee'),
-                child: const Text('Refuser'),
-              ),
-            Chip(label: Text(demande.statut)),
+            ),
+            Chip(label: Text(_statutCourt(demande.statut))),
           ],
         ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            if (demande.envoyeurNom.isNotEmpty)
+              Chip(
+                avatar: const Icon(Icons.person_rounded, size: 16),
+                label: Text(demande.envoyeurNom),
+              ),
+            Chip(label: Text(demande.libellePlace)),
+            if (demande.tailleLisible.isNotEmpty)
+              Chip(label: Text(demande.tailleLisible)),
+          ],
+        ),
+        if (demande.statut == 'en_attente' || demande.statut == 'plus_tard')
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                key: ValueKey('projection-refuser-${demande.id}'),
+                tooltip: 'Refuser',
+                onPressed:
+                    _actionDemandeId != null
+                        ? null
+                        : () async {
+                          await _refuserDemande(demande);
+                          rafraichir?.call();
+                        },
+                icon: const Icon(Icons.close_rounded),
+              ),
+              IconButton(
+                key: ValueKey('projection-plus-tard-${demande.id}'),
+                tooltip:
+                    demande.statut == 'plus_tard'
+                        ? 'Reprendre file'
+                        : 'Plus tard',
+                onPressed:
+                    _actionDemandeId != null
+                        ? null
+                        : () async {
+                          await _majDemande(
+                            demande,
+                            demande.statut == 'plus_tard'
+                                ? 'en_attente'
+                                : 'plus_tard',
+                          );
+                          rafraichir?.call();
+                        },
+                icon: Icon(
+                  demande.statut == 'plus_tard'
+                      ? Icons.inbox_rounded
+                      : Icons.schedule_rounded,
+                ),
+              ),
+              FilledButton.icon(
+                key: ValueKey('projection-valider-${demande.id}'),
+                onPressed:
+                    _actionDemandeId != null
+                        ? null
+                        : () => _actionProjeterDemande(demande, fermer: fermer),
+                icon:
+                    _actionDemandeId == demande.id
+                        ? const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                        : Icon(
+                          widget.onProjeter == null
+                              ? Icons.check_rounded
+                              : Icons.monitor_rounded,
+                        ),
+                label: Text(
+                  _actionDemandeId == demande.id
+                      ? 'Action…'
+                      : widget.onProjeter == null
+                      ? 'Valider'
+                      : 'Projeter',
+                ),
+              ),
+            ],
+          ),
       ],
     ),
   );
@@ -1267,132 +4298,190 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _titreCarte('Télévision', 'Salle principale', 'En direct'),
-        const SizedBox(height: 16),
+        _titreCarte('TV', _enDirect == null ? 'Prête' : 'En direct'),
+        const SizedBox(height: 14),
         AspectRatio(
           aspectRatio: 16 / 9,
-          child: Container(
-            key: const ValueKey('projection-apercu-tv'),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0B2A4A),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: const ValueKey('projection-apercu-tv'),
               borderRadius: BorderRadius.circular(16),
-            ),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.volunteer_activism_rounded,
-                  color: Colors.white70,
-                  size: 42,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  _enDirect?.titre ?? 'Bienvenue au culte',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
+              onTap: () {
+                _message(
                   _enDirect == null
-                      ? 'Que Dieu vous bénisse abondamment'
-                      : '${_enDirect!.libelleType}. ${_enDirect!.libellePlace}',
-                  style: const TextStyle(color: Colors.white70),
+                      ? 'TV prête, aucune projection'
+                      : 'TV en direct',
+                );
+                _testerReseau(silencieux: true);
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0B2A4A),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ],
+                alignment: Alignment.center,
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.monitor_rounded,
+                      color: Colors.white70,
+                      size: 40,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _enDirect == null
+                          ? 'Bienvenue'
+                          : _titrePropre(_enDirect!.titre),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (_enDirect != null)
+                      Text(
+                        _enDirect!.libellePlace,
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'Culte en direct. Source. Logiciel régie. '
-          'L’image validée prendra cette place.',
-          style: TextStyle(color: _doux),
         ),
       ],
     ),
   );
-
-  Widget _commentPermissions(ProjectionTabletteData? data) => Wrap(
-    spacing: 16,
-    runSpacing: 16,
-    children: [
-      SizedBox(
-        width: 520,
-        child: _carte(
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Comment cela marche',
-                style: TextStyle(
-                  color: _texte,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(height: 10),
-              Text(
-                '1. Appairage QR. Le logiciel affiche un QR. '
-                'La tablette scanne, session sécurisée.\n'
-                '2. Envoi local. Photo, vidéo, PDF, présentation. '
-                'Même Wi-Fi, qualité originale.\n'
-                '3. Validation. Le responsable valide chaque envoi. '
-                'Pasteur principal seul projette direct, après confirmation.\n'
-                '4. Projection. Le mélangeur place l’image. '
-                'Plein écran, bas, côté droit.',
-                style: TextStyle(color: _doux, height: 1.45),
-              ),
-            ],
-          ),
-        ),
-      ),
-      SizedBox(
-        width: 520,
-        child: _carte(
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Permissions par rôle',
-                style: TextStyle(
-                  color: _texte,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(height: 10),
-              Text(
-                'Pasteur principal. Envoyer oui. Valider oui. Projeter direct oui.\n'
-                'Régie. Envoyer oui. Valider oui. Projeter direct non.\n'
-                'Accueil. Envoyer oui. Valider non. Projeter direct non.\n'
-                'Fidèle. Envoyer non. Valider non. Projeter direct non.',
-                style: TextStyle(color: _doux, height: 1.45),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ],
-  );
 }
 
-class _ScannerQrProjection extends StatelessWidget {
+class _ScannerQrProjection extends StatefulWidget {
   const _ScannerQrProjection();
+
+  @override
+  State<_ScannerQrProjection> createState() => _ScannerQrProjectionState();
+}
+
+class _ScannerQrProjectionState extends State<_ScannerQrProjection> {
+  bool _termine = false;
+  String? _erreur;
+
+  void _fermer(String? valeur) {
+    if (_termine) return;
+    _termine = true;
+    Navigator.of(context).pop(valeur);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Scanner le QR régie')),
-      body: MobileScanner(
-        onDetect: (capture) {
-          final valeur = capture.barcodes.firstOrNull?.rawValue;
-          if (valeur != null) Navigator.of(context).pop(valeur);
-        },
+      appBar: AppBar(
+        title: const Text('Scanner QR régie'),
+        actions: [
+          IconButton(
+            key: const ValueKey('projection-scanner-fermer'),
+            tooltip: 'Fermer',
+            onPressed: () => _fermer(null),
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ],
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MobileScanner(
+            onDetect: (capture) {
+              final valeur = capture.barcodes.firstOrNull?.rawValue;
+              if (valeur != null && valeur.trim().isNotEmpty) {
+                _fermer(valeur);
+              }
+            },
+            onDetectError: (error, _) {
+              if (mounted && _erreur == null) {
+                setState(
+                  () =>
+                      _erreur = 'Caméra indisponible. Utilisez le code régie.',
+                );
+              }
+            },
+            errorBuilder: (context, error) {
+              return ColoredBox(
+                color: const Color(0xFF0B2A4A),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.no_photography_rounded,
+                          color: Colors.white,
+                          size: 42,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Caméra indisponible',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          key: const ValueKey('projection-scanner-code-manuel'),
+                          onPressed: () => _fermer('__code_manuel__'),
+                          icon: const Icon(Icons.keyboard_rounded),
+                          label: const Text('Code manuel'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 18,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_erreur != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      _erreur!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF7A1F1A),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                FilledButton.icon(
+                  key: const ValueKey('projection-scanner-code-manuel'),
+                  onPressed: () => _fermer('__code_manuel__'),
+                  icon: const Icon(Icons.keyboard_rounded),
+                  label: const Text('Code manuel'),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

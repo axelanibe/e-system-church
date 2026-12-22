@@ -38,6 +38,7 @@ import { registerAnnoncesRoutes } from "./routes/annonces.js";
 import { registerCultesRoutes } from "./routes/cultes.js";
 import { registerPresencesRoutes } from "./routes/presences.js";
 import { registerFinancesRoutes } from "./routes/finances.js";
+import { registerComptabiliteMondialeRoutes } from "./routes/comptabilite_mondiale.js";
 import { registerPrieresRoutes } from "./routes/prieres.js";
 import { registerChainePriereRoutes } from "./routes/chaine_priere.js";
 import { registerInvitationsGroupeRoutes } from "./routes/invitations_groupe.js";
@@ -93,6 +94,7 @@ import { registerPareFeuMinistereRoutes } from "./routes/pare_feu_ministere.js";
 import { registerCertificatsRoutes } from "./routes/certificats.js";
 import { registerCentreAccueilRoutes } from "./routes/centre_accueil.js";
 import { registerProjectionTabletteRoutes } from "./routes/projection_tablette.js";
+import { registerBienvenueAdresseRoutes } from "./routes/bienvenue_adresse.js";
 
 export function buildApp(db: Pool) {
   // Render termine les requêtes publiques avant l'API. Faire confiance
@@ -137,7 +139,14 @@ export function buildApp(db: Pool) {
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     // x-esystem-platform : envoyé par le client à chaque appel (PR 248),
     // sans lui ici le navigateur bloque la requête avant son envoi.
-    allowedHeaders: ["Content-Type", "Authorization", "x-esystem-platform"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "x-esystem-platform",
+      "x-projection-metadata",
+      "x-projection-index",
+      "x-projection-total",
+    ],
     credentials: false,
   });
 
@@ -220,6 +229,7 @@ export function buildApp(db: Pool) {
   registerCultesRoutes(app, db);
   registerPresencesRoutes(app, db);
   registerFinancesRoutes(app, db);
+  registerComptabiliteMondialeRoutes(app, db);
   registerPrieresRoutes(app, db);
   registerChainePriereRoutes(app, db);
   registerInvitationsGroupeRoutes(app, db);
@@ -274,6 +284,7 @@ export function buildApp(db: Pool) {
   registerCertificatsRoutes(app, db);
   registerCentreAccueilRoutes(app, db);
   registerProjectionTabletteRoutes(app, db);
+  registerBienvenueAdresseRoutes(app, db);
 
   app.setNotFoundHandler((_req, reply) => {
     reply.code(404).send({ error: "not_found", message: "Route inconnue." });

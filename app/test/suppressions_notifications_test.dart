@@ -143,7 +143,24 @@ void main() {
       hauteur: 4200,
     );
     final titres = _titresMenu(tester);
-    expect(titres.length, 13, reason: '$titres');
+    expect(titres, [
+      'Mon église',
+      'Conseil',
+      'Mes annexes',
+      'Passer sous tutelle',
+      'Patrimoine',
+      'Personnel et paie',
+      'Prière',
+      'Témoignages',
+      'Activités',
+      'Projection',
+      'Calendrier',
+      'Enseignements',
+      'Mon abonnement',
+      'Assistant',
+      'Paramètres',
+    ], reason: '$titres');
+    expect(titres.length, 15, reason: '$titres');
     for (final absent in [
       'Messages admin',
       'Serviteurs',

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../config/app_theme.dart';
+import '../models/depot_sycebnl.dart';
 import '../models/finances.dart';
 import '../models/gouvernance.dart';
 import '../models/sycebnl.dart';
@@ -16,7 +17,9 @@ import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/lot4_esc.dart';
 import '../config/icones_lucide.dart';
+import '../utils/modeles_financiers.dart';
 import '../utils/sycebnl_excel.dart';
+import 'depot_rapport_pays_screen.dart';
 import 'depot_sycebnl_screen.dart';
 import 'finances_screen.dart';
 import 'registres_sycebnl_screen.dart';
@@ -55,6 +58,8 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
   int _nombreRecus = 0;
   int _nombreFactures = 0;
   String? _erreur;
+  SuiviDepotSycebnl? _suiviDepot;
+  bool _depotEnCours = false;
   final _detailsVisibles = <String>{};
 
   @override
@@ -73,6 +78,10 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     });
     try {
       final api = context.read<AppState>().api;
+      final suiviFuture = api
+          .getDepotSycebnl(annee: annee)
+          .then((d) => d.suivi)
+          .catchError((_) => null);
       final etats = await api.getDonneesSycebnl(annee: annee);
       RapportFinancier? rapport;
       RapportPlanComptable? plan;
@@ -90,12 +99,19 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       } catch (_) {}
       try {
         final page = await api.getContributions(status: 'confirme');
+        // Exercices calendaires récents toujours ouvrables, même sans
+        // contribution cette année-là. Les années plus anciennes
+        // viennent des périodes réelles ci-dessous et restent gardées.
         final annees = <int>{
           DateTime.now().year - 2,
           DateTime.now().year - 1,
           DateTime.now().year,
           annee,
         };
+        for (final periode in page.periodes) {
+          final anneePeriode = int.tryParse(periode.substring(0, 4));
+          if (anneePeriode != null) annees.add(anneePeriode);
+        }
         for (final c in page.contributions) {
           final date = c.dateAffichee?.toLocal();
           if (date != null) annees.add(date.year);
@@ -108,6 +124,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       try {
         nombreFactures = (await api.getFacturesAbonnement()).length;
       } catch (_) {}
+      final suiviDepot = await suiviFuture;
       if (!mounted) return;
       setState(() {
         _chargement = false;
@@ -117,6 +134,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
         _biens = biens;
         _nombreRecus = nombreRecus;
         _nombreFactures = nombreFactures;
+        _suiviDepot = suiviDepot;
         _detailsVisibles.clear();
       });
     } catch (e) {
@@ -132,8 +150,19 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
     final etats = _etats;
     if (etats == null) return;
     final annee = _annee;
-    final bytes = construireClasseurSycebnl(etats);
-    final nom = 'sycebnl-$annee.xlsx';
+    final state = context.read<AppState>();
+    final modele = modeleFinancierParCode(
+      RapportVerrouilleMaquette.codeModelePourPays(
+        state.church?.paysRapportIso,
+        state.church?.modeleFinancier,
+      ),
+    );
+    final bytes = construireClasseurSycebnl(
+      etats,
+      nomModele: modele.nomCourt,
+      devise: state.devise,
+    );
+    final nom = '${modele.code}-$annee.xlsx';
     await SharePlus.instance.share(
       ShareParams(
         files: [
@@ -144,7 +173,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           ),
         ],
-        subject: 'États financiers SYCEBNL $annee',
+        subject: 'États financiers ${modele.nomCourt} $annee',
       ),
     );
     if (mounted) showSuccess(context, 'Export Excel partagé.');
@@ -160,6 +189,65 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
             ),
       ),
     );
+    if (mounted) _generer();
+  }
+
+  String get _aujourdhui {
+    final j = DateTime.now();
+    return '${j.year}-${j.month.toString().padLeft(2, '0')}-${j.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _marquerRapportDepose() async {
+    setState(() => _depotEnCours = true);
+    try {
+      await context.read<AppState>().api.updateDepotSycebnl(
+        annee: _annee,
+        statut: 'depose',
+        dateDepot: _aujourdhui,
+        reference: _suiviDepot?.reference,
+      );
+      if (mounted) showSuccess(context, 'Rapport déposé, décompte arrêté.');
+      await _generer();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _depotEnCours = false);
+    }
+  }
+
+  Future<void> _annulerRapportDepose() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Annuler le dépôt'),
+            content: const Text('Le décompte reprendra pour cet exercice.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Garder'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Annuler le dépôt'),
+              ),
+            ],
+          ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _depotEnCours = true);
+    try {
+      await context.read<AppState>().api.updateDepotSycebnl(
+        annee: _annee,
+        statut: 'a_preparer',
+      );
+      if (mounted) showSuccess(context, 'Dépôt annulé, décompte repris.');
+      await _generer();
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _depotEnCours = false);
+    }
   }
 
   int _totalType(String type) {
@@ -255,14 +343,20 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
       0,
       (total, bien) => total + (bien.valeurFcfa ?? 0),
     );
-    final pays = RapportVerrouilleMaquette.nomPays(eglise?.paysIso);
+    final modele = modeleFinancierParCode(
+      RapportVerrouilleMaquette.codeModelePourPays(
+        eglise?.paysRapportIso,
+        eglise?.modeleFinancier,
+      ),
+    );
+    final pays =
+        modele.code == 'sycebnl'
+            ? '${RapportVerrouilleMaquette.nomPays(eglise?.paysRapportIso)}, SYCEBNL'
+            : modele.titre;
     final sousTitre = [
       if ((eglise?.nomTemple ?? '').trim().isNotEmpty) eglise!.nomTemple!,
       if ((eglise?.commune ?? '').trim().isNotEmpty) eglise!.commune!,
     ].join(', ');
-    final sycebnl =
-        RapportVerrouilleMaquette.codeModelePourPays(eglise?.paysIso) ==
-        'sycebnl';
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
@@ -384,7 +478,7 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
               ),
               const SizedBox(width: 5),
               Text(
-                sycebnl ? '$pays, SYCEBNL' : pays,
+                pays,
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 12.5,
@@ -521,22 +615,59 @@ class _ContenuSycebnlState extends State<ContenuSycebnl> {
               const LinearProgressIndicator(minHeight: 3),
             ],
             RapportVerrouilleMaquette(
-              paysIso: context.watch<AppState>().church?.paysIso,
+              paysIso: context.watch<AppState>().church?.paysRapportIso,
+              modeleCode: context.watch<AppState>().church?.modeleFinancier,
+              exercice: _annee,
+              rapportDepose: _suiviDepot?.estDepose ?? false,
+              deposeLe: _suiviDepot?.dateDepot,
+            ),
+            const SizedBox(height: 12),
+            BoutonRapportDepose(
+              depose: _suiviDepot?.estDepose ?? false,
+              enCours: _depotEnCours,
+              onDepose: _marquerRapportDepose,
+              onAnnuler: _annulerRapportDepose,
             ),
             const SizedBox(height: 12),
             if (_erreur != null) AppError(message: _erreur!, onRetry: _generer),
             if (etats != null) _feuilleRapport(context),
             const TitreSectionMaquette(titre: 'Dépôt et registres', haut: 8),
-            LigneValeurEsc(
-              icone: 'scroll-text',
-              titre: 'Dépôt SYCEBNL',
-              onTap: () => _ouvrir(const DepotSycebnlScreen()),
-            ),
-            LigneValeurEsc(
-              icone: 'folder',
-              titre: 'Registres SYCEBNL',
-              separateur: false,
-              onTap: () => _ouvrir(const RegistresSycebnlScreen()),
+            Builder(
+              builder: (context) {
+                final eglise = context.watch<AppState>().church;
+                final modele = modeleFinancierParCode(
+                  RapportVerrouilleMaquette.codeModelePourPays(
+                    eglise?.paysRapportIso,
+                    eglise?.modeleFinancier,
+                  ),
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LigneValeurEsc(
+                      icone: 'scroll-text',
+                      titre: 'Dépôt ${modele.nomCourt}',
+                      onTap:
+                          () => _ouvrir(
+                            modele.code == 'sycebnl'
+                                ? const DepotSycebnlScreen()
+                                : DepotRapportPaysScreen(
+                                  exerciceInitial: _annee,
+                                ),
+                          ),
+                    ),
+                    LigneValeurEsc(
+                      icone: 'folder',
+                      titre: 'Registres ${modele.nomCourt}',
+                      separateur: false,
+                      onTap:
+                          () => _ouvrir(
+                            RegistresSycebnlScreen(nomModele: modele.nomCourt),
+                          ),
+                    ),
+                  ],
+                );
+              },
             ),
             ...widget.enfantsApres,
           ],

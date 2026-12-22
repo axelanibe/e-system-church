@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'langues_logiciel.dart';
+
 /// Taille du texte (réglage local, par appareil) : quatre choix, Normal
 /// par défaut, qui correspond aux tailles actuelles du thème. Le facteur
 /// multiplie toutes les tailles de texte de l'application (mise à
@@ -102,6 +104,7 @@ class PreferencesLocales extends ChangeNotifier {
 
   final FlutterSecureStorage _stockage;
   String _langue = 'fr';
+  bool _langueChoisie = false;
   bool _modeEconomique = false;
   TailleTexte _tailleTexte = TailleTexte.normal;
   bool _initialise = false;
@@ -139,7 +142,13 @@ class PreferencesLocales extends ChangeNotifier {
     : _stockage = stockage ?? const FlutterSecureStorage();
 
   String get langue => _langue;
-  bool get estAnglais => _langue == 'en';
+
+  /// Vrai si un choix langue explicite est enregistré.
+  bool get langueChoisie => _langueChoisie;
+
+  /// Langue affichée, repli français si traduction non chargée.
+  String get langueInterface => langueInterfacePour(_langue);
+  bool get estAnglais => langueInterface == 'en';
   bool get modeEconomique => _modeEconomique;
   TailleTexte get tailleTexte => _tailleTexte;
   double get facteurTailleTexte => _tailleTexte.facteur;
@@ -147,7 +156,10 @@ class PreferencesLocales extends ChangeNotifier {
 
   Future<void> init() async {
     final langue = await _stockage.read(key: _cleLangue);
-    if (langue == 'en' || langue == 'fr') _langue = langue!;
+    if (langue != null && langueLogicielConnue(langue)) {
+      _langue = langue;
+      _langueChoisie = true;
+    }
     _modeEconomique = await _stockage.read(key: _cleEconomique) == '1';
     _tailleTexte = TailleTexte.depuisValeur(
       await _stockage.read(key: _cleTailleTexte),
@@ -310,9 +322,10 @@ class PreferencesLocales extends ChangeNotifier {
   }
 
   Future<void> definirLangue(String langue) async {
-    if (langue != 'fr' && langue != 'en') return;
-    if (_langue == langue) return;
+    if (!langueLogicielConnue(langue)) return;
+    if (_langue == langue && _langueChoisie) return;
     _langue = langue;
+    _langueChoisie = true;
     await _stockage.write(key: _cleLangue, value: langue);
     notifyListeners();
   }

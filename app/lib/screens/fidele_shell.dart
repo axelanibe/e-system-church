@@ -9,6 +9,7 @@ import '../services/route_fragment.dart';
 import '../state/app_state.dart';
 import '../maquette/composants.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/route_introuvable.dart';
 import 'liste_notifications_screen.dart';
 import 'bible_fidele_screen.dart';
 import 'carte_fidele_screen.dart';
@@ -68,7 +69,8 @@ class _FideleShellState extends State<FideleShell> {
   void initState() {
     super.initState();
     _pont = widget.pontRoute ?? pontRouteFragment;
-    final route = RouteFragment.analyser(_pont.lire());
+    final fragmentInitial = _pont.lire();
+    final route = RouteFragment.analyser(fragmentInitial);
     if (widget.ongletInitial == 0 &&
         route != null &&
         route.role == RoleRouteFragment.fidele) {
@@ -79,6 +81,15 @@ class _FideleShellState extends State<FideleShell> {
     }
     _indexInitialRoute = _index;
     _arreterEcoute = _pont.ecouter(_surFragment);
+    if (widget.ongletInitial == 0 &&
+        fragmentRouteNonVide(fragmentInitial) &&
+        (route == null || route.role != RoleRouteFragment.fidele)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        signalerRouteIntrouvable(context);
+        _ecrireRoute();
+      });
+    }
     _chargerCompteurs();
   }
 
@@ -104,7 +115,12 @@ class _FideleShellState extends State<FideleShell> {
 
   void _surFragment(String fragment) {
     final route = RouteFragment.analyser(fragment);
-    if (!mounted || route == null || route.role != RoleRouteFragment.fidele) {
+    if (!mounted) return;
+    if (route == null || route.role != RoleRouteFragment.fidele) {
+      if (fragmentRouteNonVide(fragment)) {
+        signalerRouteIntrouvable(context);
+        _ecrireRoute();
+      }
       return;
     }
     if (route == _routeActuelle) return;
@@ -133,8 +149,7 @@ class _FideleShellState extends State<FideleShell> {
       final conversations = await api.getConversationsMessagerie();
       if (!mounted) return;
       setState(
-        () =>
-            _messagesNonLus = MessagerieLectureService.instance
+        () => _messagesNonLus = MessagerieLectureService.instance
                 .compterConversationsNonLues(conversations),
       );
     } catch (_) {
@@ -300,12 +315,10 @@ class _FideleShellState extends State<FideleShell> {
                   destinations: [
                     for (var i = 0; i < destinations.length; i++)
                       NavigationRailDestination(
-                        icon:
-                            i == destinations.length - 1
+                        icon: i == destinations.length - 1
                                 ? _avatarMenu(nom, state.user?.photoUrl, false)
                                 : destinations[i].icon,
-                        selectedIcon:
-                            i == destinations.length - 1
+                        selectedIcon: i == destinations.length - 1
                                 ? _avatarMenu(nom, state.user?.photoUrl, true)
                                 : destinations[i].selectedIcon,
                         label: Text(destinations[i].label),
@@ -323,12 +336,12 @@ class _FideleShellState extends State<FideleShell> {
                           icone: 'bell',
                           libelle: 'Notifications',
                           badge: _notifications,
-                          onTap:
-                              () => _ouvrir(const ListeNotificationsScreen()),
+                          onTap: () =>
+                              _ouvrir(const ListeNotificationsScreen()),
                         ),
                       ],
-                      onRecherche:
-                          () => _ouvrir(const RechercheGlobaleScreen()),
+                      onRecherche: () =>
+                          _ouvrir(const RechercheGlobaleScreen()),
                       afficherRecherche: false,
                       logoUrl: eglise?.logoUrl,
                       logoBaseUrl: state.apiBaseUrl,
@@ -344,8 +357,7 @@ class _FideleShellState extends State<FideleShell> {
                         child: Navigator(
                           key: _navKey,
                           observers: [_ObservateurInterieur(_routeInterieure)],
-                          onGenerateRoute:
-                              (_) => MaterialPageRoute<void>(
+                          onGenerateRoute: (_) => MaterialPageRoute<void>(
                                 settings: const RouteSettings(
                                   name: 'onglet-fidele',
                                 ),
@@ -359,16 +371,12 @@ class _FideleShellState extends State<FideleShell> {
               ),
             ],
           ),
-          bottomNavigationBar:
-              wide
+          bottomNavigationBar: wide
                   ? null
                   : MaquettePilule(
                     onglets: [
                       const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
-                      const MaquetteOnglet(
-                        icone: 'book-open',
-                        libelle: 'Bible',
-                      ),
+                    const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
                       const MaquetteOnglet(icone: 'id-card', libelle: 'Carte'),
                       MaquetteOnglet(
                         icone: 'messenger',

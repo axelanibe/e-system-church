@@ -43,6 +43,12 @@ Future<BureauFenetreSortie> ouvrirFenetreSortie(
   throw UnsupportedError('Double écran, logiciel natif seulement.');
 }
 
+Future<BureauFenetreSortie> ouvrirFenetreProgrammeDirect(
+  BureauEtatSortie etat,
+) async {
+  throw UnsupportedError('Programme direct, logiciel natif seulement.');
+}
+
 /// Démarre la fenêtre télévision si ce processus est la sortie.
 /// Retourne vrai quand la sortie a pris la main.
 Future<bool> demarrerFenetreSortie(

@@ -10,6 +10,7 @@ import '../maquette/bouton_flottant_maquette.dart';
 import '../maquette/devise_verrouillee_maquette.dart';
 import '../maquette/rapport_verrouille_maquette.dart';
 import '../widgets/church_avatar.dart';
+import '../widgets/drapeau_pays.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/en_tete_esc.dart';
 import '../widgets/flux_logo.dart';
@@ -61,11 +62,15 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     _commune = TextEditingController(
       text: eglise?.commune ?? eglise?.city ?? '',
     );
-    _paysIso = eglise?.paysIso ?? 'CI';
-    _paysFacturationIso = eglise?.paysFacturationIso ?? eglise?.paysIso ?? 'CI';
+    _paysIso = eglise?.paysRapportIso ?? 'CI';
+    _paysFacturationIso =
+        eglise?.paysFacturationIso ?? eglise?.paysRapportIso ?? 'CI';
     _paysFacturationDate = eglise?.paysFacturationDate;
     _prefereReduit = eglise?.prefereTempleReduit ?? false;
-    _modele = RapportVerrouilleMaquette.codeModelePourPays(_paysIso);
+    _modele = RapportVerrouilleMaquette.codeModelePourPays(
+      _paysIso,
+      eglise?.modeleFinancier,
+    );
     for (final c in [_nom, _temple, _reduit, _abreviation]) {
       c.addListener(() => setState(() {}));
     }
@@ -141,12 +146,18 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        '${drapeauPays(pays.iso)} ${pays.nom}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      Row(
+                        children: [
+                          DrapeauPays(iso: pays.iso, largeur: 30),
+                          const SizedBox(width: 10),
+                          Text(
+                            pays.nom,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       const Text(
@@ -253,10 +264,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
           BlocGrisEsc(
             enfant: Row(
               children: [
-                Text(
-                  drapeauPays(pays.iso),
-                  style: const TextStyle(fontSize: 20),
-                ),
+                DrapeauPays(iso: pays.iso, largeur: 30),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(pays.nom, style: const TextStyle(fontSize: 16)),
@@ -303,7 +311,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
     final eglise = context.watch<AppState>().church;
     final templeLong = _temple.text.trim().length > 24;
     return Scaffold(
-      backgroundColor: PaletteEsc.surface,
+      backgroundColor: PaletteEsc.blanc,
       appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
@@ -475,7 +483,7 @@ class _IdentiteTempleScreenState extends State<IdentiteTempleScreen> {
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          RapportVerrouilleMaquette(paysIso: _paysIso),
+          RapportVerrouilleMaquette(paysIso: _paysIso, modeleCode: _modele),
           const SizedBox(height: 8),
           const SizedBox(height: 20),
           _sectionPaysFacturation(),

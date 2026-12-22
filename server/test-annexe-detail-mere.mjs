@@ -110,7 +110,13 @@ async function main() {
     return u;
   };
   await compte('admin-mere17@example.com', mere, 'admin_eglise');
-  await compte('admin-annexe17@example.com', annexe, 'admin_eglise');
+  const adminAnnexe = await compte(
+    'admin-annexe17@example.com',
+    annexe,
+    'admin_eglise',
+  );
+  const regieAnnexe = await compte('regie-annexe17@example.com', annexe, 'regie_culte');
+  await compte('accueil-annexe17@example.com', annexe, 'accueil_culte');
   await compte('membre-mere17@example.com', mere, 'membre');
   await compte('admin-autre17@example.com', autreMere, 'admin_eglise');
 
@@ -154,6 +160,42 @@ async function main() {
     [annexe, m1, dep],
   );
 
+  const mRegie = (
+    await q(
+      `INSERT INTO members
+         (church_id, user_id, matricule, full_name, fonction, status)
+       VALUES ($1,$2,'M-REGIE','REGIE EXEMPLE','Responsable régie','actif')
+       RETURNING id`,
+      [annexe, regieAnnexe],
+    )
+  )[0].id;
+  await q(
+    `UPDATE departements SET responsable_member_id = $1 WHERE id = $2`,
+    [mRegie, dep],
+  );
+  await q(
+    `INSERT INTO membre_departements
+       (church_id, member_id, departement_id, role, statut)
+     VALUES ($1,$2,$3,'responsable','active')`,
+    [annexe, mRegie, dep],
+  );
+  await q(
+    `INSERT INTO cellules (church_id, nom, responsable_member_id)
+     VALUES ($1,'Cellule EXEMPLE',$2)`,
+    [annexe, mRegie],
+  );
+  await q(
+    `INSERT INTO tribus (church_id, nom, responsable_member_id)
+     VALUES ($1,'Tribu EXEMPLE',$2)`,
+    [annexe, mRegie],
+  );
+  await q(
+    `INSERT INTO acces_personnel
+       (church_id, user_id, niveau, motif, attribue_par)
+     VALUES ($1,$2,'gestion','Test EXEMPLE',$3)`,
+    [annexe, regieAnnexe, adminAnnexe],
+  );
+
   // Finances de l'annexe.
   const contribution = (type, montant, statut, note = null) =>
     q(
@@ -175,6 +217,45 @@ async function main() {
      VALUES ($1, 'entree', 10000, 'Dîme EXEMPLE', 'especes'),
             ($1, 'sortie', 2000, 'Chaises EXEMPLE', 'especes')`,
     [annexe],
+  );
+  // Activité Projection autonome de la tutelle. La mère supervise
+  // les compteurs et titres récents, jamais le contenu média.
+  const sessionProjection = (
+    await q(
+      `INSERT INTO projection_tablette_sessions
+         (church_id, code_hash, jeton_hash, cree_par, code_expire_le,
+          appaire_user, appaire_role, appareil, appaire_le,
+          session_expire_le, revoquee)
+       VALUES ($1, 'hash-code-exemple', 'hash-jeton-exemple', $2,
+               now() + interval '5 minutes', $2, 'admin_eglise',
+               'Tablette EXEMPLE', now(), now() + interval '6 hours', FALSE)
+       RETURNING id`,
+      [annexe, adminAnnexe],
+    )
+  )[0].id;
+  await q(
+    `INSERT INTO projection_tablette_demandes
+       (church_id, session_id, envoyeur, envoyeur_nom, envoyeur_role,
+        type, titre, nom_fichier, mime, taille, statut, direct,
+        transport, chemin_stockage, client_uuid)
+     VALUES
+       ($1, $2, $3, 'Admin Annexe EXEMPLE', 'admin_eglise',
+        'photo', 'Annonce EXEMPLE', 'annonce.png', 'image/png', 123,
+        'projetee', TRUE, 'local', '/secret/exemple.png', 'client-exemple-1'),
+       ($1, $2, $3, 'Régie EXEMPLE', 'regie_culte',
+        'video', 'Chant EXEMPLE', 'chant.mp4', 'video/mp4', 456,
+        'en_attente', FALSE, 'internet', NULL, 'client-exemple-2')`,
+    [annexe, sessionProjection, adminAnnexe],
+  );
+  await q(
+    `INSERT INTO projection_tablette_sessions
+       (church_id, code_hash, jeton_hash, cree_par, code_expire_le,
+        appaire_user, appaire_role, appareil, appaire_le,
+        session_expire_le, revoquee)
+     VALUES ($1,'hash-code-regie','hash-jeton-regie',$2,
+             now() + interval '5 minutes',$2,'regie_culte',
+             'Tablette Régie EXEMPLE',now(),now() + interval '6 hours',FALSE)`,
+    [annexe, regieAnnexe],
   );
   const comptesAvant = (
     await q(
@@ -214,6 +295,8 @@ async function main() {
     };
     const tokMere = await login('admin-mere17@example.com');
     const tokAnnexe = await login('admin-annexe17@example.com');
+    const tokRegieAnnexe = await login('regie-annexe17@example.com');
+    const tokAccueilAnnexe = await login('accueil-annexe17@example.com');
     const tokMembre = await login('membre-mere17@example.com');
     const tokAutre = await login('admin-autre17@example.com');
 
@@ -223,7 +306,7 @@ async function main() {
       'page 1 : 2 membres, total 3, suite à 2',
       r.statut === 200 &&
         r.json.membres.length === 2 &&
-        r.json.total === 3 &&
+        r.json.total === 4 &&
         r.json.next_offset === 2,
       r.texte.slice(0, 300),
     );
@@ -238,12 +321,12 @@ async function main() {
     );
     r = await appel('GET', `/annexes/${annexe}/membres?limit=2&offset=2`, tokMere);
     verifier(
-      'page 2 : 1 membre, plus de suite',
-      r.statut === 200 && r.json.membres.length === 1 && r.json.next_offset === null,
+      'page 2 : 2 membres, plus de suite',
+      r.statut === 200 && r.json.membres.length === 2 && r.json.next_offset === null,
       r.texte.slice(0, 300),
     );
     r = await appel('GET', `/annexes/${annexe}/membres?q=Louange`, tokMere);
-    verifier('recherche par département : 1', r.json?.total === 1, r.texte.slice(0, 200));
+    verifier('recherche par département : 2', r.json?.total === 2, r.texte.slice(0, 200));
     r = await appel('GET', `/annexes/${annexe}/membres?q=M-0002`, tokMere);
     verifier(
       'recherche par matricule : Marie, e-mail présent',
@@ -305,8 +388,29 @@ async function main() {
     r = await appel('GET', `/annexes/${annexe}`, tokMere);
     verifier(
       'détail agrégé existant toujours servi',
-      r.statut === 200 && r.json.membres_actifs === 3 && r.json.total_fcfa === 10000,
+      r.statut === 200 && r.json.membres_actifs === 4 && r.json.total_fcfa === 10000,
       r.texte.slice(0, 200),
+    );
+    verifier(
+      'mère voit activité Projection tutelle en lecture seule',
+      r.json.projection?.demandes === 2 &&
+        r.json.projection?.en_attente === 1 &&
+        r.json.projection?.projetees === 1 &&
+        r.json.projection?.directes === 1 &&
+        r.json.projection?.locales === 1 &&
+        r.json.projection?.sessions_actives === 2 &&
+        r.json.projection?.recentes?.some(
+          (d) => d.titre === 'Annonce EXEMPLE' && d.transport === 'local',
+        ),
+      JSON.stringify(r.json.projection),
+    );
+    verifier(
+      'supervision sans contenu, chemin, jeton ni clé',
+      !r.texte.includes('/secret/exemple.png') &&
+        !r.texte.includes('hash-jeton-exemple') &&
+        !r.texte.includes('contenu_base64') &&
+        !r.texte.includes('chemin_stockage'),
+      r.texte.slice(0, 400),
     );
 
     console.log('Isolation :');
@@ -319,10 +423,23 @@ async function main() {
     ]) {
       const rm = await appel('GET', `/annexes/${cible}/membres`, jeton);
       const rf = await appel('GET', `/annexes/${cible}/finances`, jeton);
+      const rd = await appel('GET', `/annexes/${cible}`, jeton);
       verifier(
-        `${nom} : 403 membres et finances`,
-        rm.statut === 403 && rf.statut === 403,
-        `${rm.statut}/${rf.statut}`,
+        `${nom} : 403 détail, membres et finances`,
+        rm.statut === 403 && rf.statut === 403 && rd.statut === 403,
+        `${rd.statut}/${rm.statut}/${rf.statut}`,
+      );
+    }
+    for (const [nom, jeton] of [
+      ['admin annexe', tokAnnexe],
+      ['régie annexe', tokRegieAnnexe],
+      ['accueil annexe', tokAccueilAnnexe],
+    ]) {
+      const rp = await appel('GET', '/projection-tablette', jeton);
+      verifier(
+        `${nom} garde Projection tablette autonome`,
+        rp.statut === 200 && rp.json.demandes?.length === 2,
+        `${rp.statut} ${rp.texte.slice(0, 200)}`,
       );
     }
     r = await appel('GET', `/annexes/${annexe}/membres`, null);
@@ -333,6 +450,271 @@ async function main() {
       tokMere,
     );
     verifier('annexe inconnue : 404', r.statut === 404, String(r.statut));
+
+    console.log('Hiérarchie tutelle :');
+    r = await appel('GET', '/annexes', tokMere);
+    verifier(
+      'mère voit sa tutelle dans Mes annexes',
+      r.statut === 200 && r.json.annexes?.some((a) => a.eglise_id === annexe),
+      r.texte.slice(0, 300),
+    );
+    for (const [nom, methode, chemin, corps] of [
+      ['liste annexes', 'GET', '/annexes', undefined],
+      ['arbre annexes', 'GET', '/eglises/arbre', undefined],
+      ['créer annexe', 'POST', '/eglises', { name: 'Sous tutelle EXEMPLE', city: 'Abidjan' }],
+      ['générer code tutelle', 'POST', '/codes-tutelle', {}],
+      ['lire codes tutelle', 'GET', '/codes-tutelle', undefined],
+      ['régénérer code tutelle', 'POST', '/eglises/moi/codes/regenerer', { type: 'tutelle' }],
+      ['regarder mère', 'GET', '/moi/eglise-mere', undefined],
+      ['importer annexes', 'POST', '/import-general/apercu', { type: 'annexes', lignes: [{ nom: 'Temple EXEMPLE', ville: 'Abidjan' }] }],
+      ['annexes importées en attente', 'GET', '/import-general/annexes/en-attente', undefined],
+    ]) {
+      const refus = await appel(methode, chemin, tokAnnexe, corps);
+      verifier(
+        `tutelle refusée, ${nom} = 403`,
+        refus.statut === 403 && refus.json?.error === 'tutelle_sans_annexe',
+        `${refus.statut} ${refus.texte.slice(0, 200)}`,
+      );
+    }
+    r = await appel('POST', '/rattachements', tokAutre, {
+      parent_church_id: annexe,
+    });
+    verifier(
+      'église autonome ne passe pas sous une tutelle',
+      r.statut === 400 && r.json?.error === 'invalid_parent',
+      `${r.statut} ${r.texte.slice(0, 200)}`,
+    );
+    r = await appel('POST', '/rattachements/resoudre', tokAutre, {
+      code: 'ESC-ANNX17',
+    });
+    verifier(
+      'code permanent tutelle refusé comme mère',
+      r.statut === 400 && r.json?.error === 'invalid_parent',
+      `${r.statut} ${r.texte.slice(0, 200)}`,
+    );
+
+
+    console.log('Mère absente, affiliation attente autonome :');
+    r = await appel('POST', '/auth/register', null, {
+      eglise: {
+        name: 'Temple Mère Absente EXEMPLE',
+        nom_ministere: 'Église Mère EXEMPLE',
+        nom_temple: 'Temple Mère Absente EXEMPLE',
+        city: 'Bouaké',
+        affiliation: 'annexe',
+      },
+      admin: {
+        full_name: 'Admin Mère Absente EXEMPLE',
+        email: 'mere-absente17@example.com',
+        password: 'MotDePasse123!',
+      },
+      channel: 'mobile',
+    });
+    verifier(
+      'inscription annexe mère absente créée active autonome',
+      r.statut === 201 &&
+        r.json.church.parent_church_id === null &&
+        r.json.church.status === 'active' &&
+        r.json.rattachement === null,
+      `${r.statut} ${r.texte.slice(0, 300)}`,
+    );
+    const tokMereAbsente = r.json.token;
+    for (const [nom, methode, chemin, corps] of [
+      ['Mes annexes', 'GET', '/annexes', undefined],
+      ['arbre', 'GET', '/eglises/arbre', undefined],
+      ['codes tutelle', 'GET', '/codes-tutelle', undefined],
+      ['générer code', 'POST', '/codes-tutelle', {}],
+      ['import annexes', 'POST', '/import-general/apercu', { type: 'annexes', lignes: [{ nom: 'Temple EXEMPLE', ville: 'Abidjan' }] }],
+      ['Projection tablette', 'GET', '/projection-tablette', undefined],
+      ['Personnel', 'GET', '/personnel/acces', undefined],
+    ]) {
+      const acces = await appel(methode, chemin, tokMereAbsente, corps);
+      verifier(
+        `mère absente porte ouverte, ${nom}`,
+        acces.statut >= 200 && acces.statut < 300,
+        `${acces.statut} ${acces.texte.slice(0, 200)}`,
+      );
+    }
+
+    console.log('Révocation mère fonctions tutelle :');
+    r = await appel(
+      'POST',
+      `/annexes/${annexe}/membres/${mRegie}/relever-fonctions`,
+      tokMere,
+      { motif: 'Motif détaillé EXEMPLE', mode: 'definitive' },
+    );
+    verifier(
+      'confirmation forte absente refusée',
+      r.statut === 400 && r.json.error === 'confirmation_forte_requise',
+      `${r.statut} ${r.texte.slice(0, 200)}`,
+    );
+    r = await appel(
+      'POST',
+      `/annexes/${annexe}/membres/${mRegie}/relever-fonctions`,
+      tokAnnexe,
+      {
+        motif: 'Motif détaillé EXEMPLE',
+        mode: 'urgence',
+        confirmation: 'URGENCE',
+      },
+    );
+    verifier('tutelle ne révoque pas au nom mère', r.statut === 403, String(r.statut));
+    r = await appel(
+      'POST',
+      `/annexes/${annexe}/membres/${mRegie}/relever-fonctions`,
+      tokMere,
+      {
+        motif: 'Suspension urgence EXEMPLE',
+        mode: 'urgence',
+        confirmation: 'URGENCE',
+      },
+    );
+    verifier(
+      'mère suspend urgence fonctions tutelle',
+      r.statut === 200 &&
+        r.json.releve === true &&
+        r.json.mode === 'urgence' &&
+        r.json.role_acces === 'membre' &&
+        r.json.responsables_retires === 3 &&
+        r.json.acces_personnel_revoques === 1 &&
+        r.json.sessions_projection_revoquees === 1,
+      `${r.statut} ${r.texte.slice(0, 300)}`,
+    );
+    const revocationId = r.json.revocation_id;
+    const etatRevoque = (
+      await q(
+        `SELECT
+           (SELECT role FROM church_users WHERE user_id = $1 AND church_id = $2) AS role,
+           (SELECT fonction FROM members WHERE id = $3) AS fonction,
+           (SELECT count(*)::int FROM departements WHERE responsable_member_id = $3) AS dep,
+           (SELECT count(*)::int FROM cellules WHERE responsable_member_id = $3) AS cellule,
+           (SELECT count(*)::int FROM tribus WHERE responsable_member_id = $3) AS tribu,
+           (SELECT statut FROM acces_personnel WHERE user_id = $1 AND church_id = $2) AS acces,
+           (SELECT revoquee FROM projection_tablette_sessions
+             WHERE appaire_user = $1 AND church_id = $2) AS session_revoquee,
+           (SELECT count(*)::int FROM notifications
+             WHERE reference_id = $4 AND type = 'revocation_fonctions_tutelle') AS notifications,
+           (SELECT count(*)::int FROM audit_logs
+             WHERE action = 'annexe.personne_relevee_fonctions'
+               AND details->>'revocation_id' = $4::text) AS audits`,
+        [regieAnnexe, annexe, mRegie, revocationId],
+      )
+    )[0];
+    verifier(
+      'accès immédiat retiré, notification audit double',
+      etatRevoque.role === 'membre' &&
+        etatRevoque.fonction === null &&
+        etatRevoque.dep === 0 &&
+        etatRevoque.cellule === 0 &&
+        etatRevoque.tribu === 0 &&
+        etatRevoque.acces === 'revoque' &&
+        etatRevoque.session_revoquee === true &&
+        etatRevoque.notifications >= 3 &&
+        etatRevoque.audits === 2,
+      JSON.stringify(etatRevoque),
+    );
+    r = await appel('GET', '/projection-tablette', tokRegieAnnexe);
+    verifier('ancien jeton régie refusé immédiatement', r.statut === 403, String(r.statut));
+    r = await appel('GET', '/personnel/acces', tokRegieAnnexe);
+    verifier(
+      'Personnel révoqué immédiatement',
+      r.statut === 200 && r.json.mon_niveau === null,
+      `${r.statut} ${r.texte.slice(0, 200)}`,
+    );
+    r = await appel('GET', `/annexes/${annexe}/revocations-fonctions`, tokMere);
+    verifier(
+      'mère voit historique révocation',
+      r.statut === 200 && r.json.revocations?.[0]?.id === revocationId,
+      r.texte.slice(0, 300),
+    );
+    r = await appel('GET', '/moi/revocations-fonctions', tokAnnexe);
+    verifier(
+      'tutelle voit historique révocation',
+      r.statut === 200 && r.json.revocations?.[0]?.id === revocationId,
+      r.texte.slice(0, 300),
+    );
+    r = await appel(
+      'POST',
+      `/moi/revocations-fonctions/${revocationId}/contester`,
+      tokAnnexe,
+      { motif: 'Contestation tutelle EXEMPLE' },
+    );
+    verifier(
+      'tutelle conteste, suspension maintenue examen',
+      r.statut === 200 && r.json.revocation.statut === 'contestee',
+      `${r.statut} ${r.texte.slice(0, 200)}`,
+    );
+    r = await appel('GET', '/projection-tablette', tokRegieAnnexe);
+    verifier('contestation ne restaure pas accès', r.statut === 403, String(r.statut));
+    r = await appel(
+      'POST',
+      `/annexes/${annexe}/revocations-fonctions/${revocationId}/decision`,
+      tokMere,
+      {
+        decision: 'annuler',
+        motif: 'Décision annulation EXEMPLE',
+        confirmation: 'DECIDER',
+      },
+    );
+    verifier(
+      'mère annule après contestation',
+      r.statut === 200 && r.json.revocation.statut === 'annulee',
+      `${r.statut} ${r.texte.slice(0, 200)}`,
+    );
+    const etatRestaure = (
+      await q(
+        `SELECT
+           (SELECT role FROM church_users WHERE user_id = $1 AND church_id = $2) AS role,
+           (SELECT fonction FROM members WHERE id = $3) AS fonction,
+           (SELECT count(*)::int FROM departements WHERE responsable_member_id = $3) AS dep,
+           (SELECT count(*)::int FROM acces_personnel
+             WHERE user_id = $1 AND church_id = $2 AND statut = 'actif') AS acces_actif`,
+        [regieAnnexe, annexe, mRegie],
+      )
+    )[0];
+    verifier(
+      'annulation restaure rôle fonction responsable accès',
+      etatRestaure.role === 'regie_culte' &&
+        etatRestaure.fonction === 'Responsable régie' &&
+        etatRestaure.dep === 1 &&
+        etatRestaure.acces_actif === 1,
+      JSON.stringify(etatRestaure),
+    );
+    const membreAdminAnnexe = (
+      await q(
+        `INSERT INTO members
+           (church_id, user_id, matricule, full_name, fonction, status)
+         VALUES ($1,$2,'M-ADMIN','ADMIN ANNEXE EXEMPLE','Pasteur','actif')
+         RETURNING id`,
+        [annexe, adminAnnexe],
+      )
+    )[0].id;
+    r = await appel(
+      'POST',
+      `/annexes/${annexe}/membres/${membreAdminAnnexe}/relever-fonctions`,
+      tokMere,
+      {
+        motif: 'Motif dernier admin EXEMPLE',
+        mode: 'definitive',
+        confirmation: 'RELEVER',
+      },
+    );
+    verifier(
+      'dernier admin tutelle protégé autonomie quotidienne',
+      r.statut === 409 && r.json.error === 'dernier_admin_tutelle',
+      `${r.statut} ${r.texte.slice(0, 200)}`,
+    );
+    r = await appel(
+      'PATCH',
+      `/parametres/roles/${regieAnnexe}`,
+      tokMere,
+      { role: 'admin_eglise' },
+    );
+    verifier(
+      'mère ne nomme pas dans tutelle',
+      r.statut === 404,
+      `${r.statut} ${r.texte.slice(0, 200)}`,
+    );
 
     console.log('Lecture seule :');
     for (const methode of ['POST', 'PATCH', 'DELETE']) {
@@ -354,7 +736,9 @@ async function main() {
     )[0];
     verifier(
       'données de l’annexe inchangées après toutes les lectures',
-      JSON.stringify(comptesApres) === JSON.stringify(comptesAvant),
+      comptesApres.membres === comptesAvant.membres + 1 &&
+        comptesApres.contributions === comptesAvant.contributions &&
+        comptesApres.depenses === comptesAvant.depenses,
       `${JSON.stringify(comptesAvant)} -> ${JSON.stringify(comptesApres)}`,
     );
   } finally {

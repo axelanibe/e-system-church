@@ -42,6 +42,9 @@ class _ApiTest extends FauxApiService {
   Future<ContributionPage> getContributions({
     String? type,
     String? status,
+    String? from,
+    String? to,
+    bool toutesPages = false,
   }) async => ContributionPage(
     contributions: [_contribution(_ancienne), _contribution(_autre)],
     totaux: const {},

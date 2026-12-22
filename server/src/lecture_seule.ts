@@ -161,15 +161,40 @@ export function estRouteExemptee(chemin: string): boolean {
  * `lireSecret`, à chaque requête, pour ne pas le résoudre au démarrage
  * (le serveur doit démarrer sans lui, comme aujourd'hui).
  */
+const PREFIXES_CYCLE_EXEMPTES = [
+  "/auth/",
+  "/webhooks/",
+  "/plateforme/",
+  "/eglise/cycle/",
+  "/eglise/cycle",
+  "/moi/profil",
+  "/moi/compte",
+  "/messagerie/blocages",
+  "/messagerie/signalements",
+];
+
+export async function etatCycleEglise(
+  db: Pool | PoolClient,
+  churchId: string,
+): Promise<string> {
+  try {
+    const { rows } = await db.query<{ cycle_etat: string }>(
+      `SELECT cycle_etat FROM churches WHERE id = $1`,
+      [churchId],
+    );
+    return rows[0]?.cycle_etat ?? "active";
+  } catch {
+    return "active";
+  }
+}
+
 export function requireEcritureAutorisee(
   db: Pool,
   lireSecret: () => string,
 ) {
   return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (!METHODES_ECRITURE.has(req.method)) return;
-    if (estClientIos(req.headers)) return;
     const chemin = req.routeOptions?.url ?? req.url;
-    if (estRouteExemptee(chemin)) return;
     const autorisation = req.headers.authorization ?? "";
     if (!autorisation.startsWith("Bearer ")) return;
     let contenu: unknown;
@@ -180,6 +205,25 @@ export function requireEcritureAutorisee(
     }
     const egliseId = (contenu as { churchId?: string }).churchId;
     if (!egliseId) return;
+    const cycle = await etatCycleEglise(db, egliseId);
+    if (
+      cycle !== "active" &&
+      !PREFIXES_CYCLE_EXEMPTES.some((prefixe) => chemin.startsWith(prefixe))
+    ) {
+      reply.code(403).send({
+        error: "eglise_masquee",
+        cycle_etat: cycle,
+        message:
+          cycle === "desactivee"
+            ? "Église désactivée. Écritures bloquées jusqu’à réactivation."
+            : cycle === "suppression_en_cours"
+              ? "Suppression en cours. Écritures bloquées, annulation admin possible."
+              : "Église suspendue par la Plateforme. Contestation possible.",
+      });
+      return;
+    }
+    if (estClientIos(req.headers)) return;
+    if (estRouteExemptee(chemin)) return;
     if (await estLectureSeule(db, egliseId)) {
       reply.code(403).send({
         error: "lecture_seule",

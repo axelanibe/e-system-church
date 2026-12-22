@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../config/icones_lucide.dart';
 import '../models/church.dart';
-import '../models/rapport_annexe.dart';
 import '../screens/abonnement_screen.dart';
+import '../screens/activites_screen.dart';
 import '../screens/annexes_screen.dart';
 import '../screens/assistant_fidele_screen.dart';
 import '../screens/calendrier_annuel_screen.dart';
@@ -19,6 +19,7 @@ import '../screens/rattachements_screen.dart';
 import '../screens/recherche_globale_screen.dart';
 import '../screens/reunions_conseil_screen.dart';
 import '../screens/settings_screen.dart';
+import '../screens/projection_tablette_screen.dart';
 import '../screens/temoignages_screen.dart';
 import '../state/app_state.dart';
 import '../utils/plateforme.dart';
@@ -29,8 +30,8 @@ import 'tokens.dart';
 /// Menu église, maquette exacte. Mère et tutelle identiques.
 /// Titre Menu 24, carte code bleue, ligne nom, recherche
 /// blanche, trois groupes ouverts, aucune ligne hors maquette.
-/// L'annexe garde Mes annexes et Passer sous tutelle, avec
-/// Mon église mère en lecture seule en plus.
+/// Tutelle autonome, mêmes fonctions, aucun regard mère.
+/// Garde racine, tutelle sans Mes annexes ni Passer sous tutelle.
 class MaquetteMenu extends StatefulWidget {
   const MaquetteMenu({
     super.key,
@@ -75,19 +76,25 @@ class MaquetteMenuState extends State<MaquetteMenu> {
   bool ouvrirRoute(String route, {bool notifier = true}) {
     if (_ecranOuvert == route) return true;
     final state = context.read<AppState>();
+    if (route == 'mes-annexes' && state.church?.peutAvoirAnnexes != true) {
+      return false;
+    }
     final ecran = switch (route) {
       'profil' =>
         state.user == null ? null : ModifierProfilScreen(user: state.user!),
       'recherche' => const RechercheGlobaleScreen(),
       'mon-eglise' => const MonEgliseIdentiteScreen(),
       'conseil' => const ReunionsConseilScreen(),
-      'mes-annexes' => const AnnexesScreen(),
-      'passer-sous-tutelle' => const RattachementsScreen(),
-      'mon-eglise-mere' => const MaquetteEgliseMere(),
+      'mes-annexes' =>
+        (state.church?.isMere ?? true) ? const AnnexesScreen() : null,
+      'passer-sous-tutelle' =>
+        (state.church?.isMere ?? true) ? const RattachementsScreen() : null,
       'patrimoine' => const PatrimoineScreen(),
       'personnel-paie' => const PersonnelPaieScreen(),
       'priere' => const PrieresScreen(),
       'temoignages' => const TemoignagesScreen(),
+      'activites' => const ActivitesScreen(),
+      'projection' => const ProjectionTabletteScreen(),
       'calendrier' => const CalendrierAnnuelScreen(),
       'enseignements' => const EnseignementsAudioScreen(),
       'abonnement' => const AbonnementScreen(),
@@ -273,11 +280,12 @@ class MaquetteMenuState extends State<MaquetteMenu> {
       child: Material(
         color: MaquetteTokens.blanc,
         child: InkWell(
-          onTap: () => _ouvrir(
-            context,
-            ModifierProfilScreen(user: user),
-            route: 'profil',
-          ),
+          onTap:
+              () => _ouvrir(
+                context,
+                ModifierProfilScreen(user: user),
+                route: 'profil',
+              ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
@@ -342,11 +350,12 @@ class MaquetteMenuState extends State<MaquetteMenu> {
       child: Material(
         color: MaquetteTokens.blanc,
         child: InkWell(
-          onTap: () => _ouvrir(
-            context,
-            const RechercheGlobaleScreen(),
-            route: 'recherche',
-          ),
+          onTap:
+              () => _ouvrir(
+                context,
+                const RechercheGlobaleScreen(),
+                route: 'recherche',
+              ),
           child: Container(
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -415,29 +424,24 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               const ReunionsConseilScreen(),
               route: 'conseil',
             ),
-            _ligne(
-              context,
-              'network',
-              'Mes annexes',
-              const AnnexesScreen(),
-              route: 'mes-annexes',
-            ),
-            _ligne(
-              context,
-              'git-branch',
-              'Passer sous tutelle',
-              const RattachementsScreen(),
-              route: 'passer-sous-tutelle',
-              badgeTexte: _tutelleEnAttente ? 'En attente' : null,
-            ),
-            if (!estMere)
+            if (estMere)
               _ligne(
                 context,
-                'church',
-                'Mon église mère',
-                const MaquetteEgliseMere(),
-                route: 'mon-eglise-mere',
-                etiquette: 'Lecture seule',
+                'network',
+                'Mes annexes',
+                const AnnexesScreen(),
+                route: 'mes-annexes',
+              ),
+            if (estMere &&
+                ((church?.peutPasserSousTutelle ?? false) ||
+                    _tutelleEnAttente))
+              _ligne(
+                context,
+                'git-branch',
+                'Passer sous tutelle',
+                const RattachementsScreen(),
+                route: 'passer-sous-tutelle',
+                badgeTexte: _tutelleEnAttente ? 'En attente' : null,
               ),
             _ligne(
               context,
@@ -469,9 +473,10 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               'Prière',
               const PrieresScreen(),
               route: 'priere',
-              badgeTexte: _heuresLibres == null || _heuresLibres == 0
-                  ? null
-                  : '$_heuresLibres',
+              badgeTexte:
+                  _heuresLibres == null || _heuresLibres == 0
+                      ? null
+                      : '$_heuresLibres',
             ),
             _ligne(
               context,
@@ -481,8 +486,22 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               route: 'temoignages',
               badgeTexte:
                   _demandesTemoignages == null || _demandesTemoignages == 0
-                  ? null
-                  : '$_demandesTemoignages',
+                      ? null
+                      : '$_demandesTemoignages',
+            ),
+            _ligne(
+              context,
+              'calendar',
+              'Activités',
+              const ActivitesScreen(),
+              route: 'activites',
+            ),
+            _ligne(
+              context,
+              'video',
+              'Projection',
+              const ProjectionTabletteScreen(),
+              route: 'projection',
             ),
             _ligne(
               context,
@@ -537,124 +556,6 @@ class MaquetteMenuState extends State<MaquetteMenu> {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// Mon église mère, lecture seule pour une annexe.
-/// Données réelles de l'API, aucune écriture explicative.
-class MaquetteEgliseMere extends StatefulWidget {
-  const MaquetteEgliseMere({super.key});
-
-  @override
-  State<MaquetteEgliseMere> createState() => _MaquetteEgliseMereState();
-}
-
-class _MaquetteEgliseMereState extends State<MaquetteEgliseMere> {
-  late Future<EgliseMereContact> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = context.read<AppState>().api.getMaMere();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: MaquetteTokens.surface,
-      body: Column(
-        children: [
-          MaquetteBarreRetour(
-            titre: 'Mon église mère',
-            onRetour: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: FutureBuilder<EgliseMereContact>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(
-                      color: MaquetteTokens.bleu,
-                    ),
-                  );
-                }
-                if (snapshot.hasError || snapshot.data == null) {
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: MaquetteTokens.blanc,
-                          borderRadius: BorderRadius.circular(
-                            MaquetteTokens.rayon,
-                          ),
-                        ),
-                        child: Text(
-                          'Église mère non lisible.',
-                          style: MaquetteTokens.texte(
-                            taille: 14,
-                            couleur: MaquetteTokens.gris,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                }
-                final mere = snapshot.data!;
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: MaquetteTokens.blanc,
-                        borderRadius: BorderRadius.circular(
-                          MaquetteTokens.rayon,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const MaquetteLogo(taille: 44),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                MaquetteNomUneLigne(
-                                  texte: mere.nom,
-                                  style: MaquetteTokens.texte(
-                                    taille: 16,
-                                    poids: FontWeight.w700,
-                                  ),
-                                ),
-                                if ((mere.email ?? '').isNotEmpty) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    mere.email!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: MaquetteTokens.texte(
-                                      taille: 13.5,
-                                      couleur: MaquetteTokens.gris,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

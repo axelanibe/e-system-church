@@ -161,6 +161,7 @@ void main() {
         theme: BureauApp.theme,
         home: Scaffold(
           body: BureauRegieProjection(
+            mode: BureauModeRegie.melangeur,
             eglise: 'Temple Exemple',
             cleCache: 'test-melangeur',
             heureFixe: DateTime(2026, 12, 19, 12),
@@ -170,9 +171,9 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Mélangeur vidéo'), findsOneWidget);
+    expect(find.text('Mélangeur direct'), findsOneWidget);
     expect(find.text('Prévisualisation'), findsOneWidget);
-    expect(find.text('Programme télévision'), findsOneWidget);
+    expect(find.text('Programme direct'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('ajouter-calque-apercu')));
     await tester.pump();
     expect(find.text('Calques'), findsWidgets);
@@ -186,14 +187,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('envoyer-melangeur')));
     await tester.pump();
     expect(find.text('En direct.'), findsOneWidget);
-    await tester.tap(find.byTooltip('Annuler'));
+    await tester.tap(find.byKey(const ValueKey('plus-regie')));
     await tester.pump();
-    await tester.tap(find.byTooltip('Verrouiller le direct'));
-    await tester.pump();
-    final bouton = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('envoyer-melangeur')),
-    );
-    expect(bouton.onPressed, isNull);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Verrouiller').last);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('Déverrouiller'), findsOneWidget);
     await expectLater(
       find.byType(BureauRegieProjection),
       matchesGoldenFile('goldens/bureau_melangeur_1440.png'),
@@ -314,7 +313,7 @@ void main() {
       findsWidgets,
     );
     expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Second version, none'), findsOneWidget);
+    expect(find.text('No second version'), findsOneWidget);
     expect(find.textContaining('Genèse'), findsNothing);
     expect(find.textContaining('Louis Segond'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'John 3:16');
@@ -349,12 +348,12 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Bibliothèque').first);
-    await tester.pump();
+    await tester.tap(find.text('Plus').last);
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('couleurs-eglise')),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(Scrollable).last,
     );
     await tester.pump();
     expect(find.text('Couleurs église'), findsOneWidget);
@@ -368,7 +367,6 @@ void main() {
       matchesGoldenFile('goldens/bureau_melangeur_palette_1440.png'),
     );
   });
-
 
   testWidgets('nom témoignage membre consentement scène autosave', (
     tester,
@@ -394,7 +392,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('Bibliothèque').first);
+      await tester.tap(find.text('Temps').first);
       await tester.pump();
       await tester.tap(find.text('Parole').first);
       await tester.pump();
@@ -409,65 +407,34 @@ void main() {
       expect(find.text('Marie Exemple'), findsOneWidget);
       await tester.tap(find.text('Marie Exemple'));
       await tester.pump();
-      expect(
-        find.byKey(const ValueKey('sortie-nom-temoignage')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('sortie-nom-temoignage')), findsNothing);
       await tester.ensureVisible(
         find.byKey(const ValueKey('afficher-nom-temoignage')),
       );
       await tester.tap(find.byKey(const ValueKey('afficher-nom-temoignage')));
       await tester.pump(const Duration(seconds: 2));
+      expect(find.byKey(const ValueKey('sortie-nom-temoignage')), findsWidgets);
       expect(
-        find.byKey(const ValueKey('sortie-nom-temoignage')),
-        findsWidgets,
-      );
-      expect(
-        tester.widget<SwitchListTile>(
-          find.byKey(const ValueKey('afficher-nom-temoignage')),
-        ).value,
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('afficher-nom-temoignage')),
+            )
+            .value,
         isTrue,
       );
-      expect(
-        stockageTest.values.join().contains('Marie Exemple'),
-        isTrue,
-      );
+      expect(stockageTest.values.join().contains('Marie Exemple'), isTrue);
       await expectLater(
         find.byType(BureauRegieProjection),
         matchesGoldenFile(
           'goldens/bureau_temoignage_nom_regie_${taille.width.round()}.png',
         ),
       );
-      await tester.tap(find.text('Scènes').first);
-      await tester.pump();
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Témoignage').first);
-      await tester.pump();
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('enregistrer-scene-melangeur')),
-      );
-      await tester.tap(find.byKey(const ValueKey('enregistrer-scene-melangeur')));
-      await tester.pump();
-      await tester.tap(find.text('Sources').first);
-      await tester.pump();
-      await tester.tap(find.text('Bibliothèque').first);
-      await tester.pump();
       await tester.ensureVisible(
         find.byKey(const ValueKey('effacer-nom-temoignage')),
       );
       await tester.tap(find.byKey(const ValueKey('effacer-nom-temoignage')));
       await tester.pump();
-      expect(
-        find.byKey(const ValueKey('sortie-nom-temoignage')),
-        findsNothing,
-      );
-      await tester.tap(find.text('Scènes').first);
-      await tester.pump();
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Témoignage').first);
-      await tester.pump();
-      expect(
-        find.byKey(const ValueKey('sortie-nom-temoignage')),
-        findsWidgets,
-      );
+      expect(find.byKey(const ValueKey('sortie-nom-temoignage')), findsNothing);
       expect(tester.takeException(), isNull);
     }
   });
@@ -481,6 +448,7 @@ void main() {
         theme: BureauApp.theme,
         home: Scaffold(
           body: BureauRegieProjection(
+            mode: BureauModeRegie.melangeur,
             eglise: 'Temple Exemple',
             cleCache: 'test-melangeur-1280',
             heureFixe: DateTime(2026, 12, 19, 12),

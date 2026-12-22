@@ -342,7 +342,8 @@ export function registerFinancesRoutes(app: FastifyInstance, db: Pool) {
           `SELECT payment_method AS canal, coalesce(sum(amount_fcfa), 0)::int AS entrees
              FROM contributions
             WHERE church_id = $1 AND status = 'confirme'
-              AND created_at >= $2::date AND created_at < $3::date
+              AND coalesce(date_contribution, created_at::date) >= $2::date
+              AND coalesce(date_contribution, created_at::date) < $3::date
             GROUP BY payment_method`,
           [req.session.churchId, debut, fin],
         );
@@ -566,21 +567,22 @@ export function registerFinancesRoutes(app: FastifyInstance, db: Pool) {
       try {
         const conditions = [`c.church_id = $1`];
         const values: unknown[] = [req.session.churchId];
+        const dateEffective = `coalesce(c.date_contribution, c.created_at::date)`;
         if (from) {
           values.push(from);
-          conditions.push(`c.created_at >= $${values.length}::date`);
+          conditions.push(`${dateEffective} >= $${values.length}::date`);
         }
         if (to) {
           values.push(to);
-          conditions.push(`c.created_at < ($${values.length}::date + interval '1 day')`);
+          conditions.push(`${dateEffective} <= $${values.length}::date`);
         }
         if (annee && !from && !to) {
           values.push(year);
-          conditions.push(`extract(year from c.created_at) = $${values.length}`);
+          conditions.push(`extract(year from ${dateEffective}) = $${values.length}`);
         }
         const where = `WHERE ${conditions.join(" AND ")}`;
         const { rows: parMois } = await db.query(
-          `SELECT to_char(c.created_at, 'YYYY-MM') AS mois,
+          `SELECT to_char(coalesce(c.date_contribution, c.created_at::date), 'YYYY-MM') AS mois,
                   c.type,
                   coalesce(sum(c.amount_fcfa), 0)::int AS total_fcfa,
                   count(*)::int AS nombre

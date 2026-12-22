@@ -216,9 +216,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   String get _affiliationAffichee => _annexe ? 'annexe' : _affiliation;
 
-  String get _libelleAffiliation => _choixAffiliation
-      .firstWhere((choix) => choix.$1 == _affiliationAffichee)
-      .$2;
+  String get _libelleAffiliation =>
+      _choixAffiliation
+          .firstWhere((choix) => choix.$1 == _affiliationAffichee)
+          .$2;
 
   Future<void> _ouvrirTiroirAffiliation() async {
     final choisi = await showModalBottomSheet<String>(
@@ -360,8 +361,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  /// Choix du logo, PNG ou JPG, 2 Mo maximum. Facultatif, absent
-  /// en mode annexe, logo de la mère hérité après acceptation.
+  /// Choix du logo, PNG ou JPG, 2 Mo maximum. Facultatif,
+  /// identité propre gardée même affiliation en attente.
   Future<void> _choisirLogo() async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -416,14 +417,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     try {
       final etat = context.read<AppState>();
-      // Quota avant demande annexe : mère pleine, aucun compte
-      // inutile créé, message neutre sans données de la mère.
-      if (codeTutelle.isNotEmpty || _mereId != null) {
-        await etat.api.verifierQuotaAnnexe(
-          codeTutelle: codeTutelle.isEmpty ? null : codeTutelle,
-          mereId: codeTutelle.isEmpty ? _mereId : null,
-        );
-      }
+      // Mère absente, pleine ou attente, compte autonome complet.
+      // Affiliation seulement différée, aucune fonction restreinte.
       // Création sans tutelle d’abord. La confirmation d’identité
       // de la mère exige une session admin, elle vient ensuite,
       // avant l’envoi de la demande seulement.
@@ -445,9 +440,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
         password: _passwordController.text,
         parentCode: null,
-        logoBase64:
-            _annexe || _logoBytes == null ? null : base64Encode(_logoBytes!),
-        logoFilename: _annexe ? null : _logoName,
+        logoBase64: _logoBytes == null ? null : base64Encode(_logoBytes!),
+        logoFilename: _logoName,
         packCapaciteGo: null,
         paysIso: _paysIso,
         country: indicatifParIso(_paysIso).nom,
@@ -556,35 +550,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => PareFeuBlocageScreen(
-              pareFeu: pareFeu,
-              payload: {
-                'eglise': {
-                  'name': _ministereController.text.trim().isEmpty
-                      ? _churchNameController.text.trim()
-                      : _ministereController.text.trim(),
-                  'city': _cityController.text.trim(),
-                  'pays': _paysIso,
-                  'country': indicatifParIso(_paysIso).nom,
-                  'affiliation': _annexe ? 'annexe' : _affiliation,
-                  'nom_ministere': _ministereController.text.trim(),
-                  'nom_temple': _churchNameController.text.trim(),
-                  if (_adresseController.text.trim().isNotEmpty)
-                    'adresse': _adresseController.text.trim(),
-                },
-                'admin': {
-                  'full_name': _adminNameController.text.trim(),
-                  'email': _adminEmailController.text.trim(),
-                  if (_adminPhoneController.text.trim().isNotEmpty)
-                    'phone': identifiantConnexionCompose(
-                      _paysTelephone.iso,
-                      _adminPhoneController.text.trim(),
-                    ),
-                  'password': _passwordController.text,
-                },
-                'channel': 'mobile',
-              },
-            ),
+            builder:
+                (_) => PareFeuBlocageScreen(
+                  pareFeu: pareFeu,
+                  payload: {
+                    'eglise': {
+                      'name':
+                          _ministereController.text.trim().isEmpty
+                              ? _churchNameController.text.trim()
+                              : _ministereController.text.trim(),
+                      'city': _cityController.text.trim(),
+                      'pays': _paysIso,
+                      'country': indicatifParIso(_paysIso).nom,
+                      'affiliation': _annexe ? 'annexe' : _affiliation,
+                      'nom_ministere': _ministereController.text.trim(),
+                      'nom_temple': _churchNameController.text.trim(),
+                      if (_adresseController.text.trim().isNotEmpty)
+                        'adresse': _adresseController.text.trim(),
+                    },
+                    'admin': {
+                      'full_name': _adminNameController.text.trim(),
+                      'email': _adminEmailController.text.trim(),
+                      if (_adminPhoneController.text.trim().isNotEmpty)
+                        'phone': identifiantConnexionCompose(
+                          _paysTelephone.iso,
+                          _adminPhoneController.text.trim(),
+                        ),
+                      'password': _passwordController.text,
+                    },
+                    'channel': 'mobile',
+                  },
+                ),
           ),
         );
       } else if (mounted) {
@@ -993,41 +989,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  if (!_annexe)
-                                    Center(
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 13,
-                                          vertical: 8,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: PaletteEsc.bleuPale,
-                                          borderRadius: BorderRadius.circular(
-                                            999,
-                                          ),
-                                        ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            IconeLucide(
-                                              nom: 'check',
-                                              taille: 16,
-                                              couleur: PaletteEsc.bleuFonce,
-                                            ),
-                                            SizedBox(width: 6),
-                                            Text(
-                                              'Essai gratuit, 30 jours, sans carte',
-                                              style: TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w700,
-                                                color: PaletteEsc.bleuFonce,
-                                              ),
-                                            ),
-                                          ],
+                                  Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 13,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: PaletteEsc.bleuPale,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
                                         ),
                                       ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconeLucide(
+                                            nom: 'check',
+                                            taille: 16,
+                                            couleur: PaletteEsc.bleuFonce,
+                                          ),
+                                          SizedBox(width: 6),
+                                          Text(
+                                            'Essai gratuit, 30 jours, sans carte',
+                                            style: TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: PaletteEsc.bleuFonce,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
+                                  ),
                                   const SizedBox(height: 14),
                                   CarteConnexionMaquette(
                                     auth: false,
@@ -1035,8 +1030,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                      _champAffiliation(),
-                                      const SizedBox(height: 12),
+                                        _champAffiliation(),
+                                        const SizedBox(height: 12),
                                         if (!_bienvenue) ...[
                                           RechercheEgliseSmart(
                                             libelle: 'Code ou ministère',
@@ -1113,81 +1108,75 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             ],
                                           ),
                                         ),
-                                        if (!_annexe)
-                                          Material(
-                                            color: PaletteEsc.surface,
-                                            borderRadius: BorderRadius.circular(
-                                              14,
-                                            ),
-                                            clipBehavior: Clip.antiAlias,
-                                            child: InkWell(
-                                              onTap: _choisirLogo,
-                                              child: Container(
-                                                constraints:
-                                                    const BoxConstraints(
-                                                      minHeight: 64,
-                                                    ),
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 10,
-                                                    ),
-                                                margin: const EdgeInsets.only(
-                                                  bottom: 12,
-                                                ),
-                                                child: Row(
-                                                  children: [
-                                                    _avatarEglise(),
-                                                    const SizedBox(width: 12),
-                                                    const Expanded(
-                                                      child: Column(
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .start,
-                                                        mainAxisAlignment:
-                                                            MainAxisAlignment
-                                                                .center,
-                                                        children: [
-                                                          Text(
-                                                            'Logo',
-                                                            style: TextStyle(
-                                                              fontFamily:
-                                                                  'Inter',
-                                                              fontSize: 15,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                              color:
-                                                                  PaletteEsc
-                                                                      .texte,
-                                                            ),
+                                        Material(
+                                          color: PaletteEsc.surface,
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: _choisirLogo,
+                                            child: Container(
+                                              constraints: const BoxConstraints(
+                                                minHeight: 64,
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 10,
+                                                  ),
+                                              margin: const EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  _avatarEglise(),
+                                                  const SizedBox(width: 12),
+                                                  const Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .center,
+                                                      children: [
+                                                        Text(
+                                                          'Logo',
+                                                          style: TextStyle(
+                                                            fontFamily: 'Inter',
+                                                            fontSize: 15,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color:
+                                                                PaletteEsc
+                                                                    .texte,
                                                           ),
-                                                          Text(
-                                                            'Choisir une image',
-                                                            style: TextStyle(
-                                                              fontFamily:
-                                                                  'Inter',
-                                                              fontSize: 12.5,
-                                                              color:
-                                                                  PaletteEsc
-                                                                      .texteSecondaire,
-                                                            ),
+                                                        ),
+                                                        Text(
+                                                          'Choisir une image',
+                                                          style: TextStyle(
+                                                            fontFamily: 'Inter',
+                                                            fontSize: 12.5,
+                                                            color:
+                                                                PaletteEsc
+                                                                    .texteSecondaire,
                                                           ),
-                                                        ],
-                                                      ),
+                                                        ),
+                                                      ],
                                                     ),
-                                                  ],
-                                                ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ),
-                                        if (!_annexe)
-                                          ChampTexteConnexion(
-                                            controller: _ministereController,
-                                            libelle: 'Nom complet du ministère',
-                                            aide: 'Ministère, nom officiel',
-                                            action: TextInputAction.next,
-                                          ),
+                                        ),
+                                        ChampTexteConnexion(
+                                          controller: _ministereController,
+                                          libelle: 'Nom complet du ministère',
+                                          aide: 'Ministère, nom officiel',
+                                          action: TextInputAction.next,
+                                        ),
                                         Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.stretch,
@@ -1394,12 +1383,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                               ),
                                           child: _champVille(),
                                         ),
-                                      ChampTexteConnexion(
-                                        controller: _adresseController,
-                                        libelle: 'Adresse du temple',
-                                        aide: 'Quartier, rue, repère',
-                                        action: TextInputAction.next,
-                                      ),
+                                        ChampTexteConnexion(
+                                          controller: _adresseController,
+                                          libelle: 'Adresse du temple',
+                                          aide: 'Quartier, rue, repère',
+                                          action: TextInputAction.next,
+                                        ),
                                         ChampTexteConnexion(
                                           controller: _deviseController,
                                           libelle: 'Devise',

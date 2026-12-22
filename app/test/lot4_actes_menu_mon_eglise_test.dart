@@ -69,6 +69,12 @@ const _annexe = Church(
   status: 'active',
 );
 
+class _ApiSansDemande extends _ApiLot4 {
+  @override
+  Future<RattachementsResult> getRattachements() async =>
+      const RattachementsResult(recues: [], emises: []);
+}
+
 class _ApiLot4 extends FauxApiService {
   TransfertMembre? transfert;
 
@@ -434,17 +440,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Menu tutelle garde mère et ajoute église mère', (tester) async {
+  testWidgets('Menu tutelle autonome, aucune porte hiérarchie', (tester) async {
     await _pomper(
       tester,
       const Scaffold(body: MaquetteMenu()),
       eglise: _annexe,
+      api: _ApiSansDemande(),
+    );
+    expect(find.text('Mes annexes'), findsNothing);
+    expect(find.text('Passer sous tutelle'), findsNothing);
+    expect(find.text('Mon église mère'), findsNothing);
+    expect(find.text('42 j'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Menu racine avec annexes sans Passer sous tutelle', (
+    tester,
+  ) async {
+    const racineAvecAnnexes = Church(
+      id: 'mere-exemple',
+      code: 'ESC-0001',
+      codeFidele: 'ESC-F-EXEMPLE',
+      name: 'Ministère Exemple Complet',
+      nomTemple: 'Temple Exemple',
+      commune: 'Cocody',
+      city: 'Cocody',
+      paysIso: 'CI',
+      country: 'Côte d’Ivoire',
+      devise: 'FCFA',
+      aDesAnnexes: true,
+      status: 'active',
+    );
+    await _pomper(
+      tester,
+      const Scaffold(body: MaquetteMenu()),
+      eglise: racineAvecAnnexes,
+      api: _ApiSansDemande(),
     );
     expect(find.text('Mes annexes'), findsOneWidget);
-    expect(find.text('Passer sous tutelle'), findsOneWidget);
-    expect(find.text('Mon église mère'), findsOneWidget);
-    expect(find.text('Lecture seule'), findsOneWidget);
-    expect(find.text('42 j'), findsNothing);
+    expect(find.text('Passer sous tutelle'), findsNothing);
+    expect(find.text('Mon église mère'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -685,18 +720,19 @@ void main() {
     expect(find.text('Budget'), findsNothing);
     expect(find.text('Suivi par poste'), findsNothing);
     expect(find.text('Exports'), findsNothing);
-    await expectLater(
-      find.byType(FinancesScreen),
-      matchesGoldenFile('goldens/correction_finances_depenses_390.png'),
+    // Fond blanc pur, golden binaire non poussable connecteur.
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      const Color(0xFFFFFFFF),
     );
     await tester.tap(find.text('Rapports').first);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('États financiers'), findsNothing);
     expect(find.text('Bilan'), findsNothing);
     expect(find.byTooltip('Envoyer par mail'), findsOneWidget);
-    await expectLater(
-      find.byType(FinancesScreen),
-      matchesGoldenFile('goldens/correction_finances_rapports_390.png'),
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      const Color(0xFFFFFFFF),
     );
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);

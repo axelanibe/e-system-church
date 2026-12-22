@@ -9,13 +9,13 @@ import '../models/member.dart';
 import '../models/membres_complement.dart';
 import '../models/paiements.dart';
 import '../models/parametres.dart';
-import '../models/suppression_eglise.dart';
 import '../services/verrouillage_securite.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/dialog_helpers.dart';
 import 'a_propos_screen.dart';
 import 'compte_lot7_screens.dart';
+import 'cycle_eglise_screen.dart';
 import 'deux_fa_screen.dart';
 import 'file_hors_ligne_screen.dart';
 import 'langue_donnees_screen.dart';
@@ -61,7 +61,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _urlController;
   bool _savingUrl = false;
-  bool _suppressionEnCours = false;
 
   // Paramètres de l'église (ancien écran Paramètres, formulaire en ligne).
   final _adresseController = TextEditingController();
@@ -168,162 +167,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context,
       'URL de l’API enregistrée. Vous avez été déconnecté(e) : reconnectez-vous.',
     );
-  }
-
-  /// Suppression de sa propre église TEST : aperçu, puis confirmation
-  /// nommant ce qui sera supprimé, puis suppression. Admin d'église
-  /// seulement, église dont le nom commence par TEST seulement. Après
-  /// la suppression, la session quitte l'église supprimée.
-  Future<void> _supprimerEglise() async {
-    final api = context.read<AppState>().api;
-    setState(() => _suppressionEnCours = true);
-    SuppressionEgliseApercu apercu;
-    try {
-      apercu = await api.getSuppressionEgliseApercu();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _suppressionEnCours = false);
-      showApiError(context, e);
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _suppressionEnCours = false);
-    final confirmationController = TextEditingController();
-    var nomConfirme = false;
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => StatefulBuilder(
-            builder:
-                (ctx, setDialogState) => AlertDialog(
-                  title: const Text(
-                    'Supprimer cette église ?',
-                    style: TextStyle(fontSize: 17),
-                  ),
-                  content: SizedBox(
-                    width: double.maxFinite,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${apercu.eglise.nom} (${apercu.eglise.code}) sera supprimée définitivement, avec tout ce qu’elle contient :',
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                        const SizedBox(height: 12),
-                        Flexible(
-                          child: ListView(
-                            shrinkWrap: true,
-                            children: [
-                              for (final a in apercu.annexes)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text(
-                                    '• Annexe ${a.nom} (${a.code})',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
-                                ),
-                              for (final ligne in apercu.lignesComptes)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text(
-                                    '• $ligne',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
-                                ),
-                              if (apercu.utilisateursSupprimes > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text(
-                                    '• Comptes utilisateurs TEST supprimés : ${apercu.utilisateursSupprimes}',
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Membres, contributions, campagnes, attestations et transferts partent avec elle. Cette action est définitive.',
-                          style: TextStyle(fontSize: 14),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: confirmationController,
-                          decoration: const InputDecoration(
-                            labelText:
-                                'Tapez le nom de l’église pour confirmer',
-                            border: OutlineInputBorder(),
-                          ),
-                          onChanged:
-                              (v) => setDialogState(
-                                () =>
-                                    nomConfirme = v.trim() == apercu.eglise.nom,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(false),
-                      child: const Text(
-                        'Annuler',
-                        style: TextStyle(fontSize: 13.5),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed:
-                          nomConfirme
-                              ? () => Navigator.of(ctx).pop(true)
-                              : null,
-                      child: Text(
-                        'Supprimer définitivement',
-                        style: TextStyle(
-                          color: Theme.of(ctx).colorScheme.error,
-                          fontSize: 13.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-          ),
-    );
-    if (confirme != true || !mounted) return;
-    setState(() => _suppressionEnCours = true);
-    try {
-      await api.executerSuppressionEglise();
-      if (!mounted) return;
-      setState(() => _suppressionEnCours = false);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _suppressionEnCours = false);
-      showApiError(context, e);
-      return;
-    }
-    // L'église n'existe plus : la session la quitte.
-    final partir = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: const Text(
-              'Église supprimée',
-              style: TextStyle(fontSize: 17),
-            ),
-            content: Text(
-              '${apercu.eglise.nom} n’existe plus. Vous allez être déconnecté(e).',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('OK', style: TextStyle(fontSize: 13.5)),
-              ),
-            ],
-          ),
-    );
-    if (partir == true && mounted) {
-      await context.read<AppState>().logout();
-    }
   }
 
   Future<void> _saveParametres() async {
@@ -716,11 +559,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
               icone: 'log-out',
               titre: 'Se déconnecter',
               sousTitre: '',
+              separateur: false,
               onTap: () => context.read<AppState>().logout(),
             ),
+          ],
+        ),
+        Builder(
+          builder: (context) {
+            final etat = context.watch<AppState>();
+            if (etat.role != 'admin_eglise') {
+              return const SizedBox.shrink();
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const TitreSectionMaquette(titre: 'Église entière', haut: 8),
+                ListeMaquette(
+                  enfants: [
+                    _ligneConfiance(
+                      context: context,
+                      icone: 'church',
+                      titre: 'Désactiver ou supprimer l’église',
+                      sousTitre: 'Toute l’église, grâce 30 jours',
+                      separateur: false,
+                      ecran: const CycleEgliseScreen(),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+        const TitreSectionMaquette(titre: 'Compte personnel', haut: 8),
+        ListeMaquette(
+          enfants: [
             LigneMaquette(
               icone: 'trash-2',
               titre: 'Supprimer mon compte',
+              sousTitre: 'Votre compte seulement, église conservée',
               danger: true,
               separateur: false,
               onTap: () => _ouvrir(context, const SupprimerCompteScreen()),
@@ -808,21 +684,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _sectionRoles(),
         const TitreSectionMaquette(titre: 'Responsables de groupes'),
         const _ResponsablesGroupesSection(),
-        if (estEgliseTest || state.isSuperAdmin)
-          const TitreSectionMaquette(titre: 'Avertissements'),
-        if (estEgliseTest) ...[
-          const TitreSectionMaquette(titre: 'Supprimer cette église'),
-          ListeMaquette(
-            enfants: [
-              LigneMaquette(
-                icone: 'trash-2',
-                titre: 'Supprimer cette église',
-                separateur: false,
-                onTap: _suppressionEnCours ? null : _supprimerEglise,
-              ),
-            ],
-          ),
-        ],
         if (state.isSuperAdmin) ...[
           const TitreSectionMaquette(titre: 'Connexion'),
           Container(

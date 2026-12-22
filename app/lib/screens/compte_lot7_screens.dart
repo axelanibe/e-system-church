@@ -295,19 +295,32 @@ class _SupprimerCompteScreenState extends State<SupprimerCompteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final estAdminEglise = context.watch<AppState>().role == 'admin_eglise';
     return Scaffold(
       appBar: const AppBarMaquette(title: Text('Supprimer mon compte')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
           const Text(
-            'Suppression définitive.',
+            'Compte personnel distinct. Quitter une église ne supprime pas votre compte. Supprimer votre compte ne supprime pas l’église.',
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 15,
               color: PaletteEsc.texte,
             ),
           ),
+          if (estAdminEglise) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Seul administrateur, nommez un autre administrateur ou supprimez l’église d’abord.',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: PaletteEsc.rouge,
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
           TextField(
             controller: _motDePasse,

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Modules du logiciel ordinateur, copie exacte de la maquette
 /// validée maquette-logiciel-18-fonctionnalites.
-/// Navigation cinq groupes, dix-neuf entrées.
+/// Navigation cinq groupes, vingt et une entrées.
 /// Mode Culte, bouton bas fixe unique, hors liste défilante.
 /// `evenements` reste un identifiant interne historique, son
 /// écran vit dans Événements et équipes, aucune porte doublée.
@@ -28,7 +28,8 @@ enum BureauModule {
   enfants('Enfants', 'Gestion', Icons.child_care_rounded),
   formation('Formation', 'Gestion', Icons.school_rounded),
   personnel('Personnel', 'Gestion', Icons.badge_rounded),
-  projection('Projection', 'Régie', Icons.monitor_rounded),
+  projection('Projection culte', 'Régie', Icons.monitor_rounded),
+  melangeurDirect('Mélangeur direct', 'Régie', Icons.live_tv_rounded),
   predication('Prédication', 'Régie', Icons.menu_book_rounded),
   louange('Louange', 'Régie', Icons.music_note_rounded),
   rapports('Rapports dirigeants', 'Système', Icons.assessment_rounded),
@@ -43,8 +44,8 @@ enum BureauModule {
   final IconData icone;
 }
 
-/// Dix-neuf entrées défilantes. Mode Culte bas unique.
-/// Enfants et Projection, accès complet depuis Mode Culte.
+/// Vingt et une entrées défilantes. Mode Culte bas unique.
+/// Projection culte classique et Mélangeur direct séparés.
 const navigationBureau = <BureauModule>[
   BureauModule.tableauBord,
   BureauModule.inventaire,
@@ -61,6 +62,8 @@ const navigationBureau = <BureauModule>[
   BureauModule.departements,
   BureauModule.formation,
   BureauModule.personnel,
+  BureauModule.projection,
+  BureauModule.melangeurDirect,
   BureauModule.predication,
   BureauModule.louange,
   BureauModule.rapports,
@@ -82,8 +85,13 @@ bool _pasteur(String? role) => role == 'admin_eglise' || role == 'super_admin';
 /// Rapports Pasteur Trésorier, Paramètres Pasteur.
 /// Comptabilité garde son accès existant selon droits serveur.
 /// Le serveur reste juge, ce verrou ne fait que l'affichage.
-bool accesModuleBureau(String? role, BureauModule module) {
+bool accesModuleBureau(
+  String? role,
+  BureauModule module, {
+  bool estTutelle = false,
+}) {
   if (!roleBureauAutorise(role)) return false;
+  if (estTutelle && module == BureauModule.annexes) return false;
   if (role == 'accueil_culte') {
     return module == BureauModule.centreAccueil ||
         module == BureauModule.projectionTablette;
@@ -91,7 +99,8 @@ bool accesModuleBureau(String? role, BureauModule module) {
   if (role == 'regie_culte') {
     return module == BureauModule.centreAccueil ||
         module == BureauModule.projectionTablette ||
-        module == BureauModule.projection;
+        module == BureauModule.projection ||
+        module == BureauModule.melangeurDirect;
   }
   return switch (module) {
     BureauModule.budgets ||
@@ -111,15 +120,31 @@ String verrouModule(BureauModule module) => switch (module) {
   _ => '',
 };
 
-/// Navigation visible par rôle autorisé, dix-neuf entrées.
+/// Navigation visible par rôle autorisé.
+/// Accueil, Centre et tablette visibles. Régie, Centre,
+/// Projection culte, Mélangeur direct et tablette visibles.
+/// Garde racine, tutelle sans Annexes, aucune sous-tutelle.
 /// Les écrans verrouillés restent visibles, accès refusé net.
-List<BureauModule> modulesPourRole(String? role) {
-  if (role == 'accueil_culte' || role == 'regie_culte') {
-    return const [BureauModule.centreAccueil];
+List<BureauModule> modulesPourRole(String? role, {bool estTutelle = false}) {
+  if (role == 'accueil_culte') {
+    return const [BureauModule.centreAccueil, BureauModule.projectionTablette];
   }
-  return roleBureauAutorise(role)
+  if (role == 'regie_culte') {
+    return const [
+      BureauModule.centreAccueil,
+      BureauModule.projection,
+      BureauModule.melangeurDirect,
+      BureauModule.projectionTablette,
+    ];
+  }
+  if (!roleBureauAutorise(role)) {
+    return const [BureauModule.tableauBord];
+  }
+  return estTutelle
       ? navigationBureau
-      : const [BureauModule.tableauBord];
+          .where((m) => m != BureauModule.annexes)
+          .toList(growable: false)
+      : navigationBureau;
 }
 
 bool roleBureauAutorise(String? role) =>

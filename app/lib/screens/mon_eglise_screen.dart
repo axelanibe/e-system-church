@@ -29,6 +29,7 @@ import '../widgets/selecteur_indicatif_pays.dart';
 import 'identite_institutionnelle_screen.dart';
 import 'identite_temple_screen.dart';
 import 'ma_cellule_transfert_screen.dart';
+import 'reglage_bienvenue_adresse_screen.dart';
 import 'settings_screen.dart';
 
 /// Mon église, maquette exacte. Fidèle en lecture seule avec
@@ -52,6 +53,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   Future<List<DemandeLiaison>>? _demandesFuture;
   Future<FideleProfil?>? _moiFuture;
   Future<TransfertMembre?>? _transfertFuture;
+  Future<List<Map<String, dynamic>>>? _revocationsFuture;
   bool _annulationTransfert = false;
 
   @override
@@ -62,6 +64,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     _parametresFuture = state.api.getParametres();
     if (state.isAdmin) {
       _demandesFuture = state.api.getDemandesLiaison();
+      if (state.church?.parentChurchId != null) {
+        _revocationsFuture = state.api.getMesRevocationsFonctions();
+      }
     }
     if (state.isMembre) {
       _moiFuture = state.api.getMoi();
@@ -84,9 +89,86 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   }
 
   void _refreshDemandes() {
-    if (context.read<AppState>().isAdmin) {
-      _demandesFuture = context.read<AppState>().api.getDemandesLiaison();
+    final state = context.read<AppState>();
+    if (state.isAdmin) {
+      _demandesFuture = state.api.getDemandesLiaison();
+      if (state.church?.parentChurchId != null) {
+        _revocationsFuture = state.api.getMesRevocationsFonctions();
+      }
     }
+  }
+
+  Future<void> _contesterRevocation(Map<String, dynamic> revocation) async {
+    final motif = TextEditingController();
+    final valide = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Contester la révocation'),
+            content: TextField(
+              controller: motif,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Motif contestation',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Retour'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Envoyer'),
+              ),
+            ],
+          ),
+    );
+    if (valide != true || !mounted) return;
+    try {
+      await context.read<AppState>().api.contesterRevocationFonctions(
+        '${revocation['id']}',
+        motif: motif.text.trim(),
+      );
+      if (!mounted) return;
+      showSuccess(context, 'Contestation envoyée à l’église mère.');
+      setState(_refreshDemandes);
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    }
+  }
+
+  Widget _carteRevocationsTutelle() {
+    final future = _revocationsFuture;
+    if (future == null) return const SizedBox.shrink();
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: future,
+      builder: (context, snapshot) {
+        final lignes = snapshot.data ?? const [];
+        if (lignes.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _titreCompact('Révocations fonctions'),
+            _carteValeurs([
+              for (final r in lignes.take(5))
+                (
+                  '${r['membre_nom'] ?? ''}',
+                  '${r['statut'] ?? ''} · ${r['motif'] ?? ''}',
+                ),
+            ]),
+            for (final r in lignes.where((r) => r['statut'] == 'active'))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton(
+                  onPressed: () => _contesterRevocation(r),
+                  child: Text('Contester, ${r['membre_nom'] ?? ''}'),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 
   void _refreshFidele() {
@@ -488,14 +570,10 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           )
           .join('\n'),
     );
-    final addressController = TextEditingController(
-      text: parametres.adresse ?? '',
-    );
     final phoneController = TextEditingController(
       text: parametres.telephone ?? '',
     );
     final emailController = TextEditingController(text: parametres.email ?? '');
-    final cityController = TextEditingController(text: eglise.city ?? '');
     final logoUrlController = TextEditingController(
       text: parametres.logoUrl ?? eglise.logoUrl ?? '',
     );
@@ -545,11 +623,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           maxLines: 4,
         ),
         dialogTextField(
-          controller: addressController,
-          label: 'Adresse',
-          aide: 'Ex. Cocody, rue des Jardins',
-        ),
-        dialogTextField(
           controller: phoneController,
           label: 'Téléphone',
           keyboardType: TextInputType.phone,
@@ -560,11 +633,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
           label: 'E-mail',
           keyboardType: TextInputType.emailAddress,
           aide: 'Ex. contact@eglise.ci',
-        ),
-        dialogTextField(
-          controller: cityController,
-          label: 'Ville',
-          aide: 'Ex. Abidjan',
         ),
       ],
       isValid: () => nomController.text.trim().length >= 2,
@@ -610,10 +678,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 fuseauController.text.trim().isEmpty
                     ? null
                     : fuseauController.text.trim(),
-            address:
-                addressController.text.trim().isEmpty
-                    ? null
-                    : addressController.text.trim(),
             phone:
                 phoneController.text.trim().isEmpty
                     ? null
@@ -622,10 +686,6 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 emailController.text.trim().isEmpty
                     ? null
                     : emailController.text.trim(),
-            city:
-                cityController.text.trim().isEmpty
-                    ? null
-                    : cityController.text.trim(),
           );
           // L'URL du logo n'entre pas dans updateProfil : elle est
           // enregistrée dans les paramètres de l'église.
@@ -1236,7 +1296,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                       ),
                       onTap: () => _copierCode(codeFidele),
                     ),
-                  if (state.isAdmin && code.isNotEmpty)
+                  if (state.isAdmin &&
+                      (state.church?.isMere ?? true) &&
+                      code.isNotEmpty)
                     LigneMaquette(
                       icone: 'key',
                       titre: 'Code de tutelle',
@@ -1249,7 +1311,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                       ),
                       onTap: () => _copierCode(code),
                     ),
-                  if (state.isAdmin)
+                  if (state.isAdmin && (state.church?.isMere ?? true))
                     LigneMaquette(
                       icone: 'refresh-cw',
                       titre: 'Régénérer le code de tutelle',
@@ -1539,6 +1601,19 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
               ),
               if (state.isAdmin)
                 LigneMaquette(
+                  icone: 'map-pin',
+                  titre: 'Réglage Bienvenue',
+                  onTap:
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder:
+                              (_) =>
+                                  const ReglageBienvenueAdresseScreen(),
+                        ),
+                      ),
+                ),
+              if (state.isAdmin)
+                LigneMaquette(
                   icone: 'file-text',
                   titre: 'Identité institutionnelle',
                   separateur: false,
@@ -1552,6 +1627,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 ),
             ],
           ),
+          _carteRevocationsTutelle(),
           _codesQrCompacts(state, eglise),
         ],
       ),

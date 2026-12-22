@@ -76,8 +76,7 @@ Future<_Etat> _etat(WidgetTester tester, {bool admin = true}) async {
   final api = FauxApiService();
   await tester.runAsync(
     () => api.login(
-      identifiant:
-          admin ? DemoAccounts.adminEmail : DemoAccounts.membreEmail,
+      identifiant: admin ? DemoAccounts.adminEmail : DemoAccounts.membreEmail,
       password: DemoAccounts.password,
     ),
   );
@@ -123,8 +122,9 @@ Future<void> _golden(WidgetTester tester, String nom) async {
 }
 
 void main() {
-  testWidgets('Patrimoine chiffres recherche filtres trois points',
-      (tester) async {
+  testWidgets('Patrimoine chiffres recherche filtres trois points', (
+    tester,
+  ) async {
     final etat = await _etat(tester);
     await _pomper(tester, const PatrimoineScreen(), etat);
     expect(find.textContaining('Biens ·'), findsOneWidget);
@@ -138,8 +138,7 @@ void main() {
     await _golden(tester, 'patrimoine_390');
   });
 
-  testWidgets('Témoignages deux onglets Enregistrer Demandes',
-      (tester) async {
+  testWidgets('Témoignages deux onglets Enregistrer Demandes', (tester) async {
     final etat = await _etat(tester);
     await _pomper(tester, const TemoignagesScreen(), etat);
     expect(find.text('Enregistrer'), findsWidgets);
@@ -171,8 +170,9 @@ void main() {
     await _golden(tester, 'conseil_390');
   });
 
-  testWidgets('Calendrier recherche filtres cumulables chiffres',
-      (tester) async {
+  testWidgets('Calendrier recherche filtres cumulables chiffres', (
+    tester,
+  ) async {
     final etat = await _etat(tester, admin: false);
     await _pomper(tester, const CalendrierAnnuelScreen(), etat);
     expect(find.text('Mois'), findsOneWidget);
@@ -182,8 +182,7 @@ void main() {
     await _golden(tester, 'calendrier_390');
   });
 
-  testWidgets('Prière Demandes Chaîne, messages hors onglets',
-      (tester) async {
+  testWidgets('Prière Demandes Chaîne, messages hors onglets', (tester) async {
     final etat = await _etat(tester);
     await _pomper(tester, const PrieresScreen(), etat);
     expect(find.text('Demandes'), findsWidgets);
@@ -196,8 +195,9 @@ void main() {
     await _golden(tester, 'priere_demandes_390');
   });
 
-  testWidgets('Menu église rôle réel codes étiquetés badges chiffres',
-      (tester) async {
+  testWidgets('Menu église rôle réel codes étiquetés badges chiffres', (
+    tester,
+  ) async {
     final etat = await _etat(tester);
     await _pomper(tester, const Scaffold(body: MaquetteMenu()), etat);
     expect(find.text('Pasteur Principal'), findsNothing);
@@ -216,14 +216,19 @@ void main() {
     await _golden(tester, 'menu_fidele_390');
   });
 
-  testWidgets('Paramètres fidèle titre unique six entrées',
-      (tester) async {
+  testWidgets('Paramètres fidèle titre unique six entrées', (tester) async {
     final etat = await _etat(tester, admin: false);
     await _pomper(tester, const ParametresFideleScreen(), etat);
     expect(find.text('Paramètres'), findsOneWidget);
     expect(find.text('Verrouillage de sécurité'), findsOneWidget);
     expect(find.text('Double authentification'), findsOneWidget);
+    expect(find.text('Compte personnel'), findsOneWidget);
     expect(find.text('Supprimer mon compte'), findsOneWidget);
+    expect(
+      find.text('Votre compte seulement, église conservée'),
+      findsOneWidget,
+    );
+    expect(find.text('Église entière'), findsNothing);
     await _golden(tester, 'parametres_fidele_390');
   });
 
@@ -233,6 +238,15 @@ void main() {
     expect(find.text('Paramètres'), findsOneWidget);
     expect(find.text('Double authentification'), findsOneWidget);
     expect(find.text('Se déconnecter'), findsOneWidget);
+    expect(find.text('Église entière'), findsOneWidget);
+    expect(find.text('Désactiver ou supprimer l’église'), findsOneWidget);
+    expect(find.text('Toute l’église, grâce 30 jours'), findsOneWidget);
+    expect(find.text('Compte personnel'), findsOneWidget);
+    expect(find.text('Supprimer mon compte'), findsOneWidget);
+    expect(
+      find.text('Votre compte seulement, église conservée'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Se déconnecter'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(etat.deconnecte, isTrue);

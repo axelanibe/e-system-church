@@ -8,6 +8,7 @@ import 'package:esystem_church/bureau/bureau_source.dart';
 import 'package:esystem_church/models/auth.dart';
 import 'package:esystem_church/services/bible_hors_ligne_service.dart';
 import 'package:esystem_church/models/church.dart';
+import 'package:esystem_church/screens/projection_tablette_screen.dart';
 import 'package:esystem_church/state/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -301,12 +302,21 @@ void main() {
     await tester.tap(find.text('Chercher'));
     await _attendre(tester);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
-    await tester.tap(find.text('Envoyer en direct'));
+    await tester.tap(find.text('Projeter'));
     await _stabiliser(tester);
     expect(find.textContaining('Jean 3:16'), findsWidgets);
 
     // Pause, logo pro blanc animé, jamais noir vide.
-    await tester.tap(find.byTooltip('Pause logo'));
+    await tester.tap(find.byKey(const ValueKey('plus-regie')));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Pause logo'),
+        matching: find.byType(PopupMenuItem<String>),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 140));
     expect(find.text('Programme · pause logo'), findsOneWidget);
     expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
@@ -316,14 +326,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1700));
     await _capture(tester, 'bureau_lot4_pause_logo_1440.png');
     // Reprise exacte du verset en direct.
-    await tester.tap(find.byTooltip('Reprendre'));
+    await tester.tap(find.text('Reprendre'));
     await _stabiliser(tester);
     expect(find.text('Programme télévision'), findsOneWidget);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
 
-    await tester.tap(find.byTooltip('Écran noir · B'));
+    await tester.tap(find.byKey(const ValueKey('plus-regie')));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Écran noir'),
+        matching: find.byType(PopupMenuItem<String>),
+      ),
+    );
     await _stabiliser(tester);
-    await tester.tap(find.byTooltip('Logo église · L'));
+    await tester.tap(find.text('Revenir au logo'));
     await _stabiliser(tester);
     expect(find.text('Temple Exemple'), findsWidgets);
 
@@ -339,7 +358,16 @@ void main() {
     expect(find.textContaining('Vue : Annexe'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _capture(tester, 'bureau_lot4_regie_tutelle_1280.png');
-    await tester.tap(find.byTooltip('Pause logo'));
+    await tester.tap(find.byKey(const ValueKey('plus-regie')));
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Pause logo'),
+        matching: find.byType(PopupMenuItem<String>),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 140));
     expect(find.text('Programme · pause logo'), findsOneWidget);
     expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
@@ -347,7 +375,7 @@ void main() {
     await _capture(tester, 'bureau_lot4_pause_logo_debut_tutelle_1280.png');
     await tester.pump(const Duration(milliseconds: 1700));
     await _capture(tester, 'bureau_lot4_pause_logo_tutelle_1280.png');
-    await tester.tap(find.byTooltip('Reprendre'));
+    await tester.tap(find.text('Reprendre'));
     await _stabiliser(tester);
 
     await tester.tap(find.text('Chants'));
@@ -629,7 +657,7 @@ void main() {
     await _attendre(tester);
     expect(find.textContaining('Matthieu 1:1'), findsWidgets);
     expect(find.textContaining('Matthieu 1:3'), findsWidgets);
-    await tester.tap(find.text('Envoyer en direct'));
+    await tester.tap(find.text('Projeter'));
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
@@ -641,6 +669,51 @@ void main() {
     await _stabiliser(tester);
     expect(find.textContaining('Matthieu 1:2'), findsWidgets);
     await _capture(tester, 'bureau_projection_regie_1536x864.png');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('intervalle fermé 1 Jean 1:1-2, aucun verset 3', (tester) async {
+    await _taille(tester, const Size(1536, 864));
+    await tester.pumpWidget(_app());
+    await _ouvrirRegie(tester);
+    await tester.enterText(find.byType(TextField).first, '1 Jean 1:1-2');
+    await _stabiliser(tester);
+    await tester.tap(find.text('Chercher'));
+    await _attendre(tester);
+    expect(find.textContaining('1 Jean 1:1'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:2'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:3'), findsNothing);
+    await tester.tap(find.text('Projeter'));
+    await _stabiliser(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _stabiliser(tester);
+    expect(find.textContaining('1 Jean 1:2'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _attendre(tester);
+    expect(find.text('Fin de l’intervalle choisi.'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:2'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:3'), findsNothing);
+    expect(find.textContaining('1 Jean 2:1'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await _stabiliser(tester);
+    expect(find.textContaining('1 Jean 1:1'), findsWidgets);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await _attendre(tester);
+    expect(find.text('Début de l’intervalle choisi.'), findsWidgets);
+    expect(find.textContaining('1 Jean 1:1'), findsWidgets);
+    // Borne chapitre, fin chapitre 1 sans passage chapitre 2.
+    await tester.enterText(find.byType(TextField).first, '1 Jean 1:9-10');
+    await _stabiliser(tester);
+    await tester.tap(find.text('Chercher'));
+    await _attendre(tester);
+    await tester.tap(find.text('Projeter'));
+    await _stabiliser(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _stabiliser(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _attendre(tester);
+    expect(find.textContaining('1 Jean 1:10'), findsWidgets);
+    expect(find.textContaining('1 Jean 2:1'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -748,7 +821,7 @@ void main() {
     });
     await tester.pumpWidget(_app());
     await _ouvrirRegie(tester);
-    expect(find.text('Deuxième version, aucune'), findsOneWidget);
+    expect(find.text('Aucune 2e version'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
     expect(find.text('Deuxième version, King James Version'), findsOneWidget);
@@ -795,13 +868,13 @@ void main() {
     );
     await _capture(tester, 'bureau_deux_versions_1440.png');
 
-    await tester.tap(find.text('Envoyer en direct'));
+    await tester.tap(find.text('Projeter'));
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
-    await tester.tap(find.text('Deuxième version, aucune').last);
+    await tester.tap(find.text('Aucune 2e version').last);
     await _attendre(tester);
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsNothing);
@@ -824,6 +897,60 @@ void main() {
     await _attendre(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
     await _capture(tester, 'bureau_deux_versions_1280.png');
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('régie vivante, média tablette aperçu programme direct auto', (
+    tester,
+  ) async {
+    await _taille(tester, const Size(1440, 900));
+    MediaProjectionTablette? media;
+    late StateSetter maj;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: BureauApp.theme,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            maj = setState;
+            return Scaffold(
+              body: BureauRegieProjection(
+                eglise: 'Église Exemple',
+                cleCache: 'test_projection_auto',
+                heureFixe: DateTime(2026, 12, 21, 10),
+                mediaTablette: media,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await _stabiliser(tester);
+    maj(() {
+      media = const MediaProjectionTablette(
+        titre: 'Annonce reçue',
+        type: 'presentation',
+        texte: 'Bienvenue Shalom',
+        demandeId: 'pt-auto',
+        statut: 'en_attente',
+        sequence: 1,
+      );
+    });
+    await _stabiliser(tester);
+    expect(find.textContaining('Annonce reçue'), findsWidgets);
+    expect(find.textContaining('aperçu prêt'), findsWidgets);
+    maj(() {
+      media = const MediaProjectionTablette(
+        titre: 'Annonce reçue',
+        type: 'presentation',
+        texte: 'Bienvenue Shalom',
+        demandeId: 'pt-auto',
+        statut: 'projetee',
+        direct: true,
+        sequence: 2,
+      );
+    });
+    await _stabiliser(tester);
+    expect(find.textContaining('télévision automatique'), findsWidgets);
+    expect(find.textContaining('Bienvenue Shalom'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

@@ -21,6 +21,9 @@ class Church {
 
   final String name;
   final String? parentChurchId;
+
+  /// Vrai si au moins une annexe existe. Fourni par la session.
+  final bool aDesAnnexes;
   final String? city;
 
   /// Coordonnées de l'église, renvoyées par le serveur
@@ -72,10 +75,11 @@ class Church {
 
   /// Pays du modèle de rapport, repli facturation puis nom stocké.
   String? get paysRapportIso => paysRapportIsoResolu(
-        paysIso: paysIso,
-        paysFacturationIso: paysFacturationIso,
-        country: country,
-      );
+    paysIso: paysIso,
+    paysFacturationIso: paysFacturationIso,
+    country: country,
+    modeleFinancier: modeleFinancier,
+  );
 
   /// Nom affiché, temple jusqu'à 24 caractères, sinon choix de
   /// l'église, abréviation par défaut.
@@ -93,6 +97,7 @@ class Church {
     this.codeFidele,
     required this.name,
     this.parentChurchId,
+    this.aDesAnnexes = false,
     this.city,
     this.phone,
     this.email,
@@ -118,17 +123,19 @@ class Church {
   });
 
   factory Church.fromJson(Map<String, dynamic> json) => Church(
-    id: texteRequis(json['id'], 'church.id'),
-    code: texteJson(json['code']),
+    id: texteRequis(json['id'] ?? json['eglise_id'], 'church.id'),
+    code: texteJson(json['code'] ?? json['eglise_code']),
     codeFidele: texteOptionnelJson(json['code_fidele']),
-    name: texteJson(json['name']),
+    name: texteJson(json['name'] ?? json['eglise_nom'] ?? json['nom_officiel']),
     parentChurchId: texteOptionnelJson(json['parent_church_id']),
+    aDesAnnexes: boolJson(json['a_des_annexes']),
     city: texteOptionnelJson(json['city']),
     phone: texteOptionnelJson(json['phone']),
     email: texteOptionnelJson(json['email']),
-    status: texteJson(json['status'], defaut: 'active').isEmpty
-        ? 'active'
-        : texteJson(json['status'], defaut: 'active'),
+    status:
+        texteJson(json['status'], defaut: 'active').isEmpty
+            ? 'active'
+            : texteJson(json['status'], defaut: 'active'),
     role: texteOptionnelJson(json['role']),
     logoUrl: texteOptionnelJson(json['logo_url']),
     banniereUrl: texteOptionnelJson(json['banniere_url']),
@@ -141,8 +148,8 @@ class Church {
     templeReduit: texteOptionnelJson(json['temple_reduit']),
     abreviation: texteOptionnelJson(json['abreviation']),
     commune: texteOptionnelJson(json['commune']),
-    paysIso: texteOptionnelJson(json['pays']),
-    country: texteOptionnelJson(json['country']),
+    paysIso: _paysIsoJson(json),
+    country: _countryJson(json),
     prefereTempleReduit: boolJson(json['prefere_temple_reduit']),
     modeleFinancier: texteOptionnelJson(json['modele_financier']),
     paysFacturationIso: texteOptionnelJson(
@@ -153,6 +160,12 @@ class Church {
 
   /// Une église sans mère est une église mère (racine de son réseau).
   bool get isMere => parentChurchId == null;
+
+  /// Garde racine. Seule une racine peut avoir des annexes.
+  bool get peutAvoirAnnexes => isMere;
+
+  /// Une racine ayant déjà des annexes ne peut pas passer sous tutelle.
+  bool get peutPasserSousTutelle => isMere && !aDesAnnexes;
 
   /// Code fidèle aléatoire indépendant, fourni par le serveur.
   /// Jamais dérivé du code de tutelle, lot 1 sécurité.
@@ -194,11 +207,12 @@ class Church {
       'Ü': 'U',
       'Ý': 'Y',
     };
-    final mots = name
-        .split(RegExp(r'\s+'))
-        .where((mot) => mot.isNotEmpty)
-        .take(3)
-        .toList();
+    final mots =
+        name
+            .split(RegExp(r'\s+'))
+            .where((mot) => mot.isNotEmpty)
+            .take(3)
+            .toList();
     if (mots.isEmpty) return '';
     return mots.map((mot) {
       final lettre = mot[0].toUpperCase();
@@ -259,17 +273,18 @@ class ChurchNode extends Church {
   });
 
   factory ChurchNode.fromJson(Map<String, dynamic> json) => ChurchNode(
-    id: texteRequis(json['id'], 'church.id'),
-    code: texteJson(json['code']),
+    id: texteRequis(json['id'] ?? json['eglise_id'], 'church.id'),
+    code: texteJson(json['code'] ?? json['eglise_code']),
     codeFidele: texteOptionnelJson(json['code_fidele']),
-    name: texteJson(json['name']),
+    name: texteJson(json['name'] ?? json['eglise_nom'] ?? json['nom_officiel']),
     parentChurchId: texteOptionnelJson(json['parent_church_id']),
     city: texteOptionnelJson(json['city']),
     phone: texteOptionnelJson(json['phone']),
     email: texteOptionnelJson(json['email']),
-    status: texteJson(json['status'], defaut: 'active').isEmpty
-        ? 'active'
-        : texteJson(json['status'], defaut: 'active'),
+    status:
+        texteJson(json['status'], defaut: 'active').isEmpty
+            ? 'active'
+            : texteJson(json['status'], defaut: 'active'),
     role: texteOptionnelJson(json['role']),
     logoUrl: texteOptionnelJson(json['logo_url']),
     banniereUrl: texteOptionnelJson(json['banniere_url']),
@@ -282,8 +297,8 @@ class ChurchNode extends Church {
     templeReduit: texteOptionnelJson(json['temple_reduit']),
     abreviation: texteOptionnelJson(json['abreviation']),
     commune: texteOptionnelJson(json['commune']),
-    paysIso: texteOptionnelJson(json['pays']),
-    country: texteOptionnelJson(json['country']),
+    paysIso: _paysIsoJson(json),
+    country: _countryJson(json),
     prefereTempleReduit: boolJson(json['prefere_temple_reduit']),
     modeleFinancier: texteOptionnelJson(json['modele_financier']),
     paysFacturationIso: texteOptionnelJson(
@@ -316,9 +331,10 @@ class Membership {
     final church = Church.fromJson(
       mapJsonRequis(json['church'], 'membership.church'),
     );
-    final role = texteJson(json['role']).isNotEmpty
-        ? texteJson(json['role'])
-        : (church.role ?? '');
+    final role =
+        texteJson(json['role']).isNotEmpty
+            ? texteJson(json['role'])
+            : (church.role ?? '');
     if (role.isEmpty) {
       throw const FormatException('Champ membership.role absent.');
     }
@@ -338,10 +354,9 @@ class Membership {
   }
 
   static List<Membership> listeDepuisJson(Object? valeur) {
-    return listeJson(valeur)
-        .map(Membership.essayerDepuisJson)
-        .whereType<Membership>()
-        .toList();
+    return listeJson(
+      valeur,
+    ).map(Membership.essayerDepuisJson).whereType<Membership>().toList();
   }
 }
 
@@ -383,11 +398,35 @@ class TreeResult {
   const TreeResult({required this.arbre, required this.demandesRattachement});
 }
 
+/// ISO pays, clés serveur tolérées. `pays` vaut ISO dans les
+/// réponses église, nom complet dans la réponse identité.
+String? _paysIsoJson(Map<String, dynamic> json) {
+  for (final cle in ['pays_iso', 'pays', 'pays_facturation_iso']) {
+    final valeur = texteOptionnelJson(json[cle]);
+    if (valeur == null) continue;
+    final iso = valeur.trim().toUpperCase();
+    if (RegExp(r'^[A-Z]{2}$').hasMatch(iso)) return iso;
+    final depuisNom = isoDepuisNomPays(valeur);
+    if (depuisNom != null) return depuisNom;
+  }
+  return isoDepuisNomPays(texteOptionnelJson(json['country']));
+}
+
+/// Nom pays stocké, repli `pays` nom complet réponse identité.
+String? _countryJson(Map<String, dynamic> json) {
+  final country = texteOptionnelJson(json['country']);
+  if (country != null) return country;
+  final pays = texteOptionnelJson(json['pays']);
+  if (pays == null || RegExp(r'^[A-Za-z]{2}$').hasMatch(pays)) return null;
+  return pays;
+}
+
 /// Date d'effet du pays de facturation, clés serveur tolérées :
 /// `pays_facturation_date_effet`, `pays_facturation_date` ou
 /// `date_effet_pays_facturation`. Null si absente ou illisible.
 DateTime? _dateFacturationJson(Map<String, dynamic> json) {
-  final valeur = json['pays_facturation_date_effet'] ??
+  final valeur =
+      json['pays_facturation_date_effet'] ??
       json['pays_facturation_date'] ??
       json['date_effet_pays_facturation'];
   if (valeur is String) return DateTime.tryParse(valeur);

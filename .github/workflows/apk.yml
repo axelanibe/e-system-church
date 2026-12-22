@@ -1,9 +1,8 @@
-# e-System Church — APK de test
+# e-System Church — APK signée
 # Construction de l'APK Android par GitHub Actions, déclenchement manuel seulement.
-# La construction locale échoue, Gradle coupe la connexion au daemon, donc on
-# construit ici, sur ubuntu-latest, avec Flutter 3.47.9 stable, comme le CI web.
-# APK de test par lien direct seulement, pas publiée sur Play Store.
-# Signature debug pour l'instant, pas de signature de publication, à dire clairement.
+# Signature de publication, même keystore chiffré et mêmes secrets GitHub
+# que le workflow AAB. Aucune signature debug.
+# APK par lien direct seulement, pas publiée sur Play Store.
 # Aucun secret n'y est écrit. L'API par défaut est l'API Render en production,
 # https://e-system-church.onrender.com, définie dans app/lib/config/app_config.dart.
 name: APK
@@ -28,9 +27,23 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
       - run: flutter analyze
+      - name: Préparer la signature de publication
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -in android/upload-keystore.jks.enc -out android/upload-keystore.jks -pass pass:"$ANDROID_KEYSTORE_DECRYPT_PASSWORD"
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+        env:
+          ANDROID_KEYSTORE_DECRYPT_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_DECRYPT_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - run: flutter build apk --flavor prod --split-per-abi --release --verbose
       - uses: actions/upload-artifact@v4
         with:
-          name: e-system-church-apk
+          name: e-system-church-apk-signee
           path: app/build/app/outputs/flutter-apk/*.apk
           retention-days: 14

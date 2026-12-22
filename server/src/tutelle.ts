@@ -80,7 +80,11 @@ export async function resoudreMereTutelle(
     : "code_eglise";
 
   if (entree.parentChurchId) {
-    parent = await lireEglise(client, entree.parentChurchId);
+    parent = await lireEglise(
+      client,
+      entree.parentChurchId,
+      entree.verrouiller !== false,
+    );
   } else if (entree.code) {
     const code = normaliserCodeTutelle(entree.code);
     if (code.startsWith("ESC-T-")) {
@@ -118,23 +122,30 @@ export async function resoudreMereTutelle(
         );
       }
       codeTutelleId = ligne.id;
-      parent = await lireEglise(client, ligne.church_id);
+      parent = await lireEglise(
+        client,
+        ligne.church_id,
+        entree.verrouiller !== false,
+      );
     } else {
       const { rows } = await client.query<MereTutelle>(
         `SELECT id, code, name, city, parent_church_id, status
            FROM churches
-          WHERE code = $1`,
+          WHERE code = $1${entree.verrouiller === false ? "" : " FOR UPDATE"}`,
         [code],
       );
       parent = rows[0] ?? null;
     }
   }
 
-  if (!parent || parent.status !== "active") {
+  // Garde racine lot 1A, profondeur maximale un. Une tutelle ne
+  // devient jamais mère. Réponse neutre identique, aucune identité
+  // ni aucun statut d'une autre église révélé au demandeur.
+  if (!parent || parent.status !== "active" || parent.parent_church_id !== null) {
     return erreur(
       400,
       "invalid_parent",
-      "Église mère introuvable ou inactive.",
+      "Église mère introuvable, inactive ou déjà sous tutelle.",
     );
   }
   return { ok: true, parent, codeTutelleId, origine };
@@ -181,6 +192,30 @@ export async function snapshotTransfert(
     historique: ligne?.historique ?? 0,
     pris_le: new Date().toISOString(),
   };
+}
+
+/**
+ * Garde racine lot 1A pour l'église actrice. Une église sous
+ * tutelle garde tous ses autres modules, mais ne crée, n'accepte,
+ * n'importe et ne génère aucun code d'annexe. Ligne verrouillée
+ * dans la transaction appelante, aucune course avec un rattachement.
+ */
+export async function verifierEgliseRacine(
+  client: Pool | PoolClient,
+  churchId: string,
+): Promise<ErreurTutelle | null> {
+  const eglise = await lireEglise(client, churchId, true);
+  if (!eglise || eglise.status !== "active") {
+    return erreur(400, "invalid_church", "Église introuvable ou inactive.");
+  }
+  if (eglise.parent_church_id !== null) {
+    return erreur(
+      403,
+      "tutelle_sans_annexe",
+      "Une église sous tutelle ne peut pas avoir d'annexe.",
+    );
+  }
+  return null;
 }
 
 export async function verifierEgliseAutonomeSansAnnexe(

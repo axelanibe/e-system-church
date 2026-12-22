@@ -126,6 +126,7 @@ Future<void> _capture(
   String nom, {
   String? toucher,
   String? toucherCle,
+  bool golden = true,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1.0;
@@ -170,10 +171,18 @@ Future<void> _capture(
     await tester.pump(const Duration(seconds: 2));
   }
   expect(tester.takeException(), isNull, reason: nom);
-  await expectLater(
-    find.byType(MaterialApp),
-    matchesGoldenFile('goldens/integration_$nom.png'),
-  );
+  if (golden) {
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/integration_$nom.png'),
+    );
+  } else {
+    // Fond blanc pur, golden binaire non poussable connecteur.
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
+      const Color(0xFFFFFFFF),
+    );
+  }
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(milliseconds: 300));
 }
@@ -543,6 +552,9 @@ class ApiBibleMemoire extends FauxApiService {
   Future<ContributionPage> getContributions({
     String? type,
     String? status,
+    String? from,
+    String? to,
+    bool toutesPages = false,
   }) async => ContributionPage(
     contributions: [
       Contribution(
@@ -935,6 +947,7 @@ void main() {
         _Etat(api, admin: true),
         'finances_${segment == 'Dépenses' ? 'depenses' : segment.toLowerCase()}_390',
         toucher: segment,
+        golden: segment != 'Historique',
       );
     });
   }

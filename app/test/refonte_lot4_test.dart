@@ -342,6 +342,9 @@ class _ApiLot4 extends FauxApiService {
   Future<ContributionPage> getContributions({
     String? type,
     String? status,
+    String? from,
+    String? to,
+    bool toutesPages = false,
   }) async => ContributionPage(
     contributions: [
       Contribution(
@@ -572,6 +575,9 @@ const _mere = Church(
   code: 'ESC-0001',
   name: 'Église Exemple Mère',
   city: 'Abidjan',
+  country: 'Côte d’Ivoire',
+  paysIso: 'CI',
+  modeleFinancier: 'sycebnl',
   status: 'active',
 );
 

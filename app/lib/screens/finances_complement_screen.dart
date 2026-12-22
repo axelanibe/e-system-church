@@ -1304,7 +1304,7 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     return Scaffold(
-      backgroundColor: PaletteEsc.surface,
+      backgroundColor: PaletteEsc.blanc,
       appBar: const AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
@@ -1314,7 +1314,10 @@ class _RapportFinancierScreenState extends State<RapportFinancierScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 104),
         children: [
-          RapportVerrouilleMaquette(paysIso: state.church?.paysRapportIso),
+          RapportVerrouilleMaquette(
+            paysIso: state.church?.paysRapportIso,
+            modeleCode: state.church?.modeleFinancier,
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _anneeController,

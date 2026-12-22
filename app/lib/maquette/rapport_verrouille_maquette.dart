@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../utils/modeles_financiers.dart';
-import '../utils/villes_pays.dart';
+import '../widgets/drapeau_pays.dart';
 
 /// Modèle de rapport verrouillé par le pays d'inscription.
 ///
@@ -14,11 +14,84 @@ class RapportVerrouilleMaquette extends StatelessWidget {
   /// Code ISO du pays d'inscription stocké, par exemple CI.
   final String? paysIso;
 
-  const RapportVerrouilleMaquette({super.key, required this.paysIso});
+  /// Modèle stocké serveur, repli si une ancienne réponse a
+  /// perdu le pays. Pays connu reste prioritaire.
+  final String? modeleCode;
+
+  /// Exercice choisi dans Rapports, pour le décompte de dépôt.
+  final int? exercice;
+
+  /// Jour courant injectable pour les tests du décompte.
+  final DateTime? aujourdHui;
+
+  /// Rapport marqué déposé, décompte arrêté.
+  final bool rapportDepose;
+
+  /// Date de dépôt AAAA-MM-JJ, affichée quand déposé.
+  final String? deposeLe;
+
+  const RapportVerrouilleMaquette({
+    super.key,
+    required this.paysIso,
+    this.modeleCode,
+    this.exercice,
+    this.aujourdHui,
+    this.rapportDepose = false,
+    this.deposeLe,
+  });
 
   /// Code du seul modèle permis pour ce pays.
-  static String codeModelePourPays(String? paysIso) =>
-      modeleFinancierPropose(paysIso);
+  static String codeModelePourPays(String? paysIso, [String? modeleCode]) {
+    final iso = (paysIso ?? '').trim().toUpperCase();
+    // Pays connu prioritaire, même générique. Un modèle stocké
+    // périmé, SYCEBNL hors UEMOA par exemple, ne revient jamais.
+    if (iso.isNotEmpty) return modeleFinancierPropose(iso);
+    final stocke = (modeleCode ?? '').trim();
+    return modelesFinanciers.any((m) => m.code == stocke)
+        ? stocke
+        : 'generique';
+  }
+
+  static const _mois = [
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
+  ];
+
+  /// Décompte seul, date et jours. Null sans date déterministe.
+  String? _decompte(ModeleFinancier modele, String iso) {
+    final echeance = modele.echeanceDepot(
+      exercice ?? DateTime.now().year,
+      paysIso: iso,
+    );
+    if (echeance == null) return null;
+    final jour = aujourdHui ?? DateTime.now();
+    final aujourdhui = DateTime(jour.year, jour.month, jour.day);
+    final jours = echeance.difference(aujourdhui).inDays;
+    final date =
+        '${echeance.day} ${_mois[echeance.month - 1]} ${echeance.year}';
+    if (jours > 1) return 'Dépôt avant $date · $jours jours';
+    if (jours == 1) return 'Dépôt avant $date · 1 jour';
+    if (jours == 0) return 'Dépôt aujourd’hui, $date';
+    final retard = -jours;
+    return 'Échéance $date · échue depuis $retard ${retard == 1 ? 'jour' : 'jours'}';
+  }
+
+  String _libelleDepose() {
+    final brut = (deposeLe ?? '').trim();
+    final date = DateTime.tryParse(brut);
+    if (date == null) return 'Rapport déposé';
+    return 'Rapport déposé le ${date.day} ${_mois[date.month - 1]} ${date.year}';
+  }
 
   static String nomPays(String? paysIso) {
     return switch ((paysIso ?? '').trim().toUpperCase()) {
@@ -40,10 +113,14 @@ class RapportVerrouilleMaquette extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iso = (paysIso ?? '').trim().toUpperCase();
-    final code = codeModelePourPays(iso);
+    final code = codeModelePourPays(paysIso, modeleCode);
     final modele = modeleFinancierParCode(code);
+    final iso =
+        (paysIso ?? '').trim().isEmpty
+            ? modele.paysIso
+            : (paysIso ?? '').trim().toUpperCase();
     final titre = code == 'sycebnl' ? '${nomPays(iso)}, SYCEBNL' : modele.titre;
+    final decompte = rapportDepose ? _libelleDepose() : _decompte(modele, iso);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -65,23 +142,11 @@ class RapportVerrouilleMaquette extends StatelessWidget {
           decoration: BoxDecoration(
             color: PaletteEsc.blanc,
             borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: PaletteEsc.ligne),
           ),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: PaletteEsc.surface,
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    drapeauPays(iso).isEmpty ? '🏳' : drapeauPays(iso),
-                    style: const TextStyle(fontSize: 22),
-                  ),
-                ),
-              ),
+              DrapeauPays(iso: iso, largeur: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -103,14 +168,22 @@ class RapportVerrouilleMaquette extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const Text(
-                      'Pays d’inscription',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        color: PaletteEsc.texteSecondaire,
+                    if (decompte != null)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          decompte,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: PaletteEsc.bleuFonce,
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -149,6 +222,44 @@ class RapportVerrouilleMaquette extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Bouton direct Rapport déposé, annulation si erreur.
+class BoutonRapportDepose extends StatelessWidget {
+  final bool depose;
+  final bool enCours;
+  final VoidCallback onDepose;
+  final VoidCallback onAnnuler;
+  const BoutonRapportDepose({
+    super.key,
+    required this.depose,
+    required this.enCours,
+    required this.onDepose,
+    required this.onAnnuler,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (depose) {
+      return OutlinedButton(
+        onPressed: enCours ? null : onAnnuler,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(44, 52),
+          foregroundColor: PaletteEsc.bleu,
+        ),
+        child: const Text('Annuler le dépôt'),
+      );
+    }
+    return FilledButton(
+      onPressed: enCours ? null : onDepose,
+      style: FilledButton.styleFrom(
+        backgroundColor: PaletteEsc.bleu,
+        foregroundColor: PaletteEsc.blanc,
+        minimumSize: const Size(44, 52),
+      ),
+      child: Text(enCours ? 'Enregistrement' : 'Rapport déposé'),
     );
   }
 }

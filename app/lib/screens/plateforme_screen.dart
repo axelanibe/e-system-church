@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'cycle_eglise_screen.dart';
+
 import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
@@ -7,7 +10,6 @@ import '../config/icones_lucide.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../models/suppression_eglise.dart';
 import '../models/acces_plateforme.dart';
 import '../models/nettoyage_test.dart';
 import '../models/plateforme.dart';
@@ -25,6 +27,7 @@ import '../maquette/filtre_deroulant_maquette.dart';
 import '../widgets/code_copiable_esc.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/logo_app.dart';
+import '../widgets/route_introuvable.dart';
 import '../widgets/vitrine_esc.dart';
 import 'a_propos_screen.dart';
 import 'langue_donnees_screen.dart';
@@ -428,7 +431,8 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
   void initState() {
     super.initState();
     _pont = widget.pontRoute ?? pontRouteFragment;
-    final route = RouteFragment.analyser(_pont.lire());
+    final fragmentInitial = _pont.lire();
+    final route = RouteFragment.analyser(fragmentInitial);
     if (route != null && route.role == RoleRouteFragment.plateforme) {
       if (_superAdmin || route.onglet == 0 || route.onglet == 5) {
         _index = route.onglet == 5 ? _indexMenu : route.onglet;
@@ -436,6 +440,16 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
       }
     }
     _arreterEcoute = _pont.ecouter(_surFragment);
+    if (fragmentRouteNonVide(fragmentInitial) &&
+        (route == null ||
+            route.role != RoleRouteFragment.plateforme ||
+            (!_superAdmin && route.onglet != 0 && route.onglet != 5))) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        signalerRouteIntrouvable(context);
+        _ecrireRoute();
+      });
+    }
     _future = _demanderChiffres();
     if (_superAdmin) _eglisesRecentes = _demanderEglisesRecentes();
   }
@@ -462,12 +476,19 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
 
   void _surFragment(String fragment) {
     final route = RouteFragment.analyser(fragment);
-    if (!mounted ||
-        route == null ||
-        route.role != RoleRouteFragment.plateforme) {
+    if (!mounted) return;
+    if (route == null || route.role != RoleRouteFragment.plateforme) {
+      if (fragmentRouteNonVide(fragment)) {
+        signalerRouteIntrouvable(context);
+        _ecrireRoute();
+      }
       return;
     }
-    if (!_superAdmin && route.onglet != 0 && route.onglet != 5) return;
+    if (!_superAdmin && route.onglet != 0 && route.onglet != 5) {
+      signalerRouteIntrouvable(context);
+      _ecrireRoute();
+      return;
+    }
     if (route == _routeActuelle) return;
     _applicationFragment = true;
     try {
@@ -841,12 +862,14 @@ class _PlateformeScreenState extends State<PlateformeScreen> {
                                 _BoutonActionPlateforme(
                                   cle: const ValueKey('accueil-pare-feu'),
                                   libelle: 'Pare-feu',
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          const PlateformePareFeuScreen(),
-                                    ),
-                                  ),
+                                  onTap:
+                                      () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder:
+                                              (_) =>
+                                                  const PlateformePareFeuScreen(),
+                                        ),
+                                      ),
                                 ),
                                 const SizedBox(width: 8),
                                 _BoutonActionPlateforme(
@@ -1515,7 +1538,6 @@ class _DetailEglisePlateformeScreenState
     extends State<_DetailEglisePlateformeScreen> {
   late Map<String, dynamic> _eglise;
   late Future<List<Map<String, dynamic>>> _factures;
-  bool _envoi = false;
 
   @override
   void initState() {
@@ -1530,116 +1552,6 @@ class _DetailEglisePlateformeScreenState
     if (maj != null && mounted) {
       setState(() => _eglise = {..._eglise, ...maj});
       showSuccess(context, 'Compte prolongé.');
-    }
-  }
-
-  Future<void> _modifier({String? statut, int? prolongerJours}) async {
-    setState(() => _envoi = true);
-    try {
-      final resultat = await context
-          .read<AppState>()
-          .api
-          .modifierEglisePlateforme(
-            '${_eglise['id']}',
-            statut: statut,
-            prolongerJours: prolongerJours,
-          );
-      if (!mounted) return;
-      final maj = resultat['eglise'];
-      setState(() {
-        if (maj is Map) {
-          _eglise = {..._eglise, ...Map<String, dynamic>.from(maj)};
-        }
-      });
-      showSuccess(context, 'Église mise à jour.');
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-    } finally {
-      if (mounted) setState(() => _envoi = false);
-    }
-  }
-
-  /// Suppression complète, annexe seulement. Le serveur refuse
-  /// une église mère pour le super admin, aucune porte fausse.
-  /// Aperçu serveur, code retapé, suppression en transaction.
-  Future<void> _supprimerCompletement() async {
-    final api = context.read<AppState>().api;
-    final id = '${_eglise['id']}';
-    SuppressionEgliseApercu apercu;
-    try {
-      apercu = await api.getSuppressionEgliseApercu(egliseId: id);
-    } catch (e) {
-      if (mounted) showApiError(context, e);
-      return;
-    }
-    if (!mounted) return;
-    final controleur = TextEditingController();
-    var codeOk = false;
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => StatefulBuilder(
-            builder:
-                (ctx, setDialogState) => AlertDialog(
-                  title: const Text('Supprimer complètement ?'),
-                  content: SizedBox(
-                    width: double.maxFinite,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${apercu.eglise.nom} (${apercu.eglise.code})',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 8),
-                          Text('${apercu.total} éléments supprimés.'),
-                          for (final ligne in apercu.lignesComptes) Text(ligne),
-                          const SizedBox(height: 12),
-                          TextField(
-                            controller: controleur,
-                            onChanged:
-                                (v) => setDialogState(
-                                  () =>
-                                      codeOk =
-                                          v.trim().toUpperCase() ==
-                                          apercu.eglise.code.toUpperCase(),
-                                ),
-                            decoration: InputDecoration(
-                              labelText:
-                                  'Retaper le code ${apercu.eglise.code}',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(false),
-                      child: const Text('Annuler'),
-                    ),
-                    FilledButton(
-                      onPressed:
-                          codeOk ? () => Navigator.of(ctx).pop(true) : null,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: PaletteEsc.rouge,
-                      ),
-                      child: const Text('Supprimer'),
-                    ),
-                  ],
-                ),
-          ),
-    );
-    if (confirme != true || !mounted) return;
-    try {
-      await api.executerSuppressionEglise(egliseId: id);
-      if (!mounted) return;
-      showSuccess(context, 'Église supprimée.');
-      Navigator.of(context).pop(true);
-    } catch (e) {
-      if (mounted) showApiError(context, e);
     }
   }
 
@@ -1812,25 +1724,40 @@ class _DetailEglisePlateformeScreenState
             },
           ),
           _LigneListePlateforme(
-            icone: suspendue ? 'check' : 'circle-alert',
-            titre: suspendue ? 'Activer' : 'Suspendre',
-            onTap:
-                _envoi
-                    ? null
-                    : () {
-                      Navigator.of(context).pop();
-                      _modifier(statut: suspendue ? 'active' : 'suspendue');
-                    },
+            icone: 'trash-2',
+            titre: 'Suppression ordinaire',
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder:
+                      (_) => PlateformeCycleEgliseScreen(
+                        egliseId: '${_eglise['id']}',
+                        nom: nom,
+                        code: code,
+                        mode: ModeSuppressionPlateforme.ordinaire,
+                      ),
+                ),
+              );
+            },
           ),
-          if (_eglise['parent_church_id'] != null)
-            _LigneListePlateforme(
-              icone: 'trash-2',
-              titre: 'Supprimer complètement',
-              onTap: () {
-                Navigator.of(context).pop();
-                _supprimerCompletement();
-              },
-            ),
+          _LigneListePlateforme(
+            icone: 'circle-alert',
+            titre: 'Suppression urgence fraude',
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder:
+                      (_) => PlateformeCycleEgliseScreen(
+                        egliseId: '${_eglise['id']}',
+                        nom: nom,
+                        code: code,
+                      ),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -1926,8 +1853,8 @@ class _DetailEglisePlateformeScreenState
                   ),
                   _BoutonPrimairePlateforme(
                     icone: 'clock',
-                    libelle: _envoi ? 'Envoi…' : 'Prolonger',
-                    onTap: _envoi ? null : _prolongerDetail,
+                    libelle: 'Prolonger',
+                    onTap: _prolongerDetail,
                   ),
                 ],
               ),

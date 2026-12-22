@@ -17,6 +17,9 @@ import '../models/cultes.dart';
 import '../models/qr_presence.dart';
 import '../services/api_service.dart';
 import '../services/impression_pdf.dart';
+import '../services/langue_installation.dart';
+import '../services/langues_logiciel.dart';
+import '../services/preferences_locales.dart';
 import '../state/app_state.dart';
 import '../widgets/reglages_presence_invitation.dart';
 import '../utils/format.dart';
@@ -24,6 +27,7 @@ import '../utils/modeles_financiers.dart';
 import '../utils/qr_carte.dart';
 import '../utils/sycebnl_excel.dart';
 import 'bureau_brouillons.dart';
+import 'bureau_comptabilite_mondiale.dart';
 import 'bureau_certificats_pdf.dart';
 import 'bureau_lot4_ecrans.dart';
 import 'bureau_mise_a_jour.dart';
@@ -563,6 +567,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   bool _afficherNomCentreAccueil = false;
   String _momentCentreAccueil = '';
   MediaProjectionTablette? _mediaTablette;
+  int _attenteTablette = 0;
   bool _importGeneral = false;
   bool _groupesComplet = false;
   bool _navRepliee = false;
@@ -594,7 +599,108 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       _horloge = Timer.periodic(const Duration(seconds: 20), (_) {
         if (mounted) setState(() => _maintenant = DateTime.now());
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _choixLanguePremierLancement();
+      });
     }
+  }
+
+  /// Premier lancement, langue souhaitée préremplie depuis
+  /// l'installateur, modifiable ensuite dans Paramètres.
+  Future<void> _choixLanguePremierLancement() async {
+    if (!mounted) return;
+    final prefs = context.read<PreferencesLocales>();
+    if (!prefs.initialise || prefs.langueChoisie) return;
+    final installation = await langueChoisieInstallation();
+    if (!mounted) return;
+    await _dialogueLangue(prefs, initiale: installation ?? prefs.langue);
+  }
+
+  Future<void> _dialogueLangue(
+    PreferencesLocales prefs, {
+    String? initiale,
+  }) async {
+    var choix = initiale ?? prefs.langue;
+    if (!langueLogicielConnue(choix)) choix = 'fr';
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (contexte) => StatefulBuilder(
+            builder:
+                (contexte, maj) => AlertDialog(
+                  title: const Text('Langue souhaitée'),
+                  content: SizedBox(
+                    width: 360,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          initialValue: choix,
+                          isExpanded: true,
+                          items: [
+                            for (final l in languesLogiciel)
+                              DropdownMenuItem(
+                                value: l.$1,
+                                child: Text(
+                                  languesInterfacePretes.contains(l.$1)
+                                      ? l.$2
+                                      : '${l.$2} · traduction à charger',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) maj(() => choix = v);
+                          },
+                        ),
+                        if (!languesInterfacePretes.contains(choix)) ...[
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Interface pas encore traduite. Repli français affiché, aucun texte inventé.',
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    FilledButton(
+                      onPressed: () => Navigator.pop(contexte, true),
+                      child: const Text('Commencer'),
+                    ),
+                  ],
+                ),
+          ),
+    );
+    if (ok == true) await prefs.definirLangue(choix);
+  }
+
+  Widget _boutonLangue() {
+    PreferencesLocales? prefs;
+    try {
+      prefs = context.read<PreferencesLocales>();
+    } catch (_) {
+      prefs = null;
+    }
+    final code = (prefs?.langue ?? 'fr').toUpperCase();
+    return Padding(
+      padding: const EdgeInsets.only(left: 10),
+      child: Tooltip(
+        message: 'Langue $code',
+        child: OutlinedButton.icon(
+          onPressed: () => _dialogueLangue(prefs ?? PreferencesLocales()),
+          icon: const Icon(Icons.language_rounded, size: 16),
+          label: const SizedBox.shrink(),
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            minimumSize: const Size(36, 36),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -663,7 +769,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       await etat.switchChurch(id);
       _egliseChargee = null;
       if (mounted) {
-        setState(() => _module = BureauModule.tableauBord);
+        setState(() {
+          _module = BureauModule.tableauBord;
+          _mediaTablette = null;
+          _attenteTablette = 0;
+        });
         await _charger();
       }
     } on ApiException catch (e) {
@@ -728,11 +838,13 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   @override
   Widget build(BuildContext context) {
     final etat = context.watch<AppState>();
-    final modules = modulesPourRole(etat.role);
+    final modules = modulesPourRole(
+      etat.role,
+      estTutelle: etat.church?.isMere == false,
+    );
     const modulesHorsNavigation = {
       BureauModule.modeCulte,
       BureauModule.enfants,
-      BureauModule.projection,
       BureauModule.centreAccueil,
       BureauModule.projectionTablette,
     };
@@ -798,6 +910,8 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     final horsLigne = _donnees.horsLigne;
     final mere = eglise?.isMere ?? true;
     const blanc = Colors.white;
+    // 1280x720 dpr 1,5, barre respirante, essentiel seulement.
+    final petit = MediaQuery.sizeOf(context).width < 980;
     return Container(
       height: 52,
       color: BureauCouleurs.nuit1,
@@ -852,66 +966,67 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               ],
             ),
           ),
-          const SizedBox(width: 16),
-          PopupMenuButton<String>(
-            tooltip: 'Bascule Mère Tutelle, changer d’église',
-            onSelected: _changerEglise,
-            itemBuilder:
-                (_) => [
-                  for (final m in etat.eglises)
-                    PopupMenuItem(
-                      value: m.church.id,
-                      child: Text(
-                        '${m.church.isMere ? 'Mère' : 'Tutelle'} · ${m.church.nomAffiche}',
-                      ),
-                    ),
-                  if (_donnees.annexes.isNotEmpty) const PopupMenuDivider(),
-                  for (final a in _donnees.annexes)
-                    PopupMenuItem(
-                      value: 'annexe:${a.titre}',
-                      enabled: false,
-                      child: Text('Tutelle visible · ${a.titre}'),
-                    ),
-                ],
-            child: Container(
-              height: 34,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: BureauCouleurs.nuit2,
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: const Color(0xFF2A4A7A)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _segmentBascule('Mère', mere),
-                  _segmentBascule('Tutelle', !mere),
-                  if (!compact) ...[
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 150),
-                      child: Text(
-                        eglise?.nomAffiche ?? 'Église',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: blanc,
+          SizedBox(width: petit ? 8 : 16),
+          if (!petit)
+            PopupMenuButton<String>(
+              tooltip: 'Bascule Mère Tutelle, changer d’église',
+              onSelected: _changerEglise,
+              itemBuilder:
+                  (_) => [
+                    for (final m in etat.eglises)
+                      PopupMenuItem(
+                        value: m.church.id,
+                        child: Text(
+                          '${m.church.isMere ? 'Mère' : 'Tutelle'} · ${m.church.nomAffiche}',
                         ),
                       ),
-                    ),
-                    const Icon(
-                      Icons.expand_more_rounded,
-                      size: 16,
-                      color: blanc,
-                    ),
-                    const SizedBox(width: 4),
+                    if (_donnees.annexes.isNotEmpty) const PopupMenuDivider(),
+                    for (final a in _donnees.annexes)
+                      PopupMenuItem(
+                        value: 'annexe:${a.titre}',
+                        enabled: false,
+                        child: Text('Tutelle visible · ${a.titre}'),
+                      ),
                   ],
-                ],
+              child: Container(
+                height: 34,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: BureauCouleurs.nuit2,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: const Color(0xFF2A4A7A)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _segmentBascule('Mère', mere),
+                    _segmentBascule('Tutelle', !mere),
+                    if (!compact) ...[
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 150),
+                        child: Text(
+                          eglise?.nomAffiche ?? 'Église',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: blanc,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.expand_more_rounded,
+                        size: 16,
+                        color: blanc,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                  ],
+                ),
               ),
             ),
-          ),
           const SizedBox(width: 12),
           Expanded(
             child: Center(
@@ -936,36 +1051,41 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                           color: BureauCouleurs.navGroupe,
                         ),
                         const SizedBox(width: 8),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Rechercher membre, acte, chant, verset',
+                            petit
+                                ? 'Rechercher'
+                                : 'Rechercher membre, acte, chant, verset',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12.5,
                               color: BureauCouleurs.navTexte,
                             ),
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: BureauCouleurs.nuit1,
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: const Color(0xFF2A4A7A)),
-                          ),
-                          child: const Text(
-                            'Ctrl K',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: BureauCouleurs.navTexte,
+                        if (!petit)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: BureauCouleurs.nuit1,
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: const Color(0xFF2A4A7A),
+                              ),
+                            ),
+                            child: const Text(
+                              'Ctrl K',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: BureauCouleurs.navTexte,
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -1004,15 +1124,16 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                horsLigne ? 'Hors ligne' : 'En ligne',
-                maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: blanc,
+              if (!petit)
+                Text(
+                  horsLigne ? 'Hors ligne' : 'En ligne',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: blanc,
+                  ),
                 ),
-              ),
               Switch(
                 value: !horsLigne,
                 onChanged:
@@ -1289,6 +1410,9 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   ) {
     final repliee = largeur <= 64;
     String badge(BureauModule module) {
+      if (module == BureauModule.projection && _attenteTablette > 0) {
+        return _nombre(_attenteTablette);
+      }
       final compteur = _donnees.compteurs[module];
       if (compteur != null &&
           const {
@@ -1329,7 +1453,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                               ),
                             ),
                           ),
-                        for (final module in navigationBureau.where(
+                        for (final module in modules.where(
                           (m) => m.groupe == groupe,
                         ))
                           _entreeNav(
@@ -1339,7 +1463,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                             sousEntree: false,
                             repliee: repliee,
                             badge: badge(module),
-                            verrou: !accesModuleBureau(etat.role, module),
+                            verrou:
+                                !accesModuleBureau(
+                                  etat.role,
+                                  module,
+                                  estTutelle: etat.church?.isMere == false,
+                                ),
                             onTap: () => _ouvrir(module),
                           ),
                       ],
@@ -1637,14 +1766,84 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     double marge,
     double rail,
   ) {
+    return _contenuPrincipal(etat, modules, marge, rail);
+  }
+
+  Widget _contenuPrincipal(
+    AppState etat,
+    List<BureauModule> modules,
+    double marge,
+    double rail,
+  ) {
     if (_chargement && _premierChargement) {
       return const Center(child: CircularProgressIndicator());
     }
+    // Réception tablette permanente logiciel, tous modules.
+    // Écrans montés une fois, masqués hors module, jamais détruits
+    // par navigation. Serveur local, sondage, cache, programme,
+    // aperçu et fenêtre TV gardés. Heure figée captures seulement,
+    // aucun montage masqué pendant goldens.
+    final permanent = widget.heureFixe == null;
+    bool acces(BureauModule module) => accesModuleBureau(
+      etat.role,
+      module,
+      estTutelle: etat.church?.isMere == false,
+    );
+    final tablettePermanente =
+        permanent && acces(BureauModule.projectionTablette);
+    final regiePermanente = permanent && acces(BureauModule.projection);
+    if (!tablettePermanente && !regiePermanente) {
+      return _contenuModule(etat, modules, marge, rail);
+    }
+    final modulePermanent =
+        (_module == BureauModule.projectionTablette && tablettePermanente) ||
+        (_module == BureauModule.projection && regiePermanente);
+    return Stack(
+      children: [
+        if (tablettePermanente)
+          Positioned.fill(
+            child: Offstage(
+              offstage: _module != BureauModule.projectionTablette,
+              child: TickerMode(
+                enabled: _module == BureauModule.projectionTablette,
+                child: _pageProjectionTablette(marge),
+              ),
+            ),
+          ),
+        if (regiePermanente)
+          Positioned.fill(
+            child: Offstage(
+              offstage: _module != BureauModule.projection,
+              child: TickerMode(
+                enabled: _module == BureauModule.projection,
+                child: _pageProjection(
+                  marge,
+                  actif: _module == BureauModule.projection,
+                ),
+              ),
+            ),
+          ),
+        if (!modulePermanent)
+          Positioned.fill(child: _contenuModule(etat, modules, marge, rail)),
+      ],
+    );
+  }
+
+  Widget _contenuModule(
+    AppState etat,
+    List<BureauModule> modules,
+    double marge,
+    double rail,
+  ) {
     if (_importGeneral) return const ImportGeneralScreen(embarque: true);
     if (_module == BureauModule.tableauBord) {
       return _tableauBord(etat, modules, marge, rail);
     }
-    if (!accesModuleBureau(etat.role, _module)) {
+    if (!accesModuleBureau(
+      etat.role,
+      _module,
+      estTutelle: etat.church?.isMere == false,
+    )) {
       return _pageVerrouille18(etat, marge, _module);
     }
     if (_module == BureauModule.centreAccueil) {
@@ -1653,7 +1852,12 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     if (_module == BureauModule.projectionTablette) {
       return _pageProjectionTablette(marge);
     }
-    if (_module == BureauModule.projection) return _pageProjection(marge);
+    if (_module == BureauModule.projection) {
+      return _pageProjection(marge);
+    }
+    if (_module == BureauModule.melangeurDirect) {
+      return _pageProjection(marge, melangeur: true);
+    }
     if (_module == BureauModule.parametres) {
       return _pageParametres(etat, marge);
     }
@@ -2109,12 +2313,17 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   /// Rail droit seul domicile des tâches À traiter du rôle.
   /// Centre sans aucun sujet déjà visible dans le rail.
   Widget _panneauTableauPrincipal(List<BureauModule> modules) {
-    final onglets = ['À valider', 'Prochains cultes', 'Annexes'];
+    final avecAnnexes = modules.contains(BureauModule.annexes);
+    final onglets = [
+      'À valider',
+      'Prochains cultes',
+      if (avecAnnexes) 'Annexes',
+    ];
     if (_ongletTableau == 0) {
       return _panneauCentreValidations(modules, onglets);
     }
     final (lignes, colonnes, module) = switch (_ongletTableau) {
-      2 => (
+      2 when avecAnnexes => (
         _donnees.lignes[BureauModule.annexes] ?? const <BureauLigne>[],
         const ['Annexe', 'Ville', 'Membres'],
         BureauModule.annexes,
@@ -3232,6 +3441,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   onPressed: _ouvrirImportGeneral,
                   icon: const Icon(Icons.upload_file_outlined, size: 16),
                   label: const Text('Import général'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                 ),
               ),
               Padding(
@@ -3242,16 +3455,23 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   style: FilledButton.styleFrom(
                     backgroundColor: BureauCouleurs.bleu,
                     foregroundColor: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                   label: const Text('Synchroniser'),
                 ),
               ),
+              _boutonLangue(),
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: OutlinedButton.icon(
                   onPressed: _verifierMiseAJour,
                   icon: const Icon(Icons.system_update_rounded, size: 16),
                   label: const Text('Mise à jour'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                 ),
               ),
               Padding(
@@ -3260,6 +3480,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
                   onPressed: () => etat.logout(),
                   icon: const Icon(Icons.logout_rounded, size: 16),
                   label: const Text('Se déconnecter'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                 ),
               ),
             ],
@@ -3295,12 +3519,17 @@ class _BureauCoquilleState extends State<BureauCoquille> {
             etat,
             'Paramètres',
             actions: [
+              _boutonLangue(),
               Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: OutlinedButton.icon(
                   onPressed: _verifierMiseAJour,
                   icon: const Icon(Icons.system_update_rounded, size: 16),
                   label: const Text('Mise à jour'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                 ),
               ),
               Padding(
@@ -3343,9 +3572,10 @@ class _BureauCoquilleState extends State<BureauCoquille> {
           setState(() {
             _nomCentreAccueil = demande.nom;
             _afficherNomCentreAccueil = demande.afficherNomTv;
-            _momentCentreAccueil = demande.type == 'nouvelle_personne'
-                ? 'Bienvenue'
-                : 'Témoignage';
+            _momentCentreAccueil =
+                demande.type == 'nouvelle_personne'
+                    ? 'Bienvenue'
+                    : 'Témoignage';
             _module = BureauModule.projection;
           });
         },
@@ -3358,6 +3588,15 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       padding: EdgeInsets.fromLTRB(marge, 12, marge, 14),
       child: ProjectionTabletteScreen(
         bureau: true,
+        onAttenteChange: (attente) {
+          if (mounted && attente != _attenteTablette) {
+            setState(() => _attenteTablette = attente);
+          }
+        },
+        onMediaAutomatique: (media) {
+          if (!mounted) return;
+          setState(() => _mediaTablette = media);
+        },
         onProjeter: (media) {
           setState(() {
             _mediaTablette = media;
@@ -3366,9 +3605,13 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         },
         onEcranNoir: () {
           setState(() {
-            _mediaTablette = const MediaProjectionTablette(
+            // Instance neuve, affichage automatique même écran noir répété.
+            _mediaTablette = MediaProjectionTablette(
               titre: 'Écran noir',
               type: 'noir',
+              statut: 'projetee',
+              direct: true,
+              sequence: DateTime.now().microsecondsSinceEpoch,
             );
             _module = BureauModule.projection;
           });
@@ -3377,7 +3620,11 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     );
   }
 
-  Widget _pageProjection(double marge) {
+  Widget _pageProjection(
+    double marge, {
+    bool melangeur = false,
+    bool actif = true,
+  }) {
     final etat = context.read<AppState>();
     final eglise = etat.church;
     return Padding(
@@ -3385,10 +3632,22 @@ class _BureauCoquilleState extends State<BureauCoquille> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _entetePage(etat, 'Projection', periode: 'Régie'),
+          _entetePage(
+            etat,
+            melangeur ? 'Mélangeur direct' : 'Projection culte',
+            periode: melangeur ? 'Direct en ligne' : 'Régie',
+          ),
           const SizedBox(height: 12),
           Expanded(
             child: BureauRegieProjection(
+              actif: actif,
+              mode:
+                  melangeur
+                      ? BureauModeRegie.melangeur
+                      : BureauModeRegie.projection,
+              onOuvrirTablette:
+                  () =>
+                      setState(() => _module = BureauModule.projectionTablette),
               eglise: eglise?.nomAffiche ?? 'e-System Church',
               cleCache: 'bureau_projection_${eglise?.id ?? 'sans-eglise'}',
               heureFixe: widget.heureFixe,
@@ -3398,7 +3657,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
               nomInitial: _nomCentreAccueil,
               afficherNomInitial: _afficherNomCentreAccueil,
               momentInitial: _momentCentreAccueil,
-              mediaTablette: _mediaTablette,
+              mediaTablette: melangeur ? null : _mediaTablette,
               nomsMembres: [
                 for (final nom
                     in _donnees.membresLot2

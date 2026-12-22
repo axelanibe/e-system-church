@@ -13,6 +13,8 @@ import '../models/us_restantes.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/periodes.dart';
+import '../maquette/rapport_verrouille_maquette.dart';
+import '../utils/modeles_financiers.dart';
 import '../utils/sycebnl_excel.dart';
 import '../maquette/filtre_deroulant_maquette.dart';
 import '../maquette/bouton_flottant_maquette.dart';
@@ -162,10 +164,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
   Future<void> _imprimer() async {
     final api = context.read<AppState>().api;
     final maintenant = DateTime.now();
+    final state = context.read<AppState>();
+    final modele = modeleFinancierParCode(
+      RapportVerrouilleMaquette.codeModelePourPays(
+        state.church?.paysRapportIso,
+        state.church?.modeleFinancier,
+      ),
+    );
     final lignes = _section == 3
-        ? const [
-            ('pdf', 'PDF, SYCEBNL', 'file-text'),
-            ('excel', 'Excel, SYCEBNL', 'table'),
+        ? [
+            ('pdf', 'PDF, ${modele.nomCourt}', 'file-text'),
+            ('excel', 'Excel, ${modele.nomCourt}', 'table'),
           ]
         : const [
             ('rapport', 'Rapport', 'file-text'),
@@ -205,23 +214,27 @@ class _FinancesScreenState extends State<FinancesScreen> {
       case 'pdf':
         await _partagerPdf(
           () => api.exporterSycebnlPdf(etat: 'bilan', annee: maintenant.year),
-          'sycebnl-bilan-${maintenant.year}.pdf',
-          'Bilan SYCEBNL ${maintenant.year}',
+          '${modele.code}-bilan-${maintenant.year}.pdf',
+          'Bilan ${modele.nomCourt} ${maintenant.year}',
         );
       case 'excel':
         try {
           final etats = await api.getDonneesSycebnl(annee: maintenant.year);
-          final bytes = construireClasseurSycebnl(etats);
+          final bytes = construireClasseurSycebnl(
+            etats,
+            nomModele: modele.nomCourt,
+            devise: state.devise,
+          );
           await SharePlus.instance.share(
             ShareParams(
               files: [
                 XFile.fromData(
                   Uint8List.fromList(bytes),
-                  name: 'sycebnl-${maintenant.year}.xlsx',
+                  name: '${modele.code}-${maintenant.year}.xlsx',
                   mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 ),
               ],
-              subject: 'États financiers SYCEBNL ${maintenant.year}',
+              subject: 'États financiers ${modele.nomCourt} ${maintenant.year}',
             ),
           );
           if (mounted) showSuccess(context, 'Export partagé.');
@@ -307,7 +320,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final state = context.watch<AppState>();
     if (!state.canReadFinances) {
       return Scaffold(
-        backgroundColor: PaletteEsc.surface,
+        backgroundColor: PaletteEsc.blanc,
         body: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
           child: Column(
@@ -326,7 +339,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     }
     final gestion = state.canManageFinances;
     return Scaffold(
-      backgroundColor: PaletteEsc.surface,
+      backgroundColor: PaletteEsc.blanc,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -389,12 +402,14 @@ class _DonneesVue {
   final ContributionPage page;
   final List<Contribution> toutes;
   final List<Promesse> promesses;
+  final List<String> periodes;
 
   const _DonneesVue({
     required this.chiffres,
     required this.page,
     required this.toutes,
     required this.promesses,
+    this.periodes = const [],
   });
 }
 
@@ -463,11 +478,18 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     // Cotisations du mois calculées depuis les contributions
     // confirmées du mois, sans dépendre du suivi des cotisations.
     // Si ce suivi échoue, la vue d’ensemble reste utilisable.
+    final bornes = bornesPeriodeFinancesMaquette(_periode);
     final results = await Future.wait<dynamic>([
       api.getContributions(),
       api.getCaisseSolde(),
       api.getCaisseMouvements(),
-      api.getContributions(type: _typeFilter, status: _statusFilter),
+      api.getContributions(
+        type: _typeFilter,
+        status: _statusFilter,
+        from: bornes.from,
+        to: bornes.to,
+        toutesPages: true,
+      ),
       _promessesOuVide(api.getPromesses()),
     ]);
     final toutes = (results[0] as ContributionPage).contributions;
@@ -508,6 +530,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
       page: results[3] as ContributionPage,
       toutes: toutes,
       promesses: results[4] as List<Promesse>,
+      periodes: (results[0] as ContributionPage).periodes,
     );
   }
 
@@ -1007,7 +1030,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                           child: LinearProgressIndicator(
                             value: promesse.progression.clamp(0, 1),
                             minHeight: 6,
-                            backgroundColor: PaletteEsc.surface,
+                            backgroundColor: PaletteEsc.blanc,
                             valueColor: const AlwaysStoppedAnimation(
                               PaletteEsc.bleu,
                             ),
@@ -1043,18 +1066,23 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     return FutureBuilder<_DonneesVue>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const AppLoading();
         }
-        if (snapshot.hasError) {
+        if (snapshot.hasError && !snapshot.hasData) {
           return AppError(
             message: snapshot.error.toString(),
             onRetry: _refresh,
           );
         }
+        final chargement = snapshot.connectionState == ConnectionState.waiting;
         final d = snapshot.data!;
         final requete = normaliserSansAccentsMaquette(_requete.trim());
-        final optionsPeriode = optionsPeriodeFinancesMaquette(d.toutes);
+        final optionsPeriode = optionsPeriodeFinancesMaquette(
+          d.toutes,
+          periodesReelles: d.periodes,
+        );
         bool dansPeriode(DateTime? date) {
           if (_periode == periodeToutesMaquette) return true;
           if (date == null) return false;
@@ -1173,13 +1201,22 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                   onChanged: (v) => setState(() {
                     _periode = v;
                     _historiqueAffiche = _limiteHistorique;
+                    _future = _charger();
                   }),
                 ),
               ),
+              if (chargement) ...[
+                const SizedBox(height: 10),
+                const LinearProgressIndicator(minHeight: 3),
+              ],
+              if (snapshot.hasError) ...[
+                const SizedBox(height: 10),
+                AppError(message: snapshot.error.toString(), onRetry: _refresh),
+              ],
               const SizedBox(height: 12),
               if (historique.isNotEmpty && _typeFilter == 'engagement')
                 _resumeEngagement(promis, verse, reste, state.devise)
-              else if (historique.isNotEmpty)
+              else
                 _resume(
                   _periode == periodeToutesMaquette
                       ? (_typeFilter == null ? 'Contributions' : libelleType)
