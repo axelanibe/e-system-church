@@ -115,14 +115,13 @@ ReponseSsdpTelevision? analyserReponseSsdpTelevision(
   return ReponseSsdpTelevision(entetes, adresseSource);
 }
 
-String _decoderXml(String valeur) =>
-    valeur
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll('&quot;', '"')
-        .replaceAll('&apos;', "'")
-        .replaceAll('&amp;', '&')
-        .trim();
+String _decoderXml(String valeur) => valeur
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&apos;', "'")
+    .replaceAll('&amp;', '&')
+    .trim();
 
 String echapperXmlTelevision(String valeur) => valeur
     .replaceAll('&', '&amp;')
@@ -227,12 +226,11 @@ Map<String, String> analyserApplicationsRokuTelevision(String xml) {
 }
 
 int _comparerVersion(String a, String b) {
-  List<int> parties(String valeur) =>
-      valeur
-          .split(RegExp(r'[^0-9]+'))
-          .where((e) => e.isNotEmpty)
-          .map(int.parse)
-          .toList();
+  List<int> parties(String valeur) => valeur
+      .split(RegExp(r'[^0-9]+'))
+      .where((e) => e.isNotEmpty)
+      .map(int.parse)
+      .toList();
   final pa = parties(a);
   final pb = parties(b);
   for (var i = 0; i < max(pa.length, pb.length); i++) {
@@ -267,12 +265,11 @@ String construireDidlTelevision({
   required Uri url,
   required int taille,
 }) {
-  final classe =
-      mime.startsWith('video/')
-          ? 'object.item.videoItem'
-          : mime.startsWith('audio/')
-          ? 'object.item.audioItem.musicTrack'
-          : 'object.item.imageItem.photo';
+  final classe = mime.startsWith('video/')
+      ? 'object.item.videoItem'
+      : mime.startsWith('audio/')
+      ? 'object.item.audioItem.musicTrack'
+      : 'object.item.imageItem.photo';
   final protocole =
       'http-get:*:$mime:DLNA.ORG_OP=01;DLNA.ORG_CI=0;'
       'DLNA.ORG_FLAGS=01700000000000000000000000000000';
@@ -291,10 +288,9 @@ String construireSoapTelevision(
   String action,
   Map<String, String> arguments,
 ) {
-  final corps =
-      arguments.entries
-          .map((e) => '<${e.key}>${echapperXmlTelevision(e.value)}</${e.key}>')
-          .join();
+  final corps = arguments.entries
+      .map((e) => '<${e.key}>${echapperXmlTelevision(e.value)}</${e.key}>')
+      .join();
   return '<?xml version="1.0" encoding="utf-8"?>'
       '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
       's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
@@ -306,12 +302,11 @@ Map<String, String> parametresRokuTelevision({
   required ContenuTelevision contenu,
   required Uri url,
 }) {
-  final type =
-      contenu.mime.startsWith('audio/')
-          ? 'a'
-          : contenu.mime.startsWith('image/')
-          ? 'p'
-          : 'v';
+  final type = contenu.mime.startsWith('audio/')
+      ? 'a'
+      : contenu.mime.startsWith('image/')
+      ? 'p'
+      : 'v';
   final extension = switch (contenu.mime) {
     'video/mp4' => 'mp4',
     'video/quicktime' => 'mov',
@@ -329,6 +324,62 @@ Map<String, String> parametresRokuTelevision({
     if (type == 'v' && extension.isNotEmpty) 'videoFormat': extension,
     if (type == 'a' && extension.isNotEmpty) 'songFormat': extension,
   };
+}
+
+Map<String, dynamic> demandeAppairageLgTelevision() => {
+  'type': 'register',
+  'id': 'register_0',
+  'payload': {
+    'forcePairing': false,
+    'pairingType': 'PIN',
+    'manifest': {
+      'manifestVersion': 1,
+      'appVersion': '1.0',
+      'signed': {
+        'created': '20261221',
+        'appId': 'ci.esystemchurch.esystem_church',
+        'vendorId': 'ci.esystemchurch',
+        'localizedAppNames': {'': 'e-System Church'},
+        'localizedVendorNames': {'': 'e-System Church'},
+        'permissions': [
+          'LAUNCH',
+          'CLOSE',
+          'CONTROL_AUDIO',
+          'CONTROL_DISPLAY',
+          'CONTROL_INPUT_MEDIA_PLAYBACK',
+          'READ_RUNNING_APPS',
+          'READ_TV_CURRENT_TIME',
+        ],
+        'serial': 'e-system-church-1',
+      },
+      'permissions': [
+        'LAUNCH',
+        'CLOSE',
+        'CONTROL_AUDIO',
+        'CONTROL_DISPLAY',
+        'CONTROL_INPUT_MEDIA_PLAYBACK',
+        'READ_RUNNING_APPS',
+        'READ_TV_CURRENT_TIME',
+      ],
+    },
+  },
+};
+
+Map<String, dynamic> confirmationCodeLgTelevision(String code) => {
+  'type': 'request',
+  'id': 'pin_0',
+  'uri': 'ssap://pairing/setPin',
+  'payload': {'pin': code},
+};
+
+bool estTelevisionLgTelevision(TelevisionDecouverte television) {
+  final texte =
+      '${television.fabricant} ${television.modele} ${television.nom} '
+              '${television.description}'
+          .toLowerCase();
+  return texte.contains('lg electronics') ||
+      texte.contains('webos') ||
+      RegExp(r'(^|\s)lg(\s|$)').hasMatch(texte);
 }
 
 class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
@@ -350,6 +401,10 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
   DateTime? _jetonContenuExpire;
   final _aleatoire = Random.secure();
   int _verrousMulticast = 0;
+  WebSocket? _socketAppairageLg;
+  StreamSubscription<dynamic>? _abonnementAppairageLg;
+  Completer<String>? _cleAppairageLg;
+  String _televisionAppairageLg = '';
   static const _canalNatif = MethodChannel(
     'ci.esystemchurch.esystem_church/television_intelligente',
   );
@@ -382,8 +437,9 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
     final connecte = _connecte;
     return EtatTelevisionIntelligente(
       disponible: true,
-      raison:
-          _ios ? 'Autorisation réseau local iOS requise à la recherche.' : '',
+      raison: _ios
+          ? 'Autorisation réseau local iOS requise à la recherche.'
+          : '',
       connectee: connecte != null,
       televisionId: connecte?.television.id ?? '',
       televisionNom: connecte?.television.nom ?? '',
@@ -520,10 +576,9 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
     if (url.scheme != 'http' || !estAdressePriveeTelevision(url.host)) {
       throw StateError('Adresse télévision locale invalide.');
     }
-    final client =
-        HttpClient()
-          ..connectionTimeout = delai
-          ..idleTimeout = delai;
+    final client = HttpClient()
+      ..connectionTimeout = delai
+      ..idleTimeout = delai;
     try {
       var requete = await client.openUrl(methode, url).timeout(delai);
       requete.followRedirects = false;
@@ -592,12 +647,11 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
     );
     if (description.controleAvTransport == null) return null;
     final fabricant = description.fabricant;
-    final nom =
-        description.nom.isNotEmpty
-            ? description.nom
-            : fabricant.isNotEmpty
-            ? '$fabricant télévision'
-            : 'Télévision DLNA';
+    final nom = description.nom.isNotEmpty
+        ? description.nom
+        : fabricant.isNotEmpty
+        ? '$fabricant télévision'
+        : 'Télévision DLNA';
     final capacites = <String>{
       'dlna_direct',
       'envoi_image',
@@ -621,10 +675,9 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
       fabricant: fabricant,
       modele: description.modele,
       capacites: capacites,
-      limite:
-          description.controleRendu == null
-              ? 'Volume non annoncé par cette télévision.'
-              : 'Formats acceptés selon la télévision.',
+      limite: description.controleRendu == null
+          ? 'Volume non annoncé par cette télévision.'
+          : 'Formats acceptés selon la télévision.',
     );
     return AppareilTelevisionLocal(
       television: television,
@@ -661,24 +714,21 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
         applications.containsKey('15985') &&
         version.isNotEmpty &&
         _comparerVersion(version, '11.5') < 0;
-    final fabricant =
-        (infos['vendor-name'] ?? '').isNotEmpty
-            ? infos['vendor-name']!
-            : 'Roku';
+    final fabricant = (infos['vendor-name'] ?? '').isNotEmpty
+        ? infos['vendor-name']!
+        : 'Roku';
     final modele = [
       infos['model-name'] ?? '',
       infos['model-number'] ?? '',
     ].where((e) => e.isNotEmpty).join(' ');
-    final nomBrut =
-        (infos['user-device-name'] ?? '').isNotEmpty
-            ? infos['user-device-name']!
-            : infos['friendly-device-name'] ?? '';
-    final nom =
-        nomBrut.isNotEmpty
-            ? nomBrut
-            : fabricant.toLowerCase().contains('tcl')
-            ? 'TCL Roku TV'
-            : 'Roku TV';
+    final nomBrut = (infos['user-device-name'] ?? '').isNotEmpty
+        ? infos['user-device-name']!
+        : infos['friendly-device-name'] ?? '';
+    final nom = nomBrut.isNotEmpty
+        ? nomBrut
+        : fabricant.toLowerCase().contains('tcl')
+        ? 'TCL Roku TV'
+        : 'Roku TV';
     final airPlay = airPlayRokuProbableTelevision(
       modele: infos['model-number'] ?? modele,
       version: version,
@@ -698,12 +748,10 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
       if (airPlay == true) 'airplay',
     };
     final limites = <String>[
-      if (mediaAssistant)
-        'Media Assistant reçoit vidéo et audio. Images via Roku Media Player, AirPlay ou HDMI.',
+      if (mediaAssistant) 'Media Assistant reçoit vidéo et audio. Images via Roku Media Player, AirPlay ou HDMI.',
       if (!mediaAssistant && !playAncien)
         'Installez Media Assistant sur Roku pour vidéo et audio directs.',
-      if (lecteurDlna)
-        'Verset et image prêts dans Roku Media Player, serveur e-System Church.',
+      if (lecteurDlna) 'Verset et image prêts dans Roku Media Player, serveur e-System Church.',
       if (!lecteurDlna) 'Roku Media Player absent. Image directe non garantie.',
       if (airPlay == null) 'AirPlay à vérifier selon modèle exact et Roku OS.',
       if (airPlay == false) 'AirPlay non pris en charge par ce modèle.',
@@ -756,8 +804,9 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
     );
     final application =
         resultat.entetes.value('application-url') ?? reponse.applicationDial;
-    final nom =
-        description.nom.isNotEmpty ? description.nom : 'Télévision DIAL';
+    final nom = description.nom.isNotEmpty
+        ? description.nom
+        : 'Télévision DIAL';
     final television = TelevisionDecouverte(
       id: _idOpaque('dial', '${reponse.adresseSource}|${description.udn}'),
       nom: nom,
@@ -790,10 +839,9 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
       ...principal.television.capacites,
       ...autre.television.capacites,
     };
-    final protocole =
-        principal.roku && autre.controleAvTransport != null
-            ? '${principal.television.protocole} · DLNA'
-            : principal.television.protocole;
+    final protocole = principal.roku && autre.controleAvTransport != null
+        ? '${principal.television.protocole} · DLNA'
+        : principal.television.protocole;
     return AppareilTelevisionLocal(
       television: TelevisionDecouverte(
         id: principal.television.id,
@@ -803,28 +851,25 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
         fabricant: principal.television.fabricant,
         modele: principal.television.modele,
         capacites: capacites,
-        limite:
-            autre.controleAvTransport != null && principal.roku
-                ? 'DLNA direct détecté. Verset, chant, média et nom envoyables.'
-                : principal.television.limite,
+        limite: autre.controleAvTransport != null && principal.roku
+            ? 'DLNA direct détecté. Verset, chant, média et nom envoyables.'
+            : principal.television.limite,
       ),
       hote: principal.hote,
       description: principal.description ?? autre.description,
       controleAvTransport:
           principal.controleAvTransport ?? autre.controleAvTransport,
       controleRendu: principal.controleRendu ?? autre.controleRendu,
-      applicationDial:
-          principal.applicationDial.isNotEmpty
-              ? principal.applicationDial
-              : autre.applicationDial,
+      applicationDial: principal.applicationDial.isNotEmpty
+          ? principal.applicationDial
+          : autre.applicationDial,
       roku: principal.roku || autre.roku,
       mediaAssistant: principal.mediaAssistant || autre.mediaAssistant,
       playOnRokuAncien: principal.playOnRokuAncien || autre.playOnRokuAncien,
       lecteurDlnaRoku: principal.lecteurDlnaRoku || autre.lecteurDlnaRoku,
-      versionRoku:
-          principal.versionRoku.isNotEmpty
-              ? principal.versionRoku
-              : autre.versionRoku,
+      versionRoku: principal.versionRoku.isNotEmpty
+          ? principal.versionRoku
+          : autre.versionRoku,
     );
   }
 
@@ -883,18 +928,17 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
       ..clear()
       ..addEntries(appareils.map((a) => MapEntry(a.television.id, a)));
     appareils.sort((a, b) {
-      int rang(AppareilTelevisionLocal appareil) =>
-          appareil.roku
-              ? 0
-              : appareil.controleAvTransport != null
-              ? 1
-              : 2;
+      int rang(AppareilTelevisionLocal appareil) => appareil.roku
+          ? 0
+          : appareil.controleAvTransport != null
+          ? 1
+          : 2;
       final comparaison = rang(a).compareTo(rang(b));
       return comparaison != 0
           ? comparaison
           : a.television.nom.toLowerCase().compareTo(
-            b.television.nom.toLowerCase(),
-          );
+              b.television.nom.toLowerCase(),
+            );
     });
     return [for (final appareil in appareils) appareil.television];
   }
@@ -918,10 +962,9 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
   }
 
   String get _uuidServeur {
-    final graine =
-        sha256
-            .convert(utf8.encode('e-system-church-television-$_hotePublie'))
-            .toString();
+    final graine = sha256
+        .convert(utf8.encode('e-system-church-television-$_hotePublie'))
+        .toString();
     return '${graine.substring(0, 8)}-${graine.substring(8, 12)}-'
         '4${graine.substring(13, 16)}-a${graine.substring(17, 20)}-'
         '${graine.substring(20, 32)}';
@@ -966,21 +1009,20 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
 
   String _resultatBrowse({bool racine = false}) {
     final contenu = _contenuPublie;
-    final didl =
-        racine || contenu == null
-            ? '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
-                'xmlns:dc="http://purl.org/dc/elements/1.1/" '
-                'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
-                '<container id="1" parentID="0" restricted="1" childCount="${contenu == null ? 0 : 1}">'
-                '<dc:title>e-System Church</dc:title>'
-                '<upnp:class>object.container.storageFolder</upnp:class>'
-                '</container></DIDL-Lite>'
-            : construireDidlTelevision(
-              titre: contenu.titre,
-              mime: contenu.mime,
-              url: _urlContenuPublie,
-              taille: contenu.octets.length,
-            );
+    final didl = racine || contenu == null
+        ? '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
+              'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+              'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
+              '<container id="1" parentID="0" restricted="1" childCount="${contenu == null ? 0 : 1}">'
+              '<dc:title>e-System Church</dc:title>'
+              '<upnp:class>object.container.storageFolder</upnp:class>'
+              '</container></DIDL-Lite>'
+        : construireDidlTelevision(
+            titre: contenu.titre,
+            mime: contenu.mime,
+            url: _urlContenuPublie,
+            taille: contenu.octets.length,
+          );
     final nombre = contenu == null ? 1 : 1;
     return construireSoapTelevision(
       'urn:schemas-upnp-org:service:ContentDirectory:1',
@@ -1121,10 +1163,9 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
         var debut = 0;
         var fin = total - 1;
         final plage = requete.headers.value(HttpHeaders.rangeHeader);
-        final trouve =
-            plage == null
-                ? null
-                : RegExp(r'bytes=(\d*)-(\d*)').firstMatch(plage);
+        final trouve = plage == null
+            ? null
+            : RegExp(r'bytes=(\d*)-(\d*)').firstMatch(plage);
         if (trouve != null) {
           final debutTexte = trouve.group(1) ?? '';
           final finTexte = trouve.group(2) ?? '';
@@ -1279,11 +1320,10 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
   ) async {
     await _demarrerServeurLocal(appareil.hote);
     _contenuPublie = contenu;
-    _jetonContenu =
-        List.generate(
-          32,
-          (_) => _aleatoire.nextInt(256).toRadixString(16).padLeft(2, '0'),
-        ).join();
+    _jetonContenu = List.generate(
+      32,
+      (_) => _aleatoire.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
     _jetonContenuExpire = DateTime.now().add(const Duration(hours: 2));
     _annoncerServeurDlna();
     return _urlContenuPublie;
@@ -1317,6 +1357,158 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
       );
     }
     return resultat.texte;
+  }
+
+  Future<AppareilTelevisionLocal> _appareil(String televisionId) async {
+    var appareil = _appareils[televisionId];
+    if (appareil == null) {
+      await rechercher();
+      appareil = _appareils[televisionId];
+    }
+    if (appareil == null) {
+      throw StateError(
+        'Télévision introuvable. Relancez la recherche sur le même Wi-Fi.',
+      );
+    }
+    return appareil;
+  }
+
+  Future<void> _fermerAppairageLg() async {
+    await _abonnementAppairageLg?.cancel();
+    _abonnementAppairageLg = null;
+    await _socketAppairageLg?.close();
+    _socketAppairageLg = null;
+    _cleAppairageLg = null;
+    _televisionAppairageLg = '';
+  }
+
+  Future<WebSocket> _ouvrirAppairageLg(String hote) async {
+    if (!estAdressePriveeTelevision(hote)) {
+      throw StateError('Adresse télévision locale invalide.');
+    }
+    Object? derniereErreur;
+    for (final uri in [
+      Uri(scheme: 'wss', host: hote, port: 3001),
+      Uri(scheme: 'ws', host: hote, port: 3000),
+    ]) {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 5)
+        ..badCertificateCallback = (certificat, host, port) =>
+            host == hote && port == 3001;
+      try {
+        return await WebSocket.connect(
+          uri.toString(),
+          customClient: client,
+        ).timeout(const Duration(seconds: 6));
+      } catch (e) {
+        derniereErreur = e;
+        client.close(force: true);
+      }
+    }
+    throw StateError(
+      'Demande LG refusée. Activez LG Connect Apps sur la télévision. '
+              'Repli HDMI disponible. ${derniereErreur ?? ''}'
+          .trim(),
+    );
+  }
+
+  @override
+  Future<DemandeAppairageTelevision> demanderAppairage(
+    String televisionId,
+  ) async {
+    final appareil = await _appareil(televisionId);
+    if (!estTelevisionLgTelevision(appareil.television)) {
+      return DemandeAppairageTelevision(
+        message: appareil.television.fabricant.toLowerCase().contains('samsung')
+            ? 'Autorisez la demande sur la télévision si elle apparaît.'
+            : 'Demande envoyée à la télévision.',
+        etat: await connecter(televisionId),
+      );
+    }
+    await _fermerAppairageLg();
+    final socket = await _ouvrirAppairageLg(appareil.hote);
+    final cle = Completer<String>();
+    _socketAppairageLg = socket;
+    _cleAppairageLg = cle;
+    _televisionAppairageLg = televisionId;
+    _abonnementAppairageLg = socket.listen(
+      (message) {
+        try {
+          final json = jsonDecode('$message') as Map<String, dynamic>;
+          final payload = json['payload'];
+          if (json['type'] == 'registered' && payload is Map) {
+            final valeur = '${payload['client-key'] ?? ''}';
+            if (valeur.isNotEmpty && !cle.isCompleted) cle.complete(valeur);
+          } else if (json['type'] == 'error' && !cle.isCompleted) {
+            cle.completeError(
+              StateError(
+                'Code télévision refusé. Touchez la télévision, réessayez.',
+              ),
+            );
+          }
+        } catch (_) {}
+      },
+      onError: (Object e) {
+        if (!cle.isCompleted) {
+          cle.completeError(
+            StateError('Connexion LG interrompue. Vérifiez le Wi-Fi.'),
+          );
+        }
+      },
+      onDone: () {
+        if (!cle.isCompleted) {
+          cle.completeError(
+            StateError('Télévision LG a fermé la demande. Réessayez.'),
+          );
+        }
+      },
+    );
+    socket.add(jsonEncode(demandeAppairageLgTelevision()));
+    try {
+      await cle.future.timeout(const Duration(milliseconds: 900));
+      await _fermerAppairageLg();
+      return DemandeAppairageTelevision(
+        message: 'Télévision LG déjà autorisée.',
+        etat: await connecter(televisionId),
+      );
+    } on TimeoutException {
+      return const DemandeAppairageTelevision(
+        codeRequis: true,
+        longueurCode: 8,
+        message: 'Entrez le code affiché sur la télévision.',
+      );
+    }
+  }
+
+  @override
+  Future<EtatTelevisionIntelligente> confirmerCodeTelevision(
+    String televisionId,
+    String code,
+  ) async {
+    if (!RegExp(r'^\d{4,8}$').hasMatch(code)) {
+      throw StateError('Code télévision incomplet.');
+    }
+    final socket = _socketAppairageLg;
+    final cle = _cleAppairageLg;
+    if (socket == null ||
+        cle == null ||
+        _televisionAppairageLg != televisionId) {
+      throw StateError(
+        'Demande expirée. Touchez la télévision pour recevoir un code.',
+      );
+    }
+    socket.add(jsonEncode(confirmationCodeLgTelevision(code)));
+    try {
+      await cle.future.timeout(const Duration(seconds: 35));
+    } on TimeoutException {
+      await _fermerAppairageLg();
+      throw StateError('Code télévision sans réponse. Réessayez.');
+    } catch (_) {
+      await _fermerAppairageLg();
+      rethrow;
+    }
+    await _fermerAppairageLg();
+    return connecter(televisionId);
   }
 
   @override
@@ -1434,9 +1626,9 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
       throw StateError(
         image
             ? 'Image Roku directe indisponible. Installez Roku Media Player '
-                'ou Media Assistant, ou utilisez AirPlay ou HDMI.'
+                  'ou Media Assistant, ou utilisez AirPlay ou HDMI.'
             : 'Envoi Roku direct indisponible. Installez Media Assistant '
-                'sur la télévision, ou utilisez AirPlay ou HDMI.',
+                  'sur la télévision, ou utilisez AirPlay ou HDMI.',
       );
     }
     final resultat = await _httpTexte(
@@ -1546,6 +1738,7 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
   }
 
   Future<void> _fermerLocal() async {
+    await _fermerAppairageLg();
     _connecte = null;
     _lecture = false;
     _contenuPublie = null;
