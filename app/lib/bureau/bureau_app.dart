@@ -3702,10 +3702,41 @@ class _BureauCoquilleState extends State<BureauCoquille> {
         children: [
           _entetePage(
             etat,
-            melangeur ? 'Mélangeur direct' : 'Projection culte',
+            melangeur ? 'Régie direct' : 'Culte',
             periode: melangeur ? 'Direct en ligne' : 'Régie',
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: () =>
+                    setState(() => _module = BureauModule.projection),
+                icon: const Icon(Icons.monitor_rounded, size: 17),
+                label: const Text('Culte'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    setState(() => _module = BureauModule.melangeurDirect),
+                icon: const Icon(Icons.live_tv_rounded, size: 17),
+                label: const Text('Régie direct'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    setState(() => _module = BureauModule.centreAccueil),
+                icon: const Icon(Icons.volunteer_activism_rounded, size: 17),
+                label: const Text('Accueil'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    setState(() => _module = BureauModule.projectionTablette),
+                icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+                label: const Text('Télécommande QR'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Expanded(
             child: BureauRegieProjection(
               actif: actif,

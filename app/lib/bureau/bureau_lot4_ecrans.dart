@@ -1476,6 +1476,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   BureauDiapo _direct = BureauDiapo.logo;
   int _indexDirect = 0;
   bool _pause = false;
+  bool _projectionActive = false;
   BureauReglagesProjection _reglages = const BureauReglagesProjection();
   List<BureauEcranSortie> _ecrans = const [];
   BureauEcranSortie? _ecranChoisi;
@@ -2857,6 +2858,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     }());
   }
 
+  void _choisirContenu(BureauDiapo diapo, {int? index}) {
+    setState(() => _apercu = diapo);
+    if (_estProjection && _projectionActive) {
+      _mettreDirect(diapo, index: index);
+    }
+  }
+
   void _mettreDirect(BureauDiapo diapo, {int? index}) {
     if (!_estProjection && _directVerrouille) {
       setState(() => _message = 'Direct verrouillé.');
@@ -3771,7 +3779,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       ],
     );
     return _panneau(
-      'Contenu',
+      'Bibliothèque',
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -3889,10 +3897,14 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       );
       return;
     }
-    if (_sourceDirect == BureauSourceDirect.camera &&
-        _cameraDirect.trim().isEmpty) {
+    if (_microDirect.trim().isEmpty ||
+        (_sourceDirect == BureauSourceDirect.camera &&
+            _cameraDirect.trim().isEmpty)) {
       await _sonderAppareilsDirect();
-      if (_cameraDirect.trim().isEmpty) return;
+      if (_sourceDirect == BureauSourceDirect.camera &&
+          _cameraDirect.trim().isEmpty) {
+        return;
+      }
     }
     setState(() {
       _demarrageDirect = true;
@@ -4233,7 +4245,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   Widget _panneauMelangeur() {
     const onglets = ['Sources', 'Calques', 'Réglages', 'Scènes', 'Direct'];
     return _panneau(
-      'Mélangeur direct',
+      'Régie direct',
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -5046,6 +5058,17 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     await _rafraichirDeuxiemeVersion();
   }
 
+  Widget _boutonTelechargement(String libelle) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: OutlinedButton.icon(
+        onPressed: () => setState(() => _onglet = _estProjection ? 5 : 3),
+        icon: const Icon(Icons.download_rounded, size: 17),
+        label: Text(libelle),
+      ),
+    );
+  }
+
   Widget _sourceBible() {
     return LayoutBuilder(
       builder: (context, contraintes) {
@@ -5053,6 +5076,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         final contenu = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _boutonTelechargement('Télécharger une Bible'),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
               child: Row(
@@ -5301,7 +5325,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         return Material(
           color: actif ? _palette.accentDoux : Colors.transparent,
           child: InkWell(
-            onTap: () => setState(() => _apercu = d),
+            onTap: () => _choisirContenu(d),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
               child: Row(
@@ -5371,6 +5395,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
       children: [
+        _boutonTelechargement('Télécharger un recueil'),
         FilledButton.icon(
           onPressed: () => _importerFichier(false),
           icon: const Icon(Icons.file_upload_rounded, size: 18),
@@ -5456,7 +5481,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   onPressed: () => _ajouterProgramme(d),
                   icon: const Icon(Icons.playlist_add_rounded, size: 18),
                 ),
-                onTap: () => setState(() => _apercu = d),
+                onTap: () => _choisirContenu(d),
               ),
             ),
           const Divider(height: 18),
@@ -5562,6 +5587,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
         children: [
+          _boutonTelechargement('Télécharger un parcours'),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -5638,7 +5664,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               ),
               subtitle: Text(media.video ? 'Vidéo' : 'Photo'),
               selected: selection?.cheminMedia == media.chemin,
-              onTap: () => setState(() => _apercu = media.versDiapo()),
+              onTap: () => _choisirContenu(media.versDiapo()),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -6592,9 +6618,18 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         () => _mettreDirect(BureauDiapo.logo),
       ),
       _ => (
-        _estProjection ? 'Projeter' : 'Envoyer au programme',
-        Icons.play_arrow_rounded,
-        () => unawaited(_envoyerMelangeur()),
+        _estProjection
+            ? (_projectionActive ? 'Projection activée' : 'Activer projection')
+            : 'Envoyer au programme',
+        _projectionActive ? Icons.tv_rounded : Icons.play_arrow_rounded,
+        () {
+          if (!_estProjection) {
+            unawaited(_envoyerMelangeur());
+            return;
+          }
+          setState(() => _projectionActive = !_projectionActive);
+          if (_projectionActive) _mettreDirect(_apercu);
+        },
       ),
     };
     return Row(
@@ -7045,7 +7080,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                         clipBehavior: Clip.antiAlias,
                                         child: InkWell(
                                           onTap:
-                                              () => setState(() => _apercu = d),
+                                              () => _choisirContenu(d, index: i),
                                           onDoubleTap:
                                               () => _mettreDirect(d, index: i),
                                           child: Padding(
@@ -7242,7 +7277,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     key: const ValueKey('ouvrir-projection-tablette'),
                     onPressed: widget.onOuvrirTablette,
                     icon: const Icon(Icons.tablet_rounded, size: 18),
-                    label: const Text('Projection tablette'),
+                    label: const Text('Télécommande QR'),
                   ),
                 ),
               // Petit écran, sortie défile sans écraser programme.
@@ -7328,7 +7363,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   color: Colors.transparent,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () => setState(() => _apercu = d),
+                    onTap: () => _choisirContenu(d),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Row(

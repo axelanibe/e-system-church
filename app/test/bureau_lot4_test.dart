@@ -302,7 +302,7 @@ void main() {
     await tester.tap(find.text('Chercher'));
     await _attendre(tester);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
-    await tester.tap(find.text('Projeter'));
+    await tester.tap(find.text('Activer projection'));
     await _stabiliser(tester);
     expect(find.textContaining('Jean 3:16'), findsWidgets);
 
@@ -657,7 +657,7 @@ void main() {
     await _attendre(tester);
     expect(find.textContaining('Matthieu 1:1'), findsWidgets);
     expect(find.textContaining('Matthieu 1:3'), findsWidgets);
-    await tester.tap(find.text('Projeter'));
+    await tester.tap(find.text('Activer projection'));
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
@@ -683,7 +683,7 @@ void main() {
     expect(find.textContaining('1 Jean 1:1'), findsWidgets);
     expect(find.textContaining('1 Jean 1:2'), findsWidgets);
     expect(find.textContaining('1 Jean 1:3'), findsNothing);
-    await tester.tap(find.text('Projeter'));
+    await tester.tap(find.text('Activer projection'));
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
@@ -706,7 +706,7 @@ void main() {
     await _stabiliser(tester);
     await tester.tap(find.text('Chercher'));
     await _attendre(tester);
-    await tester.tap(find.text('Projeter'));
+    await tester.tap(find.text('Activer projection'));
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
@@ -868,7 +868,7 @@ void main() {
     );
     await _capture(tester, 'bureau_deux_versions_1440.png');
 
-    await tester.tap(find.text('Projeter'));
+    await tester.tap(find.text('Activer projection'));
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
 

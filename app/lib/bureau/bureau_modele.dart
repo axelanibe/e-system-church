@@ -28,8 +28,8 @@ enum BureauModule {
   enfants('Enfants', 'Gestion', Icons.child_care_rounded),
   formation('Formation', 'Gestion', Icons.school_rounded),
   personnel('Personnel', 'Gestion', Icons.badge_rounded),
-  projection('Projection culte', 'Régie', Icons.monitor_rounded),
-  melangeurDirect('Mélangeur direct', 'Régie', Icons.live_tv_rounded),
+  projection('Culte', 'Régie', Icons.monitor_rounded),
+  melangeurDirect('Régie direct', 'Régie', Icons.live_tv_rounded),
   predication('Prédication', 'Régie', Icons.menu_book_rounded),
   louange('Louange', 'Régie', Icons.music_note_rounded),
   rapports('Rapports dirigeants', 'Système', Icons.assessment_rounded),
@@ -93,13 +93,10 @@ bool accesModuleBureau(
   if (!roleBureauAutorise(role)) return false;
   if (estTutelle && module == BureauModule.annexes) return false;
   if (role == 'accueil_culte') {
-    return module == BureauModule.centreAccueil ||
-        module == BureauModule.projectionTablette;
+    return module == BureauModule.projection;
   }
   if (role == 'regie_culte') {
-    return module == BureauModule.centreAccueil ||
-        module == BureauModule.projectionTablette ||
-        module == BureauModule.projection ||
+    return module == BureauModule.projection ||
         module == BureauModule.melangeurDirect;
   }
   return switch (module) {
@@ -127,15 +124,10 @@ String verrouModule(BureauModule module) => switch (module) {
 /// Les écrans verrouillés restent visibles, accès refusé net.
 List<BureauModule> modulesPourRole(String? role, {bool estTutelle = false}) {
   if (role == 'accueil_culte') {
-    return const [BureauModule.centreAccueil, BureauModule.projectionTablette];
+    return const [BureauModule.projection];
   }
   if (role == 'regie_culte') {
-    return const [
-      BureauModule.centreAccueil,
-      BureauModule.projection,
-      BureauModule.melangeurDirect,
-      BureauModule.projectionTablette,
-    ];
+    return const [BureauModule.projection, BureauModule.melangeurDirect];
   }
   if (!roleBureauAutorise(role)) {
     return const [BureauModule.tableauBord];
