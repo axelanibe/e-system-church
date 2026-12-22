@@ -90,6 +90,44 @@ const verifierQrSchema = z.object({
 
 type Ligne = Record<string, any>;
 
+/**
+ * Fournisseur tuiles configurable côté serveur, changement sans mise à jour
+ * application. Défaut OpenStreetMap, aucune clé ni dépense imposée.
+ * Une URL invalide retombe sur le défaut, jamais sur une grille silencieuse.
+ */
+function fournisseurCarte() {
+  const defaut = {
+    nom: "OpenStreetMap",
+    url_tuiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: "© OpenStreetMap contributors",
+    attribution_url: "https://www.openstreetmap.org/copyright",
+  };
+  const candidat = {
+    nom: process.env.CARTE_FOURNISSEUR_NOM?.trim() || defaut.nom,
+    url_tuiles: process.env.CARTE_TUILES_URL?.trim() || defaut.url_tuiles,
+    attribution: process.env.CARTE_ATTRIBUTION?.trim() || defaut.attribution,
+    attribution_url:
+      process.env.CARTE_ATTRIBUTION_URL?.trim() || defaut.attribution_url,
+  };
+  try {
+    const tuiles = new URL(candidat.url_tuiles);
+    const attribution = new URL(candidat.attribution_url);
+    const valide =
+      tuiles.protocol === "https:" &&
+      tuiles.hostname.length > 0 &&
+      tuiles.username === "" &&
+      tuiles.password === "" &&
+      candidat.url_tuiles.includes("{z}") &&
+      candidat.url_tuiles.includes("{x}") &&
+      candidat.url_tuiles.includes("{y}") &&
+      attribution.protocol === "https:" &&
+      candidat.attribution.length > 0;
+    return valide ? candidat : defaut;
+  } catch {
+    return defaut;
+  }
+}
+
 const SELECT_REGLAGE = `
   SELECT c.id, c.name, c.nom_temple, c.parent_church_id, c.status,
          COALESCE(p.adresse, c.address) AS adresse,
@@ -579,11 +617,7 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
         rayon_utilise_km: filtre.rayonUtiliseKm,
         rayon_elargi: filtre.rayonUtiliseKm !== null
           && filtre.rayonUtiliseKm > parsed.data.rayon_km,
-        fournisseur_carte: {
-          nom: "OpenStreetMap",
-          attribution: "© OpenStreetMap contributors",
-          attribution_url: "https://www.openstreetmap.org/copyright",
-        },
+        fournisseur_carte: fournisseurCarte(),
       });
     } catch (e) { return dbError(reply, e); }
   };

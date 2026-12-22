@@ -31,8 +31,8 @@ typedef FournisseurPositionCarte = Future<PositionCarteEglises> Function();
 enum ModeCarteEglises { carte, liste }
 
 /// Carte églises complète, maquette Bienvenue validée.
-/// OpenStreetMap remplaçable par CARTE_TUILES_URL au build.
-/// Attribution visible, cache tuiles intégré flutter_map.
+/// Fournisseur tuiles configurable côté serveur, défaut OpenStreetMap.
+/// Attribution visible, cache borné, erreur tuiles visible et reprise.
 /// Églises consenties seulement, aucun suivi permanent.
 class CarteEglisesScreen extends StatefulWidget {
   const CarteEglisesScreen({
@@ -52,10 +52,14 @@ class CarteEglisesScreen extends StatefulWidget {
   /// Visiteur sans session, annuaire public, aucune visite ni QR.
   final bool public;
 
-  static const urlTuiles = String.fromEnvironment(
-    'CARTE_TUILES_URL',
-    defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  );
+  static const urlTuilesDefaut =
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  static const userAgentTuiles =
+      'e-System-Church/0.8.0 '
+      '(ci.esystemchurch.esystem_church; '
+      'contact: e-system@connexionprophetique.com)';
+  static const cacheTuilesMaxOctets = 100000000;
+  static const cacheTuilesFraicheur = Duration(days: 7);
 
   @override
   State<CarteEglisesScreen> createState() => _CarteEglisesScreenState();
@@ -74,6 +78,21 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
   String? _erreur;
   PositionCarteEglises? _position;
   EgliseCarte? _selection;
+  FournisseurCarte _fournisseurCarte = const FournisseurCarte();
+  TileProvider? _fournisseurTuilesProduction;
+
+  TileProvider get _tuilesProduction =>
+      _fournisseurTuilesProduction ??= NetworkTileProvider(
+        headers: {'User-Agent': CarteEglisesScreen.userAgentTuiles},
+        cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
+          maxCacheSize: CarteEglisesScreen.cacheTuilesMaxOctets,
+          overrideFreshAge: CarteEglisesScreen.cacheTuilesFraicheur,
+        ),
+      );
+  bool _tuileReussie = false;
+  bool _tuileEnErreur = false;
+  final Set<String> _tuilesChargees = {};
+  int _generationTuiles = 0;
 
   @override
   void initState() {
@@ -84,6 +103,7 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
       _eglises = initial.eglises;
       _rayonUtiliseKm = initial.rayonUtiliseKm;
       _rayonElargi = initial.rayonElargi;
+      _fournisseurCarte = initial.fournisseurCarte;
       _chargement = false;
     } else {
       _charger();
@@ -95,7 +115,35 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
     _debounce?.cancel();
     _recherche.dispose();
     _controleurCarte.dispose();
+    _fournisseurTuilesProduction?.dispose();
     super.dispose();
+  }
+
+  void _signalerTuileReussie(TileCoordinates coordonnees) {
+    if (_tuileReussie) return;
+    final cle = '${coordonnees.z}/${coordonnees.x}/${coordonnees.y}';
+    if (!_tuilesChargees.add(cle) || _tuilesChargees.length < 4) return;
+    scheduleMicrotask(() {
+      if (!mounted || _tuileReussie) return;
+      setState(() => _tuileReussie = true);
+    });
+  }
+
+  void _signalerTuileEnErreur() {
+    if (_tuileEnErreur) return;
+    scheduleMicrotask(() {
+      if (!mounted || _tuileEnErreur) return;
+      setState(() => _tuileEnErreur = true);
+    });
+  }
+
+  void _reessayerTuiles() {
+    setState(() {
+      _tuileReussie = false;
+      _tuileEnErreur = false;
+      _tuilesChargees.clear();
+      _generationTuiles++;
+    });
   }
 
   Future<void> _charger() async {
@@ -113,9 +161,18 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
       );
       if (!mounted) return;
       setState(() {
+        final urlChangee =
+            annuaire.fournisseurCarte.urlTuiles != _fournisseurCarte.urlTuiles;
         _eglises = annuaire.eglises;
         _rayonUtiliseKm = annuaire.rayonUtiliseKm;
         _rayonElargi = annuaire.rayonElargi;
+        _fournisseurCarte = annuaire.fournisseurCarte;
+        if (urlChangee) {
+          _tuileReussie = false;
+          _tuileEnErreur = false;
+          _tuilesChargees.clear();
+          _generationTuiles++;
+        }
         _chargement = false;
       });
     } catch (e) {
@@ -491,13 +548,29 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
             initialZoom: _position == null ? 11 : 14,
             minZoom: 3,
             maxZoom: 19,
+            backgroundColor: const Color(0xFFEEF3F0),
+            backgroundGridOptions: null,
           ),
           children: [
             TileLayer(
-              urlTemplate: CarteEglisesScreen.urlTuiles,
+              key: ValueKey(
+                'tuiles-$_generationTuiles-${_fournisseurCarte.urlTuiles}',
+              ),
+              urlTemplate: _fournisseurCarte.urlTuiles,
               userAgentPackageName: 'ci.esystemchurch.esystem_church',
               maxNativeZoom: 19,
-              tileProvider: widget.fournisseurTuiles,
+              panBuffer: 0,
+              keepBuffer: 1,
+              tileProvider: widget.fournisseurTuiles ?? _tuilesProduction,
+              evictErrorTileStrategy:
+                  EvictErrorTileStrategy.notVisibleRespectMargin,
+              errorTileCallback: (_, _, _) => _signalerTuileEnErreur(),
+              tileBuilder: (context, tileWidget, tile) {
+                if (tile.loadFinishedAt != null && !tile.loadError) {
+                  _signalerTuileReussie(tile.coordinates);
+                }
+                return tileWidget;
+              },
             ),
             MarkerLayer(
               markers: [
@@ -571,24 +644,88 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
               borderRadius: BorderRadius.circular(8),
               onTap:
                   () => _ouvrirLien(
-                    'https://www.openstreetmap.org/copyright',
+                    _fournisseurCarte.attributionUrl,
                     'Attribution indisponible',
                   ),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 child: Text(
-                  '© OpenStreetMap contributors',
-                  style: TextStyle(fontSize: 11, color: MaquetteTokens.encre),
+                  _fournisseurCarte.attribution,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: MaquetteTokens.encre,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-        if (_eglises.isEmpty)
+        if (!_tuileReussie && !_tuileEnErreur)
+          Positioned(
+            top: 16,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Material(
+                color: MaquetteTokens.blanc.withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(999),
+                elevation: 2,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 9),
+                      Text('Chargement carte'),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (_tuileEnErreur)
           Positioned(
             left: 16,
             right: 16,
             top: 16,
+            child: Material(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(16),
+              elevation: 3,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      color: MaquetteTokens.gris,
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Fond carte indisponible',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _reessayerTuiles,
+                      child: const Text('Réessayer'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (_eglises.isEmpty)
+          Positioned(
+            left: 16,
+            right: 16,
+            top: _tuileEnErreur ? 84 : 16,
             child: Material(
               color: MaquetteTokens.blanc,
               borderRadius: BorderRadius.circular(16),

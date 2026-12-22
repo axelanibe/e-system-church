@@ -212,7 +212,7 @@ class _CarteAccueilEglisesState extends State<CarteAccueilEglises> {
                           ),
                           children: [
                             TileLayer(
-                              urlTemplate: CarteEglisesScreen.urlTuiles,
+                              urlTemplate: _annuaire!.fournisseurCarte.urlTuiles,
                               userAgentPackageName:
                                   'ci.esystemchurch.esystem_church',
                               maxNativeZoom: 19,
@@ -302,9 +302,9 @@ class _CarteAccueilEglisesState extends State<CarteAccueilEglises> {
                             color: MaquetteTokens.blanc.withValues(alpha: 0.92),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Text(
-                            '© OpenStreetMap contributors',
-                            style: TextStyle(
+                          child: Text(
+                            _annuaire!.fournisseurCarte.attribution,
+                            style: const TextStyle(
                               fontSize: 11,
                               color: MaquetteTokens.encre,
                             ),

@@ -71,6 +71,7 @@ import 'package:esystem_church/services/api_service.dart';
 import 'faux_donnees.dart';
 
 class FauxApiService implements ApiService {
+  String paysRapportTest = 'CI';
   final DemoSeed _data = DemoSeed();
 
   DemoSeed get donneesPourTest => _data;
@@ -6257,6 +6258,10 @@ class FauxApiService implements ApiService {
     suivi: null,
   );
 
+  DepotRapport? _depotRapport;
+  final List<Map<String, dynamic>> _historiqueDepotRapport = [];
+  void definirDepotRapport(DepotRapport depot) => _depotRapport = depot;
+
   void definirDepotSycebnl(DepotSycebnl depot) {
     _depot = depot;
     _data.suiviDepot = depot.suivi;
@@ -6536,6 +6541,58 @@ class FauxApiService implements ApiService {
         for (final h in _depot.historique)
           if (h.exercice != annee) h,
       ],
+    );
+    return suivi;
+  }
+
+  @override
+  Future<DepotRapport> getDepotRapport({required int annee}) async {
+    await _latence();
+    return _depotRapport ??
+        DepotRapport(
+          annee: annee,
+          paysIso: paysRapportTest,
+          modeleCode: paysRapportTest == 'CA' ? 'canada_t3010' : 'sycebnl',
+          nomCourt: paysRapportTest == 'CA' ? 'T3010' : 'SYCEBNL',
+          echeance: null,
+          joursRestants: null,
+          rappels: const [],
+          suivi: _depot.suivi,
+          historique: _historiqueDepotRapport,
+        );
+  }
+
+  @override
+  Future<SuiviDepotSycebnl> updateDepotRapport({
+    required int annee,
+    required String statut,
+    String? dateDepot,
+    String? reference,
+    String? finExercice,
+  }) async {
+    await _latence();
+    final suivi = SuiviDepotSycebnl(
+      exercice: annee,
+      statut: statut,
+      dateDepot: statut == 'depose' ? dateDepot : null,
+      reference: statut == 'depose' ? reference : null,
+    );
+    _historiqueDepotRapport.insert(0, {
+      'exercice': annee,
+      'statut': statut,
+      'date_depot': suivi.dateDepot,
+    });
+    final ancien = await getDepotRapport(annee: annee);
+    _depotRapport = DepotRapport(
+      annee: annee,
+      paysIso: ancien.paysIso,
+      modeleCode: ancien.modeleCode,
+      nomCourt: ancien.nomCourt,
+      echeance: ancien.echeance,
+      joursRestants: statut == 'depose' ? null : ancien.joursRestants,
+      rappels: statut == 'depose' ? const [] : ancien.rappels,
+      suivi: suivi,
+      historique: _historiqueDepotRapport,
     );
     return suivi;
   }
