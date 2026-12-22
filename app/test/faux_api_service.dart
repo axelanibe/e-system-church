@@ -6118,6 +6118,7 @@ class FauxApiService implements ApiService {
     required String dateHeure,
     String? lieu,
     String? responsable,
+    String type = 'Activité',
     String statut = 'brouillon',
     String visibilite = 'membres',
   }) async {
@@ -6130,6 +6131,7 @@ class FauxApiService implements ApiService {
       dateHeure: dateHeure,
       lieu: lieu,
       responsable: responsable,
+      type: type,
       statut: statut,
       visibilite: visibilite,
       createdAt: DateTime.now(),
@@ -6147,6 +6149,7 @@ class FauxApiService implements ApiService {
     String? dateHeure,
     String? lieu,
     String? responsable,
+    String? type,
     String? statut,
     String? visibilite,
   }) async {
@@ -6162,6 +6165,7 @@ class FauxApiService implements ApiService {
       dateHeure: dateHeure ?? ancienne.dateHeure,
       lieu: lieu ?? ancienne.lieu,
       responsable: responsable ?? ancienne.responsable,
+      type: type ?? ancienne.type,
       statut: statut ?? ancienne.statut,
       visibilite: visibilite ?? ancienne.visibilite,
       photos: ancienne.photos,

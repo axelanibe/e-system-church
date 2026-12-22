@@ -11,14 +11,19 @@ import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/membres_esc.dart';
 
-/// Publier, deux onglets. Activité, formulaire exact existant,
-/// type, titre, date, heures, programmation, thème, orateur,
-/// dirigeant, lieu, serveur cultes. Annonce, titre, message,
-/// destinataires, serveur annonces existant. Même écran mère
-/// et tutelle, aucune écriture explicative.
-const List<String> typesPublierMaquette = [
-  'Culte',
-  'Veillée',
+/// Publier, trois chemins distincts, aucun mélange.
+/// Culte, serveur cultes, Prochain culte et Cultes.
+/// Activité, serveur activités, Activités accueil fidèle.
+/// Annonce, serveur annonces, annonces et notifications.
+/// Même écran mère et tutelle, aucune écriture explicative.
+const List<String> typesCultePublier = [
+  'Culte de dimanche',
+  'Veillée de prière',
+  'Culte de semaine',
+  'Culte de jeunesse',
+  'Culte des récoltes',
+];
+const List<String> typesActivitePublier = [
   'Campagne',
   'Jeunesse',
   'Cellule',
@@ -28,6 +33,9 @@ const List<String> typesPublierMaquette = [
   'Programme',
   'Activité',
 ];
+
+/// Ancien nom gardé pour les tests existants.
+const List<String> typesPublierMaquette = typesActivitePublier;
 
 Future<void> diffuserAnnonce(BuildContext context) async {
   await Navigator.of(
@@ -52,7 +60,9 @@ class _PublierScreenState extends State<PublierScreen> {
   final _message = TextEditingController();
   int _onglet = 0;
   String _destinataires = 'eglise';
-  String _type = 'Activité';
+  String _typeCulte = 'Culte de dimanche';
+  String _typeActivite = 'Activité';
+  String get _type => _onglet == 0 ? _typeCulte : _typeActivite;
   DateTime? _date;
   TimeOfDay _debut = const TimeOfDay(hour: 9, minute: 0);
   TimeOfDay _fin = const TimeOfDay(hour: 11, minute: 0);
@@ -62,7 +72,7 @@ class _PublierScreenState extends State<PublierScreen> {
 
   int get _minutesDebut => _debut.hour * 60 + _debut.minute;
   int get _minutesFin => _fin.hour * 60 + _fin.minute;
-  bool get _finValide => _minutesFin > _minutesDebut;
+  bool get _finValide => _onglet == 1 || _minutesFin > _minutesDebut;
 
   @override
   void dispose() {
@@ -103,6 +113,7 @@ class _PublierScreenState extends State<PublierScreen> {
   );
 
   Future<void> _choisirType() async {
+    final types = _onglet == 0 ? typesCultePublier : typesActivitePublier;
     final choix = await montrerFeuilleEsc<String>(
       context: context,
       titre: 'Type',
@@ -110,21 +121,29 @@ class _PublierScreenState extends State<PublierScreen> {
           (sheetContext) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < typesPublierMaquette.length; i++)
+              for (var i = 0; i < types.length; i++)
                 LigneMaquette(
                   icone: 'calendar',
-                  titre: typesPublierMaquette[i],
-                  separateur: i < typesPublierMaquette.length - 1,
-                  fin: _type == typesPublierMaquette[i] ? _cocheBleue() : null,
+                  titre: types[i],
+                  separateur: i < types.length - 1,
+                  fin: _type == types[i] ? _cocheBleue() : null,
                   onTap:
                       () => Navigator.of(
                         sheetContext,
-                      ).pop(typesPublierMaquette[i]),
+                      ).pop(types[i]),
                 ),
             ],
           ),
     );
-    if (choix != null && mounted) setState(() => _type = choix);
+    if (choix != null && mounted) {
+      setState(() {
+        if (_onglet == 0) {
+          _typeCulte = choix;
+        } else {
+          _typeActivite = choix;
+        }
+      });
+    }
   }
 
   Future<void> _choisirProgrammation() async {
@@ -277,7 +296,7 @@ class _PublierScreenState extends State<PublierScreen> {
   }
 
   Future<void> _publier() async {
-    if (_onglet == 1) {
+    if (_onglet == 2) {
       await _publierAnnonce();
       return;
     }
@@ -300,6 +319,23 @@ class _PublierScreenState extends State<PublierScreen> {
     try {
       final api = context.read<AppState>().api;
       final debut = _isoMural(_date!, _debut);
+      if (_onglet == 1) {
+        // Activité seulement, jamais un culte.
+        await api.createActivite(
+          titre: _titre.text.trim(),
+          description: _texteOuNull(_theme.text),
+          dateHeure: debut,
+          lieu: _texteOuNull(_lieu.text),
+          responsable: _texteOuNull(_dirigeant.text),
+          type: _typeActivite,
+          statut: 'publié',
+          visibilite: 'membres',
+        );
+        if (!mounted) return;
+        showSuccess(context, 'Publié.');
+        Navigator.of(context).pop(true);
+        return;
+      }
       final fin = _isoMural(_date!, _fin);
       final conflits = await api.getConflitsCulte(
         debut: debut,
@@ -325,7 +361,7 @@ class _PublierScreenState extends State<PublierScreen> {
         theme: _texteOuNull(_theme.text),
         dirigeant: _texteOuNull(_dirigeant.text),
         programmation: _programmation,
-        typeLibelle: _type,
+        typeLibelle: _typeCulte,
       );
       if (!mounted) return;
       showSuccess(context, 'Publié.');
@@ -439,7 +475,7 @@ class _PublierScreenState extends State<PublierScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                 children: [
                   SegmentsMaquette(
-                    libelles: const ['Activité', 'Annonce'],
+                    libelles: const ['Culte', 'Activité', 'Annonce'],
                     index: _onglet,
                     onChanged:
                         (i) => setState(() {
@@ -448,7 +484,7 @@ class _PublierScreenState extends State<PublierScreen> {
                         }),
                   ),
                   const SizedBox(height: 14),
-                  if (_onglet == 1) ...[
+                  if (_onglet == 2) ...[
                     _champ(libelle: 'Titre', controller: _titreAnnonce),
                     _champ(libelle: 'Message', controller: _message, lignes: 5),
                     _champ(
@@ -494,12 +530,13 @@ class _PublierScreenState extends State<PublierScreen> {
                       centre: true,
                       onTap: () => _choisirHeure(true),
                     ),
-                    _champ(
-                      libelle: 'Heure de fin',
-                      valeur: _heureTexte(_fin),
-                      centre: true,
-                      onTap: () => _choisirHeure(false),
-                    ),
+                    if (_onglet == 0)
+                      _champ(
+                        libelle: 'Heure de fin',
+                        valeur: _heureTexte(_fin),
+                        centre: true,
+                        onTap: () => _choisirHeure(false),
+                      ),
                     if (!_finValide)
                       const Padding(
                         padding: EdgeInsets.only(bottom: 12),
@@ -512,22 +549,28 @@ class _PublierScreenState extends State<PublierScreen> {
                           ),
                         ),
                       ),
-                    _champ(
-                      libelle: 'Programmation',
+                    if (_onglet == 0)
+                      _champ(
+                        libelle: 'Programmation',
                       valeur:
                           _programmation == 'recurrent'
                               ? 'Récurrent, chaque semaine'
                               : 'Daté, une seule fois',
-                      onTap: _choisirProgrammation,
-                    ),
-                    _champ(libelle: 'Thème', controller: _theme),
+                        onTap: _choisirProgrammation,
+                      ),
                     _champ(
-                      libelle: 'Orateur',
-                      controller: _orateur,
-                      textCapitalization: TextCapitalization.words,
+                      libelle: _onglet == 0 ? 'Thème' : 'Description',
+                      controller: _theme,
+                      lignes: _onglet == 0 ? 1 : 3,
                     ),
+                    if (_onglet == 0)
+                      _champ(
+                        libelle: 'Orateur',
+                        controller: _orateur,
+                        textCapitalization: TextCapitalization.words,
+                      ),
                     _champ(
-                      libelle: 'Dirigeant',
+                      libelle: _onglet == 0 ? 'Dirigeant' : 'Responsable',
                       controller: _dirigeant,
                       textCapitalization: TextCapitalization.words,
                     ),
