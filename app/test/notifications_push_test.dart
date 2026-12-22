@@ -125,6 +125,12 @@ void main() {
     testWidgets('HTTP : POST puis DELETE /messagerie/jetons', (tester) async {
       final requetes = <http.Request>[];
       final client = MockClient((requete) async {
+        if (requete.url.path == '/auth/ticket-url') {
+          return http.Response(
+            jsonEncode({'ticket': 'ticket-test', 'expires_in': 600}),
+            200,
+          );
+        }
         requetes.add(requete);
         return http.Response('{}', 200);
       });
