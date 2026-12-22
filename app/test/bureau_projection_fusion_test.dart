@@ -82,7 +82,15 @@ void main() {
     expect(find.text('Sorties'), findsOneWidget);
     expect(find.text('Projeter'), findsOneWidget);
     expect(find.text('Régie'), findsOneWidget);
-    expect(find.text('Aucun écran'), findsOneWidget);
+    expect(find.text('HDMI · Secours'), findsWidgets);
+    expect(find.text('TAKE'), findsOneWidget);
+    expect(find.text('Écran noir'), findsOneWidget);
+    expect(find.textContaining('État système'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fusion-sombre')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Mode sombre régie'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('fusion-sombre')));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('filtre-smart-fusion')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('fusion-fond')));
