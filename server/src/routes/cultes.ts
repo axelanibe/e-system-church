@@ -253,13 +253,25 @@ export function registerCultesRoutes(app: FastifyInstance, db: Pool) {
   registerCrud(app, db, {
     base: "/activites",
     table: "activites",
-    columns: ["titre", "description", "date_heure", "lieu", "responsable", "statut", "visibilite"],
+    columns: ["titre", "description", "date_heure", "lieu", "responsable", "type", "statut", "visibilite"],
     createSchema: z.object({
       titre: z.string().min(2).max(200),
       description: z.string().max(1000).optional(),
       date_heure: z.string().min(10).max(40),
       lieu: z.string().max(200).optional(),
       responsable: z.string().max(200).optional(),
+      type: z
+        .enum([
+          "Campagne",
+          "Jeunesse",
+          "Cellule",
+          "Formation",
+          "Musical",
+          "Social",
+          "Programme",
+          "Activité",
+        ])
+        .default("Activité"),
       statut: z.enum(["brouillon", "publié"]).default("brouillon"),
       visibilite: z.enum(["membres", "public"]).default("membres"),
     }),

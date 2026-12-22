@@ -1258,6 +1258,7 @@ abstract class ApiService {
     required String dateHeure,
     String? lieu,
     String? responsable,
+    String type = 'Activité',
     String statut = 'brouillon',
     String visibilite = 'membres',
   });
@@ -1269,6 +1270,7 @@ abstract class ApiService {
     String? dateHeure,
     String? lieu,
     String? responsable,
+    String? type,
     String? statut,
     String? visibilite,
   });
