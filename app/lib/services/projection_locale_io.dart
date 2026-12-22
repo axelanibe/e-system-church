@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
-
-import 'package:cryptography/cryptography.dart';
 
 import 'projection_locale_crypto.dart';
 
@@ -136,8 +135,10 @@ class ServeurProjectionLocale {
     for (final partiel in _partiels.values) {
       if (partiel.termine && !partiel.active) cacheOctets += partiel.taille;
       if (!partiel.termine && partiel.tailleAttendue > 0) {
-        final valeur =
-            (partiel.taille / partiel.tailleAttendue).clamp(0.0, 0.99);
+        final valeur = (partiel.taille / partiel.tailleAttendue).clamp(
+          0.0,
+          0.99,
+        );
         if (progression == null || valeur < progression) {
           progression = valeur;
         }
@@ -169,9 +170,10 @@ class ServeurProjectionLocale {
   /// Média déjà projeté gardé, programme restaurable.
   Future<void> _purgerCacheExpire() async {
     final limite = DateTime.now().subtract(const Duration(hours: 6));
-    final expires = _partiels.entries
-        .where((e) => !e.value.active && e.value.toucheLe.isBefore(limite))
-        .toList();
+    final expires =
+        _partiels.entries
+            .where((e) => !e.value.active && e.value.toucheLe.isBefore(limite))
+            .toList();
     for (final entree in expires) {
       _partiels.remove(entree.key);
       try {
@@ -575,87 +577,100 @@ class ServeurProjectionLocale {
     try {
       final decodeur = DecodeurCadresLocaux();
       var termine = false;
+      // Déchiffrement parallèle borné, écriture ordre strict.
+      // Lecture réseau continue pendant calcul des cadres.
+      final cadres = <(CadreLocalChiffre, Future<List<int>>)>[];
+      Future<void> traiterCadre(
+        CadreLocalChiffre cadre,
+        Future<List<int>> clairFuture,
+      ) async {
+        final courant = partiel;
+        if (courant != null && cadre.index < courant.prochainIndex) {
+          await clairFuture.catchError((_) => <int>[]);
+          return;
+        }
+        final attendu = partiel?.prochainIndex ?? 0;
+        if (cadre.index != attendu) {
+          throw const FormatException('Ordre cadre invalide.');
+        }
+        final clair = await clairFuture;
+        if (cadre.type == 0) {
+          if (partiel != null) throw const FormatException('Manifeste.');
+          final manifeste =
+              jsonDecode(utf8.decode(clair)) as Map<String, dynamic>;
+          final type = '${manifeste['type'] ?? ''}';
+          final nom = '${manifeste['nom_fichier'] ?? ''}';
+          final point = nom.lastIndexOf('.');
+          final ext = point < 0 ? '' : nom.substring(point).toLowerCase();
+          if (!_limites.containsKey(type) ||
+              !_extensions[type]!.contains(ext)) {
+            throw const FormatException('Format refusé.');
+          }
+          final dossier = Directory(
+            '${Directory.systemTemp.path}/esystem-projection-tablette',
+          );
+          await dossier.create(recursive: true);
+          final fichier = File(
+            '${dossier.path}/${DateTime.now().microsecondsSinceEpoch}$ext',
+          );
+          partiel = _TransfertPartiel(fichier: fichier, manifeste: manifeste);
+          _partiels[requeteId] = partiel!;
+          sortie = fichier.openWrite();
+        } else if (cadre.type == 1) {
+          if (partiel == null) {
+            throw const FormatException('Manifeste absent.');
+          }
+          sortie ??= partiel!.fichier.openWrite(mode: FileMode.append);
+          final type = '${partiel!.manifeste['type']}';
+          if (partiel!.taille + clair.length > _limites[type]!) {
+            throw const FormatException('Fichier trop grand.');
+          }
+          sortie!.add(clair);
+          partiel!.taille += clair.length;
+          _octetsRecus += clair.length;
+          _notifierMesures();
+        } else if (cadre.type == 2) {
+          if (partiel == null) {
+            throw const FormatException('Fin sans média.');
+          }
+          final fin = jsonDecode(utf8.decode(clair)) as Map<String, dynamic>;
+          await sortie?.flush();
+          await sortie?.close();
+          sortie = null;
+          // AEAD, index, session et requête déjà vérifiés cadre par cadre.
+          // Ancienne empreinte globale acceptée, jamais recalculée.
+          if (fin['taille'] != partiel!.taille) {
+            throw const FormatException('Taille média invalide.');
+          }
+          termine = true;
+        } else {
+          throw const FormatException('Type cadre invalide.');
+        }
+        partiel!.prochainIndex = cadre.index + 1;
+        partiel!.toucheLe = DateTime.now();
+      }
+
       await for (final morceau in requete.timeout(
         const Duration(seconds: 45),
       )) {
         for (final cadre in decodeur.ajouter(morceau)) {
-          if (partiel != null && cadre.index < partiel.prochainIndex) {
-            continue;
-          }
-          final attendu = partiel?.prochainIndex ?? 0;
-          if (cadre.index != attendu) {
-            throw const FormatException('Ordre cadre invalide.');
-          }
-          final clair = await dechiffrerCadreLocal(
-            cle: session.cle,
-            sessionId: sessionId,
-            requeteId: requeteId,
-            cadre: cadre,
+          final clair = _lancerDechiffrement(
+            session.cle,
+            sessionId,
+            requeteId,
+            cadre,
           );
-          if (cadre.type == 0) {
-            if (partiel != null) throw const FormatException('Manifeste.');
-            final manifeste =
-                jsonDecode(utf8.decode(clair)) as Map<String, dynamic>;
-            final type = '${manifeste['type'] ?? ''}';
-            final nom = '${manifeste['nom_fichier'] ?? ''}';
-            final point = nom.lastIndexOf('.');
-            final ext = point < 0 ? '' : nom.substring(point).toLowerCase();
-            if (!_limites.containsKey(type) ||
-                !_extensions[type]!.contains(ext)) {
-              throw const FormatException('Format refusé.');
-            }
-            final dossier = Directory(
-              '${Directory.systemTemp.path}/esystem-projection-tablette',
-            );
-            await dossier.create(recursive: true);
-            final fichier = File(
-              '${dossier.path}/${DateTime.now().microsecondsSinceEpoch}$ext',
-            );
-            partiel = _TransfertPartiel(fichier: fichier, manifeste: manifeste);
-            _partiels[requeteId] = partiel;
-            sortie = fichier.openWrite();
-          } else if (cadre.type == 1) {
-            if (partiel == null) {
-              throw const FormatException('Manifeste absent.');
-            }
-            sortie ??= partiel.fichier.openWrite(mode: FileMode.append);
-            final type = '${partiel.manifeste['type']}';
-            if (partiel.taille + clair.length > _limites[type]!) {
-              throw const FormatException('Fichier trop grand.');
-            }
-            sortie.add(clair);
-            partiel.taille += clair.length;
-            _octetsRecus += clair.length;
-            _notifierMesures();
-          } else if (cadre.type == 2) {
-            if (partiel == null) {
-              throw const FormatException('Fin sans média.');
-            }
-            final fin = jsonDecode(utf8.decode(clair)) as Map<String, dynamic>;
-            await sortie?.flush();
-            await sortie?.close();
-            sortie = null;
-            final hashSink = Sha256().newHashSink();
-            await for (final bloc in partiel.fichier.openRead()) {
-              hashSink.add(bloc);
-            }
-            hashSink.close();
-            final empreinte = await hashSink.hash();
-            final hex =
-                empreinte.bytes
-                    .map((o) => o.toRadixString(16).padLeft(2, '0'))
-                    .join();
-            if (fin['taille'] != partiel.taille || fin['sha256'] != hex) {
-              throw const FormatException('Empreinte média invalide.');
-            }
-            termine = true;
-          } else {
-            throw const FormatException('Type cadre invalide.');
+          // Erreur consommée dans traiterCadre, ordre gardé.
+          cadres.add((cadre, clair));
+          if (cadres.length >= 3) {
+            final (premier, futur) = cadres.removeAt(0);
+            await traiterCadre(premier, futur);
           }
-          partiel.prochainIndex = cadre.index + 1;
-          partiel.toucheLe = DateTime.now();
         }
-        await sortie?.flush();
+      }
+      while (cadres.isNotEmpty) {
+        final (premier, futur) = cadres.removeAt(0);
+        await traiterCadre(premier, futur);
       }
       if (!termine || partiel == null || decodeur.incomplet) {
         // Coupure gardée, reprise au prochain cadre.
@@ -668,14 +683,16 @@ class ServeurProjectionLocale {
         });
         return;
       }
-      partiel.termine = true;
-      _mesurerDebit(partiel.taille, partiel.debut);
-      if (partiel.manifeste['prechargement'] == true) {
+      final recu = partiel;
+      if (recu == null) return;
+      recu.termine = true;
+      _mesurerDebit(recu.taille, recu.debut);
+      if (recu.manifeste['prechargement'] == true) {
         _prechargees++;
-      } else if (!partiel.active) {
-        partiel.active = true;
+      } else if (!recu.active) {
+        recu.active = true;
         _recues++;
-        _emettreDemande(partiel, requeteId, surDemande);
+        _emettreDemande(recu, requeteId, surDemande);
       }
       _notifierMesures();
       await _repondreJson(requete, 200, {'ok': true});
@@ -773,4 +790,35 @@ Future<String?> cheminCacheProjection(String cle, String nomFichier) async {
   return await fichier.exists() && await fichier.length() > 0
       ? fichier.path
       : null;
+}
+
+Future<List<int>> _lancerDechiffrement(
+  List<int> cle,
+  String sessionId,
+  String requeteId,
+  CadreLocalChiffre cadre,
+) =>
+    Isolate.run(() => _dechiffrerCadreIsolat(cle, sessionId, requeteId, cadre));
+
+Future<List<int>> _dechiffrerCadreIsolat(
+  List<int> cle,
+  String sessionId,
+  String requeteId,
+  CadreLocalChiffre cadre,
+) => dechiffrerCadreLocal(
+  cle: cle,
+  sessionId: sessionId,
+  requeteId: requeteId,
+  cadre: cadre,
+);
+
+Uint8List? lireFichierLocalSync(String? chemin) {
+  if (chemin == null || chemin.isEmpty) return null;
+  try {
+    final fichier = File(chemin);
+    if (!fichier.existsSync()) return null;
+    return fichier.readAsBytesSync();
+  } catch (_) {
+    return null;
+  }
 }
