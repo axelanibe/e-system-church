@@ -166,7 +166,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
   const ecriture = [requireAuth(db), requireRole(...WRITE_STD)];
   const codeEnfantRe = /^KIDS-[A-Z0-9]{4}$/;
 
-  // -- Secret de sortie (migration 103) ----------------------------------
+  // -- Secret de sortie (migration 113) ----------------------------------
   // Le code enfant et le matricule parent sont des identifiants visibles,
   // pas des secrets. À l'arrivée, le serveur génère un secret aléatoire
   // remis au parent par le personnel ; seul son hachage est stocké. La
@@ -310,7 +310,7 @@ export function registerEnfantsRoutes(app: FastifyInstance, db: Pool) {
           message: "Sortie verrouillée après trop d'essais. Réessayez dans 15 minutes ou voyez un responsable.",
         });
       }
-      // Check-ins créés avant la migration 103 (sans hachage) : ancien
+      // Check-ins créés avant la migration 113 (sans hachage) : ancien
       // contrôle code + matricule, mais essais comptés et verrouillés.
       const secretOk =
         !checkin.secret_sortie_hash ||

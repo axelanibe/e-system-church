@@ -5,7 +5,10 @@
  * image PDF. Ne lève jamais : absence, fichier illisible ou format
  * non pris en charge donnent null, et le document est généré sans logo.
  */
+import { lookup } from "node:dns/promises";
 import { readFile } from "node:fs/promises";
+import { get as httpsGet } from "node:https";
+import { isIP } from "node:net";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
@@ -203,9 +206,123 @@ export function decoderImage(b: Buffer): LogoPdf | null {
   return null;
 }
 
+export function estAdressePublique(adresse: string): boolean {
+  const famille = isIP(adresse);
+  if (famille === 4) {
+    const [a, b, c] = adresse.split(".").map(Number);
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && (b === 168 || (b === 0 && c === 0) || (b === 0 && c === 2))) return false;
+    if (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) return false;
+    if (a === 203 && b === 0 && c === 113) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+    return true;
+  }
+  if (famille === 6) {
+    const a = adresse.toLowerCase();
+    if (a === "::" || a === "::1") return false;
+    if (a.startsWith("::ffff:")) return estAdressePublique(a.slice(7));
+    if (/^fe[89ab]/.test(a) || a.startsWith("ff")) return false;
+    if (a.startsWith("fc") || a.startsWith("fd")) return false;
+    if (a.startsWith("2001:db8")) return false;
+    return true;
+  }
+  return false;
+}
+
+export async function validerUrlLogoPublique(
+  valeur: string,
+): Promise<{ url: URL; adresse: string; famille: number } | null> {
+  let url: URL;
+  try {
+    url = new URL(valeur);
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    (url.port && url.port !== "443") ||
+    url.hostname === "localhost" ||
+    url.hostname.endsWith(".local")
+  ) {
+    return null;
+  }
+  const hote = url.hostname.replace(/^\[|\]$/g, "");
+  const adresses = isIP(hote)
+    ? [{ address: hote, family: isIP(hote) }]
+    : await lookup(hote, { all: true, verbatim: true }).catch(() => []);
+  if (!adresses.length || adresses.some((x) => !estAdressePublique(x.address))) {
+    return null;
+  }
+  return { url, adresse: adresses[0].address, famille: adresses[0].family };
+}
+
+async function telechargerLogoHttps(
+  valeur: string,
+  redirections = 0,
+): Promise<Buffer | null> {
+  if (redirections > 3) return null;
+  const valide = await validerUrlLogoPublique(valeur);
+  if (!valide) return null;
+  const { url, adresse, famille } = valide;
+  return new Promise((resolve) => {
+    const req = httpsGet(
+      url,
+      {
+        servername: isIP(url.hostname) ? undefined : url.hostname,
+        lookup: (_hote, _options, callback) =>
+          callback(null, adresse, famille),
+        headers: { accept: "image/png,image/jpeg" },
+      },
+      (res) => {
+        const statut = res.statusCode ?? 0;
+        if ([301, 302, 303, 307, 308].includes(statut)) {
+          res.resume();
+          const lieu = res.headers.location;
+          if (!lieu) return resolve(null);
+          resolve(
+            telechargerLogoHttps(new URL(lieu, url).toString(), redirections + 1),
+          );
+          return;
+        }
+        if (statut < 200 || statut >= 300) {
+          res.resume();
+          return resolve(null);
+        }
+        const longueur = Number(res.headers["content-length"] ?? 0);
+        if (longueur > MAX_LOGO_OCTETS) {
+          res.destroy();
+          return resolve(null);
+        }
+        const morceaux: Buffer[] = [];
+        let total = 0;
+        res.on("data", (morceau: Buffer) => {
+          total += morceau.length;
+          if (total > MAX_LOGO_OCTETS) {
+            res.destroy();
+            resolve(null);
+            return;
+          }
+          morceaux.push(morceau);
+        });
+        res.on("end", () => resolve(total ? Buffer.concat(morceaux) : null));
+        res.on("error", () => resolve(null));
+      },
+    );
+    req.setTimeout(5000, () => {
+      req.destroy();
+      resolve(null);
+    });
+    req.on("error", () => resolve(null));
+  });
+}
+
 /**
  * Charge le logo d'une église depuis son URL stockée : `/logos/...`
- * (fichier local) ou URL externe. Ne lève jamais.
+ * (fichier local) ou HTTPS public épinglé DNS. Ne lève jamais.
  */
 export async function chargerLogo(
   logoUrl: string | null | undefined,
@@ -226,17 +343,9 @@ export async function chargerLogo(
       } catch {
         return null;
       }
-    } else if (
-      logoUrl.startsWith("https://") ||
-      logoUrl.startsWith("http://")
-    ) {
-      const reponse = await fetch(logoUrl, {
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!reponse.ok) return null;
-      const ab = await reponse.arrayBuffer();
-      if (ab.byteLength === 0 || ab.byteLength > MAX_LOGO_OCTETS) return null;
-      buffer = Buffer.from(ab);
+    } else if (logoUrl.startsWith("https://")) {
+      buffer = await telechargerLogoHttps(logoUrl);
+      if (!buffer) return null;
     } else {
       return null;
     }

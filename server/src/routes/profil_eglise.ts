@@ -58,7 +58,15 @@ const profilSchema = z.object({
     .optional(),
   devise: z.string().trim().toUpperCase().regex(/^[A-Z]{3,4}$/, "Devise : code de 3 ou 4 lettres (FCFA, XOF, EUR, USD…).").optional(),
   fuseau_horaire: z.string().min(3).max(60).optional(),
-  logo_url: z.string().url().max(500).optional(),
+  logo_url: z
+      .string()
+      .max(500)
+      .refine(
+        (v) =>
+          /^\/logos\/[A-Za-z0-9._-]+$/.test(v) || v.startsWith("https://"),
+        "Logo HTTPS ou fichier interne requis.",
+      )
+      .optional(),
   // Bannière de l'église (migration 018) : emplacement seulement, fournie
   // par l'église, jamais inventée. URL externe ou /bannieres/ servi plus tard.
   banniere_url: z.string().url().max(500).optional(),

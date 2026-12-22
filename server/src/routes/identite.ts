@@ -37,7 +37,15 @@ const identiteSchema = z.object({
   nom_officiel: z.string().min(2).max(200).optional(),
   sigle: z.string().max(20).optional(),
   slogan: z.string().max(200).optional(),
-  logo_url: z.string().url().max(500).optional(),
+  logo_url: z
+      .string()
+      .max(500)
+      .refine(
+        (v) =>
+          /^\/logos\/[A-Za-z0-9._-]+$/.test(v) || v.startsWith("https://"),
+        "Logo HTTPS ou fichier interne requis.",
+      )
+      .optional(),
   couleur_principale: z
     .string()
     .regex(/^#[0-9A-Fa-f]{6}$/, "Couleur au format hexadécimal (#RRVVBB).")

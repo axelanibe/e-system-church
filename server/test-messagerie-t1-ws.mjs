@@ -1,5 +1,5 @@
 // Test d'intégration de la tranche T-Msg-1 (Messagerie et Signalement) :
-// WebSocket authentifié par jeton JWT en ?token=, abonnement par
+// WebSocket authentifié par jeton JWT en ?ticket=, abonnement par
 // conversation avec vérification de participation et journalisation
 // des tentatives hors périmètre, diffusion aux participants seulement
 // après un POST HTTP, limite de débit (30/min, 300/h par membre).
@@ -233,6 +233,11 @@ async function main() {
     const membreFideleB = membreIds['fidele-exemple-msg1-autre@example.com'];
 
     // Une conversation directe par église.
+    const ticketPour = async (jeton) =>
+      (await appel('POST', '/auth/ticket-url', jeton, {})).json?.ticket;
+    const ticketAdminA = await ticketPour(jetonAdminA);
+    const ticketFideleA = await ticketPour(jetonFideleA);
+    const ticketAdminB = await ticketPour(jetonAdminB);
     const convA = await appel('POST', '/messagerie/conversations', jetonAdminA, {
       type: 'directe',
       participant_member_ids: [membreFideleA],
@@ -259,7 +264,7 @@ async function main() {
       JSON.stringify(fermetureSansJeton),
     );
 
-    const jetonBidon = ouvrirWs(`${WS_BASE}/messagerie/ws?token=jeton-bidon`);
+    const jetonBidon = ouvrirWs(`${WS_BASE}/messagerie/ws?ticket=jeton-bidon`);
     sockets.push(jetonBidon.ws);
     const fermetureBidon = await Promise.race([
       jetonBidon.ferme,
@@ -272,7 +277,7 @@ async function main() {
     );
 
     // --- 3. Abonnement : participant, réabonnement, hors périmètre ---------
-    const wsFideleA = ouvrirWs(`${WS_BASE}/messagerie/ws?token=${jetonFideleA}`);
+    const wsFideleA = ouvrirWs(`${WS_BASE}/messagerie/ws?ticket=${ticketFideleA}`);
     sockets.push(wsFideleA.ws);
     await attendreOuverture(wsFideleA, "fidèle A");
     wsFideleA.ws.send(JSON.stringify({ type: 'subscribe', conversation_id: convAId }));
@@ -295,7 +300,7 @@ async function main() {
       `accusés reçus : ${accuses}`,
     );
 
-    const wsAdminB = ouvrirWs(`${WS_BASE}/messagerie/ws?token=${jetonAdminB}`);
+    const wsAdminB = ouvrirWs(`${WS_BASE}/messagerie/ws?ticket=${ticketAdminB}`);
     sockets.push(wsAdminB.ws);
     await attendreOuverture(wsAdminB, "admin B");
     wsAdminB.ws.send(JSON.stringify({ type: 'subscribe', conversation_id: convAId }));
@@ -333,7 +338,7 @@ async function main() {
     );
     verifier('admin B abonné à la conversation B', ackB !== null);
 
-    const wsAdminA = ouvrirWs(`${WS_BASE}/messagerie/ws?token=${jetonAdminA}`);
+    const wsAdminA = ouvrirWs(`${WS_BASE}/messagerie/ws?ticket=${ticketAdminA}`);
     sockets.push(wsAdminA.ws);
     await attendreOuverture(wsAdminA, "admin A");
     wsAdminA.ws.send(JSON.stringify({ type: 'subscribe', conversation_id: convAId }));
@@ -381,7 +386,7 @@ async function main() {
     );
 
     // --- 5. Connecté sans abonnement : rien reçu ----------------------------
-    const wsFideleA2 = ouvrirWs(`${WS_BASE}/messagerie/ws?token=${jetonFideleA}`);
+    const wsFideleA2 = ouvrirWs(`${WS_BASE}/messagerie/ws?ticket=${ticketFideleA}`);
     sockets.push(wsFideleA2.ws);
     await attendreOuverture(wsFideleA2, "fidèle A (2e connexion)");
     const envoi2 = await appel('POST', `/messagerie/conversations/${convAId}/messages`, jetonAdminA, {

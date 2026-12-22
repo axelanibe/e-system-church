@@ -20,7 +20,15 @@ const parametresSchema = z.object({
   ville: z.string().max(120).optional(),
   telephone: z.string().min(8).max(30).optional(),
   email: z.string().email().max(254).optional(),
-  logo_url: z.string().url().max(500).optional(),
+  logo_url: z
+      .string()
+      .max(500)
+      .refine(
+        (v) =>
+          /^\/logos\/[A-Za-z0-9._-]+$/.test(v) || v.startsWith("https://"),
+        "Logo HTTPS ou fichier interne requis.",
+      )
+      .optional(),
   wave_numero: z.string().max(30).optional(),
   orange_numero: z.string().max(30).optional(),
   mtn_numero: z.string().max(30).optional(),

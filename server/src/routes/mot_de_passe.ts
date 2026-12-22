@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   auditLog,
   checkAuthToken,
+  claimAuthToken,
   createAuthToken,
   hashAuthToken,
   invalidateAuthTokens,
@@ -130,14 +131,14 @@ function echapperHtml(valeur: string): string {
 async function envoyerLienReinitialisation(
   db: Pool,
   email: string,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { rows } = await db.query<{ id: string }>(
       `SELECT id FROM users WHERE lower(email) = $1 LIMIT 1`,
       [email],
     );
     const user = rows[0];
-    if (!user) return;
+    if (!user) return false;
 
     const { token } = await createAuthToken(db, user.id, "reinitialisation");
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -170,14 +171,17 @@ async function envoyerLienReinitialisation(
           `<p>Ce lien est valable 1 heure. Si vous n'avez rien demandé, ignorez ce courriel.</p>`,
       },
     );
+    if (!envoye) await invalidateAuthTokens(db, user.id, "reinitialisation");
     await auditLog(db, {
       churchId: null,
       userId: user.id,
       action: "auth.mot_de_passe_oublie",
       details: { email_envoye: envoye },
     });
+    return envoye;
   } catch {
     console.error("[mot-de-passe] échec du traitement en arrière-plan");
+    return false;
   }
 }
 
@@ -272,11 +276,18 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
           message: "Lien invalide ou expiré.",
         });
       }
-      await setPassword(db, check.userId, mot_de_passe);
-      await invalidateAuthTokens(db, check.userId, "reinitialisation");
+      const claim = await claimAuthToken(db, token, "reinitialisation");
+      if (!claim.ok) {
+        return reply.code(400).send({
+          error: "invalid_token",
+          message: "Lien invalide ou expiré.",
+        });
+      }
+      await setPassword(db, claim.userId, mot_de_passe);
+      await invalidateAuthTokens(db, claim.userId, "reinitialisation");
       await auditLog(db, {
         churchId: null,
-        userId: check.userId,
+        userId: claim.userId,
         action: "auth.mot_de_passe_reinitialise",
         details: {},
       });
@@ -321,22 +332,31 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
           message: "Code invalide ou expiré.",
         });
       if (!ligne || !ligne.code_hash) return invalide();
-      if (ligne.code_attempts >= MAX_TENTATIVES_CODE) {
+      const { rows: maj } = await db.query<{ code_attempts: number }>(
+        `UPDATE auth_tokens SET code_attempts = code_attempts + 1
+          WHERE id = $1 AND used_at IS NULL AND expires_at > now()
+            AND code_attempts < $2
+          RETURNING code_attempts`,
+        [ligne.id, MAX_TENTATIVES_CODE],
+      );
+      if (!maj[0]) {
         await invalidateAuthTokens(db, ligne.user_id, "reinitialisation");
         return invalide();
       }
       if (!codeEgal(ligne.code_hash, empreinteCode(ligne.user_id, parsed.data.code))) {
-        const { rows: maj } = await db.query<{ code_attempts: number }>(
-          `UPDATE auth_tokens SET code_attempts = code_attempts + 1
-            WHERE id = $1 RETURNING code_attempts`,
-          [ligne.id],
-        );
-        if ((maj[0]?.code_attempts ?? MAX_TENTATIVES_CODE) >= MAX_TENTATIVES_CODE) {
+        if (maj[0].code_attempts >= MAX_TENTATIVES_CODE) {
           await invalidateAuthTokens(db, ligne.user_id, "reinitialisation");
         }
         if (await echecJeton(db, reply, ligne.user_id)) return;
         return invalide();
       }
+      const claimCode = await db.query(
+        `UPDATE auth_tokens SET used_at = now()
+          WHERE id = $1 AND used_at IS NULL AND expires_at > now()
+          RETURNING id`,
+        [ligne.id],
+      );
+      if ((claimCode.rowCount ?? 0) === 0) return invalide();
       await setPassword(db, ligne.user_id, parsed.data.mot_de_passe);
       await invalidateAuthTokens(db, ligne.user_id, "reinitialisation");
       await auditLog(db, {
@@ -477,11 +497,18 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
           message: "Lien invalide ou expiré.",
         });
       }
-      await setPassword(db, check.userId, mot_de_passe);
-      await invalidateAuthTokens(db, check.userId, "invitation");
+      const claim = await claimAuthToken(db, token, "invitation");
+      if (!claim.ok) {
+        return reply.code(400).send({
+          error: "invalid_token",
+          message: "Lien invalide ou expiré.",
+        });
+      }
+      await setPassword(db, claim.userId, mot_de_passe);
+      await invalidateAuthTokens(db, claim.userId, "invitation");
       await auditLog(db, {
         churchId: null,
-        userId: check.userId,
+        userId: claim.userId,
         action: "auth.mot_de_passe_initialise",
         details: {},
       });
@@ -541,8 +568,8 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
     },
   );
 
-  // -- Lien de réinitialisation généré par l'admin (sans SMTP) : l'admin
-  // transmet le lien lui-même (WhatsApp, SMS, etc.). Admin seulement.
+  // -- Réinitialisation demandée par admin : courriel destinataire
+  // seulement, aucun lien brut retourné admin, prise compte fermée.
   // Sécurité : le lien ne peut viser qu'un utilisateur de sa propre
   // église, jamais un compte Plateforme (super_admin, aide_plateforme).
   // Un e-mail inconnu ou hors église reçoit le même 404.
@@ -575,18 +602,25 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
             message: "Utilisateur introuvable.",
           });
         }
-        const { token, expiresAt } = await createAuthToken(
+        const envoye = await envoyerLienReinitialisation(
           db,
-          user.id,
-          "reinitialisation",
+          parsed.data.email.toLowerCase(),
         );
         await auditLog(db, {
           churchId: req.session.churchId,
           userId: req.session.userId,
-          action: "auth.lien_reinitialisation_genere",
-          details: { cible_id: user.id },
+          action: "auth.lien_reinitialisation_envoye",
+          details: { cible_id: user.id, email_envoye: envoye },
         });
-        return reply.send({ lien: resetLink(token), expires_at: expiresAt });
+        if (!envoye) {
+          return reply.code(502).send({
+            error: "email_failed",
+            message: "Courriel non envoyé. Réessayez plus tard.",
+          });
+        }
+        return reply.send({
+          message: "Lien envoyé au destinataire. Expire dans 1 heure.",
+        });
       } catch (e) {
         return dbError(reply, e);
       }

@@ -243,16 +243,16 @@ async function main() {
       jetonAdmin,
       { email: COURRIEL },
     );
-    verifier('lien admin généré', lienAdmin.statut === 200, lienAdmin.texte);
+    verifier('lien admin aucun brut retourné', (lienAdmin.statut === 200 || lienAdmin.statut === 502) && !lienAdmin.json?.lien, lienAdmin.texte);
     const jetonBrut = new URL(lienAdmin.json?.lien ?? '', base).searchParams.get(
       'token',
     );
     jetons = await attendreJetons(3);
     verifier(
-      'lien admin invalide jeton courriel précédent',
+      'demande admin invalide jetons précédents, échec courriel invalide nouveau',
       jetons.length === 3 &&
         jetons[1].used_at !== null &&
-        jetons[2].used_at === null,
+        (lienAdmin.statut === 200 ? jetons[2].used_at === null : jetons[2].used_at !== null),
       JSON.stringify(jetons),
     );
 

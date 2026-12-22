@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, login, refreshSession, registerChurch, revokeRefreshToken } from "../auth.js";
+import { auditLog, creerTicketUrl, login, refreshSession, registerChurch, revokeRefreshToken } from "../auth.js";
 import { dbError, requireAuth } from "../middleware.js";
 import { reponseBlocagePareFeu } from "../pare_feu_ministere.js";
 import {
@@ -26,6 +26,14 @@ const mesEglisesQuerySchema = z.object({
   limite: z.coerce.number().int().min(1).max(100).default(50),
 });
 export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
+  app.post(
+    "/auth/ticket-url",
+    { preHandler: [requireAuth(db)] },
+    async (req, reply) => {
+      const r = await creerTicketUrl(db, req.session);
+      return reply.send({ ticket: r.ticket, expires_in: r.expiresIn });
+    },
+  );
   app.post("/auth/register", async (req, reply) => {
     try {
       const result = await registerChurch(db, req.body);

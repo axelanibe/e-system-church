@@ -100,7 +100,71 @@ export function buildApp(db: Pool) {
   // Render termine les requêtes publiques avant l'API. Faire confiance
   // à son proxy donne la vraie adresse IP du client pour les limites
   // persistantes de réinitialisation.
-  const app = Fastify({ logger: true, trustProxy: true });
+  const app = Fastify({
+    trustProxy: true,
+    bodyLimit: 2 * 1024 * 1024,
+    logger: {
+      redact: [
+        "req.headers.authorization",
+        "req.headers.cookie",
+        "res.headers[\"set-cookie\"]",
+      ],
+      serializers: {
+        req(req) {
+          let url = req.url;
+          try {
+            const u = new URL(url, "http://local");
+            for (const cle of [...u.searchParams.keys()]) {
+              if (/token|code|secret|password|mot_de_passe/i.test(cle)) {
+                u.searchParams.set(cle, "[redact]");
+              }
+            }
+            url = `${u.pathname}${u.search}`;
+          } catch {
+            url = url.split("?")[0];
+          }
+          return { method: req.method, url, remoteAddress: req.ip };
+        },
+      },
+    },
+  });
+
+  // Limites publiques par IP, fenêtre glissante mémoire instance.
+  // Routes sensibles seulement, trafic authentifié normal non bridé.
+  const compteursPublics = new Map<string, number[]>();
+  app.addHook("onRequest", async (req, reply) => {
+    const chemin = req.url.split("?")[0];
+    const limite =
+      chemin.startsWith("/public/")
+        ? 60
+        : chemin.startsWith("/webhooks/")
+          ? 120
+          : chemin === "/auth/login" ||
+              chemin === "/auth/reinitialiser-mot-de-passe-code" ||
+              chemin === "/auth/reinitialiser-mot-de-passe" ||
+              chemin === "/auth/initialiser-mot-de-passe"
+            ? 60
+            : 0;
+    if (!limite) return;
+    const maintenant = Date.now();
+    const cle = `${chemin}:${req.ip}`;
+    const recentes = (compteursPublics.get(cle) ?? []).filter(
+      (t) => maintenant - t < 60_000,
+    );
+    if (recentes.length >= limite) {
+      return reply.code(429).send({
+        error: "too_many_requests",
+        message: "Trop de demandes. Réessayez dans une minute.",
+      });
+    }
+    recentes.push(maintenant);
+    compteursPublics.set(cle, recentes);
+    if (compteursPublics.size > 10_000) {
+      for (const [k, v] of compteursPublics) {
+        if (v.every((t) => maintenant - t >= 60_000)) compteursPublics.delete(k);
+      }
+    }
+  });
 
   // WebSocket (T-Msg-1) : le greffon doit être chargé avant la route
   // /messagerie/ws, sinon son gestionnaire reçoit (requête, réponse)

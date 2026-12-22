@@ -201,7 +201,7 @@ CREATE INDEX idx_password_reset_requests_time
     ON password_reset_requests (requested_at);
 
 -- Session gardée (migration 014) : jetons de rafraîchissement, un par
--- appareil, hashés en SHA-256, rotation à chaque usage, 365 jours.
+-- appareil, hashés SHA-256, rotation, web 14/30 jours, natif 90/180.
 -- ---------------------------------------------------------------------------
 CREATE TABLE refresh_tokens (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -212,6 +212,7 @@ CREATE TABLE refresh_tokens (
     token_version INT NOT NULL DEFAULT 0,
     expires_at    TIMESTAMPTZ NOT NULL,
     used_at       TIMESTAMPTZ,
+    session_created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_refresh_tokens_user ON refresh_tokens (user_id);

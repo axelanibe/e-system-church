@@ -346,6 +346,8 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
   ContenuTelevision? _contenuPublie;
   String _jetonContenu = '';
   String _hotePublie = '';
+  String _hoteTelevisionAutorisee = '';
+  DateTime? _jetonContenuExpire;
   final _aleatoire = Random.secure();
   int _verrousMulticast = 0;
   static const _canalNatif = MethodChannel(
@@ -1002,7 +1004,7 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
     requete.response.statusCode = statut;
     requete.response.headers.contentType = ContentType.parse(type);
     requete.response.headers.contentLength = octets.length;
-    requete.response.headers.set('Access-Control-Allow-Origin', '*');
+    requete.response.headers.set('Cache-Control', 'no-store');
     if (requete.method != 'HEAD') requete.response.add(octets);
     await requete.response.close();
   }
@@ -1080,7 +1082,14 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
           );
         } else {
           final objet = _baliseXml(corps, 'ObjectID');
-          await _repondreTexte(requete, _resultatBrowse(racine: objet == '0'));
+          final autorisee =
+              adresseDistante == _hoteTelevisionAutorisee &&
+              _jetonContenuExpire != null &&
+              _jetonContenuExpire!.isAfter(DateTime.now());
+          await _repondreTexte(
+            requete,
+            _resultatBrowse(racine: objet == '0' || !autorisee),
+          );
         }
         return;
       }
@@ -1102,6 +1111,9 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
         return;
       }
       if (chemin == '/contenu/$_jetonContenu' &&
+          adresseDistante == _hoteTelevisionAutorisee &&
+          _jetonContenuExpire != null &&
+          _jetonContenuExpire!.isAfter(DateTime.now()) &&
           _contenuPublie != null &&
           (requete.method == 'GET' || requete.method == 'HEAD')) {
         final contenu = _contenuPublie!;
@@ -1144,7 +1156,7 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
         requete.response.headers.contentType = ContentType.parse(contenu.mime);
         requete.response.headers.contentLength = fin - debut + 1;
         requete.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
-        requete.response.headers.set('Access-Control-Allow-Origin', '*');
+        requete.response.headers.set('Cache-Control', 'no-store');
         requete.response.headers.set(
           'contentFeatures.dlna.org',
           'DLNA.ORG_OP=01;DLNA.ORG_CI=0;'
@@ -1167,9 +1179,10 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
   }
 
   Future<void> _demarrerServeurLocal(String hoteTelevision) async {
+    _hoteTelevisionAutorisee = hoteTelevision;
     _hotePublie = await _adresseLocalePour(hoteTelevision);
     if (_serveur == null) {
-      _serveur = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+      _serveur = await HttpServer.bind(InternetAddress(_hotePublie), 0);
       _serveur!.listen(_traiterRequeteLocale);
     }
     await _demarrerRepondeurSsdp();
@@ -1271,6 +1284,7 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
           32,
           (_) => _aleatoire.nextInt(256).toRadixString(16).padLeft(2, '0'),
         ).join();
+    _jetonContenuExpire = DateTime.now().add(const Duration(hours: 2));
     _annoncerServeurDlna();
     return _urlContenuPublie;
   }
@@ -1536,6 +1550,8 @@ class ServiceTelevisionLocaleIo implements ServiceTelevisionIntelligente {
     _lecture = false;
     _contenuPublie = null;
     _jetonContenu = '';
+    _jetonContenuExpire = null;
+    _hoteTelevisionAutorisee = '';
     _repondeurSsdp?.close();
     _repondeurSsdp = null;
     await _verrouMulticast(false);

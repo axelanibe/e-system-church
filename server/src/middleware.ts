@@ -43,7 +43,17 @@ export function requireAuth(db: Pool) {
       reply.code(401).send({ error: "unauthorized", message: "Jeton invalide ou expiré." });
       return;
     }
-    const p = payload as { sub?: string; churchId?: string; role?: string; v?: number };
+    const p = payload as {
+      sub?: string;
+      churchId?: string;
+      role?: string;
+      v?: number;
+      typ?: string;
+    };
+    if (p.typ && p.typ !== "session") {
+      reply.code(401).send({ error: "unauthorized", message: "Jeton invalide ou expiré." });
+      return;
+    }
     if (!p.sub || !p.churchId || !p.role) {
       reply.code(401).send({ error: "unauthorized", message: "Jeton incomplet." });
       return;
@@ -152,4 +162,57 @@ export function dbError(reply: FastifyReply, e: unknown): void {
     return;
   }
   throw e;
+}
+
+/** Ticket URL court en requête, JWT session refusé dans URL. */
+export function authOuTicketRequete(db: Pool) {
+  return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    if (bearerToken(req)) {
+      await requireAuth(db)(req, reply);
+      return;
+    }
+    const ticket = (req.query as { ticket?: string }).ticket;
+    if (!ticket) {
+      reply.code(401).send({ error: "unauthorized", message: "Ticket manquant." });
+      return;
+    }
+    let payload: unknown;
+    try {
+      payload = jwt.verify(ticket, getJwtSecret());
+    } catch {
+      reply.code(401).send({ error: "unauthorized", message: "Ticket invalide ou expiré." });
+      return;
+    }
+    const p = payload as {
+      sub?: string;
+      churchId?: string;
+      role?: string;
+      v?: number;
+      typ?: string;
+    };
+    if (p.typ !== "ticket_url" || !p.sub || !p.churchId || !p.role) {
+      reply.code(401).send({ error: "unauthorized", message: "Ticket invalide ou expiré." });
+      return;
+    }
+    const { rows: versionRows } = await db.query<{ token_version: number }>(
+      `SELECT token_version FROM users WHERE id = $1`,
+      [p.sub],
+    );
+    if (
+      versionRows.length === 0 ||
+      (p.v ?? 0) !== versionRows[0].token_version
+    ) {
+      reply.code(401).send({ error: "unauthorized", message: "Ticket invalide ou expiré." });
+      return;
+    }
+    const { rows } = await db.query<{ role: string }>(
+      `SELECT role FROM church_users WHERE user_id = $1 AND church_id = $2`,
+      [p.sub, p.churchId],
+    );
+    if (rows.length === 0) {
+      reply.code(401).send({ error: "unauthorized", message: "Ticket invalide ou expiré." });
+      return;
+    }
+    req.session = { userId: p.sub, churchId: p.churchId, role: rows[0].role };
+  };
 }

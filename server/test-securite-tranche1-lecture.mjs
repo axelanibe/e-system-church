@@ -192,6 +192,17 @@ try {
   const ann2 = await get("/membres?limit=100", tokNouveau);
   check("nouveau membre annuaire masqué", ann2.status === 200 && !ann2.txt.includes("+2250700000002"));
 
+  console.log("Oracle public codes secrets fermé");
+  const partiel = await get("/public/recherche-eglises?q=ESC-F-SEC", null);
+  check("sous-chaîne code fidèle sans résultat", partiel.status === 200 && !partiel.txt.includes("ESC-SEC1-A"), partiel.txt.slice(0,200));
+  const exact = await get("/public/recherche-eglises?q=ESC-F-SEC1A", null);
+  check("code fidèle exact reconnu, jamais renvoyé", exact.status === 200 && exact.txt.includes("ESC-SEC1-A") && !exact.txt.includes("ESC-F-SEC1A"), exact.txt.slice(0,200));
+  const ticket = await fetch(`${BASE}/auth/ticket-url`, { method: "POST", headers: H(tokAdmin) });
+  const ticketJson = await ticket.json();
+  check("ticket URL court émis", ticket.status === 200 && typeof ticketJson.ticket === "string" && ticketJson.expires_in === 600);
+  const ticketSession = await fetch(`${BASE}/moi/eglise`, { headers: { Authorization: `Bearer ${ticketJson.ticket}` } });
+  check("ticket refusé comme JWT session", ticketSession.status === 401);
+
   console.log(`\n${ok} OK, ${ko} KO`);
   process.exitCode = ko === 0 ? 0 : 1;
 } finally {

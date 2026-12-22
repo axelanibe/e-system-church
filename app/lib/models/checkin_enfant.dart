@@ -22,7 +22,7 @@ class CheckinEnfant {
   /// Culte de rattachement du check-in (migration 055), facultatif.
   final String? culteId;
   /// Secret de sortie remis au parent, renvoyé une seule fois par le
-  /// serveur à l'arrivée (migration 103). Jamais relu ensuite.
+  /// serveur à l'arrivée (migration 113). Jamais relu ensuite.
   final String? secretSortie;
 
   const CheckinEnfant({

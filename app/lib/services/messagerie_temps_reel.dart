@@ -9,7 +9,7 @@ import '../models/messagerie.dart';
 
 /// Client WebSocket de la messagerie (T-Msg-1, spécification §10).
 ///
-/// Connexion à `wss://<base API>/messagerie/ws?token=<jeton JWT>`,
+/// Connexion à `wss://<base API>/messagerie/ws?ticket=<ticket court>`,
 /// avec le jeton courant du service API (lu à chaque connexion, pour
 /// suivre les rotations). Reconnexion automatique avec délai
 /// exponentiel (sauf après une fermeture 1008, jeton ou rôle refusé),
@@ -42,7 +42,7 @@ class MessagerieTempsReel {
   final String baseUrl;
 
   /// Jeton JWT courant, lu à chaque (re)connexion.
-  final String? Function() jeton;
+  final FutureOr<String?> Function() jeton;
 
   final WebSocketChannel Function(Uri uri) _fabriqueCanal;
 
@@ -62,6 +62,7 @@ class MessagerieTempsReel {
   StreamSubscription<dynamic>? _abonnementCanal;
   bool _connecte = false;
   bool _ferme = false;
+  bool _connexionEnCours = false;
 
   /// Fermeture 1008 reçue (jeton invalide ou rôle refusé) : le
   /// serveur l'a dit, toute reconnexion serait vouée à l'échec.
@@ -78,7 +79,7 @@ class MessagerieTempsReel {
     return base.replace(
       scheme: scheme,
       path: '${base.path}/messagerie/ws'.replaceAll('//', '/'),
-      queryParameters: token == null ? null : {'token': token},
+      queryParameters: token == null ? null : {'ticket': token},
     );
   }
 
@@ -91,13 +92,27 @@ class MessagerieTempsReel {
 
   /// Ouvre (ou rouvre) la connexion. Sans effet si déjà connecté, si
   /// le service est fermé, ou après un refus d'authentification (1008).
-  void connecter() {
-    if (_ferme || _refusAuthentification || _connecte || _canal != null) {
+  Future<void> connecter() async {
+    if (_ferme ||
+        _refusAuthentification ||
+        _connecte ||
+        _canal != null ||
+        _connexionEnCours) {
       return;
     }
+    _connexionEnCours = true;
+    String? ticket;
+    try {
+      ticket = await jeton();
+    } catch (_) {
+      ticket = null;
+    } finally {
+      _connexionEnCours = false;
+    }
+    if (_ferme || _canal != null) return;
     WebSocketChannel canal;
     try {
-      canal = _fabriqueCanal(urlWebSocket(baseUrl, jeton()));
+      canal = _fabriqueCanal(urlWebSocket(baseUrl, ticket));
     } catch (erreur) {
       debugPrint('[Messagerie] Connexion WebSocket impossible : $erreur');
       if (!_ferme) _etatController.add(false);
