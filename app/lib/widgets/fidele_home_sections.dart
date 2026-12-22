@@ -22,6 +22,7 @@ import '../services/verset_du_jour.dart';
 import '../state/app_state.dart';
 import '../utils/format.dart';
 import '../utils/mode_dimanche.dart';
+import 'carte_accueil_eglises.dart';
 import 'common_widgets.dart';
 
 /// Message d'accueil, texte exact de la maquette (§1, point 21 :
@@ -36,7 +37,8 @@ const messageAccueilMaquette = 'Tu es un don de Dieu';
 /// Accueil membre, maquette point 87, fond blanc.
 /// Ordre fixe, 1 Bonjour, 2 Prochain culte, 3 Actions,
 /// 4 Verset du jour, 5 Chaîne de prière, 6 Activités
-/// si réelles, 7 Quiz biblique dernier. Culte vide
+/// si réelles, 7 Églises près de moi si consenties,
+/// 8 Quiz biblique dernier. Culte vide
 /// compact blanc, aucun bloc bleu empilé excessif.
 /// Données réelles de l'API seulement. Bas de liste au
 /// dessus de la pilule, zone sûre comprise.
@@ -253,6 +255,7 @@ class _FideleHomeContenuState extends State<FideleHomeContenu> {
                       rsvpParActivite: _rsvpParActivite,
                       onBasculerPresence: _basculerPresenceActivite,
                     ),
+                    const CarteAccueilEglises(),
                     _AfficheQuiz(
                       onCommencer: () => _ouvrir(const QuizBibliqueScreen()),
                     ),

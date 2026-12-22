@@ -41,12 +41,16 @@ class CarteEglisesScreen extends StatefulWidget {
     this.annuaireInitial,
     this.modeInitial = ModeCarteEglises.carte,
     this.fournisseurTuiles,
+    this.public = false,
   });
 
   final FournisseurPositionCarte? fournisseurPosition;
   final AnnuaireEglisesCarte? annuaireInitial;
   final ModeCarteEglises modeInitial;
   final TileProvider? fournisseurTuiles;
+
+  /// Visiteur sans session, annuaire public, aucune visite ni QR.
+  final bool public;
 
   static const urlTuilesDefaut =
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -153,6 +157,7 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
             _recherche.text.trim().isEmpty ? null : _recherche.text.trim(),
         latitude: _position?.latitude,
         longitude: _position?.longitude,
+        public: widget.public,
       );
       if (!mounted) return;
       setState(() {
@@ -225,7 +230,7 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
         return;
       }
       showSuccess(context, 'Position trouvée · $precision m');
-      await _verifierBienvenue(position);
+      if (!widget.public) await _verifierBienvenue(position);
     } catch (e) {
       if (!mounted) return;
       showSuccess(context, '$e'.replaceFirst('Bad state: ', ''));
@@ -925,6 +930,7 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
             onLien: _ouvrirLien,
             onVisite: () => _prevoirVisite(eglise),
             onQr: () => _demanderQr(eglise),
+            actionsVisite: !widget.public,
           ),
     );
   }
@@ -983,6 +989,7 @@ class _FicheEgliseCarte extends StatefulWidget {
     required this.onLien,
     required this.onVisite,
     required this.onQr,
+    this.actionsVisite = true,
   });
 
   final EgliseCarte eglise;
@@ -991,6 +998,7 @@ class _FicheEgliseCarte extends StatefulWidget {
   final Future<void> Function(String url, String erreur) onLien;
   final Future<bool> Function() onVisite;
   final Future<void> Function() onQr;
+  final bool actionsVisite;
 
   @override
   State<_FicheEgliseCarte> createState() => _FicheEgliseCarteState();
@@ -1124,11 +1132,12 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
                     label: const Text('WhatsApp'),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed:
-                        _visiteEnCours
+                if (widget.actionsVisite) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed:
+                          _visiteEnCours
                             ? null
                             : () async {
                               setState(() => _visiteEnCours = true);
@@ -1147,9 +1156,12 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                             : const Icon(Icons.favorite_border),
-                    label: Text(_visitePrevue ? 'Visite prévue' : 'Je visite'),
+                      label: Text(
+                        _visitePrevue ? 'Visite prévue' : 'Je visite',
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
             if (eglise.telephone == null || eglise.whatsappLien == null) ...[
@@ -1159,12 +1171,13 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
                 style: TextStyle(fontSize: 12, color: MaquetteTokens.gris),
               ),
             ],
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed:
-                    !_visitePrevue || _qrEnCours
+            if (widget.actionsVisite) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed:
+                      !_visitePrevue || _qrEnCours
                         ? null
                         : () async {
                           setState(() => _qrEnCours = true);
@@ -1179,15 +1192,16 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                         : const Icon(Icons.qr_code_2),
-                label: const Text('Carte QR temporaire'),
+                  label: const Text('Carte QR temporaire'),
+                ),
               ),
-            ),
-            if (!_visitePrevue) ...[
-              const SizedBox(height: 6),
-              const Text(
-                'Choisis Je visite avant la carte QR.',
-                style: TextStyle(fontSize: 12, color: MaquetteTokens.gris),
-              ),
+              if (!_visitePrevue) ...[
+                const SizedBox(height: 6),
+                const Text(
+                  'Choisis Je visite avant la carte QR.',
+                  style: TextStyle(fontSize: 12, color: MaquetteTokens.gris),
+                ),
+              ],
             ],
           ],
         ),
