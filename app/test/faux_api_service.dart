@@ -11526,9 +11526,26 @@ class FauxApiService implements ApiService {
     drivePersonnelStatut = const DriveStatut(configure: true, connecte: false);
   }
 
+  final List<String> sauvegardesRestaurees = [];
+  final List<String> sauvegardesExportees = [];
+  final List<Map<String, dynamic>> sauvegardesImportees = [];
+
   @override
   Future<void> restaurerSauvegarde(String id) async {
-    throw UnimplementedError('Sauvegarde non gérée en démo.');
+    sauvegardesRestaurees.add(id);
+  }
+
+  @override
+  Future<Uint8List> exporterSauvegarde(String id) async {
+    sauvegardesExportees.add(id);
+    return Uint8List.fromList(
+      '{"format":"esystem-drive-v2","sauvegarde_id":"$id"}'.codeUnits,
+    );
+  }
+
+  @override
+  Future<void> importerSauvegarde(Map<String, dynamic> enveloppe) async {
+    sauvegardesImportees.add(enveloppe);
   }
 
   @override

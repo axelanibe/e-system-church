@@ -400,8 +400,7 @@ class HttpApiService implements ApiService {
 
   @override
   String? get ticketUrl =>
-      _ticketUrlExpire != null &&
-              _ticketUrlExpire!.isAfter(DateTime.now())
+      _ticketUrlExpire != null && _ticketUrlExpire!.isAfter(DateTime.now())
           ? _ticketUrl
           : null;
 
@@ -7667,7 +7666,24 @@ class HttpApiService implements ApiService {
 
   @override
   Future<void> restaurerSauvegarde(String id) async {
-    await _call('POST', '/sauvegardes/$id/restaurer');
+    await _call(
+      'POST',
+      '/sauvegardes/restaurer',
+      body: {'sauvegarde_id': id, 'confirmation': 'RESTAURER'},
+    );
+  }
+
+  @override
+  Future<Uint8List> exporterSauvegarde(String id) =>
+      _getBytes('/sauvegardes/$id/exporter');
+
+  @override
+  Future<void> importerSauvegarde(Map<String, dynamic> enveloppe) async {
+    await _call(
+      'POST',
+      '/sauvegardes/importer',
+      body: {'enveloppe': enveloppe, 'confirmation': 'RESTAURER'},
+    );
   }
 
   @override

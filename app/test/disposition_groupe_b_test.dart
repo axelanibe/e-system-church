@@ -277,8 +277,8 @@ void main() {
       );
     final etat = await _etat(tester, api: api);
     await _pomper(tester, const SauvegardeScreen(), etat);
-    expect(find.text('Indisponible pour le moment.'), findsOneWidget);
-    expect(find.text('Non configurée.'), findsNothing);
+    expect(find.text('Drive plateforme non branché. Sauvegarde locale disponible.'), findsOneWidget);
+    expect(find.text('Non branché'), findsOneWidget);
     expect(find.textContaining('GOOGLE_CLIENT'), findsNothing);
     expect(find.text('Connecter mon compte Google'), findsNothing);
     expect(find.text('Créer une sauvegarde locale'), findsOneWidget);

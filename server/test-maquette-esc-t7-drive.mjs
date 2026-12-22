@@ -440,8 +440,8 @@ async function main() {
         statut.texte,
       );
       verifier(
-        'statut non configuré : message court Indisponible',
-        statut.json?.message === 'Indisponible pour le moment.' &&
+        'statut non configuré : message Drive non branché',
+        statut.json?.message === 'Drive plateforme non branché. Sauvegarde locale disponible.' &&
           !statut.texte.includes('GOOGLE_CLIENT_ID') &&
           !statut.texte.includes('GOOGLE_CLIENT_SECRET'),
         statut.texte,
@@ -456,7 +456,7 @@ async function main() {
         'autoriser sans configuration : 503, pas 500',
         autoriser.statut === 503 &&
           autoriser.json?.error === 'drive_non_configure' &&
-          autoriser.json?.message === 'Indisponible pour le moment.',
+          autoriser.json?.message === 'Drive plateforme non branché. Sauvegarde locale disponible.',
         autoriser.texte,
       );
       const envoyer = await appel(
@@ -469,7 +469,7 @@ async function main() {
         'envoyer sans configuration : 503, pas 500',
         envoyer.statut === 503 &&
           envoyer.json?.error === 'drive_non_configure' &&
-          envoyer.json?.message === 'Indisponible pour le moment.',
+          envoyer.json?.message === 'Drive plateforme non branché. Sauvegarde locale disponible.',
         envoyer.texte,
       );
       const retour = await appel(

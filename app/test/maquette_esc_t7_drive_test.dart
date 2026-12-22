@@ -126,7 +126,7 @@ void main() {
 
     test('parse un statut non configuré', () {
       const statut = DriveStatut(configure: false, connecte: false);
-      expect(statut.etatLabel, 'Non configurée');
+      expect(statut.etatLabel, 'Non branché');
     });
   });
 
@@ -194,6 +194,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(api.driveEnvoyees, ['SVG-EXEMPLE-1']);
+      expect(find.text('Exporter'), findsOneWidget);
+      expect(find.text('Importer une sauvegarde'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Déconnecter Drive'), 300);
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Déconnecter Drive'), findsOneWidget);
@@ -230,7 +232,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Indisponible pour le moment.'), findsOneWidget);
+      expect(find.text('Drive plateforme non branché. Sauvegarde locale disponible.'), findsOneWidget);
       expect(find.text('Non configurée.'), findsNothing);
       expect(
         find.widgetWithText(FilledButton, 'Connecter mon compte Google'),

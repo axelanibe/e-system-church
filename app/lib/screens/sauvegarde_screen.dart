@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_theme.dart';
@@ -281,6 +283,59 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
     );
   }
 
+  Future<void> _exporterLocale(Sauvegarde sauvegarde) async {
+    await _executer(
+      () async {
+        final octets = await context
+            .read<AppState>()
+            .api
+            .exporterSauvegarde(sauvegarde.id);
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [
+              XFile.fromData(
+                octets,
+                name: 'sauvegarde-eglise.chiffre.json',
+                mimeType: 'application/json',
+              ),
+            ],
+            subject: 'Sauvegarde e-System Church chiffrée',
+          ),
+        );
+      },
+      succes: 'Sauvegarde chiffrée prête à partager.',
+    );
+  }
+
+  Future<void> _importerLocale() async {
+    final resultat = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+      withData: true,
+    );
+    final octets = resultat?.files.single.bytes;
+    if (octets == null || !mounted) return;
+    Map<String, dynamic> enveloppe;
+    try {
+      final decode = jsonDecode(utf8.decode(octets));
+      if (decode is! Map) throw const FormatException();
+      enveloppe = Map<String, dynamic>.from(decode);
+    } catch (_) {
+      setState(() => _erreur = 'Fichier de sauvegarde illisible.');
+      return;
+    }
+    final confirmer = await _confirmationForte(
+      'Importer et restaurer ?',
+      'Propriétaire et empreinte vérifiés par le serveur. '
+          'Les ajouts depuis cette sauvegarde seront perdus.',
+    );
+    if (!confirmer || !mounted) return;
+    await _executer(
+      () => context.read<AppState>().api.importerSauvegarde(enveloppe),
+      succes: 'Sauvegarde importée et restaurée.',
+    );
+  }
+
   Future<void> _restaurerFichier(DriveFichier fichier) async {
     final confirmer = await _confirmationForte(
       'Restaurer depuis Drive ?',
@@ -540,7 +595,9 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
             const SizedBox(height: 8),
             Text(
               drive == null || !drive.configure
-                  ? 'Indisponible pour le moment.'
+                  ? _personnel
+                      ? 'Drive plateforme non branché.'
+                      : 'Drive plateforme non branché. Sauvegarde locale disponible.'
                   : drive.connecte
                       ? 'Connecté : ${drive.email ?? ''}'
                       : 'Non connecté.',
@@ -707,6 +764,12 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                 onPressed: _action ? null : _creerLocale,
                 icon: const Icon(Icons.backup_outlined),
                 label: const Text('Créer une sauvegarde locale'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _action ? null : _importerLocale,
+                icon: const Icon(Icons.upload_file_outlined),
+                label: const Text('Importer une sauvegarde'),
               ),
             ],
           ],
@@ -884,6 +947,12 @@ class _SauvegardeScreenState extends State<SauvegardeScreen> {
                                               _envoyerSurDrive(sauvegarde),
                                       child: const Text('Envoyer sur Drive'),
                                     ),
+                                  TextButton(
+                                    onPressed: _action
+                                        ? null
+                                        : () => _exporterLocale(sauvegarde),
+                                    child: const Text('Exporter'),
+                                  ),
                                   TextButton(
                                     onPressed: _action
                                         ? null
