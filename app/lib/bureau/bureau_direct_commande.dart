@@ -66,6 +66,43 @@ class BureauConfigDirect {
   final String titreProgramme;
   final String encodeur;
   final String captureProgramme;
+
+  BureauConfigDirect copie({String? encodeur, String? captureProgramme}) =>
+      BureauConfigDirect(
+        source: source,
+        qualite: qualite,
+        destinations: destinations,
+        camera: camera,
+        micro: micro,
+        titreProgramme: titreProgramme,
+        encodeur: encodeur ?? this.encodeur,
+        captureProgramme: captureProgramme ?? this.captureProgramme,
+      );
+}
+
+/// Décision watchdog direct, pure et testable.
+/// Aucune image au démarrage, ou images figées ensuite.
+enum BureauDecisionDirect { continuer, relancerRepli, arreterFige }
+
+BureauDecisionDirect decisionSurveillanceDirect({
+  required BureauConfigDirect config,
+  required Duration depuisDemarrage,
+  required Duration depuisProgression,
+  required bool progressionRecue,
+  required bool repliDejaTente,
+}) {
+  final seuil = progressionRecue
+      ? const Duration(seconds: 20)
+      : const Duration(seconds: 15);
+  final silence = progressionRecue ? depuisProgression : depuisDemarrage;
+  if (silence < seuil) return BureauDecisionDirect.continuer;
+  final repliPossible =
+      config.source == BureauSourceDirect.programme &&
+      config.captureProgramme != 'gdigrab' &&
+      !repliDejaTente;
+  return repliPossible
+      ? BureauDecisionDirect.relancerRepli
+      : BureauDecisionDirect.arreterFige;
 }
 
 String _echapperFiltre(String valeur) => valeur
@@ -253,14 +290,13 @@ class BureauProgressionDirect {
     }
 
     final temps = RegExp(r'time=(\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(ligne);
-    final duree =
-        temps == null
-            ? Duration.zero
-            : Duration(
-              hours: int.parse(temps.group(1)!),
-              minutes: int.parse(temps.group(2)!),
-              milliseconds: (double.parse(temps.group(3)!) * 1000).round(),
-            );
+    final duree = temps == null
+        ? Duration.zero
+        : Duration(
+            hours: int.parse(temps.group(1)!),
+            minutes: int.parse(temps.group(2)!),
+            milliseconds: (double.parse(temps.group(3)!) * 1000).round(),
+          );
     return BureauProgressionDirect(
       images: nombre('frame').round(),
       fps: nombre('fps'),

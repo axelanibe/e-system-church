@@ -708,6 +708,7 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   Timer? _horloge;
   DateTime _maintenant = DateTime.now();
   String? _egliseChargee;
+  int _generationChargement = 0;
 
   @override
   void initState() {
@@ -839,14 +840,30 @@ class _BureauCoquilleState extends State<BureauCoquille> {
   void _maj(VoidCallback f) => setState(f);
 
   Future<void> _charger() async {
-    setState(() => _chargement = true);
-    final donnees = await widget.source.charger(context.read<AppState>());
-    if (!mounted) return;
-    setState(() {
-      _donnees = donnees;
-      _chargement = false;
-      _premierChargement = false;
-    });
+    // Clics répétés, changement église, réponse ancienne ignorée.
+    // Échec, anciennes données gardées, jamais roue éternelle.
+    final generation = ++_generationChargement;
+    if (mounted) setState(() => _chargement = true);
+    try {
+      final donnees = await widget.source.charger(context.read<AppState>());
+      if (!mounted || generation != _generationChargement) return;
+      setState(() {
+        _donnees = donnees;
+        _chargement = false;
+        _premierChargement = false;
+      });
+    } catch (_) {
+      if (!mounted || generation != _generationChargement) return;
+      setState(() {
+        _chargement = false;
+        _premierChargement = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chargement interrompu. Données gardées, réessayer.'),
+        ),
+      );
+    }
   }
 
   Future<void> _recherche() async {
