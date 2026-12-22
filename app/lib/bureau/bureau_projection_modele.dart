@@ -271,6 +271,7 @@ class BureauReglagesProjection {
     this.couleurPersonnalisee = 0xFF1463D8,
     this.nomTemoignage = '',
     this.afficherNomTemoignage = false,
+    this.fondMediaChemin = '',
   });
 
   /// Facteur taille texte, 0,7 à 1,6.
@@ -297,6 +298,9 @@ class BureauReglagesProjection {
   final String nomTemoignage;
   final bool afficherNomTemoignage;
 
+  /// Photo locale fond télévision, vide aucun fond média.
+  final String fondMediaChemin;
+
   BureauReglagesProjection copie({
     double? taille,
     BureauFondProjection? fond,
@@ -313,6 +317,7 @@ class BureauReglagesProjection {
     int? couleurPersonnalisee,
     String? nomTemoignage,
     bool? afficherNomTemoignage,
+    String? fondMediaChemin,
   }) => BureauReglagesProjection(
     taille: taille ?? this.taille,
     fond: fond ?? this.fond,
@@ -329,6 +334,7 @@ class BureauReglagesProjection {
     couleurPersonnalisee: couleurPersonnalisee ?? this.couleurPersonnalisee,
     nomTemoignage: nomTemoignage ?? this.nomTemoignage,
     afficherNomTemoignage: afficherNomTemoignage ?? this.afficherNomTemoignage,
+    fondMediaChemin: fondMediaChemin ?? this.fondMediaChemin,
   );
 
   Map<String, dynamic> toJson() => {
@@ -347,6 +353,7 @@ class BureauReglagesProjection {
     'couleur_personnalisee': couleurPersonnalisee,
     'nom_temoignage': nomTemoignage,
     'afficher_nom_temoignage': afficherNomTemoignage,
+    'fond_media_chemin': fondMediaChemin,
   };
 
   factory BureauReglagesProjection.fromJson(Map<String, dynamic> json) =>
@@ -377,6 +384,7 @@ class BureauReglagesProjection {
             (json['couleur_personnalisee'] as num?)?.toInt() ?? 0xFF1463D8,
         nomTemoignage: json['nom_temoignage']?.toString() ?? '',
         afficherNomTemoignage: json['afficher_nom_temoignage'] == true,
+        fondMediaChemin: json['fond_media_chemin']?.toString() ?? '',
         qualite: switch (json['qualite']) {
           // Ancien réglage Native, devenu Auto écran réel.
           'native' => BureauQualiteProjection.auto,
@@ -1289,3 +1297,33 @@ const momentsCulte = <String>[
   'Bénédiction',
   'Au revoir',
 ];
+
+/// Accords studio, format [G] [Am] [D7] dans paroles chant.
+/// Salle sans accords, musiciens avec accords transposés.
+const notesAccords = [
+  'C',
+  'C#',
+  'D',
+  'D#',
+  'E',
+  'F',
+  'F#',
+  'G',
+  'G#',
+  'A',
+  'A#',
+  'B',
+];
+
+String transposerAccords(String paroles, int demiTons) {
+  if (demiTons == 0) return paroles;
+  return paroles.replaceAllMapped(RegExp(r'\[([A-G]#?)([^\]]*)\]'), (m) {
+    final i = notesAccords.indexOf(m.group(1)!);
+    if (i < 0) return m.group(0)!;
+    final j = (i + demiTons) % 12;
+    return '[${notesAccords[j < 0 ? j + 12 : j]}${m.group(2)}]';
+  });
+}
+
+String parolesSansAccords(String paroles) =>
+    paroles.replaceAll(RegExp(r'\[[^\]]+\]\s?'), '');

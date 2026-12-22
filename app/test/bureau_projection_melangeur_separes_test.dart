@@ -43,14 +43,8 @@ void main() {
       modulesPourRole('regie_culte'),
       containsAll([BureauModule.projection, BureauModule.melangeurDirect]),
     );
-    expect(
-      modulesPourRole('accueil_culte'),
-      contains(BureauModule.projection),
-    );
-    expect(
-      accesModuleBureau('accueil_culte', BureauModule.projection),
-      isTrue,
-    );
+    expect(modulesPourRole('accueil_culte'), contains(BureauModule.projection));
+    expect(accesModuleBureau('accueil_culte', BureauModule.projection), isTrue);
     expect(accesModuleBureau('regie_culte', BureauModule.projection), isTrue);
     expect(
       accesModuleBureau('regie_culte', BureauModule.melangeurDirect),
@@ -103,7 +97,12 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      // Contenu classique gauche, aucun mélangeur.
+      // Espace fusion, programme gauche, sorties droite, aucun mélangeur.
+      expect(find.text('Programme du culte'), findsOneWidget);
+      expect(find.text('Sorties'), findsOneWidget);
+      expect(find.textContaining('Sas tablette'), findsWidgets);
+      await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+      await tester.pump(const Duration(milliseconds: 300));
       for (final onglet in [
         'Bible',
         'Chants',
@@ -118,16 +117,18 @@ void main() {
       expect(find.text('Calques'), findsNothing);
       expect(find.text('Ajouter calque'), findsNothing);
       expect(find.text('Régie direct'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+      await tester.pump(const Duration(milliseconds: 300));
       // Télévision haut, aperçu bas, bouton smart entre.
       final tv = tester.getTopLeft(find.text('Programme télévision')).dy;
       final bouton =
           tester.getTopLeft(find.byKey(const ValueKey('envoyer-melangeur'))).dy;
-      final apercu = tester.getTopLeft(find.text('Prévisualisation')).dy;
+      final apercu = tester.getTopLeft(find.text('Préparation').last).dy;
       expect(tv, lessThan(bouton));
       expect(bouton, lessThan(apercu));
       expect(find.text('Activer projection'), findsOneWidget);
       expect(find.text('À suivre'), findsOneWidget);
-      expect(find.text('Récents'), findsOneWidget);
+      expect(find.text('Ajout rapide'), findsOneWidget);
       // Tablette visible droite, sans chercher.
       await tester.ensureVisible(
         find.byKey(const ValueKey('ouvrir-projection-tablette')),

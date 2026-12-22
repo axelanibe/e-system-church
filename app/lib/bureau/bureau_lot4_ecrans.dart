@@ -163,6 +163,23 @@ class BureauRenduDiapo extends StatelessWidget {
             ),
             child: Stack(
               children: [
+                if (reglages.fondMediaChemin.isNotEmpty &&
+                    !fondTransparent) ...[
+                  Positioned.fill(
+                    child: BureauRenduMedia(
+                      diapo: BureauDiapo(
+                        type: BureauDiapoType.photo,
+                        titre: 'Fond',
+                        cheminMedia: reglages.fondMediaChemin,
+                      ),
+                      qualite: reglages.qualite,
+                    ),
+                  ),
+                  // Voile lisibilité, contraste texte gardé.
+                  const Positioned.fill(
+                    child: ColoredBox(color: Color(0x73071B38)),
+                  ),
+                ],
                 if (reglages.moment.isNotEmpty && !fondTransparent)
                   Positioned.fill(
                     child: BureauAnimationMoment(
@@ -1555,6 +1572,12 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   final Map<String, String> _clesApiDirect = {'YouTube': '', 'Facebook': ''};
   BureauFenetreSortie? _fenetreProgrammeDirect;
   bool _demarrageDirect = false;
+  // Espace fusion, tiroir haut unique, sas tablette, studio.
+  String _tiroirFusion = '';
+  final List<MediaProjectionTablette> _sasTablette = [];
+  bool _sasVerrouille = false;
+  int _transpositionStudio = 0;
+  final _rechercheSmart = TextEditingController();
 
   bool get _estProjection => widget.mode == BureauModeRegie.projection;
 
@@ -1694,6 +1717,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     _renvoiSortie?.cancel();
     _diaporama?.cancel();
     _recherche.dispose();
+    _rechercheSmart.dispose();
     _chantTitre.dispose();
     _chantParoles.dispose();
     _annonceTitre.dispose();
@@ -1716,6 +1740,25 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     final media = widget.mediaTablette;
     if (media == null || media.sequence == _sequenceMediaTablette) return;
     _sequenceMediaTablette = media.sequence;
+    // Sas validation, aucun média tablette télévision sans régie.
+    // Direct pasteur gardé, sauf verrouillage sas actif.
+    if (_estProjection &&
+        media.type != 'noir' &&
+        (!_mediaDirect(media) || _sasVerrouille)) {
+      void ranger() {
+        if (!_sasTablette.any((m) => m.sequence == media.sequence)) {
+          _sasTablette.add(media);
+        }
+        _message = 'Sas tablette · validation régie requise';
+      }
+
+      if (mounted) {
+        setState(ranger);
+      } else {
+        ranger();
+      }
+      return;
+    }
     final diapo = switch (media.type) {
       'noir' => BureauDiapo.noir,
       'video' => BureauDiapo(
@@ -3577,20 +3620,47 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               final gauche = petit ? 228.0 : (compact ? 272.0 : 292.0);
               final droite = petit ? 208.0 : (compact ? 256.0 : 276.0);
               final ecart = petit ? 8.0 : 12.0;
-              return Row(
+              if (!_estProjection) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: gauche, child: _panneauMelangeur()),
+                    SizedBox(width: ecart),
+                    Expanded(child: _panneauMoniteurs()),
+                    SizedBox(width: ecart),
+                    SizedBox(width: droite, child: _panneauProgramme()),
+                  ],
+                );
+              }
+              // Espace fusion validé Axel, barre haut tiroirs,
+              // programme gauche, télévision centre, sorties droite.
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width: gauche,
-                    child:
-                        _estProjection
-                            ? _panneauContenuProjection()
-                            : _panneauMelangeur(),
+                  _barreFusion(),
+                  if (_tiroirFusion.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: petit ? 240 : 320,
+                      child: _tiroirFusionWidget(),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: gauche,
+                          child: _panneauProgramme(fusion: true),
+                        ),
+                        SizedBox(width: ecart),
+                        Expanded(child: _panneauMoniteurs()),
+                        SizedBox(width: ecart),
+                        SizedBox(width: droite, child: _panneauSortiesFusion()),
+                      ],
+                    ),
                   ),
-                  SizedBox(width: ecart),
-                  Expanded(child: _panneauMoniteurs()),
-                  SizedBox(width: ecart),
-                  SizedBox(width: droite, child: _panneauProgramme()),
                 ],
               );
             },
@@ -4877,10 +4947,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           const SizedBox(height: 10),
           Text(
             'Enregistrées, ${_scenes.keys.join(', ')}',
-            style: const TextStyle(
-              fontSize: 12,
-              color: BureauCouleurs.attenue,
-            ),
+            style: const TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
           ),
         ],
       ],
@@ -5621,10 +5688,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 const Text(
                   'Local hors ligne, aucun envoi serveur.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: BureauCouleurs.attenue,
-                  ),
+                  style: TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
                 ),
                 const SizedBox(height: 10),
                 FilledButton.icon(
@@ -6756,16 +6820,731 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
+  /// Barre haut espace fusion, essentiels seulement.
+  Widget _barreFusion() {
+    Widget bouton(String id, String libelle, IconData icone) {
+      final ouvert = _tiroirFusion == id;
+      return ouvert
+          ? FilledButton.icon(
+            key: ValueKey('fusion-$id'),
+            onPressed: () => setState(() => _tiroirFusion = ''),
+            icon: Icon(icone, size: 17),
+            label: Text(libelle),
+          )
+          : OutlinedButton.icon(
+            key: ValueKey('fusion-$id'),
+            onPressed: () => setState(() => _tiroirFusion = id),
+            icon: Icon(icone, size: 17),
+            label: Text(libelle),
+          );
+    }
+
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: BureauCouleurs.bordure),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('recherche-smart-fusion'),
+                controller: _rechercheSmart,
+                onSubmitted: (_) => _chercherSmart(),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  hintText: 'Recherche smart, Jean 1:1-5, chant, média',
+                  prefixIcon: Icon(Icons.search_rounded, size: 18),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            bouton('bibliotheque', 'Bibliothèque', Icons.library_books_rounded),
+            const SizedBox(width: 6),
+            bouton('fond', 'Fond', Icons.wallpaper_rounded),
+            const SizedBox(width: 6),
+            bouton('studio', 'Studio', Icons.music_note_rounded),
+            const SizedBox(width: 6),
+            bouton('plus', 'Plus', Icons.more_horiz_rounded),
+            const SizedBox(width: 8),
+            _HorlogeRegie(heureFixe: widget.heureFixe),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _chercherSmart() {
+    final q = _rechercheSmart.text.trim();
+    if (q.isEmpty) return;
+    final bas = q.toLowerCase();
+    for (var i = 0; i < _programme.length; i++) {
+      if (_programme[i].libelle.toLowerCase().contains(bas)) {
+        _choisirContenu(_programme[i], index: i);
+        setState(() => _message = 'Préparation, ${_programme[i].libelle}');
+        return;
+      }
+    }
+    for (final chant in _chants) {
+      if (chant.titre.toLowerCase().contains(bas) && chant.diapos.isNotEmpty) {
+        _choisirContenu(chant.diapos.first);
+        setState(() => _message = 'Préparation, ${chant.titre}');
+        return;
+      }
+    }
+    for (final media in _medias) {
+      if (media.nom.toLowerCase().contains(bas)) {
+        _choisirContenu(media.versDiapo());
+        setState(() => _message = 'Préparation, ${media.nom}');
+        return;
+      }
+    }
+    // Référence Bible, texte automatique Bible intégrée.
+    _recherche.text = q;
+    setState(() {
+      _onglet = 0;
+      _tiroirFusion = 'bibliotheque';
+    });
+    unawaited(_chercher());
+  }
+
+  Widget _tiroirFusionWidget() {
+    return switch (_tiroirFusion) {
+      'bibliotheque' => _panneauContenuProjection(),
+      'fond' => _tiroirFond(),
+      'studio' => _tiroirStudio(),
+      _ => _tiroirPlus(),
+    };
+  }
+
+  void _majReglages(BureauReglagesProjection reglages) {
+    setState(() => _reglages = reglages);
+    _envoyerFenetre();
+    unawaited(_sauverCache());
+  }
+
+  Widget _tiroirFond() {
+    final fond = _fondSortie(_reglages);
+    final texte = _texteSortie(_reglages);
+    final ratio = contrasteCouleurs(texte, fond);
+    final ok = _reglages.fondMediaChemin.isNotEmpty || ratio >= 3;
+    return _panneau(
+      'Fond et texte',
+      SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Fond couleur',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final f in BureauFondProjection.values)
+                  ChoiceChip(
+                    label: Text(switch (f) {
+                      BureauFondProjection.nuit => 'Nuit',
+                      BureauFondProjection.blanc => 'Blanc',
+                      BureauFondProjection.bleu => 'Bleu',
+                    }),
+                    selected:
+                        _reglages.fond == f &&
+                        _reglages.fondMediaChemin.isEmpty,
+                    onSelected:
+                        (_) => _majReglages(
+                          _reglages.copie(
+                            fond: f,
+                            fondMediaChemin: '',
+                            contraste:
+                                f == BureauFondProjection.blanc
+                                    ? BureauContrasteProjection.nuitSurBlanc
+                                    : BureauContrasteProjection.blancSurNuit,
+                          ),
+                        ),
+                  ),
+                ChoiceChip(
+                  label: const Text('Bleu clair'),
+                  selected:
+                      _reglages.contraste ==
+                      BureauContrasteProjection.bleuSurNuit,
+                  onSelected:
+                      (_) => _majReglages(
+                        _reglages.copie(
+                          fond: BureauFondProjection.nuit,
+                          fondMediaChemin: '',
+                          contraste: BureauContrasteProjection.bleuSurNuit,
+                        ),
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Fond image ou vidéo locale',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            if (_medias.isEmpty)
+              const Text(
+                'Aucun média local. Ajouter depuis Bibliothèque, Médias.',
+                style: TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
+              )
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final media in _medias.take(12))
+                    ChoiceChip(
+                      label: Text(media.nom),
+                      selected: _reglages.fondMediaChemin == media.chemin,
+                      onSelected:
+                          (_) => _majReglages(
+                            _reglages.copie(fondMediaChemin: media.chemin),
+                          ),
+                    ),
+                ],
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('Fond vidéo animé'),
+              value: _reglages.fondAnime,
+              onChanged: (v) => _majReglages(_reglages.copie(fondAnime: v)),
+            ),
+            _selecteurCouleursEglise(),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Text(
+                  'Taille texte',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: _reglages.taille,
+                    min: 0.7,
+                    max: 1.6,
+                    divisions: 18,
+                    onChanged:
+                        (v) => setState(
+                          () => _reglages = _reglages.copie(taille: v),
+                        ),
+                    onChangeEnd: (_) => _majReglages(_reglages),
+                  ),
+                ),
+                Text('${(_reglages.taille * 100).round()} %'),
+              ],
+            ),
+            Wrap(
+              spacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Centré'),
+                  selected: _reglages.centre,
+                  onSelected:
+                      (_) => _majReglages(_reglages.copie(centre: true)),
+                ),
+                ChoiceChip(
+                  label: const Text('Gauche'),
+                  selected: !_reglages.centre,
+                  onSelected:
+                      (_) => _majReglages(_reglages.copie(centre: false)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: ok ? const Color(0xFFE7F7EE) : const Color(0xFFFDECEC),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        ok
+                            ? 'Contraste vérifié ${ratio.toStringAsFixed(1)}:1'
+                            : 'Contraste insuffisant ${ratio.toStringAsFixed(1)}:1, envoi déconseillé',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    if (!ok)
+                      FilledButton(
+                        onPressed:
+                            () => _majReglages(
+                              _reglages.copie(
+                                contraste:
+                                    _reglages.fond == BureauFondProjection.blanc
+                                        ? BureauContrasteProjection.nuitSurBlanc
+                                        : BureauContrasteProjection
+                                            .blancSurNuit,
+                              ),
+                            ),
+                        child: const Text('Corriger automatiquement'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      action: IconButton(
+        tooltip: 'Fermer',
+        onPressed: () => setState(() => _tiroirFusion = ''),
+        icon: const Icon(Icons.close_rounded, size: 18),
+      ),
+    );
+  }
+
+  Widget _tiroirStudio() {
+    final paroles = transposerAccords(_chantParoles.text, _transpositionStudio);
+    return _panneau(
+      'Studio chant',
+      SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _chantTitre,
+              decoration: const InputDecoration(
+                isDense: true,
+                labelText: 'Titre du chant',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _chantParoles,
+              minLines: 4,
+              maxLines: 6,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Paroles et accords, [G] [Am] [D7]',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton(
+                  onPressed:
+                      () => setState(
+                        () =>
+                            _transpositionStudio = (_transpositionStudio - 1)
+                                .clamp(-6, 6),
+                      ),
+                  child: const Text('Transposer −1'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    '${_transpositionStudio > 0 ? '+' : ''}$_transpositionStudio',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed:
+                      () => setState(
+                        () =>
+                            _transpositionStudio = (_transpositionStudio + 1)
+                                .clamp(-6, 6),
+                      ),
+                  child: const Text('Transposer +1'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () {
+                    _chantParoles.text = paroles;
+                    _enregistrerChant();
+                    final diapos = sectionsChant(
+                      _chantTitre.text.trim(),
+                      parolesSansAccords(paroles),
+                    );
+                    if (diapos.isNotEmpty) {
+                      setState(() {
+                        _apercu = diapos.first;
+                        _message = 'Studio, chant en préparation';
+                      });
+                    }
+                  },
+                  child: const Text('Enregistrer, préparation'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Rendu salle, sans accords',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: BureauCouleurs.nuit1,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            parolesSansAccords(paroles),
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Retour musiciens, avec accords',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: BureauCouleurs.fondDoux,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(paroles),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      action: IconButton(
+        tooltip: 'Fermer',
+        onPressed: () => setState(() => _tiroirFusion = ''),
+        icon: const Icon(Icons.close_rounded, size: 18),
+      ),
+    );
+  }
+
+  Widget _tiroirPlus() {
+    return _panneau(
+      'Plus',
+      SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Transition',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Fondu'),
+                  selected: _transition == BureauTransitionMelangeur.fondu,
+                  onSelected:
+                      (_) => setState(
+                        () => _transition = BureauTransitionMelangeur.fondu,
+                      ),
+                ),
+                ChoiceChip(
+                  label: const Text('Couper'),
+                  selected: _transition == BureauTransitionMelangeur.couper,
+                  onSelected:
+                      (_) => setState(
+                        () => _transition = BureauTransitionMelangeur.couper,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Qualité projection',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final q in BureauQualiteProjection.values)
+                  ChoiceChip(
+                    label: Text(q.libelle),
+                    selected: _reglages.qualite == q,
+                    onSelected:
+                        (_) => _majReglages(_reglages.copie(qualite: q)),
+                  ),
+              ],
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('Horloge télévision'),
+              value: _reglages.horloge,
+              onChanged: (v) => _majReglages(_reglages.copie(horloge: v)),
+            ),
+            const Text(
+              'Session temporaire, fermeture logiciel vide file tablette.',
+              style: TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
+            ),
+          ],
+        ),
+      ),
+      action: IconButton(
+        tooltip: 'Fermer',
+        onPressed: () => setState(() => _tiroirFusion = ''),
+        icon: const Icon(Icons.close_rounded, size: 18),
+      ),
+    );
+  }
+
+  Widget _ajoutRapideFusion() {
+    Widget chip(String libelle, int onglet) => ChoiceChip(
+      label: Text(libelle),
+      selected: false,
+      onSelected:
+          (_) => setState(() {
+            _onglet = onglet;
+            _tiroirFusion = 'bibliotheque';
+          }),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Ajout rapide',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              chip('Bible', 0),
+              chip('Chant', 1),
+              chip('Média', 2),
+              chip('Annonce', 3),
+              chip('Temps', 4),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  BureauDiapo _diapoSas(MediaProjectionTablette media) => switch (media.type) {
+    'video' => BureauDiapo(
+      type: BureauDiapoType.video,
+      titre: media.titre,
+      cheminMedia: media.chemin,
+    ),
+    'presentation' => BureauDiapo(
+      type: BureauDiapoType.annonce,
+      titre: media.titre,
+      texte: media.texte.isEmpty ? media.titre : media.texte,
+    ),
+    _ => BureauDiapo(
+      type: BureauDiapoType.photo,
+      titre: media.titre,
+      cheminMedia: media.chemin,
+      dureeSecondes: 0,
+    ),
+  };
+
+  Widget _panneauSortiesFusion() {
+    final parolesStudio = transposerAccords(
+      _chantParoles.text,
+      _transpositionStudio,
+    );
+    return _panneau(
+      'Sorties',
+      SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _reglagesSortie(),
+            const Divider(height: 1, color: BureauCouleurs.bordure),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Sas tablette ${_sasTablette.length}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Verrouiller'),
+                        selected: _sasVerrouille,
+                        onSelected:
+                            (v) => setState(() {
+                              _sasVerrouille = v;
+                              _message =
+                                  v
+                                      ? 'Sas verrouillé, aucun envoi direct'
+                                      : 'Sas déverrouillé, validation gardée';
+                            }),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  if (_sasTablette.isEmpty)
+                    const Text(
+                      'File vide. Envois LAN ici, validation avant télévision.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: BureauCouleurs.attenue,
+                      ),
+                    )
+                  else
+                    for (final media in [..._sasTablette]) ...[
+                      Text(
+                        media.titre,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const Text(
+                        'Reçu LAN, en aperçu sas',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: BureauCouleurs.attenue,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: () {
+                                final diapo = _diapoSas(media);
+                                setState(() {
+                                  _sasTablette.remove(media);
+                                  _programme = [..._programme, diapo];
+                                  _apercu = diapo;
+                                  _message =
+                                      'Sas validé, préparation télévision';
+                                });
+                                unawaited(_sauverCache());
+                              },
+                              child: const Text('Préparation'),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed:
+                                  () => setState(() {
+                                    _sasTablette.remove(media);
+                                    _message = 'Sas rejeté, jamais affiché';
+                                  }),
+                              child: const Text('Rejeter'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  const Divider(height: 20),
+                  const Text(
+                    'Retour musiciens',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: BureauCouleurs.fondDoux,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Text(
+                        parolesStudio.trim().isEmpty
+                            ? 'Accords studio ici, sans médias privés.'
+                            : parolesStudio,
+                        maxLines: 6,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (widget.onOuvrirTablette != null)
+                    OutlinedButton.icon(
+                      key: const ValueKey('ouvrir-projection-tablette'),
+                      onPressed: widget.onOuvrirTablette,
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                      label: const Text('Télécommande QR'),
+                    ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'LAN local, hors ligne prêt. Régie direct séparée.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: BureauCouleurs.attenue,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Télévision haut, bouton smart, aperçu bas.
   /// Disposition avant, rangée façon VideoPsalm.
   Widget _panneauMoniteurs() {
     return _panneau(
-      _estProjection ? 'Projection' : 'Direct',
+      _estProjection ? 'Télévision maintenant' : 'Direct',
       LayoutBuilder(
         builder: (context, contraintes) {
           final petit = contraintes.maxHeight < 560;
           final reserve =
-              ((_estProjection ? 196.0 : 330.0) * (petit ? 0.72 : 1.0)) +
+              ((_estProjection ? 310.0 : 330.0) * (petit ? 0.72 : 1.0)) +
               (_message.isEmpty ? 0.0 : 30.0);
           final largeurDisponible = math.max(
             120.0,
@@ -6813,6 +7592,40 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   ),
                   const SizedBox(height: 8),
                   _boutonSmart(),
+                  if (_estProjection) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _suivant(-1),
+                            child: const Text('Précédent'),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _suivant(1),
+                            child: const Text('Suivant'),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _mettreDirect(BureauDiapo.noir),
+                            child: const Text('Écran noir'),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _mettreDirect(BureauDiapo.logo),
+                            child: const Text('Logo'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (_message.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -6832,7 +7645,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     child: SizedBox(
                       width: largeurMoniteur,
                       child: _moniteur(
-                        'Prévisualisation',
+                        _estProjection ? 'Préparation' : 'Prévisualisation',
                         _apercu,
                         _palette.accentClair,
                         calques: _estProjection ? const [] : _calquesApercu,
@@ -6840,6 +7653,18 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       ),
                     ),
                   ),
+                  if (_estProjection) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      key: const ValueKey('envoyer-television-fusion'),
+                      onPressed: () {
+                        setState(() => _projectionActive = true);
+                        _mettreDirect(_apercu);
+                      },
+                      icon: const Icon(Icons.tv_rounded, size: 18),
+                      label: const Text('Envoyer télévision'),
+                    ),
+                  ],
                   if (!_estProjection) ...[
                     const SizedBox(height: 8),
                     SizedBox(
@@ -6995,7 +7820,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
-  Widget _panneauProgramme() {
+  Widget _panneauProgramme({bool fusion = false}) {
     return _panneau(
       _estProjection ? 'Programme du culte' : 'Programme',
       LayoutBuilder(
@@ -7086,7 +7911,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                         clipBehavior: Clip.antiAlias,
                                         child: InkWell(
                                           onTap:
-                                              () => _choisirContenu(d, index: i),
+                                              () =>
+                                                  _choisirContenu(d, index: i),
                                           onDoubleTap:
                                               () => _mettreDirect(d, index: i),
                                           child: Padding(
@@ -7120,6 +7946,33 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                                   ),
                                                 ),
                                                 const SizedBox(width: 9),
+                                                if (direct ||
+                                                    d.titre == _apercu.titre &&
+                                                        d.texte ==
+                                                            _apercu.texte)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                          right: 6,
+                                                        ),
+                                                    child: Chip(
+                                                      label: Text(
+                                                        direct
+                                                            ? 'DIRECT'
+                                                            : 'PRÉPA',
+                                                        style: const TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                      visualDensity:
+                                                          VisualDensity.compact,
+                                                      materialTapTargetSize:
+                                                          MaterialTapTargetSize
+                                                              .shrinkWrap,
+                                                    ),
+                                                  ),
                                                 Expanded(
                                                   child: Column(
                                                     crossAxisAlignment:
@@ -7179,7 +8032,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                                 if (MediaQuery.sizeOf(
                                                       context,
                                                     ).width >=
-                                                    1400)
+                                                    1600)
                                                   IconButton(
                                                     tooltip: 'Monter',
                                                     visualDensity:
@@ -7200,7 +8053,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                                 if (MediaQuery.sizeOf(
                                                       context,
                                                     ).width >=
-                                                    1400)
+                                                    1600)
                                                   IconButton(
                                                     tooltip: 'Descendre',
                                                     visualDensity:
@@ -7271,12 +8124,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                 ),
                       ),
                       _programmeUtile(compact: compact),
+                      if (fusion) _ajoutRapideFusion(),
                     ],
                   ),
                 ),
               ),
               const Divider(height: 1, color: BureauCouleurs.bordure),
-              if (_estProjection && widget.onOuvrirTablette != null)
+              if (!fusion && _estProjection && widget.onOuvrirTablette != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                   child: OutlinedButton.icon(
@@ -7287,11 +8141,12 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   ),
                 ),
               // Petit écran, sortie défile sans écraser programme.
-              Flexible(
-                child: SingleChildScrollView(
-                  child: _estProjection ? _reglagesSortie() : _etatDirect(),
+              if (!fusion)
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: _estProjection ? _reglagesSortie() : _etatDirect(),
+                  ),
                 ),
-              ),
             ],
           );
         },

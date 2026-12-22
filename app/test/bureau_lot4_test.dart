@@ -937,7 +937,7 @@ void main() {
     });
     await _stabiliser(tester);
     expect(find.textContaining('Annonce reçue'), findsWidgets);
-    expect(find.textContaining('aperçu prêt'), findsWidgets);
+    expect(find.textContaining('Sas tablette'), findsWidgets);
     maj(() {
       media = const MediaProjectionTablette(
         titre: 'Annonce reçue',
