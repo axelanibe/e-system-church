@@ -157,7 +157,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
   Culte? _culteAffiche(List<Culte> cultes) {
     final jour = DateTime(_maintenant.year, _maintenant.month, _maintenant.day);
     final tries =
-        cultes.where((c) => c.date != null).toList()
+        cultes.where((c) => c.date != null && estVraiCulte(c)).toList()
           ..sort((a, b) => a.date!.compareTo(b.date!));
     for (final culte in tries) {
       final d = culte.date!;

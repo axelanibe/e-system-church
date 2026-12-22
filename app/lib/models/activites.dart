@@ -10,6 +10,7 @@ class Activite {
   final String dateHeure; // ISO « AAAA-MM-JJTHH:MM »
   final String? lieu;
   final String? responsable;
+  final String type; // Campagne, Jeunesse, Cellule, Formation, Musical, Social, Programme, Activité
   final String statut; // brouillon | publié
   final String visibilite; // membres | public
   /// Photos du programme (migration 051) : URLs `/activites-photos/…`,
@@ -29,6 +30,7 @@ class Activite {
     required this.dateHeure,
     this.lieu,
     this.responsable,
+    this.type = 'Activité',
     this.statut = 'brouillon',
     this.visibilite = 'membres',
     this.photos = const [],
@@ -43,6 +45,7 @@ class Activite {
     dateHeure: json['date_heure'] as String,
     lieu: json['lieu'] as String?,
     responsable: json['responsable'] as String?,
+    type: json['type'] as String? ?? 'Activité',
     statut: json['statut'] as String? ?? 'brouillon',
     visibilite: json['visibilite'] as String? ?? 'membres',
     photos:

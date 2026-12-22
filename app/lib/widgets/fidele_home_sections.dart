@@ -332,7 +332,8 @@ class _CarteCulteMembre extends StatelessWidget {
           if (db == null) return -1;
           return da.compareTo(db);
         });
-        final dates = cultes.where((c) => c.date != null).toList();
+        final dates =
+            cultes.where((c) => c.date != null && estVraiCulte(c)).toList();
         final culte = dates.isEmpty ? null : dates.first;
         final details = <String>[
           if (dimanche && (culte?.theme ?? '').trim().isNotEmpty)
@@ -1297,6 +1298,7 @@ class _ActivitesState extends State<_Activites> {
                                   const SizedBox(height: 5),
                                   Text(
                                     [
+                                      activite.type,
                                       formatDateTimeSansDecalage(activite.date),
                                       if (lieu.isNotEmpty) lieu,
                                     ].join(', '),
