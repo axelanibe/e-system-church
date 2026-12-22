@@ -46,7 +46,7 @@ void main() {
 
   test('modèle financier proposé par pays, générique sinon', () {
     expect(modeleFinancierPropose('CI'), 'sycebnl');
-    expect(modeleFinancierPropose('SN'), 'sycebnl');
+    expect(modeleFinancierPropose('SN'), 'generique');
     expect(modeleFinancierPropose('CA'), 'canada_t3010');
     expect(modeleFinancierPropose('FR'), 'france_comptes');
     expect(modeleFinancierPropose('GB'), 'royaume_uni_annual_return');

@@ -112,7 +112,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 25,
+                  fontSize: 24,
                   fontWeight: FontWeight.w800,
                   color: BureauCouleurs.texte,
                   height: 1.1,
@@ -241,74 +241,87 @@ extension _Ecrans18 on _BureauCoquilleState {
                       children: [
                         SizedBox(
                           height: 52,
-                          child: Row(
-                            children: [
-                              const SizedBox(width: 12),
-                              if (onNouveau != null) ...[
-                                FilledButton.icon(
-                                  onPressed: onNouveau,
-                                  icon: const Icon(Icons.add_rounded, size: 16),
-                                  label: Text(nouveauLibelle),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: BureauCouleurs.bleu,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                const SizedBox(width: 12),
+                                if (onNouveau != null) ...[
+                                  FilledButton.icon(
+                                    onPressed: onNouveau,
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(nouveauLibelle),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: BureauCouleurs.bleu,
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                OutlinedButton.icon(
+                                  onPressed:
+                                      () => _exporterCsv18(titre, visibles),
+                                  icon: const Icon(
+                                    Icons.download_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Exporter'),
+                                  style: OutlinedButton.styleFrom(
                                     visualDensity: VisualDensity.compact,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                              ],
-                              OutlinedButton.icon(
-                                onPressed:
-                                    () => _exporterCsv18(titre, visibles),
-                                icon: const Icon(
-                                  Icons.download_rounded,
-                                  size: 16,
-                                ),
-                                label: const Text('Exporter'),
-                                style: OutlinedButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              OutlinedButton.icon(
-                                onPressed:
-                                    () =>
-                                        _imprimerListe(etat, titre, colonnes, [
+                                OutlinedButton.icon(
+                                  onPressed:
+                                      () => _imprimerListe(
+                                        etat,
+                                        titre,
+                                        colonnes,
+                                        [
                                           for (final l in visibles)
                                             [l.titre, l.detail, l.valeur, ''],
-                                        ]),
-                                icon: const Icon(Icons.print_rounded, size: 16),
-                                label: const Text('Imprimer'),
-                                style: OutlinedButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
+                                        ],
+                                      ),
+                                  icon: const Icon(
+                                    Icons.print_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Imprimer'),
+                                  style: OutlinedButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                  ),
                                 ),
-                              ),
-                              const Spacer(),
-                              SizedBox(
-                                width: 180,
-                                height: 34,
-                                child: TextField(
-                                  onChanged:
-                                      (v) => _maj(() {
-                                        _filtreModule = v;
-                                        _selection18 = 0;
-                                      }),
-                                  style: const TextStyle(fontSize: 13),
-                                  decoration: const InputDecoration(
-                                    hintText: 'Rechercher…',
-                                    prefixIcon: Icon(
-                                      Icons.search_rounded,
-                                      size: 17,
-                                    ),
-                                    border: OutlineInputBorder(),
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 10,
+                                const SizedBox(width: 24),
+                                SizedBox(
+                                  width: 160,
+                                  height: 34,
+                                  child: TextField(
+                                    onChanged:
+                                        (v) => _maj(() {
+                                          _filtreModule = v;
+                                          _selection18 = 0;
+                                        }),
+                                    style: const TextStyle(fontSize: 13),
+                                    decoration: const InputDecoration(
+                                      hintText: 'Rechercher…',
+                                      prefixIcon: Icon(
+                                        Icons.search_rounded,
+                                        size: 17,
+                                      ),
+                                      border: OutlineInputBorder(),
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                            ],
+                                const SizedBox(width: 12),
+                              ],
+                            ),
                           ),
                         ),
                         if (actionsBarre.isNotEmpty)
@@ -359,7 +372,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                                     '${_nombre(visibles.length)} ligne'
                                     '${visibles.length > 1 ? 's' : ''}',
                                     style: const TextStyle(
-                                      fontSize: 12.5,
+                                      fontSize: 13,
                                       color: BureauCouleurs.attenue,
                                     ),
                                   ),
@@ -457,7 +470,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   color: BureauCouleurs.attenue,
                 ),
               ),
@@ -946,11 +959,12 @@ extension _Ecrans18 on _BureauCoquilleState {
               itemCount: visibles.length,
               itemBuilder: (_, i) {
                 final f = visibles[i];
-                final verrou = !accesModuleBureau(
-                  etat.role,
-                  f.module,
-                  estTutelle: etat.church?.isMere == false,
-                );
+                final verrou =
+                    !accesModuleBureau(
+                      etat.role,
+                      f.module,
+                      estTutelle: etat.church?.isMere == false,
+                    );
                 return Container(
                   decoration: _decorationPanneau(),
                   padding: const EdgeInsets.all(14),
@@ -971,7 +985,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -985,7 +999,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             color: BureauCouleurs.attenue,
                           ),
                         ),
@@ -1127,7 +1141,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                                   child: Text(
                                     e.$1,
                                     style: const TextStyle(
-                                      fontSize: 15,
+                                      fontSize: 16,
                                       fontWeight: FontWeight.w800,
                                       fontFamily: 'JetBrainsMono',
                                       color: BureauCouleurs.bleuFonce,
@@ -1152,14 +1166,14 @@ extension _Ecrans18 on _BureauCoquilleState {
                                       Text(
                                         e.$2,
                                         style: const TextStyle(
-                                          fontSize: 15,
+                                          fontSize: 16,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                       Text(
                                         e.$3,
                                         style: const TextStyle(
-                                          fontSize: 12.5,
+                                          fontSize: 13,
                                           color: BureauCouleurs.attenue,
                                         ),
                                       ),
@@ -1191,7 +1205,7 @@ extension _Ecrans18 on _BureauCoquilleState {
                           const Text(
                             'Dimanche en un écran',
                             style: TextStyle(
-                              fontSize: 15,
+                              fontSize: 16,
                               fontWeight: FontWeight.w800,
                             ),
                           ),

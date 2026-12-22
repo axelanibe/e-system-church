@@ -72,6 +72,7 @@ class VersetFavori {
 /// jamais un titre affiché ni une porte inventée.
 abstract final class PortesMenuFidele {
   static const monEglise = 'mon-eglise';
+  static const eglisesPresDeMoi = 'eglises-pres-de-moi';
   static const maCellule = 'ma-cellule';
   static const priere = 'priere';
   static const temoignages = 'temoignages';
@@ -82,6 +83,7 @@ abstract final class PortesMenuFidele {
 
   static const toutes = <String>[
     monEglise,
+    eglisesPresDeMoi,
     maCellule,
     priere,
     temoignages,

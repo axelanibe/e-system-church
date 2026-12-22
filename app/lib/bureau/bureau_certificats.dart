@@ -687,7 +687,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                     Text(
                       'Certificats et diplômes',
                       style: TextStyle(
-                        fontSize: 25,
+                        fontSize: 24,
                         fontWeight: FontWeight.w800,
                         color: BureauCouleurs.texte,
                         height: 1.1,
@@ -734,7 +734,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               ),
               child: Text(
                 _erreurApi!,
-                style: const TextStyle(fontSize: 12.5),
+                style: const TextStyle(fontSize: 13),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -814,7 +814,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: actif ? Colors.white70 : BureauCouleurs.attenue,
                       ),
                     ),
@@ -865,7 +865,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               const Text(
                 'Chaque usage garde son modèle par défaut. '
                 'Touchez un usage pour voir son modèle.',
-                style: TextStyle(fontSize: 12.5, color: BureauCouleurs.attenue),
+                style: TextStyle(fontSize: 13, color: BureauCouleurs.attenue),
               ),
               const SizedBox(height: 12),
               Row(
@@ -909,7 +909,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
-                  label: Text(c, style: const TextStyle(fontSize: 12.5)),
+                  label: Text(c, style: const TextStyle(fontSize: 13)),
                   selected: _categorie == c,
                   visualDensity: VisualDensity.compact,
                   onSelected: (_) => setState(() => _categorie = c),
@@ -967,7 +967,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
           'Couleurs et motifs au choix de l’église. Format A4 paysage, '
           'prêt pour impression et PDF. Le même modèle sert au baptême, '
           'à l’anniversaire, au mariage, au diplôme et à la promotion.',
-          style: TextStyle(fontSize: 12.5, color: BureauCouleurs.attenue),
+          style: TextStyle(fontSize: 13, color: BureauCouleurs.attenue),
         ),
       ],
     );
@@ -1036,7 +1036,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               child: Text(
                 libelle,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   color: BureauCouleurs.attenue,
                 ),
               ),
@@ -1067,12 +1067,12 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
           const SizedBox(height: 10),
           Text(
             t.$2,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),
           Text(
             t.$3,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               color: BureauCouleurs.attenue,
             ),
           ),
@@ -1080,7 +1080,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
           Row(
             children: [
               Chip(
-                label: Text(t.$4, style: const TextStyle(fontSize: 11.5)),
+                label: Text(t.$4, style: const TextStyle(fontSize: 12)),
                 visualDensity: VisualDensity.compact,
               ),
               if (defaut) ...[
@@ -1091,7 +1091,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: BureauCouleurs.bleuFonce,
                     ),
@@ -1176,7 +1176,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                         Text(
                           '${m['nom'] ?? 'Modèle sans nom'}',
                           style: const TextStyle(
-                            fontSize: 15,
+                            fontSize: 16,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -1185,7 +1185,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                           '${m['usage'] ?? ''}'
                           '${'${m['defaut_usage'] ?? ''}'.isEmpty ? '' : ' · défaut ${m['defaut_usage']}'}',
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             color: BureauCouleurs.attenue,
                           ),
                         ),
@@ -1681,14 +1681,14 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                               ? _nomTemplate(_template)
                               : _modeleNom,
                           style: const TextStyle(
-                            fontSize: 19,
+                            fontSize: 20,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
                           'Usage ${_usageActuel.$2}. Aperçu en direct.',
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             color: BureauCouleurs.attenue,
                           ),
                         ),
@@ -1747,7 +1747,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               children: [
                 const Text(
                   'Texte',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 _champ(_eglise, 'Nom de l’église'),
@@ -1769,7 +1769,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                       '{{numéro}}',
                     ])
                       ActionChip(
-                        label: Text(v, style: const TextStyle(fontSize: 11.5)),
+                        label: Text(v, style: const TextStyle(fontSize: 12)),
                         visualDensity: VisualDensity.compact,
                         onPressed: () => _insererVariable(v),
                       ),
@@ -1780,7 +1780,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                   'Touchez une variable pour l’insérer. Elle sera '
                   'remplacée automatiquement à la génération.',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: BureauCouleurs.attenue,
                   ),
                 ),
@@ -1795,12 +1795,12 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 const Divider(height: 24),
                 const Text(
                   'Style',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 const Text(
                   'Palettes prêtes',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -1855,7 +1855,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 const SizedBox(height: 12),
                 const Text(
                   'Couleur libre',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -1889,7 +1889,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                       ? 'Contraste texte lisible.'
                       : 'Contraste faible. Choisissez un texte plus foncé ou un fond plus clair.',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color:
                         _contraste(_couleurTexte, _couleurFond) >= 4.5
                             ? BureauCouleurs.attenue
@@ -1900,7 +1900,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 const Divider(height: 24),
                 const Text(
                   'Motif',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -1984,14 +1984,14 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 const SizedBox(height: 14),
                 const Text(
                   'Logo de l’église',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(
                   showSelectedIcon: false,
                   style: const ButtonStyle(
                     textStyle: WidgetStatePropertyAll(
-                      TextStyle(fontSize: 12.5),
+                      TextStyle(fontSize: 13),
                     ),
                   ),
                   segments: const [
@@ -2060,7 +2060,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 ),
                 const Text(
                   'Fond logo',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<bool>(
@@ -2076,14 +2076,14 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 const Text(
                   'Logo toujours entier, jamais coupé. Cadre, zone sûre.',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: BureauCouleurs.attenue,
                   ),
                 ),
                 const SizedBox(height: 12),
                 const Text(
                   'Alignement du texte',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<bool>(
@@ -2123,21 +2123,21 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 const Divider(height: 24),
                 const Text(
                   'Signature',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 _champ(_sign1, 'Signataire principal'),
                 _champ(_fonction1, 'Fonction'),
                 const Text(
                   'Style de signature',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<String>(
                   showSelectedIcon: false,
                   style: const ButtonStyle(
                     textStyle: WidgetStatePropertyAll(
-                      TextStyle(fontSize: 12.5),
+                      TextStyle(fontSize: 13),
                     ),
                   ),
                   segments: const [
@@ -2295,7 +2295,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               child: Text(
                 libelle,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -2335,7 +2335,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
         ),
         subtitle: Text(
           detail,
-          style: const TextStyle(fontSize: 11.5, color: BureauCouleurs.attenue),
+          style: const TextStyle(fontSize: 12, color: BureauCouleurs.attenue),
         ),
         value: valeur,
         onChanged: (v) => setState(() => maj(v)),
@@ -2553,14 +2553,14 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               children: [
                 const Text(
                   'Qui reçoit le certificat',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   'Usage actuel : ${_usageActuel.$2}. '
                   'Template : ${_nomTemplate(_template)}.',
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     color: BureauCouleurs.attenue,
                   ),
                 ),
@@ -2823,7 +2823,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               '${_promotionCoches.length} sélectionné'
               '${_promotionCoches.length > 1 ? 's' : ''}',
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 color: BureauCouleurs.attenue,
               ),
             ),
@@ -2955,7 +2955,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 '${_beneficiaires.length} certificat'
                 '${_beneficiaires.length > 1 ? 's' : ''}',
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   color: BureauCouleurs.attenue,
                 ),
               ),
@@ -2984,7 +2984,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                     'ou ajoutez une personne manuellement.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       color: BureauCouleurs.attenue,
                     ),
                   ),
@@ -3088,7 +3088,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                             '${_beneficiaires.length > 1 ? 's' : ''} A4 paysage, '
                             'numéros attribués à la génération.',
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       color: BureauCouleurs.attenue,
                     ),
                   ),
@@ -3290,7 +3290,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
         Row(
           children: [
             ChoiceChip(
-              label: const Text('Tous', style: TextStyle(fontSize: 12.5)),
+              label: const Text('Tous', style: TextStyle(fontSize: 13)),
               selected: _filtreRegistreUsage.isEmpty,
               visualDensity: VisualDensity.compact,
               onSelected: (_) => setState(() => _filtreRegistreUsage = ''),
@@ -3299,7 +3299,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               Padding(
                 padding: const EdgeInsets.only(left: 6),
                 child: ChoiceChip(
-                  label: Text(u.$2, style: const TextStyle(fontSize: 12.5)),
+                  label: Text(u.$2, style: const TextStyle(fontSize: 13)),
                   selected: _filtreRegistreUsage == u.$1,
                   visualDensity: VisualDensity.compact,
                   onSelected:
@@ -3380,7 +3380,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                 child: Text(
                   'Le QR renvoie au numéro du registre. Un certificat '
                   'retrouvé se vérifie en quelques secondes, sans compte.',
-                  style: TextStyle(fontSize: 12.5),
+                  style: TextStyle(fontSize: 13),
                 ),
               ),
               SizedBox(
@@ -3410,7 +3410,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
   }
 
   static const _entete = TextStyle(
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: FontWeight.w800,
     color: BureauCouleurs.attenue,
   );
@@ -3453,7 +3453,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     color: BureauCouleurs.attenue,
                   ),
                 ),
@@ -3493,7 +3493,7 @@ class _BureauCertificatsPageState extends State<BureauCertificatsPage> {
               child: Chip(
                 label: Text(
                   _libelleStatut(statut),
-                  style: const TextStyle(fontSize: 11.5),
+                  style: const TextStyle(fontSize: 12),
                 ),
                 visualDensity: VisualDensity.compact,
                 backgroundColor: switch (statut) {

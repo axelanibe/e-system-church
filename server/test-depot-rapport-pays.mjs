@@ -1,0 +1,12 @@
+import assert from "node:assert";
+import { echeanceRapport, modelePourPays, nomCourtModele, rappelsEcheance } from "./dist/modele_pays.js";
+assert.equal(modelePourPays("CA", "sycebnl"), "canada_t3010");
+assert.equal(nomCourtModele("canada_t3010"), "T3010");
+assert.equal(modelePourPays("CI", null), "sycebnl");
+assert.equal(modelePourPays("SN", "sycebnl"), "generique");
+assert.equal(echeanceRapport("canada_t3010", 2026, null), null);
+assert.equal(echeanceRapport("canada_t3010", 2026, "2026-12-31"), "2027-06-30");
+assert.equal(echeanceRapport("sycebnl", 2026, null), "2027-05-30");
+assert.deepEqual(rappelsEcheance("2027-05-30", true), []);
+assert.equal(rappelsEcheance("2027-05-30", false).length, 3);
+console.log("depot rapport pays OK");

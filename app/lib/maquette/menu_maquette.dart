@@ -8,6 +8,7 @@ import '../screens/activites_screen.dart';
 import '../screens/annexes_screen.dart';
 import '../screens/assistant_fidele_screen.dart';
 import '../screens/calendrier_annuel_screen.dart';
+import '../screens/carte_eglises_screen.dart';
 import '../screens/compte_lot7_screens.dart';
 import '../screens/enseignements_audio_screen.dart';
 import '../screens/mon_eglise_identite_screen.dart';
@@ -84,6 +85,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
         state.user == null ? null : ModifierProfilScreen(user: state.user!),
       'recherche' => const RechercheGlobaleScreen(),
       'mon-eglise' => const MonEgliseIdentiteScreen(),
+      'eglises-pres-de-moi' => const CarteEglisesScreen(),
       'conseil' => const ReunionsConseilScreen(),
       'mes-annexes' =>
         (state.church?.isMere ?? true) ? const AnnexesScreen() : null,
@@ -419,6 +421,13 @@ class MaquetteMenuState extends State<MaquetteMenu> {
             ),
             _ligne(
               context,
+              'map-pin',
+              'Églises près de moi',
+              const CarteEglisesScreen(),
+              route: 'eglises-pres-de-moi',
+            ),
+            _ligne(
+              context,
               'users-round',
               'Conseil',
               const ReunionsConseilScreen(),
@@ -433,8 +442,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
                 route: 'mes-annexes',
               ),
             if (estMere &&
-                ((church?.peutPasserSousTutelle ?? false) ||
-                    _tutelleEnAttente))
+                ((church?.peutPasserSousTutelle ?? false) || _tutelleEnAttente))
               _ligne(
                 context,
                 'git-branch',
