@@ -71,6 +71,9 @@ class _TelevisionIntelligenteScreenState
   String _sessionId = '';
   bool _sessionValide = false;
   String _televisionAutorisee = '';
+  bool _codeTelevisionRequis = false;
+  int _longueurCodeTelevision = 8;
+  String _messageDemande = '';
   int _onglet = 0;
   int _volume = 40;
   bool _lecture = false;
@@ -101,6 +104,8 @@ class _TelevisionIntelligenteScreenState
 
   final _code = TextEditingController();
   final _codeFocus = FocusNode();
+  final _codeTelevision = TextEditingController();
+  final _codeTelevisionFocus = FocusNode();
   final _reference = TextEditingController();
   final _chantTitre = TextEditingController();
   final _chantTexte = TextEditingController();
@@ -144,6 +149,7 @@ class _TelevisionIntelligenteScreenState
   void dispose() {
     for (final controleur in [
       _code,
+      _codeTelevision,
       _reference,
       _chantTitre,
       _chantTexte,
@@ -152,6 +158,7 @@ class _TelevisionIntelligenteScreenState
       controleur.dispose();
     }
     _codeFocus.dispose();
+    _codeTelevisionFocus.dispose();
     super.dispose();
   }
 
@@ -208,7 +215,13 @@ class _TelevisionIntelligenteScreenState
       _lecture = _etat.lecture;
       _phase = _PhaseTelevision.controle;
     }
-    if (mounted) setState(() => _chargement = false);
+    if (!mounted) return;
+    setState(() => _chargement = false);
+    if (_phase == _PhaseTelevision.recherche &&
+        _peutControler &&
+        _etat.disponible) {
+      unawaited(_rechercher(automatique: true));
+    }
   }
 
   Future<void> _chargerLivresBible() async {
@@ -529,35 +542,27 @@ class _TelevisionIntelligenteScreenState
     }
   }
 
-  Future<void> _rechercher() async {
+  Future<void> _rechercher({bool automatique = false}) async {
     if (_recherche || _action) return;
     setState(() {
       _recherche = true;
-      _erreur = null;
-      _succes = null;
+      if (!automatique) {
+        _erreur = null;
+        _succes = null;
+      }
     });
     try {
       _etat = await widget.service.etat();
       if (!_etat.disponible) {
         _televisions = const [];
-        _message(_etat.raison, erreur: true);
+        _selection = null;
+        _rechercheFaite = false;
         return;
       }
       _televisions = await widget.service.rechercher();
       _rechercheFaite = true;
-      if (_televisions.isEmpty) {
-        _selection = null;
-        _message(
-          'Aucune télévision trouvée. Vérifiez le même Wi-Fi.',
-          erreur: true,
-        );
-      } else {
-        _selection = _televisions.firstWhere(
-          (t) => t.id == _selection?.id,
-          orElse: () => _televisions.first,
-        );
-        _message('${_televisions.length} télévision(s) trouvée(s).');
-      }
+      _selection =
+          _televisions.where((t) => t.id == _selection?.id).firstOrNull;
     } catch (e) {
       _message(_messageErreur(e), erreur: true);
     } finally {
@@ -565,44 +570,131 @@ class _TelevisionIntelligenteScreenState
     }
   }
 
-  void _choisirTelevision(TelevisionDecouverte television) {
-    setState(() {
-      _selection = television;
-      _erreur = null;
-      _succes = '${television.nom} choisie.';
-    });
+  void _effacerDemandeCodeTelevision() {
+    _codeTelevisionRequis = false;
+    _messageDemande = '';
+    _codeTelevision.clear();
   }
 
-  void _allerAppairage() {
-    if (_selection == null) {
-      _message('Choisissez d’abord une télévision.', erreur: true);
+  Future<void> _toucherTelevision(TelevisionDecouverte television) async {
+    if (_action || _recherche) return;
+    setState(() {
+      _selection = television;
+      _effacerDemandeCodeTelevision();
+      _erreur = null;
+      _succes = null;
+      if (!_peutAutoriser && !_sessionValide) {
+        _phase = _PhaseTelevision.appairage;
+      }
+    });
+    if (!_peutAutoriser && !_sessionValide) return;
+    await _demanderAvecEtat();
+  }
+
+  Future<void> _demanderAvecEtat() async {
+    if (_action || _selection == null) return;
+    setState(() {
+      _phase = _PhaseTelevision.appairage;
+      _action = true;
+      _erreur = null;
+      _succes = null;
+      _effacerDemandeCodeTelevision();
+    });
+    try {
+      await _envoyerDemande();
+    } catch (e) {
+      _message(_messageErreur(e), erreur: true);
+    } finally {
+      if (mounted) setState(() => _action = false);
+    }
+  }
+
+  Future<void> _creerSessionResponsable() async {
+    final api = context.read<AppState>().api;
+    final session = await api.creerSessionProjectionTablette();
+    final resultat = await api.appairerProjectionTablette({
+      'jeton': session.jeton,
+      'appareil': 'Téléphone télévision intelligente',
+    });
+    _sessionId = resultat.sessionId;
+    _sessionValide = true;
+  }
+
+  Future<void> _envoyerDemande() async {
+    final television = _selection;
+    if (television == null) throw StateError('Télévision non choisie.');
+    if (!_sessionValide) {
+      if (!_peutAutoriser) {
+        if (mounted) {
+          setState(() => _phase = _PhaseTelevision.appairage);
+        }
+        return;
+      }
+      await _creerSessionResponsable();
+    }
+    final demande = await widget.service.demanderAppairage(television.id);
+    if (!mounted) return;
+    if (demande.codeRequis) {
+      setState(() {
+        _phase = _PhaseTelevision.appairage;
+        _codeTelevisionRequis = true;
+        _longueurCodeTelevision =
+            demande.longueurCode > 0 ? demande.longueurCode : 8;
+        _messageDemande =
+            demande.message.isNotEmpty
+                ? demande.message
+                : 'Entrez le code affiché sur la télévision.';
+        _erreur = null;
+        _succes = null;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _codeTelevisionFocus.requestFocus();
+      });
+      return;
+    }
+    final etat = demande.etat;
+    if (etat == null || !etat.connectee) {
+      if (etat != null) _etat = etat;
+      throw StateError(
+        demande.message.isNotEmpty
+            ? demande.message
+            : 'Télévision non connectée. Touchez Reconnecter.',
+      );
+    }
+    await _terminerConnexion(etat);
+  }
+
+  Future<void> _validerCodeTelevision() async {
+    if (_action) return;
+    final television = _selection;
+    if (television == null) {
+      _message('Télévision non choisie.', erreur: true);
+      return;
+    }
+    final code = _codeTelevision.text.trim();
+    if (!RegExp('^\\d{$_longueurCodeTelevision}\$').hasMatch(code)) {
+      setState(
+        () =>
+            _erreur =
+                'Code télévision à $_longueurCodeTelevision chiffres requis.',
+      );
+      _codeTelevisionFocus.requestFocus();
       return;
     }
     setState(() {
-      _phase = _PhaseTelevision.appairage;
+      _action = true;
       _erreur = null;
       _succes = null;
     });
-  }
-
-  Future<void> _autoriserResponsable() async {
-    if (_action || !_peutAutoriser) return;
-    setState(() {
-      _action = true;
-      _erreur = null;
-    });
     try {
-      final api = context.read<AppState>().api;
-      final session = await api.creerSessionProjectionTablette();
-      final resultat = await api.appairerProjectionTablette({
-        'jeton': session.jeton,
-        'appareil': 'Téléphone télévision intelligente',
-      });
-      _sessionId = resultat.sessionId;
-      _sessionValide = true;
-      await _connecterApresAutorisation();
+      final etat = await widget.service.confirmerCodeTelevision(
+        television.id,
+        code,
+      );
+      await _terminerConnexion(etat);
     } catch (e) {
       _message(_messageErreur(e), erreur: true);
+      _codeTelevisionFocus.requestFocus();
     } finally {
       if (mounted) setState(() => _action = false);
     }
@@ -619,7 +711,9 @@ class _TelevisionIntelligenteScreenState
     setState(() {
       _action = true;
       _erreur = null;
+      _succes = null;
     });
+    var sessionObtenue = false;
     try {
       final resultat = await context
           .read<AppState>()
@@ -631,11 +725,12 @@ class _TelevisionIntelligenteScreenState
           });
       _sessionId = resultat.sessionId;
       _sessionValide = true;
+      sessionObtenue = true;
       _code.clear();
-      await _connecterApresAutorisation();
+      await _envoyerDemande();
     } catch (e) {
       _message(_messageErreur(e), erreur: true);
-      _codeFocus.requestFocus();
+      if (!sessionObtenue) _codeFocus.requestFocus();
     } finally {
       if (mounted) setState(() => _action = false);
     }
@@ -672,42 +767,40 @@ class _TelevisionIntelligenteScreenState
   }
 
   Future<void> _reconnecter() async {
-    if (_action || !_sessionValide) return;
-    setState(() {
-      _action = true;
-      _erreur = null;
-    });
-    try {
-      await _connecterApresAutorisation();
-    } catch (e) {
-      _message(_messageErreur(e), erreur: true);
-    } finally {
-      if (mounted) setState(() => _action = false);
-    }
+    if (_action || _recherche || _selection == null) return;
+    await _demanderAvecEtat();
   }
 
-  Future<void> _connecterApresAutorisation() async {
+  Future<void> _terminerConnexion(EtatTelevisionIntelligente etat) async {
     final television = _selection;
     if (television == null) throw StateError('Télévision non choisie.');
-    _etat = await widget.service.connecter(television.id);
-    if (!_etat.connectee) {
+    if (!etat.connectee) {
       await _journal('connexion', succes: false);
       throw StateError('Télévision non connectée.');
     }
+    if (!mounted) return;
+    final cleStockage = _cleStockage;
+    _etat = etat;
+    _selection = television.copier(
+      connectee: true,
+      volume: etat.volume ?? television.volume,
+    );
     _televisionAutorisee = television.id;
-    _volume = _etat.volume ?? television.volume ?? _volume;
-    _lecture = _etat.lecture;
+    _volume = etat.volume ?? television.volume ?? _volume;
+    _lecture = etat.lecture;
     await _stockage.write(
-      key: _cleStockage,
+      key: cleStockage,
       value: jsonEncode({
         'session_id': _sessionId,
         'television_id': _televisionAutorisee,
       }),
     );
+    if (!mounted) return;
     final journalOk = await _journal('connexion');
     if (!mounted) return;
     setState(() {
       _phase = _PhaseTelevision.controle;
+      _effacerDemandeCodeTelevision();
       _succes =
           journalOk
               ? 'Connecté à ${television.nom}.'
@@ -717,10 +810,12 @@ class _TelevisionIntelligenteScreenState
     });
   }
 
-  void _refuserAppairage() {
+  void _retourListe() {
+    if (_action) return;
     setState(() {
       _phase = _PhaseTelevision.recherche;
-      _erreur = 'Appairage refusé. Aucune connexion lancée.';
+      _effacerDemandeCodeTelevision();
+      _erreur = null;
       _succes = null;
     });
   }
@@ -1046,6 +1141,7 @@ class _TelevisionIntelligenteScreenState
       setState(() {
         _phase = _PhaseTelevision.recherche;
         _lecture = false;
+        _effacerDemandeCodeTelevision();
         _succes = journalOk ? 'Télévision déconnectée. Appairage gardé.' : null;
         _erreur =
             journalOk
@@ -1105,6 +1201,7 @@ class _TelevisionIntelligenteScreenState
       setState(() {
         _phase = _PhaseTelevision.recherche;
         _lecture = false;
+        _effacerDemandeCodeTelevision();
         _succes = journalOk ? 'Accès révoqué. Nouvel appairage requis.' : null;
         _erreur =
             journalOk ? null : 'Accès révoqué. Journal serveur à vérifier.';
@@ -1152,7 +1249,7 @@ class _TelevisionIntelligenteScreenState
           onPressed: () => Navigator.of(context).maybePop(),
           child: const Text('Retour'),
         ),
-        leadingWidth: 76,
+        leadingWidth: 92,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1162,7 +1259,7 @@ class _TelevisionIntelligenteScreenState
             ),
             Text(
               _phase == _PhaseTelevision.controle && _selection != null
-                  ? '${_selection!.nom} · ${_selection!.protocole}'
+                  ? _selection!.nom
                   : 'Même Wi-Fi requis',
               style: const TextStyle(
                 fontSize: 13,
@@ -1180,20 +1277,17 @@ class _TelevisionIntelligenteScreenState
                 ? _accesRefuse()
                 : Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                      child: Column(
-                        children: [
-                          _etapes(),
-                          if (_erreur != null || _succes != null) ...[
-                            const SizedBox(height: 12),
+                    if (_erreur != null || _succes != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                        child: Column(
+                          children: [
                             if (_erreur != null)
                               _alerte(_erreur!, erreur: true),
                             if (_succes != null) _alerte(_succes!),
                           ],
-                        ],
+                        ),
                       ),
-                    ),
                     Expanded(
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
@@ -1241,40 +1335,6 @@ class _TelevisionIntelligenteScreenState
     ),
   );
 
-  Widget _etapes() {
-    final active = switch (_phase) {
-      _PhaseTelevision.recherche => 0,
-      _PhaseTelevision.appairage => 1,
-      _PhaseTelevision.controle => 2,
-    };
-    const libelles = ['Recherche', 'Appairage', 'Contrôle'];
-    return Row(
-      children: [
-        for (var i = 0; i < libelles.length; i++) ...[
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(
-                color: i <= active ? PaletteEsc.bleu : PaletteEsc.blanc,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: PaletteEsc.ligne),
-              ),
-              child: Text(
-                '${i + 1} ${libelles[i]}',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: i <= active ? PaletteEsc.blanc : PaletteEsc.texte,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-          if (i < libelles.length - 1) const SizedBox(width: 8),
-        ],
-      ],
-    );
-  }
-
   Widget _alerte(String texte, {bool erreur = false}) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
@@ -1315,30 +1375,45 @@ class _TelevisionIntelligenteScreenState
     label: const Text('Repli régie HDMI'),
   );
 
+  String _sousTitreTelevision(TelevisionDecouverte television) => [
+    if (television.description.isNotEmpty) television.description,
+    if (_sessionValide && _televisionAutorisee == television.id)
+      'Appairage gardé',
+    if (television.limite.isNotEmpty) television.limite,
+  ].join(' · ');
+
   Widget _rechercheVue() => _carte(
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Contrôler la télévision',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+        Row(
+          children: [
+            const Icon(Icons.cast_rounded, color: PaletteEsc.bleu, size: 30),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Télévisions',
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+              ),
+            ),
+            if (_recherche)
+              const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+          ],
         ),
-        const SizedBox(height: 6),
-        const Text(
-          'Chromecast, Samsung, LG, TCL Roku. Aucune adresse à taper.',
-        ),
-        const SizedBox(height: 16),
-        const Icon(Icons.cast_rounded, color: PaletteEsc.bleu, size: 64),
         const SizedBox(height: 14),
-        const Text('1 Recherche automatique'),
-        const Text('2 Appairage QR et responsable'),
-        const Text('3 Envoi verset, chant, média, nom'),
-        const SizedBox(height: 16),
         if (!_etat.disponible) ...[
           _alerte(_etat.raison, erreur: true),
           const SizedBox(height: 12),
-        ],
-        if (_rechercheFaite && _televisions.isEmpty) ...[
+        ] else if (_recherche && _televisions.isEmpty) ...[
+          const Center(child: CircularProgressIndicator()),
+          const SizedBox(height: 10),
+          const Text('Recherche…', textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+        ] else if (_rechercheFaite && _televisions.isEmpty) ...[
           const Text(
             'Aucune télévision trouvée',
             style: TextStyle(fontWeight: FontWeight.w800),
@@ -1363,21 +1438,18 @@ class _TelevisionIntelligenteScreenState
               ),
               leading: const Icon(Icons.tv_rounded, color: PaletteEsc.bleu),
               title: Text(television.nom),
-              subtitle: Text(
-                [
-                  if (television.description.isNotEmpty) television.description,
-                  television.protocole,
-                  if (television.limite.isNotEmpty) television.limite,
-                ].join(' · '),
+              subtitle:
+                  _sousTitreTelevision(television).isEmpty
+                      ? null
+                      : Text(_sousTitreTelevision(television)),
+              trailing: const Icon(
+                Icons.chevron_right_rounded,
+                color: PaletteEsc.bleu,
               ),
-              trailing:
-                  _selection?.id == television.id
-                      ? const Icon(
-                        Icons.check_circle_rounded,
-                        color: PaletteEsc.bleu,
-                      )
-                      : null,
-              onTap: _action ? null : () => _choisirTelevision(television),
+              onTap:
+                  _action || _recherche
+                      ? null
+                      : () => _toucherTelevision(television),
             ),
           ),
           const SizedBox(height: 8),
@@ -1416,39 +1488,13 @@ class _TelevisionIntelligenteScreenState
             child: Text('Recherche désactivée sur cet appareil.'),
           ),
         const SizedBox(height: 10),
-        FilledButton.icon(
-          key: const ValueKey('television-appairer'),
-          onPressed: _selection == null || _action ? null : _allerAppairage,
-          icon: const Icon(Icons.link_rounded),
-          label: Text(
-            _sessionValide && _televisionAutorisee == _selection?.id
-                ? 'Reconnecter sans code'
-                : 'Appairer',
-          ),
-        ),
-        if (_selection == null)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text('Choisissez d’abord une télévision.'),
-          ),
-        if (_action)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text('Action en cours. Boutons désactivés.'),
-          ),
-        const SizedBox(height: 10),
         _boutonHdmi(),
-        const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Text('Secours fiable si le réseau tombe.'),
-        ),
       ],
     ),
   );
 
   Widget _appairageVue() {
-    final dejaAutorisee =
-        _sessionValide && _televisionAutorisee == _selection?.id;
+    final autorisationResponsable = !_peutAutoriser && !_sessionValide;
     return _carte(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1458,121 +1504,28 @@ class _TelevisionIntelligenteScreenState
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
-          Text(
-            '${_selection?.nom ?? 'Télévision'} · '
-            '${_selection?.protocole ?? 'Télévision'}',
-          ),
-          if ((_selection?.description ?? '').isNotEmpty)
-            Text(_selection!.description),
-          const SizedBox(height: 14),
-          const Text(
-            'Protocole',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if ((_selection?.protocole ?? '').contains('Chromecast') ||
-                  (_selection?.protocole ?? '').contains('Android TV')) ...[
-                ActionChip(
-                  key: const ValueKey('television-protocole-chromecast'),
-                  avatar: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Chromecast'),
-                  onPressed:
-                      _action ? null : () => _message('Chromecast choisi.'),
-                ),
-                ActionChip(
-                  key: const ValueKey('television-protocole-android-tv'),
-                  avatar: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Android TV'),
-                  onPressed:
-                      _action
-                          ? null
-                          : () =>
-                              _message('Android TV via Chromecast intégré.'),
-                ),
-              ],
-              if ((_selection?.protocole ?? '').contains('Roku'))
-                ActionChip(
-                  key: const ValueKey('television-protocole-roku'),
-                  avatar: const Icon(Icons.check_rounded, size: 18),
-                  label: Text(_selection!.protocole),
-                  onPressed:
-                      _action
-                          ? null
-                          : () => _message(
-                            'Roku détecté sur le même Wi-Fi. '
-                            'Capacités selon applications installées.',
-                          ),
-                ),
-              ActionChip(
-                key: const ValueKey('television-protocole-dlna'),
-                avatar:
-                    (_selection?.peut('dlna_direct') ?? false) ||
-                            (_selection?.peut('dlna_lecture') ?? false)
-                        ? const Icon(Icons.check_rounded, size: 18)
-                        : null,
-                label: Text(
-                  (_selection?.peut('dlna_direct') ?? false)
-                      ? 'DLNA direct'
-                      : (_selection?.peut('dlna_lecture') ?? false)
-                      ? 'DLNA Media Player'
-                      : 'DLNA indisponible',
-                ),
-                onPressed:
-                    (_selection?.peut('dlna_direct') ?? false) ||
-                            (_selection?.peut('dlna_lecture') ?? false)
-                        ? () => _message(
-                          (_selection?.peut('dlna_direct') ?? false)
-                              ? 'DLNA direct prêt.'
-                              : 'Contenu prêt dans Roku Media Player.',
-                        )
-                        : null,
-              ),
-              if (_selection?.peut('dial') ?? false)
-                ActionChip(
-                  key: const ValueKey('television-protocole-dial'),
-                  avatar: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('DIAL détecté'),
-                  onPressed:
-                      _action
-                          ? null
-                          : () => _message(
-                            'DIAL détecté. Application compatible requise.',
-                          ),
-                ),
-              ActionChip(
-                key: const ValueKey('television-protocole-airplay'),
-                avatar:
-                    (_selection?.peut('airplay') ?? false)
-                        ? const Icon(Icons.check_rounded, size: 18)
-                        : null,
-                label: Text(
-                  (_selection?.peut('airplay') ?? false)
-                      ? 'AirPlay iPhone'
-                      : 'AirPlay à vérifier',
-                ),
-                onPressed: _action ? null : _ouvrirAirPlay,
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              (_selection?.limite ?? '').isNotEmpty
-                  ? _selection!.limite
-                  : 'Capacités selon télévision. Repli HDMI toujours disponible.',
-            ),
-          ),
+          Text(_selection?.nom ?? 'Télévision'),
           const SizedBox(height: 16),
-          if (dejaAutorisee) ...[
-            const Text('Appairage déjà autorisé pour cette télévision.'),
-            const SizedBox(height: 10),
+          if (_codeTelevisionRequis) ...[
+            Text(_messageDemande),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('television-code-tv'),
+              controller: _codeTelevision,
+              focusNode: _codeTelevisionFocus,
+              enabled: !_action,
+              keyboardType: TextInputType.number,
+              maxLength: _longueurCodeTelevision,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Code télévision',
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: _action ? null : (_) => _validerCodeTelevision(),
+            ),
             FilledButton.icon(
-              key: const ValueKey('television-reconnecter'),
-              onPressed: _action ? null : _reconnecter,
+              key: const ValueKey('television-valider-code-tv'),
+              onPressed: _action ? null : _validerCodeTelevision,
               icon:
                   _action
                       ? const SizedBox(
@@ -1583,13 +1536,13 @@ class _TelevisionIntelligenteScreenState
                           color: PaletteEsc.blanc,
                         ),
                       )
-                      : const Icon(Icons.cast_connected_rounded),
-              label: Text(_action ? 'Connexion en cours' : 'Reconnecter'),
+                      : const Icon(Icons.verified_rounded),
+              label: Text(
+                _action ? 'Validation en cours' : 'Valider le code télévision',
+              ),
             ),
-          ] else ...[
-            const Text(
-              'Scannez le QR responsable. Ou tapez le code responsable.',
-            ),
+          ] else if (autorisationResponsable) ...[
+            const Text('Code responsable requis.'),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               key: const ValueKey('television-scanner-qr'),
@@ -1602,6 +1555,7 @@ class _TelevisionIntelligenteScreenState
               key: const ValueKey('television-code'),
               controller: _code,
               focusNode: _codeFocus,
+              enabled: !_action,
               keyboardType: TextInputType.number,
               maxLength: 6,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -1610,6 +1564,7 @@ class _TelevisionIntelligenteScreenState
                 hintText: '6 chiffres',
                 border: OutlineInputBorder(),
               ),
+              onSubmitted: _action ? null : (_) => _validerCode(),
             ),
             FilledButton.icon(
               key: const ValueKey('television-valider-code'),
@@ -1629,11 +1584,25 @@ class _TelevisionIntelligenteScreenState
                 _action ? 'Autorisation en cours' : 'Valider le code',
               ),
             ),
-            const SizedBox(height: 10),
+          ] else ...[
+            if (_action)
+              const Row(
+                children: [
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(child: Text('Demande en cours…')),
+                ],
+              )
+            else
+              const Text('Touchez Reconnecter pour renvoyer la demande.'),
+            const SizedBox(height: 12),
             FilledButton.icon(
-              key: const ValueKey('television-responsable-autoriser'),
-              onPressed:
-                  _action || !_peutAutoriser ? null : _autoriserResponsable,
+              key: const ValueKey('television-reconnecter'),
+              onPressed: _action ? null : _reconnecter,
               icon:
                   _action
                       ? const SizedBox(
@@ -1644,18 +1613,9 @@ class _TelevisionIntelligenteScreenState
                           color: PaletteEsc.blanc,
                         ),
                       )
-                      : const Icon(Icons.admin_panel_settings_rounded),
-              label: Text(
-                _action ? 'Autorisation en cours' : 'Responsable autoriser',
-              ),
+                      : const Icon(Icons.cast_connected_rounded),
+              label: Text(_action ? 'Connexion en cours' : 'Reconnecter'),
             ),
-            if (!_peutAutoriser)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  'Bouton réservé au responsable, à la régie ou au pasteur.',
-                ),
-              ),
           ],
           if (_action)
             const Padding(
@@ -1663,23 +1623,9 @@ class _TelevisionIntelligenteScreenState
               child: Text('Action en cours. Boutons désactivés.'),
             ),
           const SizedBox(height: 10),
-          OutlinedButton.icon(
-            key: const ValueKey('television-refuser-appairage'),
-            onPressed: _action ? null : _refuserAppairage,
-            icon: const Icon(Icons.close_rounded),
-            label: const Text('Refuser l’appairage'),
-          ),
-          const SizedBox(height: 10),
           TextButton(
             key: const ValueKey('television-retour-liste'),
-            onPressed:
-                _action
-                    ? null
-                    : () => setState(() {
-                      _phase = _PhaseTelevision.recherche;
-                      _succes = 'Liste des télévisions.';
-                      _erreur = null;
-                    }),
+            onPressed: _action ? null : _retourListe,
             child: const Text('Retour aux télévisions'),
           ),
           _boutonHdmi(),
@@ -2235,7 +2181,7 @@ class _ScannerQrTelevisionState extends State<ScannerQrTelevision> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Retour'),
         ),
-        leadingWidth: 76,
+        leadingWidth: 92,
         title: const Text('Scanner le QR responsable'),
       ),
       body: Stack(
