@@ -174,18 +174,11 @@ void main() {
       octets,
     );
     expect(chemin, isNotNull);
-    expect(
-      await cheminCacheProjection('demande-test', 'annonce.jpg'),
-      chemin,
-    );
+    expect(await cheminCacheProjection('demande-test', 'annonce.jpg'), chemin);
     final modifie = await File(chemin!).lastModified();
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(
-      await ecrireFichierCacheProjection(
-        'demande-test',
-        'annonce.jpg',
-        octets,
-      ),
+      await ecrireFichierCacheProjection('demande-test', 'annonce.jpg', octets),
       chemin,
     );
     expect(await File(chemin).lastModified(), modifie);
@@ -219,11 +212,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Programme télévision'), findsOneWidget);
-    expect(find.text('Prévisualisation'), findsOneWidget);
-    expect(
-      find.textContaining('1 Corinthiens 13:4-7'),
-      findsWidgets,
-    );
+    expect(find.text('Préparation'), findsOneWidget);
+    expect(find.textContaining('1 Corinthiens 13:4-7'), findsWidgets);
     expect(find.textContaining('élément(s)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -267,8 +257,8 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 900));
       expect(find.text('Programme télévision'), findsOneWidget);
-      expect(find.text('Prévisualisation'), findsOneWidget);
-      expect(find.text('Chercher'), findsOneWidget);
+      expect(find.text('Préparation'), findsOneWidget);
+      expect(find.text('Bibliothèque'), findsWidgets);
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(BureauCoquille),
