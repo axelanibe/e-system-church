@@ -398,7 +398,7 @@ void main() {
     await tester.tap(find.text('Médias').first);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Glisser photos et vidéos ici'), findsOneWidget);
-    expect(find.text('Importer'), findsOneWidget);
+    expect(find.text('Importer'), findsWidgets);
     expect(find.text('Local hors ligne, aucun envoi serveur.'), findsOneWidget);
     await expectLater(
       find.byType(BureauCoquille),

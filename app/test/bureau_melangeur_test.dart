@@ -420,12 +420,23 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Marie Exemple'), findsOneWidget);
+      await tester.ensureVisible(find.text('Marie Exemple'));
+      await tester.pump();
       await tester.tap(find.text('Marie Exemple'));
       await tester.pump();
       expect(find.byKey(const ValueKey('sortie-nom-temoignage')), findsNothing);
-      await tester.ensureVisible(
+      await tester.scrollUntilVisible(
         find.byKey(const ValueKey('afficher-nom-temoignage')),
+        120,
+        scrollable:
+            find
+                .ancestor(
+                  of: find.byKey(const ValueKey('afficher-nom-temoignage')),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
       );
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('afficher-nom-temoignage')));
       await tester.pump(const Duration(seconds: 2));
       expect(find.byKey(const ValueKey('sortie-nom-temoignage')), findsWidgets);
