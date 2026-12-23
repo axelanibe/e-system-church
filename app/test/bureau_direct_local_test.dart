@@ -47,6 +47,7 @@ void main() {
       expect(joint, contains('h264_mf'));
       expect(joint, contains('audio=Micro (USB)'));
       expect(joint, isNot(contains('onfail=ignore')));
+      expect(args, isNot(contains('-minrate')));
       expect(joint, isNot(contains('use_fifo')));
       expect(joint, contains('hwdownload,format=bgra'));
       expect(joint, contains('rtmps://a.rtmps.youtube.com/live2/cle-youtube'));
@@ -108,6 +109,57 @@ void main() {
           ),
         ),
         throwsArgumentError,
+      );
+    });
+
+    test('replis démarrage et erreur claire', () {
+      const programme = BureauConfigDirect(
+        source: BureauSourceDirect.programme,
+        qualite: BureauQualiteDirect.hd720,
+        destinations: [
+          BureauDestinationDirect(
+            plateforme: 'youtube',
+            serveur: 'rtmps://a.rtmps.youtube.com/live2',
+            cle: 'abc',
+          ),
+        ],
+      );
+      final replis = replisDirect(programme);
+      expect(replis, hasLength(2));
+      expect(replis.first.captureProgramme, 'gdigrab');
+      expect(replis.last.captureProgramme, 'gdigrab');
+      expect(replis.last.encodeurLogiciel, isTrue);
+      final logiciel = argumentsFfmpegDirect(replis.last).join(' ');
+      expect(logiciel, contains('-hw_encoding 0'));
+      const camera = BureauConfigDirect(
+        source: BureauSourceDirect.camera,
+        qualite: BureauQualiteDirect.hd720,
+        camera: 'Caméra USB',
+        destinations: [
+          BureauDestinationDirect(
+            plateforme: 'youtube',
+            serveur: 'rtmps://a.rtmps.youtube.com/live2',
+            cle: 'abc',
+          ),
+        ],
+      );
+      final replisCamera = replisDirect(camera);
+      expect(replisCamera.first.cameraSansContrainte, isTrue);
+      expect(
+        argumentsFfmpegDirect(replisCamera.first),
+        isNot(contains('-video_size')),
+      );
+      expect(
+        messageErreurDirect(['Connection refused'], codeSortie: 1),
+        contains('Destination injoignable'),
+      );
+      expect(
+        messageErreurDirect(['TLS certificate verify failed'], codeSortie: 1),
+        contains('Connexion sécurisée refusée'),
+      );
+      expect(
+        messageErreurDirect(['Server error: invalid stream'], codeSortie: 1),
+        contains('clé'),
       );
     });
 
@@ -359,10 +411,9 @@ void main() {
       octets: octets,
       localLivre: false,
     );
-    final brut =
-        await File(
-          '${dossier.path}/projection-file-attente/file-1.bin',
-        ).readAsBytes();
+    final brut = await File(
+      '${dossier.path}/projection-file-attente/file-1.bin',
+    ).readAsBytes();
     expect(
       utf8.decode(brut, allowMalformed: true),
       isNot(contains('média secret')),

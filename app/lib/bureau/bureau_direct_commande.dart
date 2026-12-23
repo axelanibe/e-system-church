@@ -62,6 +62,8 @@ class BureauConfigDirect {
     this.titreProgramme = 'e-System Church · Programme direct',
     this.encodeur = 'h264_mf',
     this.captureProgramme = 'gfxcapture',
+    this.encodeurLogiciel = false,
+    this.cameraSansContrainte = false,
   });
 
   final BureauSourceDirect source;
@@ -77,11 +79,19 @@ class BureauConfigDirect {
   final String encodeur;
   final String captureProgramme;
 
+  /// h264_mf logiciel, secours matériel refusé.
+  final bool encodeurLogiciel;
+
+  /// Caméra format natif, secours taille refusée.
+  final bool cameraSansContrainte;
+
   BureauConfigDirect copie({
     String? encodeur,
     String? captureProgramme,
     double? volumeMicro,
     double? volumeSortie,
+    bool? encodeurLogiciel,
+    bool? cameraSansContrainte,
   }) => BureauConfigDirect(
     source: source,
     qualite: qualite,
@@ -93,6 +103,8 @@ class BureauConfigDirect {
     titreProgramme: titreProgramme,
     encodeur: encodeur ?? this.encodeur,
     captureProgramme: captureProgramme ?? this.captureProgramme,
+    encodeurLogiciel: encodeurLogiciel ?? this.encodeurLogiciel,
+    cameraSansContrainte: cameraSansContrainte ?? this.cameraSansContrainte,
   );
 }
 
@@ -123,10 +135,9 @@ BureauDecisionDirect decisionSurveillanceDirect({
       depuisPreuve >= const Duration(seconds: 10)) {
     return BureauDecisionDirect.arreterFige;
   }
-  final seuil =
-      progressionRecue
-          ? const Duration(seconds: 20)
-          : const Duration(seconds: 15);
+  final seuil = progressionRecue
+      ? const Duration(seconds: 20)
+      : const Duration(seconds: 15);
   final silence = progressionRecue ? depuisProgression : depuisDemarrage;
   if (silence < seuil) return BureauDecisionDirect.continuer;
   final repliPossible =
@@ -189,18 +200,16 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
       if (config.camera.trim().isEmpty) {
         throw ArgumentError('Caméra requise.');
       }
-      args.addAll([
-        '-f',
-        'dshow',
-        '-rtbufsize',
-        '100M',
-        '-framerate',
-        '30',
-        '-video_size',
-        '${config.qualite.largeur}x${config.qualite.hauteur}',
-        '-i',
-        'video=${config.camera.trim()}',
-      ]);
+      args.addAll(['-f', 'dshow', '-rtbufsize', '100M']);
+      if (!config.cameraSansContrainte) {
+        args.addAll([
+          '-framerate',
+          '30',
+          '-video_size',
+          '${config.qualite.largeur}x${config.qualite.hauteur}',
+        ]);
+      }
+      args.addAll(['-i', 'video=${config.camera.trim()}']);
     case BureauSourceDirect.test:
       args.addAll([
         '-f',
@@ -236,9 +245,9 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
       '[0:v]${materiel ? 'hwdownload,format=bgra,' : ''}fps=30,'
       'scale=$largeur:$hauteur:force_original_aspect_ratio=decrease,'
       'pad=$largeur:$hauteur:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v]';
-  final volume = (config.volumeMicro.clamp(0, 1.5) *
-          config.volumeSortie.clamp(0, 1.5))
-      .toStringAsFixed(3);
+  final volume =
+      (config.volumeMicro.clamp(0, 1.5) * config.volumeSortie.clamp(0, 1.5))
+          .toStringAsFixed(3);
   final filtreAudio =
       '[1:a]volume=$volume,aresample=44100:async=1:first_pts=0,'
       'aformat=sample_fmts=fltp:channel_layouts=stereo[a]';
@@ -253,10 +262,13 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
     '30',
     '-c:v',
     config.encodeur,
+    if (config.encodeur == 'h264_mf' && config.encodeurLogiciel) ...[
+      '-hw_encoding',
+      '0',
+    ],
     '-b:v',
     '${config.qualite.debitKbps}k',
-    '-minrate',
-    '${config.qualite.debitKbps}k',
+    // Aucun minrate, MediaFoundation peut le refuser.
     '-maxrate',
     '${config.qualite.debitKbps}k',
     '-bufsize',
@@ -298,6 +310,79 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
     args.addAll(['-f', 'tee', tee]);
   }
   return args;
+}
+
+/// Replis démarrage ordonnés, cumulatifs, disposition intacte.
+/// Capture secours, caméra native, encodeur logiciel.
+List<BureauConfigDirect> replisDirect(BureauConfigDirect config) {
+  final replis = <BureauConfigDirect>[];
+  var actuel = config;
+  if (config.source == BureauSourceDirect.programme &&
+      config.captureProgramme != 'gdigrab') {
+    actuel = actuel.copie(captureProgramme: 'gdigrab');
+    replis.add(actuel);
+  }
+  if (config.source == BureauSourceDirect.camera &&
+      !config.cameraSansContrainte) {
+    actuel = actuel.copie(cameraSansContrainte: true);
+    replis.add(actuel);
+  }
+  if (config.encodeur == 'h264_mf' && !config.encodeurLogiciel) {
+    actuel = actuel.copie(encodeurLogiciel: true);
+    replis.add(actuel);
+  }
+  return replis;
+}
+
+/// Erreur direct claire, cause nommée, code gardé.
+/// Lignes déjà expurgées, aucune clé affichée.
+String messageErreurDirect(List<String> lignes, {int? codeSortie}) {
+  final joint = lignes.join(' ').toLowerCase();
+  final cause = switch (joint) {
+    _ when joint.contains('certificate') || joint.contains('tls') =>
+      'Connexion sécurisée refusée. Vérifier date ordinateur, '
+          'antivirus et réseau, puis relancer.',
+    _
+        when joint.contains('connection refused') ||
+            joint.contains('connection timed out') ||
+            joint.contains('network is unreachable') ||
+            joint.contains('name or service not known') ||
+            joint.contains('failed to resolve') =>
+      'Destination injoignable. Vérifier Internet, serveur et pare-feu, '
+          'puis relancer.',
+    _
+        when joint.contains('server error') ||
+            joint.contains('403') ||
+            joint.contains('404') ||
+            joint.contains('invalid') && joint.contains('stream') =>
+      'Destination a refusé le direct. Vérifier clé et serveur '
+          'de la plateforme, puis relancer.',
+    _
+        when joint.contains('window') ||
+            joint.contains('gfxcapture') ||
+            joint.contains('gdigrab') =>
+      'Fenêtre programme introuvable. Rouvrir projection, '
+          'puis relancer le direct.',
+    _
+        when joint.contains('dshow') ||
+            joint.contains('directshow') ||
+            joint.contains('device') =>
+      'Caméra ou micro refusé. Fermer autre application, '
+          'vérifier branchement, puis relancer.',
+    _
+        when joint.contains('mediafoundation') ||
+            joint.contains('h264_mf') ||
+            joint.contains('encoder') =>
+      'Encodeur vidéo refusé. Relancer, secours logiciel automatique.',
+    _ when joint.contains('option not found') =>
+      'Commande direct incompatible. Mettre logiciel à jour, puis relancer.',
+    _ =>
+      'Direct refusé au démarrage. Vérifier source, clé, '
+          'serveur et réseau, puis relancer.',
+  };
+  final detail = lignes.isEmpty ? '' : lignes.last.trim();
+  final code = codeSortie == null ? '' : ' Code $codeSortie.';
+  return detail.isEmpty ? '$cause$code' : '$cause$code Détail, $detail';
 }
 
 String expurgerJournalDirect(String texte, Iterable<String> secrets) {
@@ -346,17 +431,15 @@ class BureauProgressionDirect {
     }
 
     final temps = RegExp(r'time=(\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(ligne);
-    final duree =
-        temps == null
-            ? Duration.zero
-            : Duration(
-              hours: int.parse(temps.group(1)!),
-              minutes: int.parse(temps.group(2)!),
-              milliseconds: (double.parse(temps.group(3)!) * 1000).round(),
-            );
-    final taille = RegExp(
-      r'size=\s*([0-9.]+)\s*(B|KiB|MiB|GiB)',
-    ).firstMatch(ligne);
+    final duree = temps == null
+        ? Duration.zero
+        : Duration(
+            hours: int.parse(temps.group(1)!),
+            minutes: int.parse(temps.group(2)!),
+            milliseconds: (double.parse(temps.group(3)!) * 1000).round(),
+          );
+    final taille = RegExp(r'size=\s*([0-9.]+)\s*(B|KiB|MiB|GiB)')
+        .firstMatch(ligne);
     final facteur = switch (taille?.group(2)) {
       'KiB' => 1024,
       'MiB' => 1024 * 1024,
@@ -369,8 +452,8 @@ class BureauProgressionDirect {
       debitKbps: nombre('bitrate'),
       duree: duree,
       perdues: nombre('drop').round(),
-      octets:
-          ((double.tryParse(taille?.group(1) ?? '') ?? 0) * facteur).round(),
+      octets: ((double.tryParse(taille?.group(1) ?? '') ?? 0) * facteur)
+          .round(),
     );
   }
 }
