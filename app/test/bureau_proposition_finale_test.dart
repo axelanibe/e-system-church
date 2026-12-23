@@ -81,87 +81,58 @@ void main() {
     expect(argumentsFfmpegDirect(config).join(' '), contains('volume=0.600'));
   });
 
-  testWidgets('projection bibliothèque tiroirs badges entête séparateur', (
+  testWidgets('projection premier jour Sources Régie Programme', (
     tester,
   ) async {
     await ouvrir(tester);
-    expect(find.byKey(const ValueKey('entete-modulaire')), findsOneWidget);
-    expect(find.text('Bibliothèque'), findsWidgets);
-    expect(
-      find.byKey(const ValueKey('recherche-commune-bibliotheque')),
-      findsOneWidget,
-    );
-    for (var i = 0; i < 6; i++) {
-      expect(find.byKey(ValueKey('badge-bibliotheque-$i')), findsOneWidget);
+    expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
+    expect(find.byKey(const ValueKey('separateur-gauche')), findsNothing);
+    expect(find.byKey(const ValueKey('separateur-droite')), findsNothing);
+    expect(find.text('Sources'), findsOneWidget);
+    expect(find.text('Régie'), findsOneWidget);
+    expect(find.text('Programme du culte'), findsOneWidget);
+    expect(find.text('Sortie télévision'), findsOneWidget);
+    for (final onglet in ['Bible', 'Chants', 'Annonce', 'Récents']) {
+      expect(find.text(onglet), findsWidgets, reason: onglet);
     }
     expect(find.text('Télécharger une Bible'), findsOneWidget);
     expect(find.text('Importer des paroles'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('tiroir-bibliotheque-1')));
+    await tester.tap(find.byKey(const ValueKey('source-onglet-1')));
     await tester.pump();
     expect(find.text('Importer des paroles'), findsOneWidget);
     expect(find.text('Télécharger une Bible'), findsNothing);
     expect(stockage.values.join(' '), contains('"tiroir_bibliotheque":1'));
 
-    await tester.tap(find.byKey(const ValueKey('tiroir-bibliotheque-2')));
+    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Médias'));
     await tester.pump();
     expect(find.text('Glisser photos et vidéos ici'), findsOneWidget);
     expect(find.text('Importer'), findsOneWidget);
     expect(find.text('Importer des paroles'), findsNothing);
 
-    for (final cle in [
-      'entete-telecharger-bible',
-      'entete-recueils',
-      'entete-medias',
-      'entete-fonds',
-      'entete-bandeau',
-      'entete-verset-bas',
-      'entete-logo',
-      'entete-annonce',
-      'entete-cameras',
-      'entete-son',
-      'entete-filtres',
-      'entete-ecrans',
-      'entete-parametres',
-      'entete-disposition',
-    ]) {
-      expect(find.byKey(ValueKey(cle)), findsOneWidget, reason: cle);
+    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
     }
-
-    await tester.tap(find.byKey(const ValueKey('entete-bandeau')));
+    await tester.tap(find.text('Bandeau'));
     await tester.pump();
     expect(find.byKey(const ValueKey('bandeau-sortie')), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('entete-filtres')));
+
+    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Filtres'));
     await tester.pump();
     expect(find.byKey(const ValueKey('filtre-image-clair')), findsWidgets);
 
-    await tester.ensureVisible(find.byKey(const ValueKey('entete-annonce')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('entete-annonce')));
+    await tester.tap(find.byKey(const ValueKey('source-onglet-3')));
     await tester.pump();
     expect(find.text('Titre annonce'), findsOneWidget);
-
-    final avant =
-        tester.getTopLeft(find.byKey(const ValueKey('separateur-gauche'))).dx;
-    await tester.drag(
-      find.byKey(const ValueKey('separateur-gauche')),
-      const Offset(70, 0),
-    );
-    await tester.pump();
-    final apres =
-        tester.getTopLeft(find.byKey(const ValueKey('separateur-gauche'))).dx;
-    expect(apres, greaterThan(avant + 30));
-
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('entete-disposition')),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('entete-disposition')));
-    await tester.pump();
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('separateur-gauche'))).dx,
-      closeTo(avant, 2),
-    );
 
     final theme = Theme.of(tester.element(find.byType(BureauRegieProjection)));
     expect(theme.brightness, Brightness.light);
@@ -175,11 +146,14 @@ void main() {
       dpr: 1.5,
       cle: 'test-proposition-petit',
     );
-    expect(find.byKey(const ValueKey('entete-modulaire')), findsOneWidget);
-    expect(find.text('Télévision'), findsOneWidget);
-    expect(find.text('Préparation'), findsWidgets);
-    expect(find.byKey(const ValueKey('separateur-gauche')), findsOneWidget);
-    expect(find.byKey(const ValueKey('separateur-droite')), findsOneWidget);
+    expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
+    expect(find.text('Sources'), findsOneWidget);
+    expect(find.text('Régie'), findsOneWidget);
+    expect(find.text('Aperçu'), findsOneWidget);
+    expect(find.text('Direct télévision'), findsOneWidget);
+    expect(find.text('Envoyer en direct'), findsOneWidget);
+    expect(find.byKey(const ValueKey('separateur-gauche')), findsNothing);
+    expect(find.byKey(const ValueKey('separateur-droite')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

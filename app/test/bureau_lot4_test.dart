@@ -118,7 +118,7 @@ Future<void> _ouvrirRegie(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
   await _attendre(tester);
   expect(find.text('Programme du culte'), findsOneWidget);
-  expect(find.text('Programme télévision'), findsOneWidget);
+  expect(find.text('Direct télévision'), findsOneWidget);
 }
 
 void main() {
@@ -302,23 +302,14 @@ void main() {
     await _stabiliser(tester);
     await _attendre(tester);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
-    await tester.tap(find.text('Activer projection'));
+    await tester.tap(find.text('Envoyer en direct'));
     await _stabiliser(tester);
     expect(find.textContaining('Jean 3:16'), findsWidgets);
 
     // Pause, logo pro blanc animé, jamais noir vide.
-    await tester.tap(find.byKey(const ValueKey('plus-regie')));
-    for (var i = 0; i < 8; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.tap(
-      find.ancestor(
-        of: find.text('Pause logo'),
-        matching: find.byType(PopupMenuItem<String>),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('projection-pause')));
     await tester.pump(const Duration(milliseconds: 140));
-    expect(find.text('Programme · pause logo'), findsOneWidget);
+    expect(find.text('Direct · pause logo'), findsOneWidget);
     expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
     expect(find.byKey(const ValueKey('logo-pause-blanc-anime')), findsWidgets);
     expect(find.text('Temple Exemple'), findsWidgets);
@@ -328,21 +319,12 @@ void main() {
     // Reprise exacte du verset en direct.
     await tester.tap(find.text('Reprendre'));
     await _stabiliser(tester);
-    expect(find.text('Programme télévision'), findsOneWidget);
+    expect(find.text('Direct télévision'), findsOneWidget);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
 
-    await tester.tap(find.byKey(const ValueKey('plus-regie')));
-    for (var i = 0; i < 8; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.tap(
-      find.ancestor(
-        of: find.text('Écran noir'),
-        matching: find.byType(PopupMenuItem<String>),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('projection-noir')));
     await _stabiliser(tester);
-    await tester.tap(find.text('Revenir au logo'));
+    await tester.tap(find.byKey(const ValueKey('projection-logo')));
     await _stabiliser(tester);
     expect(find.text('Temple Exemple'), findsWidgets);
 
@@ -358,18 +340,9 @@ void main() {
     expect(find.textContaining('Vue : Annexe'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _capture(tester, 'bureau_lot4_regie_tutelle_1280.png');
-    await tester.tap(find.byKey(const ValueKey('plus-regie')));
-    for (var i = 0; i < 8; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.tap(
-      find.ancestor(
-        of: find.text('Pause logo'),
-        matching: find.byType(PopupMenuItem<String>),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('projection-pause')));
     await tester.pump(const Duration(milliseconds: 140));
-    expect(find.text('Programme · pause logo'), findsOneWidget);
+    expect(find.text('Direct · pause logo'), findsOneWidget);
     expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
     expect(find.text('Temple Exemple'), findsWidgets);
     await _capture(tester, 'bureau_lot4_pause_logo_debut_tutelle_1280.png');
@@ -380,7 +353,7 @@ void main() {
 
     await tester.pump();
     await _stabiliser(tester);
-    await tester.tap(find.byKey(const ValueKey('tiroir-bibliotheque-1')));
+    await tester.tap(find.byKey(const ValueKey('source-onglet-1')));
     await _stabiliser(tester);
     final champs = find.byType(TextField);
     await tester.enterText(champs.at(1), 'Chant Exemple');
@@ -408,7 +381,7 @@ void main() {
     await _stabiliser(tester);
     expect(find.textContaining('Couplet 1'), findsWidgets);
 
-    await tester.tap(find.byKey(const ValueKey('acces-bibliotheque-3')));
+    await tester.tap(find.byKey(const ValueKey('source-onglet-3')));
     await _stabiliser(tester);
     await tester.scrollUntilVisible(
       find.text('Minuteur au programme'),
@@ -683,7 +656,7 @@ void main() {
     expect(find.text('Matthieu 1:1-3'), findsWidgets);
     await _attendre(tester);
     expect(find.textContaining('Matthieu 1:1'), findsWidgets);
-    await tester.tap(find.text('Activer projection'));
+    await tester.tap(find.text('Envoyer en direct'));
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
@@ -707,7 +680,7 @@ void main() {
     await _attendre(tester);
     expect(find.textContaining('1 Jean 1:1'), findsWidgets);
     expect(find.textContaining('1 Jean 1:3'), findsNothing);
-    await tester.tap(find.text('Activer projection'));
+    await tester.tap(find.text('Envoyer en direct'));
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
@@ -730,7 +703,7 @@ void main() {
     await _stabiliser(tester);
     await _attendre(tester);
     // Projection déjà activée, nouvelle recherche affichée directement.
-    expect(find.text('Projection activée'), findsOneWidget);
+    expect(find.text('Direct télévision'), findsOneWidget);
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
@@ -896,7 +869,7 @@ void main() {
     );
     await _capture(tester, 'bureau_deux_versions_1440.png');
 
-    await tester.tap(find.text('Activer projection'));
+    await tester.tap(find.text('Envoyer en direct'));
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
 

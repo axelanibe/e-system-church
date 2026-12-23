@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../services/bible_hors_ligne_service.dart';
 import '../screens/projection_tablette_screen.dart'
     show MediaProjectionTablette;
+
 import 'package:desktop_drop/desktop_drop.dart';
 
 import 'bureau_animations_culte.dart';
@@ -1656,6 +1657,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   String _versionChoisie = 'lsg1910';
   String _versionParallele = '';
   final Map<String, Map<int, String>> _cacheChapitresVersions = {};
+  final Map<String, Future<Map<int, String>>> _chapitresEnCours = {};
+  final Map<String, Future<List<BureauLivreReference>>> _livresEnCours = {};
   bool _telechargementDeuxiemeVersion = false;
   List<Map<String, dynamic>> _lotsEnAttente = const [];
   final Map<String, double> _progressions = {};
@@ -1720,10 +1723,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   // Sas validation tablette, gardé disposition classique.
   final List<MediaProjectionTablette> _sasTablette = [];
   bool _sasVerrouille = false;
-  // Panneaux latéraux repliables, centre prioritaire.
-  bool _gaucheReplie = false;
-  bool _droiteReplie = false;
-  bool? _sortieOuverte;
   // Disposition mémorisée cache sécurisé existant.
   double? _largeurGauche;
   double? _largeurDroite;
@@ -2002,8 +2001,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     unawaited(_lireCache());
     unawaited(_chargerEcrans());
     unawaited(_chargerClesDirect());
-    await _chargerLivres();
-    await _versetDemarrage();
+    // Ouverture directe, livres et verset ensemble, sans interrogation.
+    await Future.wait([_chargerLivres(), _versetDemarrage()]);
   }
 
   Future<void> _chargerClesDirect() async {
@@ -2124,7 +2123,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         }
         _onglet = ((json['tiroir_bibliotheque'] as num?)?.toInt() ?? 0).clamp(
           0,
-          5,
+          _estProjection ? 6 : 5,
         );
         _largeurGauche = (json['largeur_gauche'] as num?)?.toDouble();
         _largeurDroite = (json['largeur_droite'] as num?)?.toDouble();
@@ -2425,16 +2424,21 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     final code = _codeEquivalent(codeVersion);
     if (code != 'lsg1910' && code != 'kjv') return null;
     final cle = '$code.$livre.$chapitre';
-    var versets = _cacheChapitresVersions[cle];
-    if (versets == null) {
-      final charge = await _bible.getChapitreBible(
-        code: livre,
-        chapitre: chapitre,
-        version: code,
-      );
-      versets = {for (final v in charge.versets) v.numero: v.texte};
-      _cacheChapitresVersions[cle] = versets;
-    }
+    // Un seul chargement chapitre, versets ouverts ensemble sans attente.
+    final versets =
+        _cacheChapitresVersions[cle] ??
+        await _chapitresEnCours.putIfAbsent(cle, () async {
+          final charge = await _bible.getChapitreBible(
+            code: livre,
+            chapitre: chapitre,
+            version: code,
+          );
+          final chargeVersets = {
+            for (final v in charge.versets) v.numero: v.texte,
+          };
+          _cacheChapitresVersions[cle] = chargeVersets;
+          return chargeVersets;
+        });
     return versets[verset];
   }
 
@@ -2445,9 +2449,14 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     int verset,
     int? versetFin,
   ) async {
-    final livres = await _bible.getLivresBible(
-      version: _versionAnglaise(codeVersion) ? 'kjv' : 'lsg1910',
-    );
+    final versionLivres = _versionAnglaise(codeVersion) ? 'kjv' : 'lsg1910';
+    final livres = await _livresEnCours.putIfAbsent(versionLivres, () async {
+      final charges = await _bible.getLivresBible(version: versionLivres);
+      return [
+        for (final l in charges)
+          BureauLivreReference(l.code, l.nomCourt, l.nom),
+      ];
+    });
     final nom =
         livres.where((l) => l.code == livre).firstOrNull?.nomCourt ?? livre;
     final suffixe =
@@ -2463,42 +2472,31 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   }) async {
     final debut = versets.first;
     final fin = versets.last;
-    final principaux = <String>[];
-    final secondaires = <String>[];
-    for (final verset in versets) {
-      principaux.add(
-        await _texteVersionComplet(_versionChoisie, livre, chapitre, verset) ??
-            (versets.length == 1 ? textePrincipalRepli : ''),
-      );
-      if (_versionParallele.isNotEmpty) {
-        secondaires.add(
-          await _texteVersionComplet(
-                _versionParallele,
-                livre,
-                chapitre,
-                verset,
-              ) ??
-              '',
-        );
-      }
-    }
-    final titre = await _titreVersion(
-      _versionChoisie,
-      livre,
-      chapitre,
-      debut,
-      fin,
-    );
-    final titreSecondaire =
-        _versionParallele.isEmpty
-            ? ''
-            : await _titreVersion(
-              _versionParallele,
-              livre,
-              chapitre,
-              debut,
-              fin,
-            );
+    // Versets ouverts ensemble, jamais un par un.
+    final textes = await Future.wait([
+      for (final verset in versets)
+        Future.wait([
+          _texteVersionComplet(_versionChoisie, livre, chapitre, verset),
+          if (_versionParallele.isNotEmpty)
+            _texteVersionComplet(_versionParallele, livre, chapitre, verset)
+          else
+            Future<String?>.value(null),
+        ]),
+    ]);
+    final principaux = [
+      for (final t in textes)
+        t[0] ?? (versets.length == 1 ? textePrincipalRepli : ''),
+    ];
+    final secondaires = [for (final t in textes) t[1] ?? ''];
+    final titres = await Future.wait([
+      _titreVersion(_versionChoisie, livre, chapitre, debut, fin),
+      if (_versionParallele.isNotEmpty)
+        _titreVersion(_versionParallele, livre, chapitre, debut, fin)
+      else
+        Future<String>.value(''),
+    ]);
+    final titre = titres[0];
+    final titreSecondaire = titres[1];
     return BureauDiapo(
       type: BureauDiapoType.verset,
       titre: titre,
@@ -2880,16 +2878,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         chapitre: 1,
         versets: const [1],
       );
-      final resultats = <BureauDiapo>[];
-      for (var numero = 1; numero <= 12; numero++) {
-        resultats.add(
-          await _diapoVersetsVersions(
-            livre: 'GEN',
-            chapitre: 1,
-            versets: [numero],
-          ),
-        );
-      }
+      final resultats = await Future.wait([
+        for (var numero = 1; numero <= 12; numero++)
+          _diapoVersetsVersions(livre: 'GEN', chapitre: 1, versets: [numero]),
+      ]);
       if (!mounted ||
           versionChoisie != _versionChoisie ||
           versionParallele != _versionParallele) {
@@ -2972,17 +2964,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             _anglaisBible ? 'Verse not found.' : 'Verset introuvable.',
           );
         }
-        final resultats = <BureauDiapo>[];
-        for (final v in versets) {
-          resultats.add(
-            await _diapoVersetsVersions(
+        final resultats = await Future.wait([
+          for (final v in versets)
+            _diapoVersetsVersions(
               livre: livre.code,
               chapitre: reference.chapitre,
               versets: [v.numero],
               textePrincipalRepli: v.texte,
             ),
-          );
-        }
+        ]);
         if (!mounted) return;
         setState(() {
           _resultats = resultats;
@@ -3004,17 +2994,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         saisie,
         version: _versionBibleBase,
       );
-      final resultats = <BureauDiapo>[];
-      for (final r in trouves.take(30)) {
-        resultats.add(
-          await _diapoVersetsVersions(
+      final resultats = await Future.wait([
+        for (final r in trouves.take(30))
+          _diapoVersetsVersions(
             livre: r.code,
             chapitre: r.chapitre,
             versets: [r.verset],
             textePrincipalRepli: r.texte,
           ),
-        );
-      }
+      ]);
       if (!mounted) return;
       setState(() {
         _resultats = resultats;
@@ -3795,6 +3783,25 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           autofocus: widget.actif,
           child: LayoutBuilder(
             builder: (context, contraintes) {
+              if (_estProjection) {
+                final compact = contraintes.maxWidth < 1080;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: compact ? 272 : 308,
+                      child: _panneauContenuProjection(),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: _panneauMoniteurs()),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: compact ? 264 : 292,
+                      child: _panneauProgramme(),
+                    ),
+                  ],
+                );
+              }
               // 1280x720 dpr 1,5, logique environ 853x480.
               // Entête compacte, panneaux resserrés, rien coupé.
               final petit =
@@ -3818,21 +3825,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               final espace = Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_estProjection && _gaucheReplie)
-                    _railReplie(
-                      'Bibliothèque',
-                      Icons.library_books_rounded,
-                      const ValueKey('deplier-contenu'),
-                      () => setState(() => _gaucheReplie = false),
-                    )
-                  else ...[
-                    SizedBox(
-                      width: gauche,
-                      child:
-                          _estProjection
-                              ? _panneauContenuProjection()
-                              : _panneauMelangeur(),
-                    ),
+                  ...[
+                    SizedBox(width: gauche, child: _panneauMelangeur()),
                     _separateur(
                       cle: const ValueKey('separateur-gauche'),
                       largeur: gauche,
@@ -3842,15 +3836,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     ),
                   ],
                   Expanded(child: _panneauMoniteurs()),
-                  if (_estProjection && _droiteReplie) ...[
-                    const SizedBox(width: 8),
-                    _railReplie(
-                      'Programme',
-                      Icons.playlist_play_rounded,
-                      const ValueKey('deplier-programme'),
-                      () => setState(() => _droiteReplie = false),
-                    ),
-                  ] else ...[
+                  ...[
                     _separateur(
                       cle: const ValueKey('separateur-droite'),
                       largeur: droite,
@@ -3858,13 +3844,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       maximum: maxDroite,
                       gauche: false,
                     ),
-                    SizedBox(
-                      width: droite,
-                      child:
-                          _estProjection
-                              ? _panneauProgramme()
-                              : _panneauDroiteDirect(),
-                    ),
+                    SizedBox(width: droite, child: _panneauDroiteDirect()),
                   ],
                 ],
               );
@@ -3965,7 +3945,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   void _allerSource(int projection, int streaming) {
     setState(() {
-      _gaucheReplie = false;
       if (_estProjection) {
         _onglet = projection;
       } else {
@@ -4067,8 +4046,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                               onTap: () {
                                 setState(() {
                                   _ecranChoisi = ecran;
-                                  _droiteReplie = false;
-                                  _sortieOuverte = true;
                                   if (!_estProjection) {
                                     _sourceDirect = BureauSourceDirect.ecran;
                                     _ongletDroiteDirect = 0;
@@ -4275,8 +4252,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           setState(() {
             _largeurGauche = null;
             _largeurDroite = null;
-            _gaucheReplie = false;
-            _droiteReplie = false;
             _ongletDroiteDirect = 0;
             _message = 'Disposition réinitialisée.';
           });
@@ -4419,261 +4394,195 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
-  /// Projection, Bibliothèque tiroirs, un seul ouvert.
-  /// Bible, Recueils, Médias, accès Annonces Temps Bibliothèque.
+  /// Projection premier jour, Sources simples.
+  /// Extras réels gardés sous Plus, aucun tiroir permanent.
   Widget _panneauContenuProjection() {
-    final compteurs = <int>[
-      _livres.isEmpty ? 2 + _versionsImportees.length : _livres.length,
-      _chants.length,
-      _medias.length,
-      _programme.where((d) => d.type == BureauDiapoType.annonce).length,
-      _groupesAnimation.values.fold(
-        0,
-        (total, moments) => total + moments.length,
-      ),
-      chercherBibliotheque('').length,
-    ];
-    Widget badge(int section, {bool compact = false}) => Container(
-      key: ValueKey('badge-bibliotheque-$section'),
-      constraints: BoxConstraints(minWidth: compact ? 19 : 24),
-      padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: _palette.accentDoux,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(
-        '${compteurs[section]}',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: compact ? 10 : 11,
-          fontWeight: FontWeight.w800,
-          color: _palette.accent,
-        ),
-      ),
-    );
-    Widget contenu(int section) => switch (section) {
-      0 => _sourceBible(masquerRecherche: true),
+    void choisir(int section) {
+      setState(() {
+        _onglet = section;
+        _rechercheCommune.clear();
+      });
+      unawaited(_sauverCache());
+    }
+
+    void message(String texte) => setState(() => _message = texte);
+
+    Widget contenu() => switch (_onglet) {
+      0 => _sourceBible(),
       1 => _sourceChants(),
       2 => _sourceMedias(),
       3 => _sourceAnnonces(),
       4 => _sourceTemps(),
-      _ => _sourceBibliotheque(masquerRecherche: true),
+      5 => _sourceBibliotheque(),
+      _ => _listeDiapos(_recents, vide: 'Aucun récent.'),
     };
-    Widget tiroir(int section, String libelle, IconData icone) {
-      final ouvert = _onglet == section;
-      final colonne = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Material(
-            color: ouvert ? _palette.accentDoux : Colors.white,
-            child: InkWell(
-              key: ValueKey('tiroir-bibliotheque-$section'),
-              onTap: () {
-                setState(() => _onglet = section);
-                unawaited(_sauverCache());
-              },
-              child: SizedBox(
-                height: 36,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    children: [
-                      Icon(icone, size: 18, color: _palette.accent),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          libelle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      badge(section),
-                      const SizedBox(width: 4),
-                      Icon(
-                        ouvert
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                        size: 18,
-                        color: _palette.accent,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const Divider(height: 1, color: BureauCouleurs.bordure),
-          if (ouvert) Expanded(child: contenu(section)),
-        ],
-      );
-      return ouvert ? Expanded(child: colonne) : colonne;
-    }
-
-    void chercherCommune(String saisie) {
-      final requete = saisie.trim();
-      switch (_onglet) {
-        case 0:
-          _recherche.text = requete;
-          unawaited(_chercher());
-        case 3:
-          _annonceTitre.text = requete;
-          setState(() => _message = 'Annonce prête à compléter.');
-        case 4:
-          final cherche = requete.toLowerCase();
-          for (final groupe in _groupesAnimation.entries) {
-            final moment =
-                groupe.value
-                    .where((m) => m.toLowerCase().contains(cherche))
-                    .firstOrNull;
-            if (moment != null) {
-              _groupeAnimation = groupe.key;
-              _majAnimation(_reglages.copie(moment: moment));
-              break;
-            }
-          }
-        case 5:
-          _rechercheBibliotheque.text = requete;
-          setState(() {});
-        default:
-          setState(() {});
-      }
-    }
 
     return _panneau(
-      'Bibliothèque',
+      'Sources',
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: BureauChampReferenceBible(
-                    key: const ValueKey('recherche-commune-bibliotheque'),
-                    controller: _rechercheCommune,
-                    livres: _livres,
-                    anglais: _anglaisBible,
-                    hintText: 'Rechercher',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                    onChanged: (valeur) {
-                      if (_onglet == 5) _rechercheBibliotheque.text = valeur;
-                      if (_onglet == 0) return;
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) setState(() {});
-                      });
-                    },
-                    onSubmitted: chercherCommune,
-                    onReferenceComplete: (valeur) {
-                      if (_onglet == 0) chercherCommune(valeur);
-                    },
-                  ),
-                ),
-                if (_onglet == 0) ...[
-                  const SizedBox(width: 6),
-                  FilledButton(
-                    onPressed:
-                        _chargementBible
-                            ? null
-                            : () => chercherCommune(_rechercheCommune.text),
-                    child: Text(
-                      _anglaisBible ? 'Search' : 'Chercher',
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          tiroir(0, 'Bible', Icons.book_rounded),
-          tiroir(1, 'Recueils', Icons.menu_book_rounded),
-          tiroir(2, 'Médias', Icons.perm_media_rounded),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             child: Row(
               children: [
                 for (final (section, libelle) in [
-                  (3, 'Annonces'),
-                  (4, 'Temps'),
-                  (5, 'Bibliothèque'),
+                  (0, 'Bible'),
+                  (1, 'Chants'),
+                  (3, 'Annonce'),
+                  (6, 'Récents'),
                 ]) ...[
                   Expanded(
-                    flex: section == 5 ? 4 : (section == 3 ? 3 : 2),
-                    child: Material(
-                      color:
-                          _onglet == section
-                              ? _palette.accentDoux
-                              : Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
-                        side: BorderSide(
-                          color:
-                              _onglet == section
-                                  ? _palette.accent
-                                  : BureauCouleurs.bordure,
-                        ),
-                      ),
-                      child: InkWell(
-                        key: ValueKey('acces-bibliotheque-$section'),
-                        borderRadius: BorderRadius.circular(9),
-                        onTap: () {
-                          setState(() => _onglet = section);
-                          unawaited(_sauverCache());
-                        },
-                        child: SizedBox(
-                          height: 34,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  libelle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              badge(section, compact: true),
-                            ],
-                          ),
-                        ),
-                      ),
+                    child: _segment(
+                      libelle,
+                      _onglet == section,
+                      () => choisir(section),
+                      cle: ValueKey('source-onglet-$section'),
                     ),
                   ),
-                  if (section < 5) const SizedBox(width: 6),
+                  const SizedBox(width: 6),
                 ],
+                PopupMenuButton<String>(
+                  key: const ValueKey('plus-sources-projection'),
+                  tooltip: 'Plus',
+                  icon: Icon(Icons.more_horiz_rounded, color: _palette.accent),
+                  onSelected: (choix) {
+                    switch (choix) {
+                      case 'medias':
+                        choisir(2);
+                      case 'temps':
+                        choisir(4);
+                      case 'bibliotheque':
+                        choisir(5);
+                      case 'telecharger-bible':
+                        _rechercheBibliotheque.text = 'Bible';
+                        choisir(5);
+                      case 'fond':
+                        _ouvrirFond();
+                      case 'bandeau':
+                        final actif = !_reglages.bandeauVisible;
+                        _majReglages(_reglages.copie(bandeauVisible: actif));
+                        message(actif ? 'Bandeau affiché.' : 'Bandeau masqué.');
+                      case 'verset-bas':
+                        final actif = !_reglages.versetBasVisible;
+                        _majReglages(_reglages.copie(versetBasVisible: actif));
+                        if (actif && _apercu.type != BureauDiapoType.verset) {
+                          choisir(0);
+                        }
+                        message(
+                          actif ? 'Verset bas affiché.' : 'Verset bas masqué.',
+                        );
+                      case 'filtres':
+                        final suivant = switch (_reglages.filtreImage) {
+                          'aucun' => 'clair',
+                          'clair' => 'contraste',
+                          _ => 'aucun',
+                        };
+                        _majReglages(_reglages.copie(filtreImage: suivant));
+                        message(
+                          suivant == 'aucun'
+                              ? 'Filtre retiré.'
+                              : 'Filtre $suivant appliqué.',
+                        );
+                      case 'cameras':
+                        unawaited(_ouvrirCameras());
+                      case 'son':
+                        _allerSon();
+                      case 'ecrans':
+                        unawaited(_ouvrirEcrans());
+                    }
+                  },
+                  itemBuilder:
+                      (context) => [
+                        PopupMenuItem(
+                          value: 'medias',
+                          child: Text(_onglet == 2 ? '✓ Médias' : 'Médias'),
+                        ),
+                        PopupMenuItem(
+                          value: 'temps',
+                          child: Text(
+                            _onglet == 4
+                                ? '✓ Temps du culte'
+                                : 'Temps du culte',
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'bibliotheque',
+                          child: Text(
+                            _onglet == 5 ? '✓ Bibliothèque' : 'Bibliothèque',
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'telecharger-bible',
+                          child: Text('Télécharger Bible'),
+                        ),
+                        const PopupMenuDivider(),
+                        const PopupMenuItem(
+                          value: 'fond',
+                          child: Text('Fond et texte'),
+                        ),
+                        PopupMenuItem(
+                          value: 'bandeau',
+                          child: Text(
+                            _reglages.bandeauVisible ? '✓ Bandeau' : 'Bandeau',
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'verset-bas',
+                          child: Text(
+                            _reglages.versetBasVisible
+                                ? '✓ Verset bas'
+                                : 'Verset bas',
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'filtres',
+                          child: Text(
+                            _reglages.filtreImage == 'aucun'
+                                ? 'Filtres'
+                                : '✓ Filtres, ${_reglages.filtreImage}',
+                          ),
+                        ),
+                        const PopupMenuDivider(),
+                        const PopupMenuItem(
+                          value: 'cameras',
+                          child: Text('Caméras'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'son',
+                          child: Text('Son média'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'ecrans',
+                          child: Text('Écrans'),
+                        ),
+                      ],
+                ),
               ],
             ),
           ),
-          if (_onglet >= 3) Expanded(child: contenu(_onglet)),
-        ],
-      ),
-      action: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _HorlogeRegie(heureFixe: widget.heureFixe),
-          IconButton(
-            key: const ValueKey('replier-contenu'),
-            tooltip: 'Replier la bibliothèque',
-            visualDensity: VisualDensity.compact,
-            onPressed: () => setState(() => _gaucheReplie = true),
-            icon: Icon(
-              Icons.chevron_left_rounded,
-              size: 19,
-              color: _palette.accent,
+          if (_onglet == 1 || _onglet == 2)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: TextField(
+                key: const ValueKey('recherche-sources-projection'),
+                controller: _rechercheCommune,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText:
+                      _onglet == 1
+                          ? 'Rechercher un chant'
+                          : 'Rechercher un média',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
             ),
-          ),
+          Expanded(child: contenu()),
         ],
       ),
+      action: _HorlogeRegie(heureFixe: widget.heureFixe),
     );
   }
 
@@ -6122,6 +6031,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     child: DropdownButton<String>(
                       isExpanded: true,
                       style: const TextStyle(
+                        fontFamily: 'Inter',
                         fontSize: 13,
                         color: BureauCouleurs.texte,
                       ),
@@ -6170,6 +6080,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 key: const ValueKey('deuxieme-version-bible'),
                 isExpanded: true,
                 style: const TextStyle(
+                  fontFamily: 'Inter',
                   fontSize: 13,
                   color: BureauCouleurs.texte,
                 ),
@@ -7593,6 +7504,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     bool editable = false,
     bool programme = false,
     bool compact = false,
+    bool etiquetteEtat = true,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -7608,7 +7520,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               ),
             ),
             const SizedBox(width: 7),
-            if (!compact && (programme || libelle == 'Préparation')) ...[
+            if (etiquetteEtat &&
+                !compact &&
+                (programme || libelle == 'Préparation')) ...[
               Chip(
                 label: Text(programme ? 'EN DIRECT' : 'SUIVANT'),
                 visualDensity: VisualDensity.compact,
@@ -7912,10 +7826,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final f in BureauFondProjection.values)
+                for (final f in const [
+                  BureauFondProjection.blanc,
+                  BureauFondProjection.bleu,
+                ])
                   ChoiceChip(
                     label: Text(switch (f) {
-                      BureauFondProjection.nuit => 'Nuit',
+                      BureauFondProjection.nuit => 'Bleu',
                       BureauFondProjection.blanc => 'Blanc',
                       BureauFondProjection.bleu => 'Bleu',
                     }),
@@ -7942,7 +7859,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   onSelected:
                       (_) => _majReglages(
                         _reglages.copie(
-                          fond: BureauFondProjection.nuit,
+                          fond: BureauFondProjection.bleu,
                           fondMediaChemin: '',
                           contraste: BureauContrasteProjection.bleuSurNuit,
                         ),
@@ -8164,50 +8081,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       dureeSecondes: 0,
     ),
   };
-
-  /// Rail panneau replié, déplier au toucher, centre élargi.
-  Widget _railReplie(
-    String libelle,
-    IconData icone,
-    Key cle,
-    VoidCallback onTap,
-  ) {
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: BureauCouleurs.bordure),
-      ),
-      child: SizedBox(
-        width: 44,
-        child: Column(
-          children: [
-            IconButton(
-              key: cle,
-              tooltip: 'Déplier $libelle',
-              onPressed: onTap,
-              icon: Icon(icone, size: 19, color: _palette.accent),
-            ),
-            Expanded(
-              child: RotatedBox(
-                quarterTurns: 3,
-                child: Center(
-                  child: Text(
-                    libelle,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   void _ouvrirFond() {
     showDialog<void>(
@@ -8472,10 +8345,220 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
+  /// Régie projection premier jour, aperçu haut, direct bas.
+  Widget _panneauRegieProjection() {
+    void envoyerDirect() {
+      setState(() => _projectionActive = true);
+      _mettreDirect(_apercu);
+      setState(() => _message = 'Aperçu envoyé en direct.');
+    }
+
+    void basculerPause() {
+      _empilerHistorique();
+      setState(() {
+        _pause = !_pause;
+        _sequenceDirect++;
+        _message = _pause ? 'Pause logo active.' : 'Direct repris.';
+      });
+      _envoyerFenetre();
+    }
+
+    final compactCommandes = MediaQuery.sizeOf(context).height < 560;
+    Widget commande(
+      String libelle,
+      IconData icone,
+      VoidCallback action, {
+      Key? cle,
+      bool principal = false,
+      double? largeur,
+    }) {
+      final style = ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: WidgetStatePropertyAll(
+          Size(0, compactCommandes ? 34 : 38),
+        ),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: compactCommandes ? 6 : 8),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          TextStyle(
+            fontFamily: 'Inter',
+            fontSize: compactCommandes ? 11.5 : 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+      final bouton =
+          principal
+              ? FilledButton.icon(
+                key: cle,
+                style: style,
+                onPressed: action,
+                icon: Icon(icone, size: 18),
+                label: Text(libelle, maxLines: 1, softWrap: false),
+              )
+              : OutlinedButton.icon(
+                key: cle,
+                style: style,
+                onPressed: action,
+                icon: Icon(icone, size: 18),
+                label: Text(libelle, maxLines: 1, softWrap: false),
+              );
+      return largeur == null ? bouton : SizedBox(width: largeur, child: bouton);
+    }
+
+    return _panneau(
+      'Régie',
+      LayoutBuilder(
+        builder: (context, contraintes) {
+          final petit = contraintes.maxHeight < 560;
+          final etroit = contraintes.maxWidth < 260;
+          final largeurCommande = (contraintes.maxWidth - 30) / 2;
+          final reserve =
+              (petit
+                  ? (etroit ? 240.0 : 288.0)
+                  : contraintes.maxWidth < 760
+                  ? 220.0
+                  : 182.0) +
+              (_message.isEmpty ? 0.0 : 24.0);
+          final hauteurImage = math.max(
+            12.0,
+            (contraintes.maxHeight - reserve) / 2,
+          );
+          final largeurMoniteur =
+              (hauteurImage * 16 / 9 + 14)
+                  .clamp(40.0, math.max(40.0, contraintes.maxWidth - 24))
+                  .toDouble();
+          final apercu = _moniteur(
+            'Aperçu',
+            _apercu,
+            _palette.accentClair,
+            compact: petit,
+            etiquetteEtat: false,
+          );
+          final direct = _moniteur(
+            _pause ? 'Direct · pause logo' : 'Direct télévision',
+            _diapoAffichee,
+            BureauCouleurs.rouge,
+            programme: true,
+            compact: petit,
+            etiquetteEtat: false,
+          );
+          return ColoredBox(
+            color: const Color(0xFFE7EDF6),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                12,
+                petit ? 6 : 10,
+                12,
+                petit ? 6 : 10,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: SizedBox(width: largeurMoniteur, child: apercu),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: SizedBox(width: largeurMoniteur, child: direct),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      commande(
+                        'Précédent',
+                        Icons.skip_previous_rounded,
+                        () => _suivant(-1),
+                        cle: const ValueKey('projection-precedent'),
+                        largeur: etroit ? largeurCommande : null,
+                      ),
+                      commande(
+                        'Envoyer en direct',
+                        Icons.play_arrow_rounded,
+                        envoyerDirect,
+                        cle: const ValueKey('envoyer-direct-projection'),
+                        principal: true,
+                        largeur: etroit ? contraintes.maxWidth - 24 : null,
+                      ),
+                      commande(
+                        'Suivant',
+                        Icons.skip_next_rounded,
+                        () => _suivant(1),
+                        cle: const ValueKey('projection-suivant'),
+                        largeur: etroit ? largeurCommande : null,
+                      ),
+                      commande(
+                        _pause
+                            ? 'Reprendre'
+                            : (etroit ? 'Pause' : 'Pause logo'),
+                        _pause ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                        basculerPause,
+                        cle: const ValueKey('projection-pause'),
+                        largeur: etroit ? largeurCommande : null,
+                      ),
+                      commande(
+                        etroit ? 'Noir' : 'Écran noir',
+                        Icons.tv_off_rounded,
+                        () => _mettreDirect(BureauDiapo.noir),
+                        cle: const ValueKey('projection-noir'),
+                        largeur: etroit ? largeurCommande : null,
+                      ),
+                      commande(
+                        etroit ? 'Logo' : 'Logo église',
+                        Icons.church_rounded,
+                        () => _mettreDirect(BureauDiapo.logo),
+                        cle: const ValueKey('projection-logo'),
+                        largeur: etroit ? largeurCommande : null,
+                      ),
+                    ],
+                  ),
+                  if (_message.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      _message,
+                      key: const ValueKey('statut-projection'),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _palette.accent,
+                      ),
+                    ),
+                  ],
+                  if (!petit) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Flèches et espace, programme · Entrée, direct · P, pause logo · B, noir · L, logo',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: BureauCouleurs.attenue,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   /// Moniteurs centre, tout visible, aucun défilement principal.
   Widget _panneauMoniteurs() {
+    if (_estProjection) return _panneauRegieProjection();
     return _panneau(
-      _estProjection ? 'Télévision maintenant' : 'Direct',
+      'Direct',
       LayoutBuilder(
         builder: (context, contraintes) {
           final largeurDisponible = math.max(40.0, contraintes.maxWidth - 24);
@@ -8658,7 +8741,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       LayoutBuilder(
         builder: (context, contraintes) {
           final compact = contraintes.maxHeight < 760;
-          final sortieOuverte = _sortieOuverte ?? contraintes.maxHeight >= 700;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -8706,7 +8788,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                 ? const Padding(
                                   padding: EdgeInsets.fromLTRB(12, 4, 12, 10),
                                   child: Text(
-                                    'Programme vide. Ajouter depuis Bibliothèque.',
+                                    'Programme vide. Ajouter depuis Sources.',
                                     style: TextStyle(
                                       color: BureauCouleurs.attenue,
                                     ),
@@ -8779,7 +8861,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                                   ),
                                                 ),
                                                 const SizedBox(width: 9),
-                                                if (MediaQuery.sizeOf(
+                                                if (!_estProjection &&
+                                                    MediaQuery.sizeOf(
                                                           context,
                                                         ).width >=
                                                         1000 &&
@@ -8819,7 +8902,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                                     children: [
                                                       Text(
                                                         d.libelle,
-                                                        softWrap: true,
+                                                        maxLines: 1,
+                                                        overflow:
+                                                            TextOverflow
+                                                                .ellipsis,
                                                         style: const TextStyle(
                                                           fontSize: 13,
                                                           fontWeight:
@@ -8867,49 +8953,35 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                                     ],
                                                   ),
                                                 ),
-                                                if (MediaQuery.sizeOf(
-                                                      context,
-                                                    ).width >=
-                                                    1600)
-                                                  IconButton(
-                                                    tooltip: 'Monter',
-                                                    visualDensity:
-                                                        VisualDensity.compact,
-                                                    onPressed:
-                                                        i == 0
-                                                            ? null
-                                                            : () => _deplacer(
-                                                              i,
-                                                              -1,
-                                                            ),
-                                                    icon: const Icon(
-                                                      Icons
-                                                          .arrow_upward_rounded,
-                                                      size: 16,
-                                                    ),
+                                                IconButton(
+                                                  tooltip: 'Monter',
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  onPressed:
+                                                      i == 0
+                                                          ? null
+                                                          : () =>
+                                                              _deplacer(i, -1),
+                                                  icon: const Icon(
+                                                    Icons.arrow_upward_rounded,
+                                                    size: 16,
                                                   ),
-                                                if (MediaQuery.sizeOf(
-                                                      context,
-                                                    ).width >=
-                                                    1600)
-                                                  IconButton(
-                                                    tooltip: 'Descendre',
-                                                    visualDensity:
-                                                        VisualDensity.compact,
-                                                    onPressed:
-                                                        i ==
-                                                                _programme
-                                                                        .length -
-                                                                    1
-                                                            ? null
-                                                            : () =>
-                                                                _deplacer(i, 1),
-                                                    icon: const Icon(
-                                                      Icons
-                                                          .arrow_downward_rounded,
-                                                      size: 16,
-                                                    ),
+                                                ),
+                                                IconButton(
+                                                  tooltip: 'Descendre',
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  onPressed:
+                                                      i == _programme.length - 1
+                                                          ? null
+                                                          : () =>
+                                                              _deplacer(i, 1),
+                                                  icon: const Icon(
+                                                    Icons
+                                                        .arrow_downward_rounded,
+                                                    size: 16,
                                                   ),
+                                                ),
                                                 IconButton(
                                                   tooltip: 'Retirer',
                                                   visualDensity:
@@ -8961,82 +9033,60 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                                   },
                                 ),
                       ),
-                      _programmeUtile(compact: true),
+                      if (!_estProjection) _programmeUtile(compact: true),
                     ],
                   ),
                 ),
               ),
               const Divider(height: 1, color: BureauCouleurs.bordure),
-              if (_estProjection) _sasCompact(),
-              if (_estProjection && widget.onOuvrirTablette != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('ouvrir-projection-tablette'),
-                    onPressed: widget.onOuvrirTablette,
-                    icon: const Icon(Icons.tablet_rounded, size: 18),
-                    label: const Text('Télécommande QR'),
-                  ),
+              if (_estProjection && (_sasTablette.isNotEmpty || _sasVerrouille))
+                _sasCompact(),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: _estProjection ? _reglagesSortie() : _etatDirect(),
                 ),
-              if (_estProjection)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 4, 0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _ecrans.any((e) => !e.principal)
-                              ? 'Sortie HDMI prête'
-                              : 'Sortie HDMI · Secours',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        key: const ValueKey('replier-sortie'),
-                        tooltip:
-                            sortieOuverte
-                                ? 'Replier la sortie'
-                                : 'Déplier la sortie',
-                        visualDensity: VisualDensity.compact,
-                        onPressed:
-                            () =>
-                                setState(() => _sortieOuverte = !sortieOuverte),
-                        icon: Icon(
-                          sortieOuverte
-                              ? Icons.expand_less_rounded
-                              : Icons.expand_more_rounded,
-                          size: 19,
-                          color: _palette.accent,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              if (!_estProjection || sortieOuverte)
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: _estProjection ? _reglagesSortie() : _etatDirect(),
-                  ),
-                ),
+              ),
             ],
           );
         },
       ),
       action:
           _estProjection
-              ? IconButton(
-                key: const ValueKey('replier-programme'),
-                tooltip: 'Replier le programme',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => setState(() => _droiteReplie = true),
-                icon: Icon(
-                  Icons.chevron_right_rounded,
-                  size: 19,
-                  color: _palette.accent,
-                ),
+              ? PopupMenuButton<String>(
+                key: const ValueKey('plus-programme-projection'),
+                tooltip: 'Plus',
+                icon: Icon(Icons.more_horiz_rounded, color: _palette.accent),
+                onSelected: (choix) {
+                  switch (choix) {
+                    case 'qr':
+                      widget.onOuvrirTablette?.call();
+                    case 'sas':
+                      setState(() {
+                        _sasVerrouille = !_sasVerrouille;
+                        if (_sasVerrouille) _sasTablette.clear();
+                        _message =
+                            _sasVerrouille
+                                ? 'Sas verrouillé, aucun envoi direct'
+                                : 'Sas déverrouillé, validation gardée';
+                      });
+                  }
+                },
+                itemBuilder:
+                    (context) => [
+                      if (widget.onOuvrirTablette != null)
+                        const PopupMenuItem(
+                          value: 'qr',
+                          child: Text('Télécommande QR'),
+                        ),
+                      PopupMenuItem(
+                        value: 'sas',
+                        child: Text(
+                          _sasVerrouille
+                              ? 'Déverrouiller le sas tablette'
+                              : 'Verrouiller le sas tablette',
+                        ),
+                      ),
+                    ],
               )
               : null,
     );
@@ -9264,7 +9314,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   Widget _reglagesSortie() {
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 248),
+      constraints: const BoxConstraints(maxHeight: 330),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         child: Column(
@@ -9359,6 +9409,85 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 );
               },
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Text(
+                  'Taille du texte',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                Expanded(
+                  child: Slider(
+                    activeColor: _palette.accent,
+                    thumbColor: _palette.accent,
+                    value: _reglages.taille,
+                    min: 0.7,
+                    max: 1.6,
+                    divisions: 18,
+                    onChanged: (v) {
+                      setState(() => _reglages = _reglages.copie(taille: v));
+                      _envoyerFenetre();
+                    },
+                    onChangeEnd: (_) => unawaited(_sauverCache()),
+                  ),
+                ),
+                Text(
+                  '${(_reglages.taille * 100).round()} %',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                for (final fond in const [
+                  BureauFondProjection.blanc,
+                  BureauFondProjection.bleu,
+                ]) ...[
+                  Expanded(
+                    child: _segment(
+                      fond == BureauFondProjection.blanc ? 'Blanc' : 'Bleu',
+                      _reglages.fond == fond &&
+                          _reglages.contraste !=
+                              BureauContrasteProjection.bleuSurNuit,
+                      () {
+                        setState(
+                          () =>
+                              _reglages = _reglages.copie(
+                                fond: fond,
+                                contraste:
+                                    fond == BureauFondProjection.blanc
+                                        ? BureauContrasteProjection.nuitSurBlanc
+                                        : BureauContrasteProjection
+                                            .blancSurNuit,
+                              ),
+                        );
+                        _envoyerFenetre();
+                        unawaited(_sauverCache());
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Expanded(
+                  child: _segment(
+                    'Bleu clair',
+                    _reglages.contraste ==
+                        BureauContrasteProjection.bleuSurNuit,
+                    () {
+                      setState(
+                        () =>
+                            _reglages = _reglages.copie(
+                              fond: BureauFondProjection.bleu,
+                              contraste: BureauContrasteProjection.bleuSurNuit,
+                            ),
+                      );
+                      _envoyerFenetre();
+                      unawaited(_sauverCache());
+                    },
+                  ),
+                ),
+              ],
+            ),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               dense: true,
@@ -9421,39 +9550,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                         ),
                       ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Text(
-                      'Taille',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Expanded(
-                      child: Slider(
-                        activeColor: _palette.accent,
-                        thumbColor: _palette.accent,
-                        value: _reglages.taille,
-                        min: 0.7,
-                        max: 1.6,
-                        divisions: 18,
-                        onChanged: (v) {
-                          setState(
-                            () => _reglages = _reglages.copie(taille: v),
-                          );
-                          _envoyerFenetre();
-                        },
-                        onChangeEnd: (_) => unawaited(_sauverCache()),
-                      ),
-                    ),
-                    Text(
-                      '${(_reglages.taille * 100).round()} %',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ],
-                ),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -9513,60 +9609,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       color: BureauCouleurs.attenue,
                     ),
                   ),
-                ),
-                Row(
-                  children: [
-                    for (final fond in BureauFondProjection.values) ...[
-                      Expanded(
-                        child: _segment(
-                          switch (fond) {
-                            BureauFondProjection.nuit => 'Nuit',
-                            BureauFondProjection.blanc => 'Blanc',
-                            BureauFondProjection.bleu => 'Bleu',
-                          },
-                          _reglages.fond == fond &&
-                              _reglages.contraste !=
-                                  BureauContrasteProjection.bleuSurNuit,
-                          () {
-                            setState(
-                              () =>
-                                  _reglages = _reglages.copie(
-                                    fond: fond,
-                                    contraste:
-                                        fond == BureauFondProjection.blanc
-                                            ? BureauContrasteProjection
-                                                .nuitSurBlanc
-                                            : BureauContrasteProjection
-                                                .blancSurNuit,
-                                  ),
-                            );
-                            _envoyerFenetre();
-                            unawaited(_sauverCache());
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Expanded(
-                      child: _segment(
-                        'Bleu clair',
-                        _reglages.contraste ==
-                            BureauContrasteProjection.bleuSurNuit,
-                        () {
-                          setState(
-                            () =>
-                                _reglages = _reglages.copie(
-                                  fond: BureauFondProjection.nuit,
-                                  contraste:
-                                      BureauContrasteProjection.bleuSurNuit,
-                                ),
-                          );
-                          _envoyerFenetre();
-                          unawaited(_sauverCache());
-                        },
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),

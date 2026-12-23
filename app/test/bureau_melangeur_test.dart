@@ -353,10 +353,14 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.ensureVisible(find.byKey(const ValueKey('entete-parametres')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('entete-parametres')));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Fond et texte'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('couleurs-eglise')),
       300,
@@ -407,8 +411,14 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('Temps').first);
-      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.tap(find.text('Temps du culte'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.tap(find.text('Parole').first);
       await tester.pump();
       await tester.tap(find.text('Témoignage').first);

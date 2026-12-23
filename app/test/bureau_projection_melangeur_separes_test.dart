@@ -97,42 +97,40 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      // Classique, contenu gauche, programme sortie droite.
-      expect(find.text('Bibliothèque'), findsWidgets);
+      // Premier jour, Sources gauche, programme sortie droite.
+      expect(find.text('Sources'), findsOneWidget);
+      expect(find.text('Régie'), findsOneWidget);
       expect(find.text('Programme du culte'), findsOneWidget);
-      expect(find.textContaining('Sortie HDMI'), findsWidgets);
-      expect(find.textContaining('Sas tablette'), findsWidgets);
-      for (final onglet in [
-        'Bible',
-        'Recueils',
-        'Médias',
-        'Annonces',
-        'Temps',
-        'Bibliothèque',
-      ]) {
+      expect(find.text('Sortie télévision'), findsOneWidget);
+      expect(find.textContaining('Sas tablette'), findsNothing);
+      for (final onglet in ['Bible', 'Chants', 'Annonce', 'Récents']) {
         expect(find.text(onglet), findsWidgets, reason: onglet);
       }
-      expect(find.text('Sources'), findsNothing);
+      expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
+      expect(find.byKey(const ValueKey('separateur-gauche')), findsNothing);
       expect(find.text('Calques'), findsNothing);
       expect(find.text('Ajouter calque'), findsNothing);
       expect(find.text('Régie direct'), findsNothing);
-      // Télévision haut, aperçu bas, bouton smart entre.
-      final tv = tester.getTopLeft(find.text('Programme télévision')).dy;
+      // Aperçu haut, direct bas, commandes dessous.
+      final apercu = tester.getTopLeft(find.text('Aperçu')).dy;
+      final tv = tester.getTopLeft(find.text('Direct télévision')).dy;
       final bouton =
-          tester.getTopLeft(find.byKey(const ValueKey('envoyer-melangeur'))).dy;
-      final apercu = tester.getTopLeft(find.text('Préparation').last).dy;
+          tester
+              .getTopLeft(
+                find.byKey(const ValueKey('envoyer-direct-projection')),
+              )
+              .dy;
+      expect(apercu, lessThan(tv));
       expect(tv, lessThan(bouton));
-      expect(bouton, lessThan(apercu));
-      expect(find.text('Activer projection'), findsOneWidget);
-      expect(find.text('À suivre'), findsOneWidget);
+      expect(find.text('Envoyer en direct'), findsOneWidget);
+      expect(find.text('À suivre'), findsNothing);
       expect(find.text('TAKE'), findsNothing);
-      // Tablette visible droite, sans chercher.
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('ouvrir-projection-tablette')),
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('ouvrir-projection-tablette')),
-      );
+      // Télécommande QR, menu Plus Programme.
+      await tester.tap(find.byKey(const ValueKey('plus-programme-projection')));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.tap(find.text('Télécommande QR'));
       await tester.pump();
       expect(tabletteOuverte, isTrue);
       await tester.runAsync(
