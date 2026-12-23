@@ -1468,6 +1468,25 @@ abstract class ApiService {
   Future<ReglageBienvenueAdresse> enregistrerBienvenueAdresse(
     Map<String, dynamic> corps,
   );
+  Future<List<SuggestionAdresse>> suggestionsAdresse({
+    required String requete,
+    required String sessionToken,
+    String? ville,
+    double? latitude,
+    double? longitude,
+  });
+  Future<DetailAdresse> detailAdresse({
+    required String placeId,
+    required String sessionToken,
+  });
+  Future<AdresseInverse> adresseInverse({
+    required double latitude,
+    required double longitude,
+  });
+  Future<List<ZoneBienvenue>> zonesBienvenue({
+    double? latitude,
+    double? longitude,
+  });
   Future<ApercuImportAdresse> apercuImportAdresse(String lienMap);
   Future<ReglageBienvenueAdresse> revendiquerFicheAdresse({
     required String lienMap,

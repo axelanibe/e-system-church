@@ -20,10 +20,9 @@ class QualiteAdresse {
   factory QualiteAdresse.fromJson(Map<String, dynamic>? json) => QualiteAdresse(
     score: (json?['score'] as num?)?.toInt() ?? 0,
     niveau: json?['niveau'] as String? ?? 'a_confirmer',
-    raisons:
-        (json?['raisons'] as List<dynamic>? ?? const [])
-            .map((e) => '$e')
-            .toList(),
+    raisons: (json?['raisons'] as List<dynamic>? ?? const [])
+        .map((e) => '$e')
+        .toList(),
   );
 }
 
@@ -40,6 +39,13 @@ class ReglageBienvenueAdresse {
     this.longitude,
     this.adresseSource,
     this.adressePrecisionMetres,
+    this.adressePlaceId,
+    this.adresseFournisseur,
+    this.adresseConfiance,
+    this.adressePrecisionGpsMetres,
+    this.adressePrecisionFournisseurMetres,
+    this.adresseConfirmeeAt,
+    this.geocodageConfigure = false,
     this.visibilite = 'masque',
     this.visibiliteDemandee,
     this.lienMap,
@@ -64,6 +70,13 @@ class ReglageBienvenueAdresse {
   final double? longitude;
   final String? adresseSource;
   final int? adressePrecisionMetres;
+  final String? adressePlaceId;
+  final String? adresseFournisseur;
+  final String? adresseConfiance;
+  final int? adressePrecisionGpsMetres;
+  final int? adressePrecisionFournisseurMetres;
+  final DateTime? adresseConfirmeeAt;
+  final bool geocodageConfigure;
   final String visibilite;
   final String? visibiliteDemandee;
   final String? lienMap;
@@ -88,8 +101,19 @@ class ReglageBienvenueAdresse {
         latitude: (json['latitude'] as num?)?.toDouble(),
         longitude: (json['longitude'] as num?)?.toDouble(),
         adresseSource: json['adresse_source'] as String?,
-        adressePrecisionMetres:
-            (json['adresse_precision_metres'] as num?)?.toInt(),
+        adressePrecisionMetres: (json['adresse_precision_metres'] as num?)
+            ?.toInt(),
+        adressePlaceId: json['adresse_place_id'] as String?,
+        adresseFournisseur: json['adresse_fournisseur'] as String?,
+        adresseConfiance: json['adresse_confiance'] as String?,
+        adressePrecisionGpsMetres:
+            (json['adresse_precision_gps_metres'] as num?)?.toInt(),
+        adressePrecisionFournisseurMetres:
+            (json['adresse_precision_fournisseur_metres'] as num?)?.toInt(),
+        adresseConfirmeeAt: DateTime.tryParse(
+          json['adresse_confirmee_at'] as String? ?? '',
+        ),
+        geocodageConfigure: json['geocodage_configure'] as bool? ?? false,
         visibilite: json['visibilite'] as String? ?? 'masque',
         visibiliteDemandee: json['visibilite_demandee'] as String?,
         lienMap: json['lien_map'] as String?,
@@ -105,10 +129,9 @@ class ReglageBienvenueAdresse {
         ),
         message: json['message'] as String?,
         doublonPossible: json['doublon_possible'] as bool? ?? false,
-        signaux:
-            (json['signaux'] as List<dynamic>? ?? const [])
-                .map((e) => '$e')
-                .toList(),
+        signaux: (json['signaux'] as List<dynamic>? ?? const [])
+            .map((e) => '$e')
+            .toList(),
       );
 }
 
@@ -143,10 +166,9 @@ class ApercuImportAdresse {
         coordonneesLisibles: json['coordonnees_lisibles'] as bool? ?? false,
         lienCourt: json['lien_court'] as bool? ?? false,
         doublonPossible: json['doublon_possible'] as bool? ?? false,
-        signaux:
-            (json['signaux'] as List<dynamic>? ?? const [])
-                .map((e) => '$e')
-                .toList(),
+        signaux: (json['signaux'] as List<dynamic>? ?? const [])
+            .map((e) => '$e')
+            .toList(),
         message: json['message'] as String? ?? '',
         qualite: QualiteAdresse.fromJson(
           json['qualite'] is Map
@@ -236,10 +258,9 @@ class EgliseCarte {
   );
 
   factory EgliseCarte.fromJson(Map<String, dynamic> json) {
-    final culte =
-        json['prochain_culte'] is Map
-            ? Map<String, dynamic>.from(json['prochain_culte'] as Map)
-            : null;
+    final culte = json['prochain_culte'] is Map
+        ? Map<String, dynamic>.from(json['prochain_culte'] as Map)
+        : null;
     return EgliseCarte(
       id: json['id'] as String? ?? '',
       code: json['code'] as String? ?? '',
@@ -327,12 +348,11 @@ class AnnuaireEglisesCarte {
 
   factory AnnuaireEglisesCarte.fromJson(Map<String, dynamic> json) =>
       AnnuaireEglisesCarte(
-        eglises:
-            (json['eglises'] as List<dynamic>? ?? const [])
-                .whereType<Map>()
-                .map((e) => EgliseCarte.fromJson(Map<String, dynamic>.from(e)))
-                .where((e) => e.id.isNotEmpty)
-                .toList(),
+        eglises: (json['eglises'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map((e) => EgliseCarte.fromJson(Map<String, dynamic>.from(e)))
+            .where((e) => e.id.isNotEmpty)
+            .toList(),
         rayonUtiliseKm: (json['rayon_utilise_km'] as num?)?.toInt(),
         rayonElargi: json['rayon_elargi'] as bool? ?? false,
         fournisseurCarte: FournisseurCarte.fromJson(
@@ -357,10 +377,9 @@ class CarteQrBienvenue {
   final String? message;
 
   factory CarteQrBienvenue.fromJson(Map<String, dynamic> json) {
-    final qr =
-        json['carte_qr'] is Map
-            ? Map<String, dynamic>.from(json['carte_qr'] as Map)
-            : const <String, dynamic>{};
+    final qr = json['carte_qr'] is Map
+        ? Map<String, dynamic>.from(json['carte_qr'] as Map)
+        : const <String, dynamic>{};
     return CarteQrBienvenue(
       eglise: EgliseCarte.fromJson(
         Map<String, dynamic>.from(json['eglise'] as Map? ?? const {}),
@@ -370,4 +389,141 @@ class CarteQrBienvenue {
       message: json['message'] as String?,
     );
   }
+}
+
+class SuggestionAdresse {
+  const SuggestionAdresse({
+    required this.placeId,
+    required this.titre,
+    this.detail = '',
+    this.types = const [],
+    this.confiance = 'probable',
+    this.distanceMetres,
+  });
+  final String placeId;
+  final String titre;
+  final String detail;
+  final List<String> types;
+  final String confiance;
+  final int? distanceMetres;
+  String get confianceLibelle => switch (confiance) {
+    'exact' => 'Exact',
+    'secteur' => 'Secteur',
+    _ => 'Probable',
+  };
+  factory SuggestionAdresse.fromJson(Map<String, dynamic> json) =>
+      SuggestionAdresse(
+        placeId: json['place_id'] as String? ?? '',
+        titre: json['titre'] as String? ?? 'Lieu',
+        detail: json['detail'] as String? ?? '',
+        types: (json['types'] as List<dynamic>? ?? const [])
+            .map((e) => '$e')
+            .toList(),
+        confiance: json['confiance'] as String? ?? 'probable',
+        distanceMetres: (json['distance_metres'] as num?)?.toInt(),
+      );
+}
+
+class DetailAdresse {
+  const DetailAdresse({
+    required this.placeId,
+    required this.nom,
+    required this.adresse,
+    required this.latitude,
+    required this.longitude,
+    this.ville,
+    this.paysIso,
+    this.types = const [],
+    this.confiance = 'probable',
+    this.precisionFournisseurMetres,
+    this.fournisseur = 'google_places',
+  });
+  final String placeId;
+  final String nom;
+  final String adresse;
+  final String? ville;
+  final String? paysIso;
+  final double latitude;
+  final double longitude;
+  final List<String> types;
+  final String confiance;
+  final int? precisionFournisseurMetres;
+  final String fournisseur;
+  factory DetailAdresse.fromJson(Map<String, dynamic> json) => DetailAdresse(
+    placeId: json['place_id'] as String? ?? '',
+    nom: json['nom'] as String? ?? 'Lieu',
+    adresse: json['adresse'] as String? ?? '',
+    ville: json['ville'] as String?,
+    paysIso: json['pays_iso'] as String?,
+    latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+    longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+    types: (json['types'] as List<dynamic>? ?? const [])
+        .map((e) => '$e')
+        .toList(),
+    confiance: json['confiance'] as String? ?? 'probable',
+    precisionFournisseurMetres: (json['precision_fournisseur_metres'] as num?)
+        ?.toInt(),
+    fournisseur: json['fournisseur'] as String? ?? 'google_places',
+  );
+}
+
+class AdresseInverse {
+  const AdresseInverse({
+    required this.adresse,
+    this.ville,
+    this.paysIso,
+    this.placeId,
+    this.confiance = 'probable',
+    this.precisionFournisseurMetres,
+  });
+  final String adresse;
+  final String? ville;
+  final String? paysIso;
+  final String? placeId;
+  final String confiance;
+  final int? precisionFournisseurMetres;
+  factory AdresseInverse.fromJson(Map<String, dynamic> json) => AdresseInverse(
+    adresse: json['adresse'] as String? ?? '',
+    ville: json['ville'] as String?,
+    paysIso: json['pays_iso'] as String?,
+    placeId: json['place_id'] as String?,
+    confiance: json['confiance'] as String? ?? 'probable',
+    precisionFournisseurMetres: (json['precision_fournisseur_metres'] as num?)
+        ?.toInt(),
+  );
+}
+
+class ZoneBienvenue {
+  const ZoneBienvenue({
+    required this.egliseId,
+    required this.nom,
+    required this.latitude,
+    required this.longitude,
+    required this.rayonMetres,
+    this.propreEglise = false,
+    this.distanceMetres,
+  });
+  final String egliseId;
+  final String nom;
+  final double latitude;
+  final double longitude;
+  final int rayonMetres;
+  final bool propreEglise;
+  final int? distanceMetres;
+  Map<String, dynamic> versNatif() => {
+    'eglise_id': egliseId,
+    'nom': nom,
+    'latitude': latitude,
+    'longitude': longitude,
+    'rayon_metres': rayonMetres,
+  };
+  factory ZoneBienvenue.fromJson(Map<String, dynamic> json) => ZoneBienvenue(
+    egliseId: json['eglise_id'] as String? ?? '',
+    nom: json['nom'] as String? ?? '',
+    latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+    longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+    rayonMetres: (json['rayon_metres'] as num?)?.toInt() ?? 150,
+    propreEglise: json['propre_eglise'] as bool? ?? false,
+    distanceMetres: (json['distance_metres'] as num?)?.toInt(),
+  );
 }

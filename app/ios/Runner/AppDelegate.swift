@@ -2,10 +2,12 @@ import AVKit
 import CoreLocation
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var baliseEntree: BaliseEntree?
+  private var bienvenueArrierePlan: BienvenueArrierePlan?
   private var selecteurAirPlay: AVRoutePickerView?
 
   override func application(
@@ -31,6 +33,17 @@ import UIKit
         }
         self?.ouvrirAirPlay(result: result)
       }
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "BienvenueArrierePlan"
+    ) {
+      let canal = FlutterMethodChannel(
+        name: "ci.esystemchurch.esystem_church/bienvenue_arriere_plan",
+        binaryMessenger: registrar.messenger()
+      )
+      let bienvenue = BienvenueArrierePlan()
+      bienvenueArrierePlan = bienvenue
+      bienvenue.enregistrer(canal: canal)
     }
     // Balise entrée iBeacon, premier plan seulement.
     // CoreBluetooth ne livre pas les annonces iBeacon sur iOS,
@@ -233,5 +246,244 @@ final class BaliseEntree: NSObject, CLLocationManagerDelegate {
     contrainte = nil
     resultat = nil
     meilleurRssi = nil
+  }
+}
+
+/// Bienvenue automatique consentie, régions CoreLocation.
+/// Vingt zones maximum, notification locale, aucun suivi continu.
+final class BienvenueArrierePlan: NSObject, CLLocationManagerDelegate,
+  UNUserNotificationCenterDelegate
+{
+  private let gestionnaire = CLLocationManager()
+  private var resultat: FlutterResult?
+  private var zonesEnAttente: [[String: Any]] = []
+  private var egliseEnAttente: String?
+  private weak var delegueNotificationsPrecedent:
+    UNUserNotificationCenterDelegate?
+  private var notificationsAutorisees = false
+
+  override init() {
+    super.init()
+    gestionnaire.delegate = self
+    let centre = UNUserNotificationCenter.current()
+    if centre.delegate !== self {
+      delegueNotificationsPrecedent = centre.delegate
+      centre.delegate = self
+    }
+    centre.getNotificationSettings { [weak self] reglages in
+      self?.notificationsAutorisees =
+        reglages.authorizationStatus == .authorized
+        || reglages.authorizationStatus == .provisional
+        || reglages.authorizationStatus == .ephemeral
+    }
+  }
+
+  func enregistrer(canal: FlutterMethodChannel) {
+    canal.setMethodCallHandler { [weak self] call, result in
+      guard let self else {
+        result(FlutterError(code: "indisponible", message: "Indisponible.", details: nil))
+        return
+      }
+      switch call.method {
+      case "statut":
+        result(self.statut())
+      case "activer":
+        let arguments = call.arguments as? [String: Any] ?? [:]
+        self.zonesEnAttente = Array(
+          (arguments["zones"] as? [[String: Any]] ?? []).prefix(20)
+        )
+        self.resultat = result
+        self.demanderPermissions()
+      case "desactiver":
+        for region in self.gestionnaire.monitoredRegions
+        where region.identifier.hasPrefix("bienvenue:") {
+          self.gestionnaire.stopMonitoring(for: region)
+        }
+        UserDefaults.standard.removeObject(forKey: "bienvenue_zones")
+        result(self.statut())
+      case "egliseNotificationEnAttente":
+        let valeur = self.egliseEnAttente
+          ?? UserDefaults.standard.string(forKey: "bienvenue_notification")
+        self.egliseEnAttente = nil
+        UserDefaults.standard.removeObject(forKey: "bienvenue_notification")
+        result(valeur)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func statut(message: String = "") -> [String: Any] {
+    let zones = gestionnaire.monitoredRegions.filter {
+      $0.identifier.hasPrefix("bienvenue:")
+    }
+    return [
+      "supporte": true,
+      "actif": !zones.isEmpty,
+      "permission_arriere_plan":
+        gestionnaire.authorizationStatus == .authorizedAlways,
+      "permission_notifications": notificationsAutorisees,
+      "zones": zones.count,
+      "message": message,
+    ]
+  }
+
+  private func demanderPermissions() {
+    switch gestionnaire.authorizationStatus {
+    case .notDetermined:
+      gestionnaire.requestWhenInUseAuthorization()
+    case .authorizedWhenInUse:
+      gestionnaire.requestAlwaysAuthorization()
+      // iOS peut garder When In Use, réponse après changement ou délai.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+        guard let self, self.resultat != nil else { return }
+        if self.gestionnaire.authorizationStatus == .authorizedAlways {
+          self.demanderNotifications()
+        } else {
+          self.terminer(message: "Choisissez Toujours dans les réglages iOS.")
+        }
+      }
+    case .authorizedAlways:
+      demanderNotifications()
+    case .denied, .restricted:
+      terminer(message: "Localisation refusée dans les réglages iOS.")
+    @unknown default:
+      terminer(message: "Localisation indisponible.")
+    }
+  }
+
+  private func demanderNotifications() {
+    UNUserNotificationCenter.current().requestAuthorization(
+      options: [.alert, .sound, .badge]
+    ) { [weak self] autorise, _ in
+      DispatchQueue.main.async {
+        self?.notificationsAutorisees = autorise
+        self?.enregistrerZones()
+      }
+    }
+  }
+
+  private func enregistrerZones() {
+    guard !zonesEnAttente.isEmpty else {
+      terminer(message: "Aucune zone confirmée.")
+      return
+    }
+    for region in gestionnaire.monitoredRegions
+    where region.identifier.hasPrefix("bienvenue:") {
+      gestionnaire.stopMonitoring(for: region)
+    }
+    var noms: [String: String] = [:]
+    for zone in zonesEnAttente {
+      guard let id = zone["eglise_id"] as? String,
+        let latitude = zone["latitude"] as? Double,
+        let longitude = zone["longitude"] as? Double
+      else { continue }
+      let rayon = min(max(zone["rayon_metres"] as? Double ?? 150, 100), 400)
+      let region = CLCircularRegion(
+        center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+        radius: rayon,
+        identifier: "bienvenue:\(id)"
+      )
+      region.notifyOnEntry = true
+      region.notifyOnExit = false
+      gestionnaire.startMonitoring(for: region)
+      noms[id] = zone["nom"] as? String ?? ""
+    }
+    UserDefaults.standard.set(noms, forKey: "bienvenue_zones")
+    terminer()
+  }
+
+  private func terminer(message: String = "") {
+    let result = resultat
+    resultat = nil
+    result?(statut(message: message))
+  }
+
+  func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    guard resultat != nil else { return }
+    if manager.authorizationStatus == .authorizedAlways {
+      demanderNotifications()
+    } else if manager.authorizationStatus == .authorizedWhenInUse {
+      demanderPermissions()
+    } else if manager.authorizationStatus == .denied
+      || manager.authorizationStatus == .restricted
+    {
+      terminer(message: "Localisation refusée dans les réglages iOS.")
+    }
+  }
+
+  func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
+    guard region.identifier.hasPrefix("bienvenue:") else { return }
+    let egliseId = String(region.identifier.dropFirst("bienvenue:".count))
+    let noms = UserDefaults.standard.dictionary(forKey: "bienvenue_zones")
+      as? [String: String] ?? [:]
+    let contenu = UNMutableNotificationContent()
+    contenu.title = "Bienvenue dans la maison du Seigneur."
+    contenu.body = noms[egliseId] ?? ""
+    contenu.sound = .default
+    contenu.userInfo = ["bienvenue_eglise_id": egliseId]
+    let demande = UNNotificationRequest(
+      identifier: "bienvenue-\(egliseId)-\(Date().timeIntervalSince1970)",
+      content: contenu,
+      trigger: nil
+    )
+    UNUserNotificationCenter.current().add(demande)
+  }
+
+  func locationManager(
+    _ manager: CLLocationManager,
+    monitoringDidFailFor region: CLRegion?,
+    withError error: Error
+  ) {
+    if resultat != nil {
+      terminer(message: "Géofence refusée par iOS.")
+    }
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if let egliseId = response.notification.request.content.userInfo[
+      "bienvenue_eglise_id"
+    ] as? String {
+      egliseEnAttente = egliseId
+      UserDefaults.standard.set(egliseId, forKey: "bienvenue_notification")
+      completionHandler()
+    } else if let precedent = delegueNotificationsPrecedent,
+      precedent.responds(
+        to: #selector(
+          UNUserNotificationCenterDelegate.userNotificationCenter(
+            _:didReceive:withCompletionHandler:)))
+    {
+      precedent.userNotificationCenter?(
+        center, didReceive: response, withCompletionHandler: completionHandler)
+    } else {
+      completionHandler()
+    }
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (
+      UNNotificationPresentationOptions
+    ) -> Void
+  ) {
+    if notification.request.content.userInfo["bienvenue_eglise_id"] != nil {
+      completionHandler([.banner, .sound])
+    } else if let precedent = delegueNotificationsPrecedent,
+      precedent.responds(
+        to: #selector(
+          UNUserNotificationCenterDelegate.userNotificationCenter(
+            _:willPresent:withCompletionHandler:)))
+    {
+      precedent.userNotificationCenter?(
+        center, willPresent: notification,
+        withCompletionHandler: completionHandler)
+    } else {
+      completionHandler([.banner, .sound])
+    }
   }
 }

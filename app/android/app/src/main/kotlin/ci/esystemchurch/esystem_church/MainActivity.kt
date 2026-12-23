@@ -12,11 +12,15 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private var canalWifiDirect: MethodChannel.Result? = null
+    private var bienvenueArrierePlan: BienvenueArrierePlanPlugin? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         TelevisionIntelligentePlugin(applicationContext)
             .enregistrer(flutterEngine)
+        bienvenueArrierePlan = BienvenueArrierePlanPlugin(this).also {
+            it.enregistrer(flutterEngine)
+        }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "ci.esystemchurch/wifi_direct"
@@ -26,6 +30,14 @@ class MainActivity : FlutterFragmentActivity() {
                 "retirerGroupe" -> retirerGroupeWifiDirect(resultat)
                 else -> resultat.notImplemented()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra("bienvenue_eglise_id")?.let {
+            BienvenueArrierePlanStore.sauverEnAttente(this, it)
         }
     }
 
@@ -54,6 +66,7 @@ class MainActivity : FlutterFragmentActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (bienvenueArrierePlan?.onRequestPermissionsResult(requestCode) == true) return
         if (requestCode != 47821) return
         val resultat = canalWifiDirect ?: return
         canalWifiDirect = null
