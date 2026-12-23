@@ -125,12 +125,11 @@ void main() {
     expect(find.byKey(const ValueKey('deplier-programme')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('deplier-programme')));
     await tester.pump(const Duration(milliseconds: 300));
-    // Sombre optionnel, clair défaut.
-    await tester.tap(find.byKey(const ValueKey('projection-sombre')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('Mode sombre régie'), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('projection-sombre')));
-    await tester.pump(const Duration(milliseconds: 300));
+    // Bleu blanc seulement, aucun mode sombre.
+    expect(find.byKey(const ValueKey('projection-sombre')), findsNothing);
+    expect(find.byIcon(Icons.dark_mode_rounded), findsNothing);
+    final contexte = tester.element(find.text('Programme télévision'));
+    expect(Theme.of(contexte).brightness, Brightness.light);
     // Fond contraste qualité, dialogue compact.
     await tester.tap(find.byKey(const ValueKey('projection-fond')));
     await tester.pump(const Duration(milliseconds: 300));

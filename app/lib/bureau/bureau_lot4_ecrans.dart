@@ -1579,8 +1579,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   bool _gaucheReplie = false;
   bool _droiteReplie = false;
   bool? _sortieOuverte;
-  // Clair défaut identité e-System, sombre régie optionnel.
-  bool _sombreRegie = false;
+  // Identité e-System bleu blanc seulement, aucun mode sombre.
 
   bool get _estProjection => widget.mode == BureauModeRegie.projection;
 
@@ -1968,7 +1967,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               ),
           };
         }
-        _sombreRegie = json['sombre_regie'] == true;
         _groupeAnimation = _groupePourMoment(_reglages.moment);
         _synchroniserNomTemoignage();
         _appliquerNomInitial();
@@ -2019,7 +2017,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           'version_choisie': _versionChoisie,
           'version_parallele': _versionParallele,
           'medias': [for (final m in _medias) m.toJson()],
-          'sombre_regie': _sombreRegie,
           if (!_estProjection) ...{
             'calques_apercu': [for (final c in _calquesApercu) c.toJson()],
             'calques_direct': [for (final c in _calquesDirect) c.toJson()],
@@ -3533,24 +3530,11 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        brightness: _sombreRegie ? Brightness.dark : Brightness.light,
-        scaffoldBackgroundColor: _sombreRegie ? const Color(0xFF070B12) : null,
-        cardColor: _sombreRegie ? const Color(0xFF0E1522) : null,
-        dividerColor: _sombreRegie ? const Color(0xFF24324A) : null,
-        textTheme: Theme.of(context).textTheme.apply(
-          bodyColor: _sombreRegie ? const Color(0xFFE2E8F0) : null,
-          displayColor: _sombreRegie ? Colors.white : null,
-        ),
+        brightness: Brightness.light,
         colorScheme: Theme.of(context).colorScheme.copyWith(
-          brightness: _sombreRegie ? Brightness.dark : Brightness.light,
-          surface:
-              _sombreRegie
-                  ? const Color(0xFF0E1522)
-                  : Theme.of(context).colorScheme.surface,
-          onSurface:
-              _sombreRegie
-                  ? const Color(0xFFE2E8F0)
-                  : Theme.of(context).colorScheme.onSurface,
+          brightness: Brightness.light,
+          surface: Colors.white,
+          onSurface: BureauCouleurs.texte,
           primary: _palette.accent,
           primaryContainer: _palette.accentDoux,
           onPrimaryContainer: _palette.accent,
@@ -3691,7 +3675,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   Widget _panneau(String titre, Widget enfant, {Widget? action, Color? fond}) {
     return Material(
-      color: fond ?? (_sombreRegie ? const Color(0xFF0E1522) : Colors.white),
+      color: fond ?? Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: const BorderSide(color: BureauCouleurs.bordure),
@@ -3701,10 +3685,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ColoredBox(
-            color:
-                _sombreRegie
-                    ? const Color(0xFF141E30)
-                    : BureauCouleurs.fondDoux,
+            color: BureauCouleurs.fondDoux,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 38),
               child: Row(
@@ -3716,13 +3697,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       child: Text(
                         titre,
                         softWrap: true,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color:
-                              _sombreRegie
-                                  ? Colors.white
-                                  : BureauCouleurs.texte,
+                          color: BureauCouleurs.texte,
                         ),
                       ),
                     ),
@@ -7123,7 +7101,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     VoidCallback onTap,
   ) {
     return Material(
-      color: _sombreRegie ? const Color(0xFF0E1522) : Colors.white,
+      color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: const BorderSide(color: BureauCouleurs.bordure),
@@ -7359,10 +7337,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             ],
           );
           return ColoredBox(
-            color:
-                _sombreRegie
-                    ? const Color(0xFF070B12)
-                    : const Color(0xFFE7EDF6),
+            color: const Color(0xFFE7EDF6),
             child:
                 _estProjection
                     ? Padding(
@@ -7393,26 +7368,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                     onPressed: _ouvrirFond,
                     icon: Icon(
                       Icons.wallpaper_rounded,
-                      size: 18,
-                      color: _palette.accent,
-                    ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('projection-sombre'),
-                    tooltip: _sombreRegie ? 'Mode clair' : 'Mode sombre régie',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
-                      setState(() {
-                        _sombreRegie = !_sombreRegie;
-                        _message =
-                            _sombreRegie ? 'Mode sombre régie' : 'Mode clair';
-                      });
-                      unawaited(_sauverCache());
-                    },
-                    icon: Icon(
-                      _sombreRegie
-                          ? Icons.light_mode_rounded
-                          : Icons.dark_mode_rounded,
                       size: 18,
                       color: _palette.accent,
                     ),

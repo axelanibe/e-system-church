@@ -11,6 +11,15 @@ import 'package:esystem_church/services/projection_locale_io.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+bool get _ffmpegDisponible {
+  if (!Platform.isLinux) return false;
+  try {
+    return Process.runSync('ffmpeg', ['-version']).exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
+
 void main() {
   setUpAll(() => HttpOverrides.global = null);
   group('commande direct FFmpeg', () {
@@ -158,7 +167,7 @@ void main() {
       expect(moteur.enCours, isFalse);
       expect(statuts.join(' '), isNot(contains('Direct en cours')));
       expect(statuts.join(' '), isNot(contains('cle-locale-secrete')));
-    }, skip: !Platform.isLinux);
+    }, skip: !_ffmpegDisponible);
 
     test('récepteur RTMP local, image octets débit prouvés', () async {
       final dossier = await Directory.systemTemp.createTemp('esc-direct-');
@@ -209,7 +218,7 @@ void main() {
         },
       );
       expect(await sortie.length(), greaterThan(10000));
-    }, skip: !Platform.isLinux);
+    }, skip: !_ffmpegDisponible);
   });
 
   group('transport local chiffré', () {
