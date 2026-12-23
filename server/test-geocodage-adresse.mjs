@@ -6,7 +6,7 @@ const {
   detailAdresse,
   preparerRequeteAdresse,
   suggestionsAdresse,
-} = await import("./src/geocodage_adresse.ts");
+} = await import("./dist/geocodage_adresse.js");
 
 let ok = 0, ko = 0;
 function check(nom, cond, extra = "") {
