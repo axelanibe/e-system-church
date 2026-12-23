@@ -86,6 +86,7 @@ void main() {
   ) async {
     await ouvrir(tester);
     expect(find.byKey(const ValueKey('entete-modulaire')), findsOneWidget);
+    expect(find.text('Contenus'), findsOneWidget);
     expect(find.text('Bibliothèque'), findsWidgets);
     expect(
       find.byKey(const ValueKey('recherche-commune-bibliotheque')),
@@ -106,7 +107,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tiroir-bibliotheque-2')));
     await tester.pump();
     expect(find.text('Glisser photos et vidéos ici'), findsOneWidget);
-    expect(find.text('Importer'), findsOneWidget);
+    expect(find.text('Importer'), findsWidgets);
     expect(find.text('Importer des paroles'), findsNothing);
 
     for (final cle in [
@@ -175,9 +176,12 @@ void main() {
       dpr: 1.5,
       cle: 'test-proposition-petit',
     );
-    expect(find.byKey(const ValueKey('entete-modulaire')), findsOneWidget);
-    expect(find.text('Télévision'), findsOneWidget);
-    expect(find.text('Préparation'), findsWidgets);
+    // Très petit écran, entête repliée, disposition version 2 gardée.
+    expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
+    expect(find.text('Contenus'), findsOneWidget);
+    expect(find.text('Aperçu'), findsOneWidget);
+    expect(find.text('Liste de diffusion'), findsOneWidget);
+    expect(find.byKey(const ValueKey('vignettes-v2')), findsOneWidget);
     expect(find.byKey(const ValueKey('separateur-gauche')), findsOneWidget);
     expect(find.byKey(const ValueKey('separateur-droite')), findsOneWidget);
     expect(tester.takeException(), isNull);

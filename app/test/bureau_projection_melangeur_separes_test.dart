@@ -97,9 +97,15 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      // Classique, contenu gauche, programme sortie droite.
-      expect(find.text('Bibliothèque'), findsWidgets);
-      expect(find.text('Programme du culte'), findsOneWidget);
+      // Version 2, contenus gauche, aperçu centre, liste droite.
+      expect(find.text('Contenus'), findsOneWidget);
+      expect(find.text('Liste de diffusion'), findsOneWidget);
+      expect(find.textContaining('Programme du culte'), findsOneWidget);
+      expect(find.text('Aperçu'), findsOneWidget);
+      expect(find.text('Projection'), findsOneWidget);
+      expect(find.text('Vignettes de diaporama'), findsOneWidget);
+      expect(find.text('Écran sélectionné :'), findsOneWidget);
+      expect(find.text('Projection inactive'), findsOneWidget);
       expect(find.textContaining('Sortie HDMI'), findsWidgets);
       expect(find.textContaining('Sas tablette'), findsWidgets);
       for (final onglet in [
@@ -116,15 +122,31 @@ void main() {
       expect(find.text('Calques'), findsNothing);
       expect(find.text('Ajouter calque'), findsNothing);
       expect(find.text('Régie direct'), findsNothing);
-      // Télévision haut, aperçu bas, bouton smart entre.
-      final tv = tester.getTopLeft(find.text('Programme télévision')).dy;
-      final bouton =
-          tester.getTopLeft(find.byKey(const ValueKey('envoyer-melangeur'))).dy;
-      final apercu = tester.getTopLeft(find.text('Préparation').last).dy;
-      expect(tv, lessThan(bouton));
-      expect(bouton, lessThan(apercu));
+      // Disposition version 2, gauche centre droite, vignettes bas.
+      final contenusX = tester.getTopLeft(find.text('Contenus')).dx;
+      final apercuX =
+          tester
+              .getTopLeft(find.byKey(const ValueKey('centre-projection-v2')))
+              .dx;
+      final listeX = tester.getTopLeft(find.text('Liste de diffusion')).dx;
+      expect(contenusX, lessThan(apercuX));
+      expect(apercuX, lessThan(listeX));
+      final centreY =
+          tester
+              .getTopLeft(find.byKey(const ValueKey('centre-projection-v2')))
+              .dy;
+      final vignettesY =
+          tester.getTopLeft(find.byKey(const ValueKey('vignettes-v2'))).dy;
+      expect(centreY, lessThan(vignettesY));
       expect(find.text('Activer projection'), findsOneWidget);
-      expect(find.text('À suivre'), findsOneWidget);
+      // Onglets centre réels.
+      await tester.tap(find.byKey(const ValueKey('onglet-projection-v2')));
+      await tester.pump();
+      expect(find.text('EN DIRECT'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('onglet-apercu-v2')));
+      await tester.pump();
+      expect(find.text('SUIVANT'), findsOneWidget);
+      expect(find.byKey(const ValueKey('vignette-v2-0')), findsOneWidget);
       expect(find.text('TAKE'), findsNothing);
       // Tablette visible droite, sans chercher.
       await tester.ensureVisible(

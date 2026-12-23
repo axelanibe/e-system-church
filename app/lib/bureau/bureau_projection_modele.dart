@@ -257,8 +257,8 @@ enum BureauQualiteProjection {
 class BureauReglagesProjection {
   const BureauReglagesProjection({
     this.taille = 1.0,
-    this.fond = BureauFondProjection.nuit,
-    this.contraste = BureauContrasteProjection.blancSurNuit,
+    this.fond = BureauFondProjection.blanc,
+    this.contraste = BureauContrasteProjection.nuitSurBlanc,
     this.centre = true,
     this.horloge = true,
     this.moment = '',
@@ -382,7 +382,7 @@ class BureauReglagesProjection {
         taille: (json['taille'] as num?)?.toDouble() ?? 1.0,
         fond: BureauFondProjection.values.firstWhere(
           (f) => f.name == json['fond'],
-          orElse: () => BureauFondProjection.nuit,
+          orElse: () => BureauFondProjection.blanc,
         ),
         // Ancien contraste or lu comme bleu clair, or retiré.
         contraste: switch (json['contraste']) {

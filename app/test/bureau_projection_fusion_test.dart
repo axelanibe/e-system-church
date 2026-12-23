@@ -91,27 +91,27 @@ void main() {
     ]) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
-    expect(find.text('Bibliothèque'), findsWidgets);
-    expect(find.text('Télévision maintenant'), findsOneWidget);
-    expect(find.text('Programme du culte'), findsOneWidget);
+    expect(find.text('Contenus'), findsOneWidget);
+    expect(find.text('Aperçu'), findsOneWidget);
+    expect(find.text('Liste de diffusion'), findsOneWidget);
+    expect(find.text('Vignettes de diaporama'), findsOneWidget);
     expect(find.textContaining('Sas tablette 0'), findsOneWidget);
     expect(find.textContaining('Sortie HDMI'), findsWidgets);
     expect(find.text('Sources'), findsNothing);
     expect(find.text('Calques'), findsNothing);
     expect(find.text('TAKE'), findsNothing);
     expect(find.text('Studio chant'), findsNothing);
-    final contenuX = tester.getTopLeft(find.text('Bibliothèque').first).dx;
-    final tvY = tester.getTopLeft(find.text('Programme télévision')).dy;
-    final boutonY =
-        tester.getTopLeft(find.byKey(const ValueKey('envoyer-melangeur'))).dy;
-    final apercuY = tester.getTopLeft(find.text('Préparation').last).dy;
-    final programmeX = tester.getTopLeft(find.text('Programme du culte')).dx;
-    expect(contenuX, lessThan(programmeX));
-    expect(tvY, lessThan(boutonY));
-    expect(boutonY, lessThan(apercuY));
-    // Tout visible sans défilement, bas aperçu dans écran.
+    final contenuX = tester.getTopLeft(find.text('Contenus')).dx;
+    final centreX =
+        tester
+            .getTopLeft(find.byKey(const ValueKey('centre-projection-v2')))
+            .dx;
+    final programmeX = tester.getTopLeft(find.text('Liste de diffusion')).dx;
+    expect(contenuX, lessThan(centreX));
+    expect(centreX, lessThan(programmeX));
+    // Tout visible sans défilement, vignettes dans écran.
     expect(
-      tester.getBottomLeft(find.text('Préparation').last).dy,
+      tester.getBottomLeft(find.byKey(const ValueKey('vignettes-v2'))).dy,
       lessThan(900),
     );
     // Panneaux repliables, centre élargi, retour visible.
@@ -128,7 +128,9 @@ void main() {
     // Bleu blanc seulement, aucun mode sombre.
     expect(find.byKey(const ValueKey('projection-sombre')), findsNothing);
     expect(find.byIcon(Icons.dark_mode_rounded), findsNothing);
-    final contexte = tester.element(find.text('Programme télévision'));
+    final contexte = tester.element(
+      find.byKey(const ValueKey('centre-projection-v2')),
+    );
     expect(Theme.of(contexte).brightness, Brightness.light);
     // Fond contraste qualité, dialogue compact.
     await tester.tap(find.byKey(const ValueKey('projection-fond')));
@@ -162,8 +164,9 @@ void main() {
     });
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('Sas tablette 1'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('ouvrir-sas-v2')));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Photo baptême'), findsWidgets);
-    await tester.ensureVisible(find.text('Préparation').last);
     await tester.tap(find.text('Préparation').last);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('Sas tablette 0'), findsWidgets);
