@@ -15,6 +15,8 @@ class BureauMoteurDirect {
   String _dernierJournal = '';
   final List<String> _lignesErreur = [];
   String? _encodeur;
+  bool _encodeurLogiciel = false;
+  int? _dernierCodeSortie;
   List<String> _secrets = const [];
   Future<void>? _operation;
   Timer? _surveillance;
@@ -26,6 +28,7 @@ class BureauMoteurDirect {
   int _octetsMax = 0;
   bool _repliTente = false;
   bool _arretDemande = false;
+  int _generation = 0;
 
   bool get enCours => _processus != null;
   BureauProgressionDirect? get progression => _progression;
@@ -72,7 +75,12 @@ class BureauMoteurDirect {
     }
   }
 
-  Future<bool> _testerEncodeur(String executable, String encodeur) async {
+  Future<bool> _testerEncodeur(
+    String executable,
+    String encodeur, {
+    bool logiciel = false,
+    BureauQualiteDirect qualite = BureauQualiteDirect.hd720,
+  }) async {
     try {
       final resultat = await _executer(executable, [
         '-hide_banner',
@@ -81,13 +89,22 @@ class BureauMoteurDirect {
         '-f',
         'lavfi',
         '-i',
-        'testsrc2=size=640x360:rate=30',
+        'testsrc2=size=${qualite.largeur}x${qualite.hauteur}:rate=30',
         '-t',
         '1',
+        '-r',
+        '30',
         '-c:v',
         encodeur,
+        if (encodeur == 'h264_mf' && logiciel) ...['-hw_encoding', '0'],
         '-b:v',
-        '1500k',
+        '${qualite.debitKbps}k',
+        '-maxrate',
+        '${qualite.debitKbps}k',
+        '-bufsize',
+        '${qualite.debitKbps * 2}k',
+        '-g',
+        '60',
         '-pix_fmt',
         'yuv420p',
         '-f',
@@ -100,17 +117,26 @@ class BureauMoteurDirect {
     }
   }
 
-  Future<String> encodeurDisponible() async {
+  /// Encodeur testé qualité réelle, matériel puis logiciel.
+  /// libopenh264 absent du binaire Windows livré, jamais promis.
+  Future<String> encodeurDisponible({
+    BureauQualiteDirect qualite = BureauQualiteDirect.hd720,
+  }) async {
     if (_encodeur != null) return _encodeur!;
     final executable = await localiser();
     if (executable == null) return '';
-    final candidats =
-        Platform.isWindows
-            ? ['h264_mf', 'libopenh264']
-            : ['libx264', 'libopenh264'];
-    for (final encodeur in candidats) {
-      if (await _testerEncodeur(executable, encodeur)) {
+    final candidats = Platform.isWindows
+        ? [('h264_mf', false), ('h264_mf', true)]
+        : [('libx264', false), ('libopenh264', false)];
+    for (final (encodeur, logiciel) in candidats) {
+      if (await _testerEncodeur(
+        executable,
+        encodeur,
+        logiciel: logiciel,
+        qualite: qualite,
+      )) {
         _encodeur = encodeur;
+        _encodeurLogiciel = logiciel;
         return encodeur;
       }
     }
@@ -136,22 +162,27 @@ class BureauMoteurDirect {
   Future<void> _demarrer(
     BureauConfigDirect config,
     void Function(String statut) surStatut, {
-    bool repli = false,
+    int etape = 0,
   }) async {
+    final generation = ++_generation;
     final executable = await localiser();
     if (executable == null) {
       throw StateError(
         'Moteur FFmpeg absent. Réinstaller le logiciel complet.',
       );
     }
-    final encodeur = await encodeurDisponible();
+    final encodeur = await encodeurDisponible(qualite: config.qualite);
     if (encodeur.isEmpty) {
       throw StateError('Encodeur H.264 Windows indisponible.');
     }
-    final configReelle = config.copie(encodeur: encodeur);
+    final configReelle = config.copie(
+      encodeur: encodeur,
+      encodeurLogiciel: config.encodeurLogiciel || _encodeurLogiciel,
+    );
     _configActive = configReelle;
     _surStatut = surStatut;
-    _repliTente = repli;
+    _repliTente = etape > 0;
+    _dernierCodeSortie = null;
     _arretDemande = false;
     _secrets = [
       for (final d in config.destinations) ...[d.cle, d.url],
@@ -171,8 +202,8 @@ class BureauMoteurDirect {
     );
     _processus = processus;
     surStatut(
-      repli
-          ? 'Direct en démarrage, capture de secours…'
+      etape > 0
+          ? 'Direct en démarrage, secours $etape…'
           : 'Direct en démarrage…',
     );
     void ligne(String brut) {
@@ -245,28 +276,17 @@ class BureauMoteurDirect {
     );
     unawaited(() async {
       final code = await processus.exitCode;
+      _dernierCodeSortie = code;
       if (!identical(_processus, processus)) return;
       _processus = null;
       _surveillance?.cancel();
       if (_arretDemande) return;
-      // Échec immédiat capture programme, un repli automatique.
-      if (code != 0 &&
-          _progression == null &&
-          decisionSurveillanceDirect(
-                config: configReelle,
-                depuisDemarrage: const Duration(seconds: 99),
-                depuisProgression: Duration.zero,
-                progressionRecue: false,
-                repliDejaTente: _repliTente,
-              ) ==
-              BureauDecisionDirect.relancerRepli) {
-        surStatut('Capture programme refusée. Repli automatique…');
+      // Échec avant première image, replis ordonnés automatiques.
+      final replis = replisDirect(configReelle);
+      if (code != 0 && _progression == null && etape < replis.length) {
+        surStatut('Démarrage refusé. Secours automatique…');
         try {
-          await _demarrer(
-            configReelle.copie(captureProgramme: 'gdigrab'),
-            surStatut,
-            repli: true,
-          );
+          await _demarrer(replis[etape], surStatut, etape: etape + 1);
         } catch (e) {
           surStatut(e.toString().replaceFirst('Bad state: ', ''));
         }
@@ -275,8 +295,7 @@ class BureauMoteurDirect {
       surStatut(
         code == 0
             ? 'Direct arrêté.'
-            : 'Direct interrompu, aucun envoi confirmé. '
-                '${_lignesErreur.reversed.take(3).toList().reversed.join(' ')}',
+            : messageErreurDirect(_lignesErreur, codeSortie: code),
       );
     }());
     // Succès seulement image, octets et débit confirmés.
@@ -291,19 +310,39 @@ class BureauMoteurDirect {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     if (_progression?.preuveEnvoi ?? false) return;
+    if (generation != _generation) {
+      // Secours déjà lancé par sortie processus, attendre sa preuve.
+      final limiteSecours = DateTime.now().add(const Duration(seconds: 35));
+      while (!(_progression?.preuveEnvoi ?? false) &&
+          DateTime.now().isBefore(limiteSecours)) {
+        if (_processus == null) break;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      if (_progression?.preuveEnvoi ?? false) return;
+      throw StateError(
+        messageErreurDirect(_lignesErreur, codeSortie: _dernierCodeSortie),
+      );
+    }
     final actuel = _processus;
-    if (actuel != null) await _arreterProcessus(actuel);
     final images = _progression?.images ?? 0;
+    final lignes = List<String>.of(_lignesErreur);
+    final code = _dernierCodeSortie;
+    if (actuel != null) await _arreterProcessus(actuel);
+    // Aucune image, secours suivant avant abandon.
+    final replis = replisDirect(configReelle);
+    if (images == 0 && etape < replis.length && !_arretDemande) {
+      surStatut('Aucune image reçue. Secours automatique…');
+      return _demarrer(replis[etape], surStatut, etape: etape + 1);
+    }
     throw StateError(
       images > 0
           ? 'Direct sans débit. Image reçue, aucun octet confirmé '
-              'vers la destination. Vérifier clé, serveur et réseau, '
-              'puis relancer.'
-          : _lignesErreur.isEmpty
+                'vers la destination. Vérifier clé, serveur et réseau, '
+                'puis relancer.'
+          : lignes.isEmpty
           ? 'Direct sans image ni envoi confirmé. '
-              'Vérifier source, clé et réseau, puis relancer.'
-          : 'Direct refusé. '
-              '${_lignesErreur.reversed.take(3).toList().reversed.join(' ')}',
+                'Vérifier source, clé et réseau, puis relancer.'
+          : messageErreurDirect(lignes, codeSortie: code),
     );
   }
 
@@ -315,33 +354,30 @@ class BureauMoteurDirect {
     final maintenant = DateTime.now();
     final decision = decisionSurveillanceDirect(
       config: config,
-      depuisDemarrage:
-          _demarreLe == null
-              ? Duration.zero
-              : maintenant.difference(_demarreLe!),
-      depuisProgression:
-          _progressionLe == null
-              ? Duration.zero
-              : maintenant.difference(_progressionLe!),
+      depuisDemarrage: _demarreLe == null
+          ? Duration.zero
+          : maintenant.difference(_demarreLe!),
+      depuisProgression: _progressionLe == null
+          ? Duration.zero
+          : maintenant.difference(_progressionLe!),
       progressionRecue: _progression != null,
       repliDejaTente: _repliTente,
       preuveRecue: _preuveLe != null,
-      depuisPreuve:
-          _preuveLe == null ? Duration.zero : maintenant.difference(_preuveLe!),
+      depuisPreuve: _preuveLe == null
+          ? Duration.zero
+          : maintenant.difference(_preuveLe!),
       debitKbps: _progression?.debitKbps ?? 0,
     );
     if (decision == BureauDecisionDirect.continuer) return;
     _surveillance?.cancel();
     if (decision == BureauDecisionDirect.relancerRepli) {
-      surStatut('Aucune image reçue. Capture de secours…');
+      surStatut('Aucune image reçue. Secours automatique…');
       await _arreterProcessus(processus);
       if (_arretDemande) return;
+      final replis = replisDirect(config);
+      if (replis.isEmpty) return;
       try {
-        await _demarrer(
-          config.copie(captureProgramme: 'gdigrab'),
-          surStatut,
-          repli: true,
-        );
+        await _demarrer(replis.first, surStatut, etape: 1);
       } catch (e) {
         surStatut(e.toString().replaceFirst('Bad state: ', ''));
       }
@@ -352,7 +388,7 @@ class BureauMoteurDirect {
           ? 'Direct sans image. Arrêté, vérifier source puis relancer.'
           : _preuveLe == null
           ? 'Direct sans débit. Image reçue, aucun octet confirmé. '
-              'Arrêté, vérifier clé, serveur et réseau, puis relancer.'
+                'Arrêté, vérifier clé, serveur et réseau, puis relancer.'
           : 'Direct débit zéro. Arrêté, vérifier réseau puis relancer.',
     );
     await _arreterProcessus(processus);
