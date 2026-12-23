@@ -106,7 +106,7 @@ void main() {
     final programmeX = tester.getTopLeft(find.text('Programme du culte')).dx;
     expect(contenuX, lessThan(programmeX));
     expect(apercuY, lessThan(tvY));
-    expect(tvY, lessThan(boutonY));
+    expect(boutonY, lessThan(apercuY));
     expect(
       tester.getBottomLeft(find.byKey(const ValueKey('projection-logo'))).dy,
       lessThan(900),

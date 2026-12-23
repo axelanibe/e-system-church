@@ -8373,6 +8373,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       double? largeur,
     }) {
       final style = ButtonStyle(
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
         visualDensity: VisualDensity.compact,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         minimumSize: WidgetStatePropertyAll(
@@ -8457,14 +8458,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: SizedBox(width: largeurMoniteur, child: apercu),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: SizedBox(width: largeurMoniteur, child: direct),
-                  ),
-                  const SizedBox(height: 10),
+                  // Pastilles haut, boutons bas retirés.
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: 6,
@@ -8517,6 +8511,15 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  Center(
+                    child: SizedBox(width: largeurMoniteur, child: apercu),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: SizedBox(width: largeurMoniteur, child: direct),
+                  ),
+                  const SizedBox(height: 10),
                   if (_message.isNotEmpty) ...[
                     const SizedBox(height: 5),
                     Text(

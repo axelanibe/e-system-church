@@ -111,7 +111,7 @@ void main() {
       expect(find.text('Calques'), findsNothing);
       expect(find.text('Ajouter calque'), findsNothing);
       expect(find.text('Régie direct'), findsNothing);
-      // Aperçu haut, direct bas, commandes dessous.
+      // Pastilles haut, aperçu, direct bas.
       final apercu = tester.getTopLeft(find.text('Aperçu')).dy;
       final tv = tester.getTopLeft(find.text('Direct télévision')).dy;
       final bouton =
@@ -121,7 +121,7 @@ void main() {
               )
               .dy;
       expect(apercu, lessThan(tv));
-      expect(tv, lessThan(bouton));
+      expect(bouton, lessThan(apercu));
       expect(find.text('Envoyer en direct'), findsOneWidget);
       expect(find.text('À suivre'), findsNothing);
       expect(find.text('TAKE'), findsNothing);
