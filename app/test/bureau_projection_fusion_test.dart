@@ -51,12 +51,15 @@ void main() {
     );
   });
 
-  testWidgets('espace fusion tiroirs fond studio sas', (tester) async {
+  testWidgets('projection classique contenu moniteurs programme sas', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     MediaProjectionTablette? media;
     late StateSetter maj;
+    var tabletteOuverte = false;
     await tester.pumpWidget(
       MaterialApp(
         theme: BureauApp.theme,
@@ -66,10 +69,10 @@ void main() {
             return Scaffold(
               body: BureauRegieProjection(
                 eglise: 'Temple Exemple',
-                cleCache: 'test-fusion',
+                cleCache: 'test-classique',
                 heureFixe: DateTime(2026, 12, 22, 10),
                 mediaTablette: media,
-                onOuvrirTablette: () {},
+                onOuvrirTablette: () => tabletteOuverte = true,
               ),
             );
           },
@@ -77,39 +80,77 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Programme du culte'), findsOneWidget);
+    // Contenu gauche, télévision haut, aperçu bas, programme droite.
+    for (final onglet in [
+      'Bible',
+      'Recueils',
+      'Médias',
+      'Annonces',
+      'Temps',
+      'Bibliothèque',
+    ]) {
+      expect(find.text(onglet), findsWidgets, reason: onglet);
+    }
+    expect(find.text('Bibliothèque'), findsWidgets);
     expect(find.text('Télévision maintenant'), findsOneWidget);
-    expect(find.text('Sorties'), findsOneWidget);
-    expect(find.text('Projeter'), findsOneWidget);
-    expect(find.text('Régie'), findsOneWidget);
-    expect(find.text('HDMI · Secours'), findsWidgets);
-    expect(find.text('TAKE'), findsOneWidget);
-    expect(find.text('Écran noir'), findsOneWidget);
-    expect(find.textContaining('État système'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('fusion-sombre')));
+    expect(find.text('Programme du culte'), findsOneWidget);
+    expect(find.textContaining('Sas tablette 0'), findsOneWidget);
+    expect(find.textContaining('Sortie HDMI'), findsWidgets);
+    expect(find.text('Sources'), findsNothing);
+    expect(find.text('Calques'), findsNothing);
+    expect(find.text('TAKE'), findsNothing);
+    expect(find.text('Studio chant'), findsNothing);
+    final contenuX = tester.getTopLeft(find.text('Bibliothèque').first).dx;
+    final tvY = tester.getTopLeft(find.text('Programme télévision')).dy;
+    final boutonY =
+        tester.getTopLeft(find.byKey(const ValueKey('envoyer-melangeur'))).dy;
+    final apercuY = tester.getTopLeft(find.text('Préparation').last).dy;
+    final programmeX = tester.getTopLeft(find.text('Programme du culte')).dx;
+    expect(contenuX, lessThan(programmeX));
+    expect(tvY, lessThan(boutonY));
+    expect(boutonY, lessThan(apercuY));
+    // Tout visible sans défilement, bas aperçu dans écran.
+    expect(
+      tester.getBottomLeft(find.text('Préparation').last).dy,
+      lessThan(900),
+    );
+    // Panneaux repliables, centre élargi, retour visible.
+    await tester.tap(find.byKey(const ValueKey('replier-contenu')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('Mode sombre régie'), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('fusion-sombre')));
+    expect(find.byKey(const ValueKey('deplier-contenu')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('deplier-contenu')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(const ValueKey('filtre-smart-fusion')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('fusion-fond')));
+    await tester.tap(find.byKey(const ValueKey('replier-programme')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('deplier-programme')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('deplier-programme')));
+    await tester.pump(const Duration(milliseconds: 300));
+    // Bleu blanc seulement, aucun mode sombre.
+    expect(find.byKey(const ValueKey('projection-sombre')), findsNothing);
+    expect(find.byIcon(Icons.dark_mode_rounded), findsNothing);
+    final contexte = tester.element(find.text('Programme télévision'));
+    expect(Theme.of(contexte).brightness, Brightness.light);
+    // Fond contraste qualité, dialogue compact.
+    await tester.tap(find.byKey(const ValueKey('projection-fond')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Fond et texte'), findsOneWidget);
     expect(find.textContaining('Contraste vérifié'), findsOneWidget);
     await tester.tap(find.text('Blanc').first);
     await tester.pump(const Duration(milliseconds: 300));
-
-    await tester.tap(find.byKey(const ValueKey('fusion-studio')));
+    await tester.tap(find.byTooltip('Fermer'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Studio chant'), findsOneWidget);
-    expect(find.text('Rendu salle, sans accords'), findsOneWidget);
-    expect(find.text('Retour musiciens, avec accords'), findsOneWidget);
-    await tester.tap(find.text('Transposer +1'));
+    // Bibliothèque téléchargements gauche.
+    await tester.tap(find.byKey(const ValueKey('acces-bibliotheque-5')));
     await tester.pump(const Duration(milliseconds: 300));
-
-    await tester.tap(find.byKey(const ValueKey('fusion-studio')));
-    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Bibliothèque téléchargeable'), findsOneWidget);
+    // Télécommande QR droite visible.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ouvrir-projection-tablette')),
+    );
+    await tester.tap(find.byKey(const ValueKey('ouvrir-projection-tablette')));
+    await tester.pump();
+    expect(tabletteOuverte, isTrue);
+    // Sas validation, aucun direct automatique.
     maj(() {
       media = const MediaProjectionTablette(
         titre: 'Photo baptême',

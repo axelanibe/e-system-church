@@ -3,12 +3,22 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:esystem_church/bureau/bureau_direct_commande.dart';
+import 'package:esystem_church/bureau/bureau_direct_ffmpeg.dart';
 import 'package:esystem_church/services/projection_file_attente_io.dart';
 import 'package:esystem_church/services/projection_locale_client.dart';
 import 'package:esystem_church/services/projection_locale_crypto.dart';
 import 'package:esystem_church/services/projection_locale_io.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+bool get _ffmpegDisponible {
+  if (!Platform.isLinux) return false;
+  try {
+    return Process.runSync('ffmpeg', ['-version']).exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
 
 void main() {
   setUpAll(() => HttpOverrides.global = null);
@@ -36,8 +46,8 @@ void main() {
       expect(joint, contains('gfxcapture'));
       expect(joint, contains('h264_mf'));
       expect(joint, contains('audio=Micro (USB)'));
-      expect(joint, contains('onfail=ignore'));
-      expect(joint, contains(r'queue_size=600\\:drop_pkts_on_overflow=1'));
+      expect(joint, isNot(contains('onfail=ignore')));
+      expect(joint, isNot(contains('use_fifo')));
       expect(joint, contains('hwdownload,format=bgra'));
       expect(joint, contains('rtmps://a.rtmps.youtube.com/live2/cle-youtube'));
       expect(joint, isNot(contains('libx264')));
@@ -112,11 +122,103 @@ void main() {
       expect(appareils.cameras, ['Caméra USB']);
       expect(appareils.micros, ['Micro USB']);
       final progression = BureauProgressionDirect.depuisLigne(
-        'frame= 300 fps=30.0 bitrate=6000.0kbits/s time=00:00:10.00 drop=2',
+        'frame= 300 fps=30.0 size= 7500KiB time=00:00:10.00 '
+        'bitrate=6000.0kbits/s drop=2',
       );
       expect(progression?.debitKbps, 6000);
       expect(progression?.perdues, 2);
+      expect(progression?.octets, 7500 * 1024);
+      expect(progression?.preuveEnvoi, isTrue);
+      final zero = BureauProgressionDirect.depuisLigne(
+        'frame= 90 fps=30.0 size= 0KiB time=00:00:03.00 '
+        'bitrate=N/A speed=1x',
+      );
+      expect(zero?.images, 90);
+      expect(zero?.debitKbps, 0);
+      expect(zero?.preuveEnvoi, isFalse);
     });
+  });
+
+  group('direct FFmpeg local destinations simulées', () {
+    const destinationFermee = BureauDestinationDirect(
+      plateforme: 'YouTube simulé',
+      serveur: 'rtmp://127.0.0.1:19399/live',
+      cle: 'cle-locale-secrete',
+    );
+    BureauConfigDirect config(BureauDestinationDirect d) => BureauConfigDirect(
+      source: BureauSourceDirect.test,
+      qualite: BureauQualiteDirect.hd720,
+      destinations: [d],
+    );
+
+    test('destination fermée, erreur claire, aucun faux succès', () async {
+      final moteur = BureauMoteurDirect();
+      final statuts = <String>[];
+      await expectLater(
+        moteur.demarrer(config(destinationFermee), surStatut: statuts.add),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            isNot(contains('cle-locale-secrete')),
+          ),
+        ),
+      );
+      expect(moteur.enCours, isFalse);
+      expect(statuts.join(' '), isNot(contains('Direct en cours')));
+      expect(statuts.join(' '), isNot(contains('cle-locale-secrete')));
+    }, skip: !_ffmpegDisponible);
+
+    test('récepteur RTMP local, image octets débit prouvés', () async {
+      final dossier = await Directory.systemTemp.createTemp('esc-direct-');
+      addTearDown(() => dossier.delete(recursive: true));
+      final sortie = File('${dossier.path}/recu.flv');
+      final recepteur = await Process.start('ffmpeg', [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-listen',
+        '1',
+        '-timeout',
+        '15000000',
+        '-i',
+        'rtmp://127.0.0.1:19398/live/cle-locale',
+        '-c',
+        'copy',
+        '-y',
+        sortie.path,
+      ]);
+      addTearDown(() => recepteur.kill());
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      final moteur = BureauMoteurDirect();
+      final statuts = <String>[];
+      await moteur.demarrer(
+        config(
+          const BureauDestinationDirect(
+            plateforme: 'YouTube simulé',
+            serveur: 'rtmp://127.0.0.1:19398/live',
+            cle: 'cle-locale',
+          ),
+        ),
+        surStatut: statuts.add,
+      );
+      expect(moteur.enCours, isTrue);
+      expect(moteur.progression?.preuveEnvoi, isTrue);
+      expect(moteur.progression?.octets, greaterThan(0));
+      expect(moteur.progression?.debitKbps, greaterThan(0));
+      expect(statuts.join(' '), contains('kbit/s'));
+      await Future<void>.delayed(const Duration(seconds: 2));
+      await moteur.arreter();
+      expect(moteur.enCours, isFalse);
+      await recepteur.exitCode.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          recepteur.kill();
+          return -1;
+        },
+      );
+      expect(await sortie.length(), greaterThan(10000));
+    }, skip: !_ffmpegDisponible);
   });
 
   group('transport local chiffré', () {

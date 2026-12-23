@@ -378,9 +378,9 @@ void main() {
     await tester.tap(find.text('Reprendre'));
     await _stabiliser(tester);
 
-    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump();
     await _stabiliser(tester);
-    await tester.tap(find.text('Chants'));
+    await tester.tap(find.byKey(const ValueKey('tiroir-bibliotheque-1')));
     await _stabiliser(tester);
     final champs = find.byType(TextField);
     await tester.enterText(champs.at(1), 'Chant Exemple');
@@ -391,8 +391,16 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Enregistrer'),
       120,
-      scrollable: find.byType(Scrollable).last,
+      scrollable:
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('source-recueils-defilement')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
     );
+    await tester.ensureVisible(find.text('Enregistrer'));
+    await tester.pump();
     await tester.tap(find.text('Enregistrer'));
     await _stabiliser(tester);
     expect(find.text('Chant Exemple'), findsWidgets);
@@ -400,8 +408,21 @@ void main() {
     await _stabiliser(tester);
     expect(find.textContaining('Couplet 1'), findsWidgets);
 
-    await tester.tap(find.text('Annonces'));
+    await tester.tap(find.byKey(const ValueKey('acces-bibliotheque-3')));
     await _stabiliser(tester);
+    await tester.scrollUntilVisible(
+      find.text('Minuteur au programme'),
+      120,
+      scrollable:
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('source-annonces-defilement')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+    );
+    await tester.ensureVisible(find.text('Minuteur au programme'));
+    await tester.pump();
     await tester.tap(find.text('Minuteur au programme'));
     await _stabiliser(tester);
     expect(find.textContaining('Le culte commence'), findsWidgets);
@@ -824,7 +845,7 @@ void main() {
     });
     await tester.pumpWidget(_app());
     await _ouvrirRegie(tester);
-    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump();
     await _stabiliser(tester);
     expect(find.text('Aucune 2e version'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
@@ -846,7 +867,7 @@ void main() {
     );
     await tester.tap(find.text('Deuxième version, King James Version'));
     await _attendre(tester);
-    await tester.tap(find.byKey(const ValueKey('fusion-regie')));
+    await tester.pump();
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
     expect(find.textContaining('Genèse 1:1 · Louis Segond 1910'), findsWidgets);
@@ -879,7 +900,7 @@ void main() {
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
 
-    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump();
     await _stabiliser(tester);
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
@@ -900,13 +921,13 @@ void main() {
     });
     await tester.pumpWidget(_app());
     await _ouvrirRegie(tester);
-    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump();
     await _stabiliser(tester);
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
     await tester.tap(find.text('Deuxième version, King James Version'));
     await _attendre(tester);
-    await tester.tap(find.byKey(const ValueKey('fusion-regie')));
+    await tester.pump();
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
     await _capture(tester, 'bureau_deux_versions_1280.png');

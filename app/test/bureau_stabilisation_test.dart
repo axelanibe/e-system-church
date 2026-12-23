@@ -68,6 +68,45 @@ void main() {
         BureauDecisionDirect.continuer,
       );
     });
+    test('image débit zéro, arrêt sans repli capture', () {
+      expect(
+        decisionSurveillanceDirect(
+          config: programme,
+          depuisDemarrage: const Duration(seconds: 9),
+          depuisProgression: Duration.zero,
+          progressionRecue: true,
+          repliDejaTente: false,
+          preuveRecue: false,
+          debitKbps: 0,
+        ),
+        BureauDecisionDirect.continuer,
+      );
+      expect(
+        decisionSurveillanceDirect(
+          config: programme,
+          depuisDemarrage: const Duration(seconds: 10),
+          depuisProgression: Duration.zero,
+          progressionRecue: true,
+          repliDejaTente: false,
+          preuveRecue: false,
+          debitKbps: 0,
+        ),
+        BureauDecisionDirect.arreterFige,
+      );
+      expect(
+        decisionSurveillanceDirect(
+          config: programme,
+          depuisDemarrage: const Duration(minutes: 2),
+          depuisProgression: Duration.zero,
+          progressionRecue: true,
+          repliDejaTente: false,
+          preuveRecue: true,
+          depuisPreuve: const Duration(seconds: 10),
+          debitKbps: 0,
+        ),
+        BureauDecisionDirect.arreterFige,
+      );
+    });
   });
 
   group('rôles surfaces bureau', () {

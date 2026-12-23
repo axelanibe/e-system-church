@@ -272,6 +272,9 @@ class BureauReglagesProjection {
     this.nomTemoignage = '',
     this.afficherNomTemoignage = false,
     this.fondMediaChemin = '',
+    this.bandeauVisible = false,
+    this.versetBasVisible = false,
+    this.filtreImage = 'aucun',
   });
 
   /// Facteur taille texte, 0,7 à 1,6.
@@ -301,6 +304,15 @@ class BureauReglagesProjection {
   /// Photo locale fond télévision, vide aucun fond média.
   final String fondMediaChemin;
 
+  /// Bandeau bas église et moment, choix régie.
+  final bool bandeauVisible;
+
+  /// Référence verset en bandeau bas, choix régie.
+  final bool versetBasVisible;
+
+  /// Filtre image sortie, aucun, clair ou contraste.
+  final String filtreImage;
+
   BureauReglagesProjection copie({
     double? taille,
     BureauFondProjection? fond,
@@ -318,6 +330,9 @@ class BureauReglagesProjection {
     String? nomTemoignage,
     bool? afficherNomTemoignage,
     String? fondMediaChemin,
+    bool? bandeauVisible,
+    bool? versetBasVisible,
+    String? filtreImage,
   }) => BureauReglagesProjection(
     taille: taille ?? this.taille,
     fond: fond ?? this.fond,
@@ -335,6 +350,9 @@ class BureauReglagesProjection {
     nomTemoignage: nomTemoignage ?? this.nomTemoignage,
     afficherNomTemoignage: afficherNomTemoignage ?? this.afficherNomTemoignage,
     fondMediaChemin: fondMediaChemin ?? this.fondMediaChemin,
+    bandeauVisible: bandeauVisible ?? this.bandeauVisible,
+    versetBasVisible: versetBasVisible ?? this.versetBasVisible,
+    filtreImage: filtreImage ?? this.filtreImage,
   );
 
   Map<String, dynamic> toJson() => {
@@ -354,6 +372,9 @@ class BureauReglagesProjection {
     'nom_temoignage': nomTemoignage,
     'afficher_nom_temoignage': afficherNomTemoignage,
     'fond_media_chemin': fondMediaChemin,
+    'bandeau_visible': bandeauVisible,
+    'verset_bas_visible': versetBasVisible,
+    'filtre_image': filtreImage,
   };
 
   factory BureauReglagesProjection.fromJson(Map<String, dynamic> json) =>
@@ -385,6 +406,13 @@ class BureauReglagesProjection {
         nomTemoignage: json['nom_temoignage']?.toString() ?? '',
         afficherNomTemoignage: json['afficher_nom_temoignage'] == true,
         fondMediaChemin: json['fond_media_chemin']?.toString() ?? '',
+        bandeauVisible: json['bandeau_visible'] == true,
+        versetBasVisible: json['verset_bas_visible'] == true,
+        filtreImage: switch (json['filtre_image']) {
+          'clair' => 'clair',
+          'contraste' => 'contraste',
+          _ => 'aucun',
+        },
         qualite: switch (json['qualite']) {
           // Ancien réglage Native, devenu Auto écran réel.
           'native' => BureauQualiteProjection.auto,

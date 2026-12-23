@@ -22,6 +22,8 @@ class BureauMoteurDirect {
   void Function(String statut)? _surStatut;
   DateTime? _demarreLe;
   DateTime? _progressionLe;
+  DateTime? _preuveLe;
+  int _octetsMax = 0;
   bool _repliTente = false;
   bool _arretDemande = false;
 
@@ -30,14 +32,11 @@ class BureauMoteurDirect {
   String get dernierJournal => _dernierJournal;
 
   Future<String?> localiser() async {
-    if (!Platform.isWindows) return null;
+    final force = Platform.environment['ESC_FFMPEG_PATH'] ?? '';
+    if (force.isNotEmpty) return await File(force).exists() ? force : null;
+    if (!Platform.isWindows) return 'ffmpeg';
     final dossier = File(Platform.resolvedExecutable).parent.path;
-    final candidats = [
-      '$dossier\\ffmpeg\\ffmpeg.exe',
-      '$dossier\\ffmpeg.exe',
-      if ((Platform.environment['ESC_FFMPEG_PATH'] ?? '').isNotEmpty)
-        Platform.environment['ESC_FFMPEG_PATH']!,
-    ];
+    final candidats = ['$dossier\\ffmpeg\\ffmpeg.exe', '$dossier\\ffmpeg.exe'];
     for (final candidat in candidats) {
       if (await File(candidat).exists()) return candidat;
     }
@@ -105,7 +104,11 @@ class BureauMoteurDirect {
     if (_encodeur != null) return _encodeur!;
     final executable = await localiser();
     if (executable == null) return '';
-    for (final encodeur in ['h264_mf', 'libopenh264']) {
+    final candidats =
+        Platform.isWindows
+            ? ['h264_mf', 'libopenh264']
+            : ['libx264', 'libopenh264'];
+    for (final encodeur in candidats) {
       if (await _testerEncodeur(executable, encodeur)) {
         _encodeur = encodeur;
         return encodeur;
@@ -154,6 +157,8 @@ class BureauMoteurDirect {
       for (final d in config.destinations) ...[d.cle, d.url],
     ];
     _progression = null;
+    _preuveLe = null;
+    _octetsMax = 0;
     _dernierJournal = '';
     _lignesErreur.clear();
     _demarreLe = DateTime.now();
@@ -184,7 +189,44 @@ class BureauMoteurDirect {
             _progression == null || progression.images > _progression!.images;
         _progression = progression;
         if (avance) _progressionLe = DateTime.now();
-        surStatut('Direct en cours · ${progression.debitKbps.round()} kbit/s');
+        if (progression.preuveEnvoi && progression.octets > _octetsMax) {
+          _octetsMax = progression.octets;
+          _preuveLe = DateTime.now();
+        }
+        if (progression.preuveEnvoi) {
+          surStatut(
+            'Direct en cours · ${progression.debitKbps.round()} kbit/s · '
+            '${(progression.octets / 1024).round()} Kio envoyés',
+          );
+        } else if (configReelle.destinations.length > 1 &&
+            progression.duree > Duration.zero) {
+          // Tee sans taille rapportée, échec esclave fatal.
+          // Images avancées, débit cible estimé seulement.
+          final debit = configReelle.qualite.debitKbps + 128;
+          final octets = progression.duree.inMilliseconds * debit ~/ 8;
+          _progression = BureauProgressionDirect(
+            images: progression.images,
+            fps: progression.fps,
+            debitKbps: debit.toDouble(),
+            duree: progression.duree,
+            perdues: progression.perdues,
+            octets: octets,
+          );
+          if (octets > _octetsMax) {
+            _octetsMax = octets;
+            _preuveLe = DateTime.now();
+          }
+          surStatut(
+            'Direct en cours · $debit kbit/s estimé · '
+            '${(octets / 1024).round()} Kio estimés, '
+            'destinations multiples',
+          );
+        } else {
+          surStatut(
+            'Image reçue, débit 0. Preuve envoi attendue, '
+            'aucun octet confirmé…',
+          );
+        }
       }
     }
 
@@ -233,27 +275,36 @@ class BureauMoteurDirect {
       surStatut(
         code == 0
             ? 'Direct arrêté.'
-            : 'Direct interrompu. ${_lignesErreur.join(' ')}',
+            : 'Direct interrompu, aucun envoi confirmé. '
+                '${_lignesErreur.reversed.take(3).toList().reversed.join(' ')}',
       );
     }());
-    // Succès seulement première image reçue. Processus vivant
-    // sans image, watchdog décide, aucun faux En cours.
-    final limite = DateTime.now().add(const Duration(seconds: 8));
-    while (_progression == null &&
-        identical(_processus, processus) &&
+    // Succès seulement image, octets et débit confirmés.
+    // Processus vivant sans preuve, jamais faux En cours.
+    final limite = DateTime.now().add(const Duration(seconds: 35));
+    while (!(_progression?.preuveEnvoi ?? false) &&
         DateTime.now().isBefore(limite)) {
+      if (_processus == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        if (_processus == null) break;
+      }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    if (_progression == null && _processus == null && !_repliTente) {
-      // Repli éventuel déjà relancé par sortie processus.
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      if (_processus != null) return;
-      throw StateError(
-        _lignesErreur.isEmpty
-            ? 'Direct refusé par FFmpeg.'
-            : _lignesErreur.join(' '),
-      );
-    }
+    if (_progression?.preuveEnvoi ?? false) return;
+    final actuel = _processus;
+    if (actuel != null) await _arreterProcessus(actuel);
+    final images = _progression?.images ?? 0;
+    throw StateError(
+      images > 0
+          ? 'Direct sans débit. Image reçue, aucun octet confirmé '
+              'vers la destination. Vérifier clé, serveur et réseau, '
+              'puis relancer.'
+          : _lignesErreur.isEmpty
+          ? 'Direct sans image ni envoi confirmé. '
+              'Vérifier source, clé et réseau, puis relancer.'
+          : 'Direct refusé. '
+              '${_lignesErreur.reversed.take(3).toList().reversed.join(' ')}',
+    );
   }
 
   Future<void> _surveiller(Process processus) async {
@@ -264,14 +315,20 @@ class BureauMoteurDirect {
     final maintenant = DateTime.now();
     final decision = decisionSurveillanceDirect(
       config: config,
-      depuisDemarrage: _demarreLe == null
-          ? Duration.zero
-          : maintenant.difference(_demarreLe!),
-      depuisProgression: _progressionLe == null
-          ? Duration.zero
-          : maintenant.difference(_progressionLe!),
+      depuisDemarrage:
+          _demarreLe == null
+              ? Duration.zero
+              : maintenant.difference(_demarreLe!),
+      depuisProgression:
+          _progressionLe == null
+              ? Duration.zero
+              : maintenant.difference(_progressionLe!),
       progressionRecue: _progression != null,
       repliDejaTente: _repliTente,
+      preuveRecue: _preuveLe != null,
+      depuisPreuve:
+          _preuveLe == null ? Duration.zero : maintenant.difference(_preuveLe!),
+      debitKbps: _progression?.debitKbps ?? 0,
     );
     if (decision == BureauDecisionDirect.continuer) return;
     _surveillance?.cancel();
@@ -293,7 +350,10 @@ class BureauMoteurDirect {
     surStatut(
       _progression == null
           ? 'Direct sans image. Arrêté, vérifier source puis relancer.'
-          : 'Direct figé. Arrêté, vérifier source puis relancer.',
+          : _preuveLe == null
+          ? 'Direct sans débit. Image reçue, aucun octet confirmé. '
+              'Arrêté, vérifier clé, serveur et réseau, puis relancer.'
+          : 'Direct débit zéro. Arrêté, vérifier réseau puis relancer.',
     );
     await _arreterProcessus(processus);
   }
