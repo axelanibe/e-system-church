@@ -256,7 +256,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 900));
-      expect(find.text('Programme télévision'), findsOneWidget);
+      expect(find.textContaining('élévision'), findsWidgets);
       expect(find.text('Préparation'), findsOneWidget);
       expect(find.text('Bibliothèque'), findsWidgets);
       expect(tester.takeException(), isNull);

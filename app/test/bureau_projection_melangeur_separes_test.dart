@@ -97,12 +97,11 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      // Espace fusion, programme gauche, sorties droite, aucun mélangeur.
+      // Classique, contenu gauche, programme sortie droite.
+      expect(find.text('Contenu'), findsOneWidget);
       expect(find.text('Programme du culte'), findsOneWidget);
-      expect(find.text('Sorties'), findsOneWidget);
+      expect(find.textContaining('Sortie HDMI'), findsWidgets);
       expect(find.textContaining('Sas tablette'), findsWidgets);
-      await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
-      await tester.pump(const Duration(milliseconds: 300));
       for (final onglet in [
         'Bible',
         'Chants',
@@ -117,8 +116,6 @@ void main() {
       expect(find.text('Calques'), findsNothing);
       expect(find.text('Ajouter calque'), findsNothing);
       expect(find.text('Régie direct'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
-      await tester.pump(const Duration(milliseconds: 300));
       // Télévision haut, aperçu bas, bouton smart entre.
       final tv = tester.getTopLeft(find.text('Programme télévision')).dy;
       final bouton =
@@ -128,7 +125,7 @@ void main() {
       expect(bouton, lessThan(apercu));
       expect(find.text('Activer projection'), findsOneWidget);
       expect(find.text('À suivre'), findsOneWidget);
-      expect(find.text('Ajout rapide'), findsOneWidget);
+      expect(find.text('TAKE'), findsNothing);
       // Tablette visible droite, sans chercher.
       await tester.ensureVisible(
         find.byKey(const ValueKey('ouvrir-projection-tablette')),

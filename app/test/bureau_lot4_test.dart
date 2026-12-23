@@ -378,14 +378,14 @@ void main() {
     await tester.tap(find.text('Reprendre'));
     await _stabiliser(tester);
 
-    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump();
     await _stabiliser(tester);
     await tester.tap(find.text('Chants'));
     await _stabiliser(tester);
     final champs = find.byType(TextField);
-    await tester.enterText(champs.at(1), 'Chant Exemple');
+    await tester.enterText(champs.at(0), 'Chant Exemple');
     await tester.enterText(
-      champs.at(2),
+      champs.at(1),
       'Couplet 1\nParole exemple un\n\nRefrain\nParole exemple refrain',
     );
     await tester.scrollUntilVisible(
@@ -824,7 +824,7 @@ void main() {
     });
     await tester.pumpWidget(_app());
     await _ouvrirRegie(tester);
-    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump();
     await _stabiliser(tester);
     expect(find.text('Aucune 2e version'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
@@ -846,7 +846,7 @@ void main() {
     );
     await tester.tap(find.text('Deuxième version, King James Version'));
     await _attendre(tester);
-    await tester.tap(find.byKey(const ValueKey('fusion-regie')));
+    await tester.pump();
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
     expect(find.textContaining('Genèse 1:1 · Louis Segond 1910'), findsWidgets);
@@ -879,7 +879,7 @@ void main() {
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
 
-    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump();
     await _stabiliser(tester);
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
@@ -900,13 +900,13 @@ void main() {
     });
     await tester.pumpWidget(_app());
     await _ouvrirRegie(tester);
-    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump();
     await _stabiliser(tester);
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
     await tester.tap(find.text('Deuxième version, King James Version'));
     await _attendre(tester);
-    await tester.tap(find.byKey(const ValueKey('fusion-regie')));
+    await tester.pump();
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
     await _capture(tester, 'bureau_deux_versions_1280.png');

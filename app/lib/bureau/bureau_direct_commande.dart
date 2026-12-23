@@ -1,6 +1,6 @@
 /// Commande FFmpeg direct, pure et testable.
 /// Aucune clé dans les journaux, expurgation obligatoire.
-enum BureauSourceDirect { programme, camera, ecran }
+enum BureauSourceDirect { programme, camera, ecran, test }
 
 enum BureauQualiteDirect {
   hd720(1280, 720, 4000, '720p'),
@@ -37,8 +37,12 @@ class BureauDestinationDirect {
 
   bool get valide {
     final uri = Uri.tryParse(serveur.trim());
+    final boucleLocale =
+        uri != null &&
+        uri.scheme == 'rtmp' &&
+        (uri.host == '127.0.0.1' || uri.host == 'localhost');
     return uri != null &&
-        uri.scheme == 'rtmps' &&
+        (uri.scheme == 'rtmps' || boucleLocale) &&
         uri.host.isNotEmpty &&
         cle.trim().isNotEmpty &&
         !cle.contains(RegExp(r'[\s?#]')) &&
@@ -90,10 +94,27 @@ BureauDecisionDirect decisionSurveillanceDirect({
   required Duration depuisProgression,
   required bool progressionRecue,
   required bool repliDejaTente,
+  bool preuveRecue = true,
+  Duration depuisPreuve = Duration.zero,
+  double debitKbps = 1,
 }) {
-  final seuil = progressionRecue
-      ? const Duration(seconds: 20)
-      : const Duration(seconds: 15);
+  // Image sans octet confirmé, destination en cause.
+  // Repli capture inutile, arrêt erreur claire après délai.
+  if (progressionRecue && !preuveRecue) {
+    return depuisDemarrage >= const Duration(seconds: 10)
+        ? BureauDecisionDirect.arreterFige
+        : BureauDecisionDirect.continuer;
+  }
+  // Débit retombé zéro après preuve, arrêt reprise possible.
+  if (preuveRecue &&
+      debitKbps <= 0 &&
+      depuisPreuve >= const Duration(seconds: 10)) {
+    return BureauDecisionDirect.arreterFige;
+  }
+  final seuil =
+      progressionRecue
+          ? const Duration(seconds: 20)
+          : const Duration(seconds: 15);
   final silence = progressionRecue ? depuisProgression : depuisDemarrage;
   if (silence < seuil) return BureauDecisionDirect.continuer;
   final repliPossible =
@@ -168,6 +189,13 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
         '-i',
         'video=${config.camera.trim()}',
       ]);
+    case BureauSourceDirect.test:
+      args.addAll([
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=${config.qualite.largeur}x${config.qualite.hauteur}:rate=30',
+      ]);
     case BureauSourceDirect.ecran:
       args.addAll([
         '-f',
@@ -233,19 +261,27 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
     '-ac',
     '2',
   ]);
-  final tee = destinations
-      .map(
-        (d) =>
-            '[f=flv:flvflags=no_duration_filesize:onfail=ignore:'
-            'use_fifo=1:fifo_options=queue_size=600'
-            '\\\\:drop_pkts_on_overflow=1'
-            '\\\\:attempt_recovery=1'
-            '\\\\:recover_any_error=1'
-            '\\\\:restart_with_keyframe=1'
-            '\\\\:recovery_wait_time=1]${_echapperTee(d.url)}',
-      )
-      .join('|');
-  args.addAll(['-f', 'tee', tee]);
+  if (destinations.length == 1) {
+    // Sortie directe, taille et débit réels rapportés.
+    // Tee rapporte size N/A, débit zéro trompeur.
+    args.addAll([
+      '-f',
+      'flv',
+      '-flvflags',
+      'no_duration_filesize',
+      destinations.single.url,
+    ]);
+  } else {
+    final tee = destinations
+        .map(
+          (d) =>
+              // Aucun onfail ignore, aucun fifo masquant.
+              // Échec destination visible, arrêt erreur claire.
+              '[f=flv:flvflags=no_duration_filesize]${_echapperTee(d.url)}',
+        )
+        .join('|');
+    args.addAll(['-f', 'tee', tee]);
+  }
   return args;
 }
 
@@ -274,6 +310,7 @@ class BureauProgressionDirect {
     this.debitKbps = 0,
     this.duree = Duration.zero,
     this.perdues = 0,
+    this.octets = 0,
   });
 
   final int images;
@@ -281,6 +318,10 @@ class BureauProgressionDirect {
   final double debitKbps;
   final Duration duree;
   final int perdues;
+  final int octets;
+
+  /// Succès seulement image, octets et débit confirmés.
+  bool get preuveEnvoi => images > 0 && octets > 0 && debitKbps > 0;
 
   static BureauProgressionDirect? depuisLigne(String ligne) {
     if (!ligne.contains('frame=')) return null;
@@ -290,19 +331,31 @@ class BureauProgressionDirect {
     }
 
     final temps = RegExp(r'time=(\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(ligne);
-    final duree = temps == null
-        ? Duration.zero
-        : Duration(
-            hours: int.parse(temps.group(1)!),
-            minutes: int.parse(temps.group(2)!),
-            milliseconds: (double.parse(temps.group(3)!) * 1000).round(),
-          );
+    final duree =
+        temps == null
+            ? Duration.zero
+            : Duration(
+              hours: int.parse(temps.group(1)!),
+              minutes: int.parse(temps.group(2)!),
+              milliseconds: (double.parse(temps.group(3)!) * 1000).round(),
+            );
+    final taille = RegExp(
+      r'size=\s*([0-9.]+)\s*(B|KiB|MiB|GiB)',
+    ).firstMatch(ligne);
+    final facteur = switch (taille?.group(2)) {
+      'KiB' => 1024,
+      'MiB' => 1024 * 1024,
+      'GiB' => 1024 * 1024 * 1024,
+      _ => 1,
+    };
     return BureauProgressionDirect(
       images: nombre('frame').round(),
       fps: nombre('fps'),
       debitKbps: nombre('bitrate'),
       duree: duree,
       perdues: nombre('drop').round(),
+      octets:
+          ((double.tryParse(taille?.group(1) ?? '') ?? 0) * facteur).round(),
     );
   }
 }

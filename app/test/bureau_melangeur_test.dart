@@ -299,7 +299,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Genèse 1:1'), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('fusion-bibliotheque')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Louis Segond 1910').first);
     await tester.pump();
@@ -324,7 +324,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('fusion-regie')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('John 3:16'), findsWidgets);
     expect(find.textContaining('For God so loved the world'), findsWidgets);
