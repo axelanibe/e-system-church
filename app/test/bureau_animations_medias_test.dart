@@ -387,7 +387,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     for (final onglet in [
       'Bible',
-      'Chants',
+      'Recueils',
       'Médias',
       'Bibliothèque',
       'Annonces',
@@ -436,17 +436,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('projection-fond')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.scrollUntilVisible(
-      find.descendant(
-        of: find.byType(Dialog),
-        matching: find.text('Auto'),
-      ),
+      find.descendant(of: find.byType(Dialog), matching: find.text('Auto')),
       300,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('tiroir-plus-scroll')),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+      scrollable:
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('tiroir-plus-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
     );
     await tester.pump();
     for (final qualite in ['Auto', 'Max', '8K', '4K', '1440p', '1080p']) {
@@ -455,12 +453,13 @@ void main() {
     await tester.scrollUntilVisible(
       find.textContaining('aucun faux natif'),
       200,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('tiroir-plus-scroll')),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+      scrollable:
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('tiroir-plus-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
     );
     expect(find.textContaining('aucun faux natif'), findsWidgets);
     await expectLater(

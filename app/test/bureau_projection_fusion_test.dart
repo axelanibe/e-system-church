@@ -83,7 +83,7 @@ void main() {
     // Contenu gauche, télévision haut, aperçu bas, programme droite.
     for (final onglet in [
       'Bible',
-      'Chants',
+      'Recueils',
       'Médias',
       'Annonces',
       'Temps',
@@ -91,7 +91,7 @@ void main() {
     ]) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
-    expect(find.text('Contenu'), findsOneWidget);
+    expect(find.text('Bibliothèque'), findsWidgets);
     expect(find.text('Télévision maintenant'), findsOneWidget);
     expect(find.text('Programme du culte'), findsOneWidget);
     expect(find.textContaining('Sas tablette 0'), findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
     expect(find.text('Calques'), findsNothing);
     expect(find.text('TAKE'), findsNothing);
     expect(find.text('Studio chant'), findsNothing);
-    final contenuX = tester.getTopLeft(find.text('Contenu')).dx;
+    final contenuX = tester.getTopLeft(find.text('Bibliothèque').first).dx;
     final tvY = tester.getTopLeft(find.text('Programme télévision')).dy;
     final boutonY =
         tester.getTopLeft(find.byKey(const ValueKey('envoyer-melangeur'))).dy;
@@ -140,7 +140,7 @@ void main() {
     await tester.tap(find.byTooltip('Fermer'));
     await tester.pump(const Duration(milliseconds: 300));
     // Bibliothèque téléchargements gauche.
-    await tester.tap(find.text('Bibliothèque').first);
+    await tester.tap(find.byKey(const ValueKey('acces-bibliotheque-5')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Bibliothèque téléchargeable'), findsOneWidget);
     // Télécommande QR droite visible.

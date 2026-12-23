@@ -57,6 +57,8 @@ class BureauConfigDirect {
     required this.destinations,
     this.camera = '',
     this.micro = '',
+    this.volumeMicro = 1,
+    this.volumeSortie = 1,
     this.titreProgramme = 'e-System Church · Programme direct',
     this.encodeur = 'h264_mf',
     this.captureProgramme = 'gfxcapture',
@@ -67,21 +69,31 @@ class BureauConfigDirect {
   final List<BureauDestinationDirect> destinations;
   final String camera;
   final String micro;
+
+  /// Volumes table de son, 0 à 1,5, appliqués FFmpeg.
+  final double volumeMicro;
+  final double volumeSortie;
   final String titreProgramme;
   final String encodeur;
   final String captureProgramme;
 
-  BureauConfigDirect copie({String? encodeur, String? captureProgramme}) =>
-      BureauConfigDirect(
-        source: source,
-        qualite: qualite,
-        destinations: destinations,
-        camera: camera,
-        micro: micro,
-        titreProgramme: titreProgramme,
-        encodeur: encodeur ?? this.encodeur,
-        captureProgramme: captureProgramme ?? this.captureProgramme,
-      );
+  BureauConfigDirect copie({
+    String? encodeur,
+    String? captureProgramme,
+    double? volumeMicro,
+    double? volumeSortie,
+  }) => BureauConfigDirect(
+    source: source,
+    qualite: qualite,
+    destinations: destinations,
+    camera: camera,
+    micro: micro,
+    volumeMicro: volumeMicro ?? this.volumeMicro,
+    volumeSortie: volumeSortie ?? this.volumeSortie,
+    titreProgramme: titreProgramme,
+    encodeur: encodeur ?? this.encodeur,
+    captureProgramme: captureProgramme ?? this.captureProgramme,
+  );
 }
 
 /// Décision watchdog direct, pure et testable.
@@ -224,8 +236,11 @@ List<String> argumentsFfmpegDirect(BureauConfigDirect config) {
       '[0:v]${materiel ? 'hwdownload,format=bgra,' : ''}fps=30,'
       'scale=$largeur:$hauteur:force_original_aspect_ratio=decrease,'
       'pad=$largeur:$hauteur:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v]';
-  const filtreAudio =
-      '[1:a]aresample=44100:async=1:first_pts=0,'
+  final volume = (config.volumeMicro.clamp(0, 1.5) *
+          config.volumeSortie.clamp(0, 1.5))
+      .toStringAsFixed(3);
+  final filtreAudio =
+      '[1:a]volume=$volume,aresample=44100:async=1:first_pts=0,'
       'aformat=sample_fmts=fltp:channel_layouts=stereo[a]';
   args.addAll([
     '-filter_complex',

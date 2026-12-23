@@ -380,19 +380,27 @@ void main() {
 
     await tester.pump();
     await _stabiliser(tester);
-    await tester.tap(find.text('Chants'));
+    await tester.tap(find.byKey(const ValueKey('tiroir-bibliotheque-1')));
     await _stabiliser(tester);
     final champs = find.byType(TextField);
-    await tester.enterText(champs.at(0), 'Chant Exemple');
+    await tester.enterText(champs.at(1), 'Chant Exemple');
     await tester.enterText(
-      champs.at(1),
+      champs.at(2),
       'Couplet 1\nParole exemple un\n\nRefrain\nParole exemple refrain',
     );
     await tester.scrollUntilVisible(
       find.text('Enregistrer'),
       120,
-      scrollable: find.byType(Scrollable).last,
+      scrollable:
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('source-recueils-defilement')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
     );
+    await tester.ensureVisible(find.text('Enregistrer'));
+    await tester.pump();
     await tester.tap(find.text('Enregistrer'));
     await _stabiliser(tester);
     expect(find.text('Chant Exemple'), findsWidgets);
@@ -400,8 +408,21 @@ void main() {
     await _stabiliser(tester);
     expect(find.textContaining('Couplet 1'), findsWidgets);
 
-    await tester.tap(find.text('Annonces'));
+    await tester.tap(find.byKey(const ValueKey('acces-bibliotheque-3')));
     await _stabiliser(tester);
+    await tester.scrollUntilVisible(
+      find.text('Minuteur au programme'),
+      120,
+      scrollable:
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('source-annonces-defilement')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+    );
+    await tester.ensureVisible(find.text('Minuteur au programme'));
+    await tester.pump();
     await tester.tap(find.text('Minuteur au programme'));
     await _stabiliser(tester);
     expect(find.textContaining('Le culte commence'), findsWidgets);

@@ -353,15 +353,25 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Plus').last);
+    await tester.ensureVisible(find.byKey(const ValueKey('entete-parametres')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('entete-parametres')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('couleurs-eglise')),
       300,
-      scrollable: find.byType(Scrollable).last,
+      scrollable:
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('tiroir-plus-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
     );
     await tester.pump();
     expect(find.text('Couleurs église'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('palette-emeraude')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('palette-emeraude')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));

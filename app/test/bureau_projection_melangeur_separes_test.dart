@@ -98,13 +98,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       // Classique, contenu gauche, programme sortie droite.
-      expect(find.text('Contenu'), findsOneWidget);
+      expect(find.text('Bibliothèque'), findsWidgets);
       expect(find.text('Programme du culte'), findsOneWidget);
       expect(find.textContaining('Sortie HDMI'), findsWidgets);
       expect(find.textContaining('Sas tablette'), findsWidgets);
       for (final onglet in [
         'Bible',
-        'Chants',
+        'Recueils',
         'Médias',
         'Annonces',
         'Temps',
@@ -178,15 +178,18 @@ void main() {
       expect(find.text('Aucun calque choisi.'), findsNothing);
       expect(find.text('Programme direct'), findsOneWidget);
       expect(find.text('Envoyer au programme'), findsOneWidget);
-      await tester.tap(find.text('Direct').first);
-      await tester.pump();
+      expect(find.text('Réseaux sociaux'), findsOneWidget);
       expect(find.text('YouTube'), findsWidgets);
       expect(find.text('Facebook'), findsWidgets);
       expect(find.text('Clé de diffusion'), findsOneWidget);
       expect(find.text('Clé API'), findsOneWidget);
       expect(find.text('Sortie télévision'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('droite-programme')));
+      await tester.pump();
       expect(find.text('État du direct'), findsOneWidget);
       expect(find.text('À suivre'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('droite-reseaux-son')));
+      await tester.pump();
       await tester.enterText(
         find.byKey(const ValueKey('direct-Clé de diffusion')),
         'cle-test-secrete',
