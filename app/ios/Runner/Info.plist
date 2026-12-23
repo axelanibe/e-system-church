@@ -85,6 +85,8 @@
 	<string>Enregistrer ta carte de membre dans la galerie.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Vérifier si tu es près de l’église et t’inviter à scanner le QR de présence. Position jamais envoyée, aucun suivi.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Détecter seulement ton arrivée dans la zone de l’église pour afficher Bienvenue et ta carte QR. Aucun suivi continu.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Chercher la balise d’entrée de l’église et t’inviter à scanner le QR de présence.</string>
 	<key>NSLocalNetworkUsageDescription</key>

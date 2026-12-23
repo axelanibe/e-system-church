@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../maquette/tokens.dart';
 import '../models/bienvenue_adresse.dart';
+import '../services/bienvenue_arriere_plan_service.dart';
 import '../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 
@@ -42,6 +43,7 @@ class CarteEglisesScreen extends StatefulWidget {
     this.modeInitial = ModeCarteEglises.carte,
     this.fournisseurTuiles,
     this.public = false,
+    this.serviceArrierePlan = const BienvenueArrierePlanService(),
   });
 
   final FournisseurPositionCarte? fournisseurPosition;
@@ -51,6 +53,7 @@ class CarteEglisesScreen extends StatefulWidget {
 
   /// Visiteur sans session, annuaire public, aucune visite ni QR.
   final bool public;
+  final BienvenueArrierePlanService serviceArrierePlan;
 
   static const urlTuilesDefaut =
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -89,6 +92,9 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
           overrideFreshAge: CarteEglisesScreen.cacheTuilesFraicheur,
         ),
       );
+  StatutBienvenueArrierePlan _statutArrierePlan =
+      const StatutBienvenueArrierePlan();
+  bool _arrierePlanEnCours = false;
   bool _tuileReussie = false;
   bool _tuileEnErreur = false;
   final Set<String> _tuilesChargees = {};
@@ -107,6 +113,10 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
       _chargement = false;
     } else {
       _charger();
+    }
+    if (!widget.public) {
+      _chargerStatutArrierePlan();
+      _ouvrirNotificationEnAttente();
     }
   }
 
@@ -146,6 +156,152 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
     });
   }
 
+  Future<void> _chargerStatutArrierePlan() async {
+    final statut = await widget.serviceArrierePlan.statut();
+    if (mounted) setState(() => _statutArrierePlan = statut);
+  }
+
+  Future<void> _ouvrirNotificationEnAttente() async {
+    final egliseId = await widget.serviceArrierePlan
+        .egliseNotificationEnAttente();
+    if (!mounted || egliseId == null || egliseId.isEmpty) return;
+    try {
+      final carte = await context.read<AppState>().api.carteQrBienvenue(
+        egliseId,
+      );
+      if (mounted) _ouvrirQr(carte);
+    } catch (_) {
+      if (mounted) {
+        showSuccess(context, 'Choisis Je visite avant la carte QR.');
+      }
+    }
+  }
+
+  Future<void> _basculerArrierePlan() async {
+    if (_arrierePlanEnCours) return;
+    if (_statutArrierePlan.actif) {
+      setState(() => _arrierePlanEnCours = true);
+      final statut = await widget.serviceArrierePlan.desactiver();
+      if (!mounted) return;
+      setState(() {
+        _statutArrierePlan = statut;
+        _arrierePlanEnCours = false;
+      });
+      showSuccess(context, 'Bienvenue automatique désactivée.');
+      return;
+    }
+    final accepte = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: MaquetteTokens.blanc,
+        title: const Text('Bienvenue automatique'),
+        content: const Text(
+          'Le téléphone détecte seulement l’entrée dans la zone de l’église. '
+          'Aucun suivi continu. Notification locale, carte QR au toucher. '
+          'Présence seulement après scan à l’accueil.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Plus tard'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Activer'),
+          ),
+        ],
+      ),
+    );
+    if (accepte != true || !mounted) return;
+    setState(() => _arrierePlanEnCours = true);
+    try {
+      final zones = await context.read<AppState>().api.zonesBienvenue(
+        latitude: _position?.latitude,
+        longitude: _position?.longitude,
+      );
+      if (zones.isEmpty) {
+        if (mounted) {
+          showSuccess(
+            context,
+            'Aucune église Bienvenue confirmée près de toi.',
+          );
+        }
+        return;
+      }
+      final statut = await widget.serviceArrierePlan.activer(zones);
+      if (!mounted) return;
+      setState(() => _statutArrierePlan = statut);
+      showSuccess(
+        context,
+        statut.actif
+            ? 'Bienvenue automatique activée · ${statut.zones} zones'
+            : statut.message.isEmpty
+            ? 'Autorisation arrière-plan requise.'
+            : statut.message,
+      );
+    } catch (e) {
+      if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _arrierePlanEnCours = false);
+    }
+  }
+
+  Widget _bienvenueAutomatique() {
+    if (widget.public || !widget.serviceArrierePlan.plateformeMobile) {
+      return const SizedBox.shrink();
+    }
+    final actif = _statutArrierePlan.actif;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Material(
+        color: MaquetteTokens.surface,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: _arrierePlanEnCours ? null : _basculerArrierePlan,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  actif ? Icons.notifications_active : Icons.notifications_none,
+                  color: MaquetteTokens.bleu,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    actif
+                        ? 'Bienvenue automatique activée · ${_statutArrierePlan.zones} zones'
+                        : 'Bienvenue automatique',
+                    style: MaquetteTokens.texte(
+                      taille: 14,
+                      poids: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (_arrierePlanEnCours)
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Text(
+                    actif ? 'Désactiver' : 'Activer',
+                    style: MaquetteTokens.texte(
+                      taille: 13,
+                      poids: FontWeight.w700,
+                      couleur: MaquetteTokens.bleu,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _charger() async {
     setState(() {
       _chargement = true;
@@ -153,8 +309,9 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
     });
     try {
       final annuaire = await context.read<AppState>().api.annuaireEglisesCarte(
-        recherche:
-            _recherche.text.trim().isEmpty ? null : _recherche.text.trim(),
+        recherche: _recherche.text.trim().isEmpty
+            ? null
+            : _recherche.text.trim(),
         latitude: _position?.latitude,
         longitude: _position?.longitude,
         public: widget.public,
@@ -253,10 +410,10 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
   }
 
   Future<void> _verifierBienvenue(PositionCarteEglises position) async {
-    final candidates =
-        _eglises.where((e) => e.bienvenueActive).toList()..sort(
-          (a, b) => _distance(a, position).compareTo(_distance(b, position)),
-        );
+    final candidates = _eglises.where((e) => e.bienvenueActive).toList()
+      ..sort(
+        (a, b) => _distance(a, position).compareTo(_distance(b, position)),
+      );
     if (candidates.isEmpty) return;
     final cible = candidates.first;
     final distance = _distance(cible, position);
@@ -277,25 +434,24 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder:
-            (dialogContext) => AlertDialog(
-              backgroundColor: MaquetteTokens.blanc,
-              title: const Text('Bienvenue dans la maison du Seigneur.'),
-              content: Text(carte.eglise.nom),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Fermer'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    Navigator.pop(dialogContext);
-                    _ouvrirQr(carte);
-                  },
-                  child: const Text('Carte QR'),
-                ),
-              ],
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: MaquetteTokens.blanc,
+          title: const Text('Bienvenue dans la maison du Seigneur.'),
+          content: Text(carte.eglise.nom),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Fermer'),
             ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _ouvrirQr(carte);
+              },
+              child: const Text('Carte QR'),
+            ),
+          ],
+        ),
       );
     } catch (_) {
       // Hors zone exacte, aucun message faux, carte reste utilisable.
@@ -332,6 +488,7 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
             _entete(),
             _barreRecherche(),
             _bascule(),
+            _bienvenueAutomatique(),
             if (_rayonUtiliseKm != null) _rayon(),
             Expanded(child: _contenu()),
           ],
@@ -384,17 +541,16 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
         decoration: InputDecoration(
           hintText: 'Nom, ville ou code',
           prefixIcon: const Icon(Icons.search, color: MaquetteTokens.gris),
-          suffixIcon:
-              _recherche.text.isEmpty
-                  ? null
-                  : IconButton(
-                    tooltip: 'Effacer',
-                    onPressed: () {
-                      _recherche.clear();
-                      _charger();
-                    },
-                    icon: const Icon(Icons.close),
-                  ),
+          suffixIcon: _recherche.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Effacer',
+                  onPressed: () {
+                    _recherche.clear();
+                    _charger();
+                  },
+                  icon: const Icon(Icons.close),
+                ),
           filled: true,
           fillColor: MaquetteTokens.surface,
           border: OutlineInputBorder(
@@ -512,17 +668,17 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
                   children: [
                     _localisation
                         ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: MaquetteTokens.blanc,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.my_location,
                             color: MaquetteTokens.blanc,
                           ),
-                        )
-                        : const Icon(
-                          Icons.my_location,
-                          color: MaquetteTokens.blanc,
-                        ),
                     const SizedBox(width: 8),
                     Text(
                       _localisation ? 'Recherche…' : 'Localise-moi',
@@ -608,10 +764,9 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
                         onTap: () => _ouvrirFiche(eglise),
                         child: Container(
                           decoration: BoxDecoration(
-                            color:
-                                _selection?.id == eglise.id
-                                    ? MaquetteTokens.encre
-                                    : MaquetteTokens.bleu,
+                            color: _selection?.id == eglise.id
+                                ? MaquetteTokens.encre
+                                : MaquetteTokens.bleu,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: MaquetteTokens.blanc,
@@ -642,11 +797,10 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
             borderRadius: BorderRadius.circular(8),
             child: InkWell(
               borderRadius: BorderRadius.circular(8),
-              onTap:
-                  () => _ouvrirLien(
-                    _fournisseurCarte.attributionUrl,
-                    'Attribution indisponible',
-                  ),
+              onTap: () => _ouvrirLien(
+                _fournisseurCarte.attributionUrl,
+                'Attribution indisponible',
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 child: Text(
@@ -793,8 +947,8 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
       child: Image.asset(
         MaquetteTokens.logoAsset,
         fit: BoxFit.contain,
-        errorBuilder:
-            (_, _, _) => const Icon(Icons.church, color: MaquetteTokens.bleu),
+        errorBuilder: (_, _, _) =>
+            const Icon(Icons.church, color: MaquetteTokens.bleu),
       ),
     );
   }
@@ -922,16 +1076,15 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder:
-          (_) => _FicheEgliseCarte(
-            eglise: eglise,
-            logo: _logo(eglise, 64),
-            culteLibelle: _culteLibelle(eglise),
-            onLien: _ouvrirLien,
-            onVisite: () => _prevoirVisite(eglise),
-            onQr: () => _demanderQr(eglise),
-            actionsVisite: !widget.public,
-          ),
+      builder: (_) => _FicheEgliseCarte(
+        eglise: eglise,
+        logo: _logo(eglise, 64),
+        culteLibelle: _culteLibelle(eglise),
+        onLien: _ouvrirLien,
+        onVisite: () => _prevoirVisite(eglise),
+        onQr: () => _demanderQr(eglise),
+        actionsVisite: !widget.public,
+      ),
     );
   }
 
@@ -1091,11 +1244,8 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
               children: [
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed:
-                        () => widget.onLien(
-                          itineraire,
-                          'Itinéraire indisponible',
-                        ),
+                    onPressed: () =>
+                        widget.onLien(itineraire, 'Itinéraire indisponible'),
                     icon: const Icon(Icons.directions),
                     label: const Text('Itinéraire'),
                   ),
@@ -1103,13 +1253,12 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed:
-                        eglise.telephone == null
-                            ? null
-                            : () => widget.onLien(
-                              'tel:${eglise.telephone}',
-                              'Appel indisponible',
-                            ),
+                    onPressed: eglise.telephone == null
+                        ? null
+                        : () => widget.onLien(
+                            'tel:${eglise.telephone}',
+                            'Appel indisponible',
+                          ),
                     icon: const Icon(Icons.call_outlined),
                     label: const Text('Appeler'),
                   ),
@@ -1121,13 +1270,12 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed:
-                        eglise.whatsappLien == null
-                            ? null
-                            : () => widget.onLien(
-                              eglise.whatsappLien!,
-                              'WhatsApp indisponible',
-                            ),
+                    onPressed: eglise.whatsappLien == null
+                        ? null
+                        : () => widget.onLien(
+                            eglise.whatsappLien!,
+                            'WhatsApp indisponible',
+                          ),
                     icon: const Icon(Icons.chat_outlined),
                     label: const Text('WhatsApp'),
                   ),
@@ -1136,10 +1284,9 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed:
-                          _visiteEnCours
-                            ? null
-                            : () async {
+                      onPressed: _visiteEnCours
+                          ? null
+                          : () async {
                               setState(() => _visiteEnCours = true);
                               final ok = await widget.onVisite();
                               if (!mounted) return;
@@ -1148,14 +1295,13 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
                                 if (ok) _visitePrevue = true;
                               });
                             },
-                    icon:
-                        _visiteEnCours
-                            ? const SizedBox(
+                      icon: _visiteEnCours
+                          ? const SizedBox(
                               width: 18,
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                            : const Icon(Icons.favorite_border),
+                          : const Icon(Icons.favorite_border),
                       label: Text(
                         _visitePrevue ? 'Visite prévue' : 'Je visite',
                       ),
@@ -1176,22 +1322,20 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed:
-                      !_visitePrevue || _qrEnCours
-                        ? null
-                        : () async {
+                  onPressed: !_visitePrevue || _qrEnCours
+                      ? null
+                      : () async {
                           setState(() => _qrEnCours = true);
                           await widget.onQr();
                           if (mounted) setState(() => _qrEnCours = false);
                         },
-                icon:
-                    _qrEnCours
-                        ? const SizedBox(
+                  icon: _qrEnCours
+                      ? const SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                        : const Icon(Icons.qr_code_2),
+                      : const Icon(Icons.qr_code_2),
                   label: const Text('Carte QR temporaire'),
                 ),
               ),

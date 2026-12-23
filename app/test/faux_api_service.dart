@@ -6831,6 +6831,73 @@ class FauxApiService implements ApiService {
     return reglageBienvenuePourTest;
   }
 
+  List<SuggestionAdresse> suggestionsAdressePourTest = const [
+    SuggestionAdresse(
+      placeId: 'place-test-123456',
+      titre: 'Marché de Bingerville',
+      detail: 'Bingerville, Côte d’Ivoire',
+      types: ['market'],
+      confiance: 'exact',
+    ),
+  ];
+  String? derniereRequeteAdresse;
+
+  @override
+  Future<List<SuggestionAdresse>> suggestionsAdresse({
+    required String requete,
+    required String sessionToken,
+    String? ville,
+    double? latitude,
+    double? longitude,
+  }) async {
+    derniereRequeteAdresse = requete;
+    return suggestionsAdressePourTest;
+  }
+
+  @override
+  Future<DetailAdresse> detailAdresse({
+    required String placeId,
+    required String sessionToken,
+  }) async => DetailAdresse(
+    placeId: placeId,
+    nom: 'Marché de Bingerville',
+    adresse: 'Marché de Bingerville, Côte d’Ivoire',
+    ville: 'Bingerville',
+    paysIso: 'CI',
+    latitude: 5.355,
+    longitude: -3.889,
+    types: const ['market'],
+    confiance: 'exact',
+  );
+
+  @override
+  Future<AdresseInverse> adresseInverse({
+    required double latitude,
+    required double longitude,
+  }) async => const AdresseInverse(
+    adresse: 'Bingerville, Côte d’Ivoire',
+    ville: 'Bingerville',
+    paysIso: 'CI',
+    placeId: 'place-inverse-123456',
+    confiance: 'probable',
+    precisionFournisseurMetres: 150,
+  );
+
+  @override
+  Future<List<ZoneBienvenue>> zonesBienvenue({
+    double? latitude,
+    double? longitude,
+  }) async => const [
+    ZoneBienvenue(
+      egliseId: 'eglise-carte-1',
+      nom: 'Temple Exemple',
+      latitude: 5.355,
+      longitude: -3.889,
+      rayonMetres: 150,
+      propreEglise: true,
+    ),
+  ];
+
   @override
   Future<ApercuImportAdresse> apercuImportAdresse(String lienMap) async =>
       const ApercuImportAdresse(

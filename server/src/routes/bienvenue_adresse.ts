@@ -20,6 +20,12 @@ import {
   type EgliseCarteBrute,
 } from "../carte_eglises.js";
 import { invalidInput } from "../crud.js";
+import {
+  adresseInverse,
+  detailAdresse,
+  ErreurGeocodage,
+  suggestionsAdresse,
+} from "../geocodage_adresse.js";
 import { synchroniserParametresIdentite } from "../identite.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 
@@ -46,8 +52,18 @@ const patchSchema = z.object({
   ville: z.string().max(120).nullable().optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
-  adresse_source: z.enum(["manuel", "localise_moi", "lien_map"]).nullable().optional(),
+  adresse_source: z.enum([
+    "manuel", "localise_moi", "lien_map", "google_places", "google_geocoding",
+  ]).nullable().optional(),
   adresse_precision_metres: z.number().int().min(1).max(100000).nullable().optional(),
+  adresse_place_id: z.string().trim().min(8).max(300).nullable().optional(),
+  adresse_fournisseur: z.enum([
+    "google_places", "google_geocoding", "openstreetmap", "manuel",
+  ]).nullable().optional(),
+  adresse_confiance: z.enum(["exact", "probable", "secteur"]).nullable().optional(),
+  adresse_precision_gps_metres: z.number().int().min(1).max(100000).nullable().optional(),
+  adresse_precision_fournisseur_metres: z.number().int().min(1).max(100000).nullable().optional(),
+  epingle_confirmee: z.boolean().optional(),
   visibilite: z.enum(["masque", "approximatif", "exact"]).optional(),
   whatsapp_numero: z.string().max(30).nullable().optional(),
   whatsapp_consentement: z.boolean().optional(),
@@ -83,6 +99,35 @@ const geofenceSchema = visiteSchema.extend({
   precision_metres: z.number().min(1).max(100),
   horodatage: z.string().datetime(),
 }).strict();
+
+const suggestionsSchema = z.object({
+  requete: z.string().trim().min(3).max(220),
+  session_token: z.string().uuid(),
+  ville: z.string().trim().max(120).nullable().optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+}).strict().refine(
+  (v) => (v.latitude == null) === (v.longitude == null),
+  { message: "Latitude et longitude ensemble." },
+);
+
+const detailAdresseSchema = z.object({
+  place_id: z.string().trim().min(8).max(300),
+  session_token: z.string().uuid(),
+}).strict();
+
+const inverseSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+}).strict();
+
+const zonesSchema = z.object({
+  latitude: z.coerce.number().min(-90).max(90).optional(),
+  longitude: z.coerce.number().min(-180).max(180).optional(),
+}).strict().refine(
+  (v) => (v.latitude === undefined) === (v.longitude === undefined),
+  { message: "Latitude et longitude ensemble." },
+);
 
 const verifierQrSchema = z.object({
   jeton: z.string().trim().min(20).max(2000),
@@ -138,7 +183,11 @@ const SELECT_REGLAGE = `
          c.annuaire_visibilite, c.annuaire_visibilite_demandee,
          c.annuaire_consentement_at, c.adresse_source,
          c.adresse_precision_metres, c.adresse_lien_map,
-         c.adresse_place_id, c.adresse_revendication_statut,
+         c.adresse_place_id, c.adresse_fournisseur, c.adresse_confiance,
+         c.adresse_precision_gps_metres,
+         c.adresse_precision_fournisseur_metres,
+         c.adresse_confirmee_at,
+         c.adresse_revendication_statut,
          c.adresse_revendication_at,
          c.whatsapp_numero, c.whatsapp_consentement,
          c.whatsapp_consentement_at
@@ -162,6 +211,16 @@ function vue(r: Ligne) {
     longitude: r.longitude,
     adresse_source: r.adresse_source,
     adresse_precision_metres: r.adresse_precision_metres,
+    adresse_place_id: r.adresse_place_id,
+    adresse_fournisseur: r.adresse_fournisseur,
+    adresse_confiance: r.adresse_confiance,
+    adresse_precision_gps_metres: r.adresse_precision_gps_metres,
+    adresse_precision_fournisseur_metres:
+      r.adresse_precision_fournisseur_metres,
+    adresse_confirmee_at: r.adresse_confirmee_at,
+    geocodage_configure: Boolean(
+      process.env.GOOGLE_MAPS_SERVER_KEY?.trim()
+      || process.env.GOOGLE_PLACES_API_KEY?.trim()),
     visibilite: r.annuaire_visibilite ?? "masque",
     visibilite_demandee: r.annuaire_visibilite_demandee,
     consentement_at: r.annuaire_consentement_at,
@@ -179,8 +238,12 @@ function vue(r: Ligne) {
       ville: r.ville,
       latitude: r.latitude,
       longitude: r.longitude,
-      precisionMetres: r.adresse_precision_metres,
+      precisionMetres: r.adresse_precision_gps_metres
+        ?? r.adresse_precision_fournisseur_metres
+        ?? r.adresse_precision_metres,
       source: r.adresse_source,
+      confiance: r.adresse_confiance,
+      confirmee: Boolean(r.adresse_confirmee_at),
       revendication: r.adresse_revendication_statut,
       whatsappConsenti: whatsappActif,
     }),
@@ -432,6 +495,12 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
            bienvenue_active = $2, bienvenue_rayon_metres = $3,
            address = $4, city = $5, latitude = $6, longitude = $7,
            adresse_source = $8, adresse_precision_metres = $9,
+           adresse_place_id = $18, adresse_fournisseur = $19,
+           adresse_confiance = $20, adresse_precision_gps_metres = $21,
+           adresse_precision_fournisseur_metres = $22,
+           adresse_confirmee_at = $23,
+           adresse_confirmee_par = CASE WHEN $24::uuid IS NULL
+             THEN adresse_confirmee_par ELSE $24 END,
            annuaire_visibilite = $10, annuaire_visibilite_demandee = $11,
            annuaire_consentement_at = $12,
            annuaire_consentement_par = CASE WHEN $13::uuid IS NULL
@@ -452,6 +521,23 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
             ? data.adresse_precision_metres : avant.adresse_precision_metres,
           visibilite, demandee, consentementAt, consentementPar,
           whatsappNumero, whatsappConsentement, whatsappAt, whatsappPar,
+          data.adresse_place_id !== undefined
+            ? data.adresse_place_id : avant.adresse_place_id,
+          data.adresse_fournisseur !== undefined
+            ? data.adresse_fournisseur : avant.adresse_fournisseur,
+          data.adresse_confiance !== undefined
+            ? data.adresse_confiance : avant.adresse_confiance,
+          data.adresse_precision_gps_metres !== undefined
+            ? data.adresse_precision_gps_metres
+            : avant.adresse_precision_gps_metres,
+          data.adresse_precision_fournisseur_metres !== undefined
+            ? data.adresse_precision_fournisseur_metres
+            : avant.adresse_precision_fournisseur_metres,
+          data.epingle_confirmee === true
+            ? new Date()
+            : data.epingle_confirmee === false
+              ? null : avant.adresse_confirmee_at,
+          data.epingle_confirmee === true ? req.session.userId : null,
         ],
       );
       await synchroniserParametresIdentite(client, req.session.churchId, {
@@ -478,6 +564,72 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
       await client.query("ROLLBACK").catch(() => undefined);
       return dbError(reply, e);
     } finally { client.release(); }
+  });
+
+
+  const erreurGeocodage = (reply: any, e: unknown) => {
+    if (e instanceof ErreurGeocodage) {
+      return reply.code(e.statut).send({ error: e.code, message: e.message });
+    }
+    return dbError(reply, e);
+  };
+
+  app.post("/bienvenue-adresse/suggestions", garde, async (req, reply) => {
+    if (req.session.role !== "admin_eglise") {
+      return reply.code(403).send({ error: "forbidden",
+        message: "Recherche réservée à l’admin de l’église." });
+    }
+    const parsed = suggestionsSchema.safeParse(req.body);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    try {
+      const propre = await lire(db, req.session.churchId);
+      if (!propre) return reply.code(404).send({ error: "not_found",
+        message: "Église introuvable." });
+      const suggestions = await suggestionsAdresse({
+        acteur: `${req.session.churchId}:${req.session.userId}`,
+        requete: parsed.data.requete,
+        sessionToken: parsed.data.session_token,
+        ville: parsed.data.ville ?? propre.ville,
+        paysIso: propre.pays || "CI",
+        latitude: parsed.data.latitude ?? propre.latitude,
+        longitude: parsed.data.longitude ?? propre.longitude,
+      });
+      return reply.send({ suggestions, fournisseur: "google_places" });
+    } catch (e) { return erreurGeocodage(reply, e); }
+  });
+
+  app.post("/bienvenue-adresse/detail", garde, async (req, reply) => {
+    if (req.session.role !== "admin_eglise") {
+      return reply.code(403).send({ error: "forbidden",
+        message: "Recherche réservée à l’admin de l’église." });
+    }
+    const parsed = detailAdresseSchema.safeParse(req.body);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    try {
+      const detail = await detailAdresse({
+        acteur: `${req.session.churchId}:${req.session.userId}`,
+        placeId: parsed.data.place_id,
+        sessionToken: parsed.data.session_token,
+      });
+      return reply.send({ detail });
+    } catch (e) { return erreurGeocodage(reply, e); }
+  });
+
+  app.post("/bienvenue-adresse/inverse", garde, async (req, reply) => {
+    if (req.session.role !== "admin_eglise") {
+      return reply.code(403).send({ error: "forbidden",
+        message: "Recherche réservée à l’admin de l’église." });
+    }
+    const parsed = inverseSchema.safeParse(req.body);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    try {
+      const inverse = await adresseInverse({
+        acteur: `${req.session.churchId}:${req.session.userId}`,
+        latitude: parsed.data.latitude,
+        longitude: parsed.data.longitude,
+      });
+      return reply.send({ inverse, fournisseur: "google_geocoding" });
+    } catch (e) { return erreurGeocodage(reply, e); }
   });
 
   app.post("/bienvenue-adresse/import-apercu", garde, async (req, reply) => {
@@ -621,6 +773,56 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
       });
     } catch (e) { return dbError(reply, e); }
   };
+
+
+  app.get("/bienvenue-adresse/zones", {
+    preHandler: [requireAuth(db)],
+  }, async (req, reply) => {
+    if (refuserPlateforme(req, reply)) return;
+    const parsed = zonesSchema.safeParse(req.query);
+    if (!parsed.success) { invalidInput(reply, parsed.error); return; }
+    try {
+      const { rows } = await db.query(
+        `SELECT c.id, COALESCE(c.nom_temple, c.name) AS nom,
+                c.latitude, c.longitude, c.bienvenue_rayon_metres,
+                COALESCE(c.id = $1::uuid, false) AS propre_eglise
+           FROM churches c
+           LEFT JOIN churches propre ON propre.id = $1::uuid
+          WHERE c.status = 'active' AND c.cycle_etat = 'active'
+            AND c.bienvenue_active = TRUE
+            AND c.latitude IS NOT NULL AND c.longitude IS NOT NULL
+            AND c.adresse_confirmee_at IS NOT NULL
+            AND (
+              (c.annuaire_visibilite = 'exact'
+                AND c.annuaire_consentement_at IS NOT NULL
+                AND c.adresse_revendication_statut = 'verifiee')
+              OR c.id = $1::uuid
+              OR COALESCE(c.parent_church_id, c.id) =
+                 COALESCE(propre.parent_church_id, propre.id)
+            )
+          LIMIT 500`,
+        [req.session.churchId],
+      );
+      let zones = (rows as Ligne[]).map((r) => ({
+        eglise_id: r.id,
+        nom: r.nom,
+        latitude: r.latitude,
+        longitude: r.longitude,
+        rayon_metres: Math.max(100, r.bienvenue_rayon_metres ?? 150),
+        propre_eglise: Boolean(r.propre_eglise),
+        distance_metres: parsed.data.latitude === undefined ? null
+          : Math.round(distanceMetres(
+              parsed.data.latitude, parsed.data.longitude!,
+              r.latitude, r.longitude)),
+      }));
+      zones.sort((a, b) =>
+        Number(b.propre_eglise) - Number(a.propre_eglise)
+        || (a.distance_metres ?? Number.MAX_SAFE_INTEGER)
+          - (b.distance_metres ?? Number.MAX_SAFE_INTEGER));
+      zones = zones.slice(0, 100);
+      return reply.send({ zones, limite: 100 });
+    } catch (e) { return dbError(reply, e); }
+  });
 
   app.get("/bienvenue-adresse/annuaire", {
     preHandler: [requireAuth(db)],

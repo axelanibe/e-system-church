@@ -147,6 +147,8 @@ export function qualiteAdresse(entree: {
   longitude?: number | null;
   precisionMetres?: number | null;
   source?: string | null;
+  confiance?: string | null;
+  confirmee?: boolean;
   revendication?: string | null;
   whatsappConsenti?: boolean;
 }): QualiteAdresse {
@@ -178,6 +180,17 @@ export function qualiteAdresse(entree: {
   if (entree.source === "localise_moi") {
     score += 5;
     raisons.push("Épingle Localise-moi");
+  }
+  if (entree.source === "google_places" || entree.source === "google_geocoding") {
+    score += entree.confiance === "exact" ? 5 : 2;
+    raisons.push(entree.confiance === "exact"
+      ? "Lieu reconnu précisément" : "Lieu à confirmer sur carte");
+  }
+  if (entree.confirmee) {
+    score += 5;
+    raisons.push("Épingle confirmée par admin");
+  } else if (entree.latitude != null && entree.longitude != null) {
+    raisons.push("Épingle à confirmer par admin");
   }
   if (entree.whatsappConsenti) {
     score += 5;

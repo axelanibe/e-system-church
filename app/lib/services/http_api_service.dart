@@ -4256,6 +4256,73 @@ class HttpApiService implements ApiService {
   );
 
   @override
+  Future<List<SuggestionAdresse>> suggestionsAdresse({
+    required String requete,
+    required String sessionToken,
+    String? ville,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final json = await _call('POST', '/bienvenue-adresse/suggestions', body: {
+      'requete': requete,
+      'session_token': sessionToken,
+      'ville': ville,
+      'latitude': latitude,
+      'longitude': longitude,
+    });
+    return (json['suggestions'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((e) => SuggestionAdresse.fromJson(Map<String, dynamic>.from(e)))
+        .where((e) => e.placeId.isNotEmpty)
+        .toList();
+  }
+
+  @override
+  Future<DetailAdresse> detailAdresse({
+    required String placeId,
+    required String sessionToken,
+  }) async {
+    final json = await _call('POST', '/bienvenue-adresse/detail', body: {
+      'place_id': placeId,
+      'session_token': sessionToken,
+    });
+    return DetailAdresse.fromJson(
+      Map<String, dynamic>.from(json['detail'] as Map? ?? const {}),
+    );
+  }
+
+  @override
+  Future<AdresseInverse> adresseInverse({
+    required double latitude,
+    required double longitude,
+  }) async {
+    final json = await _call('POST', '/bienvenue-adresse/inverse', body: {
+      'latitude': latitude,
+      'longitude': longitude,
+    });
+    return AdresseInverse.fromJson(
+      Map<String, dynamic>.from(json['inverse'] as Map? ?? const {}),
+    );
+  }
+
+  @override
+  Future<List<ZoneBienvenue>> zonesBienvenue({
+    double? latitude,
+    double? longitude,
+  }) async {
+    final json = await _call(
+      'GET',
+      '/bienvenue-adresse/zones',
+      query: _q({'latitude': latitude, 'longitude': longitude}),
+    );
+    return (json['zones'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((e) => ZoneBienvenue.fromJson(Map<String, dynamic>.from(e)))
+        .where((e) => e.egliseId.isNotEmpty)
+        .toList();
+  }
+
+  @override
   Future<ApercuImportAdresse> apercuImportAdresse(String lienMap) async =>
       ApercuImportAdresse.fromJson(
         await _call(
