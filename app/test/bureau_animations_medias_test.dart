@@ -385,17 +385,12 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump(const Duration(milliseconds: 800));
-    for (final onglet in ['Bible', 'Chants', 'Annonce', 'Récents']) {
+    for (final onglet in ['Bible', 'Chants', 'Annonce', 'Bibliothèque']) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
-    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.tap(find.text('Médias'));
-    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Fichiers importés'), findsOneWidget);
     expect(find.text('Glisser photos et vidéos ici'), findsOneWidget);
-    expect(find.text('Importer'), findsOneWidget);
+    expect(find.text('Importer'), findsWidgets);
     expect(find.text('Local hors ligne, aucun envoi serveur.'), findsOneWidget);
     await expectLater(
       find.byType(BureauCoquille),
@@ -434,11 +429,7 @@ void main() {
       expect(find.text(controle), findsWidgets, reason: controle);
     }
     expect(find.text('Or'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.tap(find.text('Fond et texte'));
+    await tester.tap(find.byKey(const ValueKey('entete-parametres-projection')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

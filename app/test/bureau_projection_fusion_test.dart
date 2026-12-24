@@ -80,15 +80,21 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 600));
-    // Premier jour, Sources gauche, aperçu haut, direct bas.
-    for (final onglet in ['Bible', 'Chants', 'Annonce', 'Récents']) {
+    // Seize, régie gauche, direct haut, aperçu bas, rail droite.
+    for (final onglet in ['Bible', 'Chants', 'Annonce', 'Bibliothèque']) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
-    expect(find.text('Sources'), findsOneWidget);
+    expect(find.text('Sources'), findsWidgets);
+    expect(find.text('Bibliothèque'), findsOneWidget);
+    expect(find.text('Fichiers importés'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rail-bleu-nuit-droite')), findsOneWidget);
+    expect(find.text('Sortir'), findsOneWidget);
+    expect(find.text('Précédent'), findsNothing);
+    expect(find.text('Suivant'), findsNothing);
     expect(find.text('Régie'), findsOneWidget);
     expect(find.text('Programme du culte'), findsOneWidget);
-    expect(find.text('Sortie télévision'), findsOneWidget);
-    expect(find.text('Taille du texte'), findsOneWidget);
+    expect(find.text('Sortie télévision'), findsNothing);
+    expect(find.text('Taille du texte'), findsNothing);
     expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
     expect(find.byKey(const ValueKey('separateur-gauche')), findsNothing);
     expect(find.byKey(const ValueKey('separateur-droite')), findsNothing);
@@ -96,17 +102,19 @@ void main() {
     expect(find.text('Calques'), findsNothing);
     expect(find.text('TAKE'), findsNothing);
     expect(find.text('Studio chant'), findsNothing);
-    final contenuX = tester.getTopLeft(find.text('Sources')).dx;
+    final contenuX = tester.getTopLeft(find.text('Bibliothèque').first).dx;
     final apercuY = tester.getTopLeft(find.text('Aperçu')).dy;
     final tvY = tester.getTopLeft(find.text('Direct télévision')).dy;
     final boutonY =
-        tester
-            .getTopLeft(find.byKey(const ValueKey('envoyer-direct-projection')))
-            .dy;
+        tester.getTopLeft(find.byKey(const ValueKey('entete-projeter'))).dy;
     final programmeX = tester.getTopLeft(find.text('Programme du culte')).dx;
-    expect(contenuX, lessThan(programmeX));
-    expect(apercuY, lessThan(tvY));
-    expect(boutonY, lessThan(apercuY));
+    expect(contenuX, greaterThan(programmeX - 400));
+    expect(tvY, lessThan(apercuY));
+    expect(boutonY, lessThan(tvY));
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('rail-bleu-nuit-droite'))).dx,
+      greaterThan(programmeX),
+    );
     expect(
       tester.getBottomLeft(find.byKey(const ValueKey('projection-logo'))).dy,
       lessThan(900),
@@ -116,29 +124,32 @@ void main() {
     expect(find.byIcon(Icons.dark_mode_rounded), findsNothing);
     final contexte = tester.element(find.text('Direct télévision'));
     expect(Theme.of(contexte).brightness, Brightness.light);
-    // Fond contraste qualité, menu Plus Sources.
-    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
+    // Fond contraste qualité, Paramètres entête.
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tap(find.text('Fond et texte'));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.text('Fond et texte'), findsOneWidget);
+    expect(find.text('Paramètres'), findsWidgets);
+    expect(find.text('Taille texte'), findsOneWidget);
     expect(find.textContaining('Contraste vérifié'), findsOneWidget);
     await tester.tap(find.text('Blanc').first);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byTooltip('Fermer'));
     await tester.pump(const Duration(milliseconds: 300));
-    // Bibliothèque téléchargements, menu Plus Sources.
-    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.tap(find.text('Bibliothèque'));
+    // Bibliothèque unique, onglet téléchargements.
+    await tester.tap(find.byKey(const ValueKey('source-onglet-5')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Bibliothèque téléchargeable'), findsOneWidget);
+    expect(find.text('Versions Bible'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const ValueKey('sources-bibliotheque-defilement')),
+      const Offset(0, -900),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Recueils et chansons'), findsOneWidget);
+    expect(find.text('Fonds en ligne'), findsOneWidget);
     // Télécommande QR, menu Plus Programme.
     await tester.tap(find.byKey(const ValueKey('plus-programme-projection')));
     for (var i = 0; i < 10; i++) {

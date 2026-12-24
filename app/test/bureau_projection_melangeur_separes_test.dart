@@ -98,12 +98,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       // Premier jour, Sources gauche, programme sortie droite.
-      expect(find.text('Sources'), findsOneWidget);
+      expect(find.text('Sources'), findsWidgets);
+      expect(find.text('Bibliothèque'), findsOneWidget);
       expect(find.text('Régie'), findsOneWidget);
       expect(find.text('Programme du culte'), findsOneWidget);
-      expect(find.text('Sortie télévision'), findsOneWidget);
+      expect(find.text('Fichiers importés'), findsOneWidget);
       expect(find.textContaining('Sas tablette'), findsNothing);
-      for (final onglet in ['Bible', 'Chants', 'Annonce', 'Récents']) {
+      for (final onglet in ['Bible', 'Chants', 'Annonce', 'Bibliothèque']) {
         expect(find.text(onglet), findsWidgets, reason: onglet);
       }
       expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
@@ -115,14 +116,16 @@ void main() {
       final apercu = tester.getTopLeft(find.text('Aperçu')).dy;
       final tv = tester.getTopLeft(find.text('Direct télévision')).dy;
       final bouton =
-          tester
-              .getTopLeft(
-                find.byKey(const ValueKey('envoyer-direct-projection')),
-              )
-              .dy;
-      expect(apercu, lessThan(tv));
-      expect(bouton, lessThan(apercu));
-      expect(find.text('Envoyer en direct'), findsOneWidget);
+          tester.getTopLeft(find.byKey(const ValueKey('entete-projeter'))).dy;
+      expect(tv, lessThan(apercu));
+      expect(bouton, lessThan(tv));
+      expect(find.text('Envoyer en direct'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('entete-projection-allegee')),
+        findsOneWidget,
+      );
+      expect(find.text('Double Bible'), findsOneWidget);
+      expect(find.text('Projeter'), findsOneWidget);
       expect(find.text('À suivre'), findsNothing);
       expect(find.text('TAKE'), findsNothing);
       // Télécommande QR, menu Plus Programme.

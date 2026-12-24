@@ -298,6 +298,11 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.text('Genèse 1:1'), findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'Genèse 1:1');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.pump();
     expect(find.text('Genèse 1:1'), findsWidgets);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -353,11 +358,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.tap(find.text('Fond et texte'));
+    await tester.tap(find.byKey(const ValueKey('entete-parametres-projection')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

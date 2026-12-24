@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -25,6 +26,7 @@ import 'bureau_palette_eglise.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 import 'bureau_direct_commande.dart';
 import 'bureau_direct_ffmpeg.dart';
@@ -2001,8 +2003,12 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     unawaited(_lireCache());
     unawaited(_chargerEcrans());
     unawaited(_chargerClesDirect());
-    // Ouverture directe, livres et verset ensemble, sans interrogation.
-    await Future.wait([_chargerLivres(), _versetDemarrage()]);
+    // Ouverture projection sans verset traînant, interrogation requise.
+    if (_estProjection) {
+      await _chargerLivres();
+    } else {
+      await Future.wait([_chargerLivres(), _versetDemarrage()]);
+    }
   }
 
   Future<void> _chargerClesDirect() async {
@@ -2816,6 +2822,26 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
           ),
           partage: false,
         );
+      } else if (entree.type == BureauTypeBibliotheque.fond) {
+        final base = await getApplicationDocumentsDirectory();
+        final dossier = Directory('${base.path}/e-system-fonds');
+        await dossier.create(recursive: true);
+        final fichier = File('${dossier.path}/${entree.id}.jpg');
+        await fichier.writeAsBytes(octets, flush: true);
+        if (!mounted) return false;
+        // Sans doublon, même fond jamais ajouté deux fois.
+        if (!_medias.any((m) => m.chemin == fichier.path)) {
+          setState(
+            () =>
+                _medias = [
+                  ..._medias,
+                  BureauMediaLocal(chemin: fichier.path, taille: octets.length),
+                ],
+          );
+        }
+        _majReglages(_reglages.copie(fondMediaChemin: fichier.path));
+        setState(() => _message = 'Fond téléchargé et appliqué.');
+        unawaited(_sauverCache());
       } else {
         final analyse = analyserParolesOctets(octets, entree.nomFichier);
         await _appliquerChants(
@@ -3785,19 +3811,38 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
             builder: (context, contraintes) {
               if (_estProjection) {
                 final compact = contraintes.maxWidth < 1080;
-                return Row(
+                // Disposition seize, régie gauche, sources subdivisées
+                // droite haut, programme droite bas, ensemble bleu nuit
+                // avec ses amis et bouton allumage extrême droite.
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(
-                      width: compact ? 272 : 308,
-                      child: _panneauContenuProjection(),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: _panneauMoniteurs()),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: compact ? 264 : 292,
-                      child: _panneauProgramme(),
+                    _enteteProjectionAllegee(),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: _panneauMoniteurs()),
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            width: compact ? 300 : 348,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  flex: 6,
+                                  child: _panneauSourcesSubdivisees(),
+                                ),
+                                const SizedBox(height: 12),
+                                Expanded(flex: 4, child: _panneauProgramme()),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _railBleuNuit(),
+                        ],
+                      ),
                     ),
                   ],
                 );
@@ -4110,6 +4155,165 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
+  /// Entête allégée projection, Double Bible, Paramètres, Projeter.
+  /// Téléchargements et secondaire restent Paramètres et menu Plus.
+  Widget _enteteProjectionAllegee() {
+    const style = ButtonStyle(
+      visualDensity: VisualDensity.compact,
+      minimumSize: WidgetStatePropertyAll(Size(0, 34)),
+      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+    return Material(
+      key: const ValueKey('entete-projection-allegee'),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: BureauCouleurs.bordure),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 46,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('entete-double-bible'),
+                style: style,
+                onPressed: _ouvrirDoubleBible,
+                icon: const Icon(Icons.menu_book_rounded, size: 17),
+                label: Text(
+                  _versionParallele.isEmpty
+                      ? 'Double Bible'
+                      : 'Double Bible · $_nomDeuxiemeVersion',
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              ),
+              const SizedBox(width: 6),
+              OutlinedButton.icon(
+                key: const ValueKey('entete-parametres-projection'),
+                style: style,
+                onPressed: _ouvrirFond,
+                icon: const Icon(Icons.tune_rounded, size: 17),
+                label: const Text('Paramètres', maxLines: 1, softWrap: false),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                key: const ValueKey('entete-hdmi-projection'),
+                style: style,
+                onPressed: () => unawaited(_ouvrirEcrans()),
+                icon: Icon(
+                  _fenetre == null ? Icons.tv_off_rounded : Icons.tv_rounded,
+                  size: 17,
+                ),
+                label: Text(
+                  _fenetre == null ? 'HDMI à ouvrir' : 'HDMI prêt',
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              ),
+              const SizedBox(width: 6),
+              FilledButton.icon(
+                key: const ValueKey('entete-projeter'),
+                style: style,
+                onPressed: () {
+                  setState(() => _projectionActive = !_projectionActive);
+                  if (_projectionActive) {
+                    _mettreDirect(_apercu);
+                    setState(() => _message = 'Projection active.');
+                  } else {
+                    setState(() => _message = 'Projection arrêtée.');
+                  }
+                },
+                icon: Icon(
+                  _projectionActive
+                      ? Icons.stop_circle_rounded
+                      : Icons.slideshow_rounded,
+                  size: 17,
+                ),
+                label: Text(
+                  _projectionActive ? 'Arrêter projection' : 'Projeter',
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Double Bible, langue et traduction choisies, pagination synchronisée.
+  void _ouvrirDoubleBible() {
+    showDialog<void>(
+      context: context,
+      builder:
+          (dialogue) => AlertDialog(
+            title: const Text('Double Bible'),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Première version, $_nomVersionChoisie',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButton<String>(
+                    key: const ValueKey('double-bible-deuxieme-version'),
+                    isExpanded: true,
+                    value: _versionParallele,
+                    items: [
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('Aucune deuxième version'),
+                      ),
+                      for (final option in _optionsDeuxiemeVersion)
+                        DropdownMenuItem(
+                          value: option.code,
+                          child: Text(
+                            '${option.nom}${option.aTelecharger ? ' · télécharger' : ''}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged:
+                        _telechargementDeuxiemeVersion
+                            ? null
+                            : (v) {
+                              Navigator.pop(dialogue);
+                              unawaited(_changerDeuxiemeVersion(v));
+                            },
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Tape une référence, les deux traductions restent alignées, pagination synchronisée.',
+                    style: TextStyle(color: BureauCouleurs.attenue),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogue),
+                child: const Text('Retour'),
+              ),
+            ],
+          ),
+    );
+  }
+
   Widget _enteteModulaire() {
     void message(String texte) => setState(() => _message = texte);
     final actions = <(String, IconData, String, bool, VoidCallback)>[
@@ -4410,7 +4614,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     Widget contenu() => switch (_onglet) {
       0 => _sourceBible(),
       1 => _sourceChants(),
-      2 => _sourceMedias(),
+      2 => _sourceBible(),
       3 => _sourceAnnonces(),
       4 => _sourceTemps(),
       5 => _sourceBibliotheque(),
@@ -4430,7 +4634,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   (0, 'Bible'),
                   (1, 'Chants'),
                   (3, 'Annonce'),
-                  (6, 'Récents'),
+                  (5, 'Bibliothèque'),
                 ]) ...[
                   Expanded(
                     child: _segment(
@@ -4452,11 +4656,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                         choisir(2);
                       case 'temps':
                         choisir(4);
-                      case 'bibliotheque':
-                        choisir(5);
-                      case 'telecharger-bible':
-                        _rechercheBibliotheque.text = 'Bible';
-                        choisir(5);
+                      case 'recents':
+                        choisir(6);
                       case 'fond':
                         _ouvrirFond();
                       case 'bandeau':
@@ -4495,10 +4696,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   itemBuilder:
                       (context) => [
                         PopupMenuItem(
-                          value: 'medias',
-                          child: Text(_onglet == 2 ? '✓ Médias' : 'Médias'),
-                        ),
-                        PopupMenuItem(
                           value: 'temps',
                           child: Text(
                             _onglet == 4
@@ -4507,20 +4704,10 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                           ),
                         ),
                         PopupMenuItem(
-                          value: 'bibliotheque',
-                          child: Text(
-                            _onglet == 5 ? '✓ Bibliothèque' : 'Bibliothèque',
-                          ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'telecharger-bible',
-                          child: Text('Télécharger Bible'),
+                          value: 'recents',
+                          child: Text(_onglet == 6 ? '✓ Récents' : 'Récents'),
                         ),
                         const PopupMenuDivider(),
-                        const PopupMenuItem(
-                          value: 'fond',
-                          child: Text('Fond et texte'),
-                        ),
                         PopupMenuItem(
                           value: 'bandeau',
                           child: Text(
@@ -4583,6 +4770,201 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         ],
       ),
       action: _HorlogeRegie(heureFixe: widget.heureFixe),
+    );
+  }
+
+  /// Sources subdivisées droite haut, Bibliothèque puis Fichiers importés.
+  Widget _panneauSourcesSubdivisees() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 5, child: _panneauContenuProjection()),
+        const SizedBox(height: 12),
+        Expanded(
+          flex: 2,
+          child: _panneau(
+            'Fichiers importés',
+            _sourceMedias(),
+            action: IconButton(
+              key: const ValueKey('importer-fichiers-projection'),
+              tooltip: 'Importer',
+              visualDensity: VisualDensity.compact,
+              onPressed: _importerMedias,
+              icon: Icon(Icons.add_rounded, size: 20, color: _palette.accent),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Ensemble bleu nuit extrême droite, amis et bouton allumage Sortir.
+  Widget _railBleuNuit() {
+    void pause() {
+      _empilerHistorique();
+      setState(() {
+        _pause = !_pause;
+        _sequenceDirect++;
+        _message = _pause ? 'Pause logo active.' : 'Direct repris.';
+      });
+      _envoyerFenetre();
+    }
+
+    Widget ami(
+      double hauteur,
+      String libelle,
+      IconData icone,
+      VoidCallback action, {
+      Key? cle,
+      bool actif = false,
+      bool allumage = false,
+    }) {
+      return Expanded(
+        flex: 2,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          child: Material(
+            color:
+                allumage
+                    ? _palette.accent
+                    : actif
+                    ? Colors.white.withValues(alpha: 0.18)
+                    : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            child: Tooltip(
+              message: libelle,
+              child: InkWell(
+                key: cle,
+                borderRadius: BorderRadius.circular(10),
+                onTap: action,
+                child: SizedBox.expand(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        icone,
+                        size: hauteur < 48 ? 16 : 20,
+                        color: Colors.white,
+                      ),
+                      if (hauteur >= 48) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          libelle,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final hauteurAmi = ((MediaQuery.sizeOf(context).height - 190) / 10 - 6)
+        .clamp(24.0, 52.0);
+    return Container(
+      key: const ValueKey('rail-bleu-nuit-droite'),
+      width: 64,
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B2A5B),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 8),
+          ami(
+            hauteurAmi,
+            'Fichiers',
+            Icons.folder_rounded,
+            () => setState(() => _message = 'Fichiers importés, droite bas.'),
+            cle: const ValueKey('rail-fichiers'),
+          ),
+          ami(
+            hauteurAmi,
+            'Importer',
+            Icons.upload_rounded,
+            _importerMedias,
+            cle: const ValueKey('rail-importer'),
+          ),
+          ami(
+            hauteurAmi,
+            'Sortie',
+            Icons.tv_rounded,
+            () =>
+                unawaited(_fenetre == null ? _ouvrirSortie() : _fermerSortie()),
+            cle: const ValueKey('rail-sortie'),
+            actif: _fenetre != null,
+          ),
+          ami(
+            hauteurAmi,
+            _pause ? 'Reprendre' : 'Pause',
+            _pause ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            pause,
+            cle: const ValueKey('projection-pause'),
+            actif: _pause,
+          ),
+          ami(
+            hauteurAmi,
+            'Noir',
+            Icons.tv_off_rounded,
+            () => _mettreDirect(BureauDiapo.noir),
+            cle: const ValueKey('projection-noir'),
+          ),
+          ami(
+            hauteurAmi,
+            'Logo',
+            Icons.church_rounded,
+            () => _mettreDirect(BureauDiapo.logo),
+            cle: const ValueKey('projection-logo'),
+          ),
+          ami(
+            hauteurAmi,
+            _sasTablette.isEmpty ? 'Sas' : 'Sas · ${_sasTablette.length}',
+            Icons.tablet_rounded,
+            () => setState(() {
+              _sasVerrouille = !_sasVerrouille;
+              if (_sasVerrouille) _sasTablette.clear();
+              _message =
+                  _sasVerrouille
+                      ? 'Sas verrouillé, aucun envoi direct'
+                      : 'Sas déverrouillé, validation gardée';
+            }),
+            cle: const ValueKey('rail-sas'),
+            actif: _sasVerrouille,
+          ),
+          const Expanded(child: SizedBox()),
+          ami(
+            hauteurAmi,
+            'Réglages',
+            Icons.settings_rounded,
+            _ouvrirFond,
+            cle: const ValueKey('rail-reglages'),
+          ),
+          ami(
+            hauteurAmi,
+            'Sortir',
+            Icons.power_settings_new_rounded,
+            () {
+              unawaited(_fermerSortie());
+              _mettreDirect(BureauDiapo.logo);
+              setState(() => _message = 'Projection arrêtée, logo gardé.');
+            },
+            cle: const ValueKey('rail-sortir'),
+            allumage: true,
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
     );
   }
 
@@ -6022,7 +6404,8 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
         final contenu = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _boutonTelechargement('Télécharger une Bible'),
+            if (!_estProjection && !petit)
+              _boutonTelechargement('Télécharger une Bible'),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
               child: Row(
@@ -6574,7 +6957,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
         children: [
-          _boutonTelechargement('Télécharger un parcours'),
+          if (!_estProjection) _boutonTelechargement('Télécharger un parcours'),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -7328,6 +7711,69 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
 
   Widget _sourceBibliotheque({bool masquerRecherche = false}) {
     final entrees = chercherBibliotheque(_rechercheBibliotheque.text);
+    bool installee(BureauEntreeBibliotheque e) => switch (e.type) {
+      BureauTypeBibliotheque.bible =>
+        _versionsImportees.any((v) => v.code == e.id) ||
+            e.id == 'fraLSG' ||
+            e.id == 'eng-kjv',
+      BureauTypeBibliotheque.recueil => _chants.any(
+        (c) => c.recueil == e.titre,
+      ),
+      BureauTypeBibliotheque.fond => _medias.any(
+        (m) => m.chemin.contains(e.id),
+      ),
+    };
+    Widget section(String titre, BureauTypeBibliotheque type) {
+      final liste = entrees.where((e) => e.type == type).toList();
+      if (liste.isEmpty) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            titre,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: _palette.accent,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final e in liste) ...[
+            Text(
+              e.titre,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+            Text(
+              '${e.langue} · ${e.licence} · ${e.taille}',
+              style: const TextStyle(
+                fontSize: 12,
+                color: BureauCouleurs.attenue,
+              ),
+            ),
+            Text(e.apercu, style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 6),
+            if (_progressions.containsKey(e.id))
+              LinearProgressIndicator(value: _progressions[e.id])
+            else if (installee(e))
+              OutlinedButton.icon(
+                key: ValueKey('bibliotheque-installee-${e.id}'),
+                onPressed: null,
+                icon: const Icon(Icons.check_circle_rounded, size: 17),
+                label: const Text('Déjà installé'),
+              )
+            else
+              FilledButton.icon(
+                key: ValueKey('bibliotheque-telecharger-${e.id}'),
+                onPressed: () => _telechargerBibliotheque(e),
+                icon: const Icon(Icons.download_rounded, size: 17),
+                label: const Text('Télécharger'),
+              ),
+            const Divider(height: 20),
+          ],
+        ],
+      );
+    }
+
     return Scrollbar(
       key: const ValueKey('sources-bibliotheque-defilement'),
       controller: _defilementBibliotheque,
@@ -7353,36 +7799,22 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 isDense: true,
-                hintText: 'Rechercher version, recueil',
+                hintText: 'Rechercher version, recueil, fond',
                 prefixIcon: Icon(Icons.search_rounded, size: 18),
                 border: OutlineInputBorder(),
               ),
             ),
           const SizedBox(height: 10),
-          for (final e in entrees) ...[
-            Text(
-              e.titre,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-            ),
-            Text(
-              '${e.langue} · ${e.licence} · ${e.taille}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: BureauCouleurs.attenue,
-              ),
-            ),
-            Text(e.apercu, style: const TextStyle(fontSize: 12)),
-            const SizedBox(height: 6),
-            if (_progressions.containsKey(e.id))
-              LinearProgressIndicator(value: _progressions[e.id])
-            else
-              FilledButton.icon(
-                onPressed: () => _telechargerBibliotheque(e),
-                icon: const Icon(Icons.download_rounded, size: 17),
-                label: const Text('Télécharger'),
-              ),
-            const Divider(height: 20),
-          ],
+          section('Versions Bible', BureauTypeBibliotheque.bible),
+          section('Recueils et chansons', BureauTypeBibliotheque.recueil),
+          section('Fonds en ligne', BureauTypeBibliotheque.fond),
+          // Import fichiers unique, aucun doublon avec Fichiers importés.
+          OutlinedButton.icon(
+            key: const ValueKey('bibliotheque-importer-fichiers'),
+            onPressed: _importerMedias,
+            icon: const Icon(Icons.upload_file_rounded, size: 17),
+            label: const Text('Importer des fichiers'),
+          ),
         ],
       ),
     );
@@ -7810,7 +8242,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     final ratio = contrasteCouleurs(texte, fond);
     final ok = _reglages.fondMediaChemin.isNotEmpty || ratio >= 3;
     return _panneau(
-      'Fond et texte',
+      'Paramètres',
       SingleChildScrollView(
         key: const ValueKey('tiroir-plus-scroll'),
         padding: const EdgeInsets.all(12),
@@ -8052,6 +8484,9 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            _reglagesSortie(),
           ],
         ),
       ),
@@ -8345,7 +8780,7 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
     );
   }
 
-  /// Régie projection premier jour, aperçu haut, direct bas.
+  /// Régie disposition seize, direct haut, aperçu bas.
   Widget _panneauRegieProjection() {
     void envoyerDirect() {
       setState(() => _projectionActive = true);
@@ -8353,76 +8788,13 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
       setState(() => _message = 'Aperçu envoyé en direct.');
     }
 
-    void basculerPause() {
-      _empilerHistorique();
-      setState(() {
-        _pause = !_pause;
-        _sequenceDirect++;
-        _message = _pause ? 'Pause logo active.' : 'Direct repris.';
-      });
-      _envoyerFenetre();
-    }
-
-    final compactCommandes = MediaQuery.sizeOf(context).height < 560;
-    Widget commande(
-      String libelle,
-      IconData icone,
-      VoidCallback action, {
-      Key? cle,
-      bool principal = false,
-      double? largeur,
-    }) {
-      final style = ButtonStyle(
-        shape: const WidgetStatePropertyAll(StadiumBorder()),
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        minimumSize: WidgetStatePropertyAll(
-          Size(0, compactCommandes ? 34 : 38),
-        ),
-        padding: WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: compactCommandes ? 6 : 8),
-        ),
-        textStyle: WidgetStatePropertyAll(
-          TextStyle(
-            fontFamily: 'Inter',
-            fontSize: compactCommandes ? 11.5 : 12.5,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      );
-      final bouton =
-          principal
-              ? FilledButton.icon(
-                key: cle,
-                style: style,
-                onPressed: action,
-                icon: Icon(icone, size: 18),
-                label: Text(libelle, maxLines: 1, softWrap: false),
-              )
-              : OutlinedButton.icon(
-                key: cle,
-                style: style,
-                onPressed: action,
-                icon: Icon(icone, size: 18),
-                label: Text(libelle, maxLines: 1, softWrap: false),
-              );
-      return largeur == null ? bouton : SizedBox(width: largeur, child: bouton);
-    }
-
     return _panneau(
       'Régie',
       LayoutBuilder(
         builder: (context, contraintes) {
           final petit = contraintes.maxHeight < 560;
-          final etroit = contraintes.maxWidth < 260;
-          final largeurCommande = (contraintes.maxWidth - 30) / 2;
           final reserve =
-              (petit
-                  ? (etroit ? 240.0 : 288.0)
-                  : contraintes.maxWidth < 760
-                  ? 220.0
-                  : 182.0) +
-              (_message.isEmpty ? 0.0 : 24.0);
+              (petit ? 150.0 : 176.0) + (_message.isEmpty ? 0.0 : 24.0);
           final hauteurImage = math.max(
             12.0,
             (contraintes.maxHeight - reserve) / 2,
@@ -8458,66 +8830,28 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Pastilles haut, boutons bas retirés.
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      commande(
-                        'Précédent',
-                        Icons.skip_previous_rounded,
-                        () => _suivant(-1),
-                        cle: const ValueKey('projection-precedent'),
-                        largeur: etroit ? largeurCommande : null,
-                      ),
-                      commande(
-                        'Envoyer en direct',
-                        Icons.play_arrow_rounded,
-                        envoyerDirect,
-                        cle: const ValueKey('envoyer-direct-projection'),
-                        principal: true,
-                        largeur: etroit ? contraintes.maxWidth - 24 : null,
-                      ),
-                      commande(
-                        'Suivant',
-                        Icons.skip_next_rounded,
-                        () => _suivant(1),
-                        cle: const ValueKey('projection-suivant'),
-                        largeur: etroit ? largeurCommande : null,
-                      ),
-                      commande(
-                        _pause
-                            ? 'Reprendre'
-                            : (etroit ? 'Pause' : 'Pause logo'),
-                        _pause ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                        basculerPause,
-                        cle: const ValueKey('projection-pause'),
-                        largeur: etroit ? largeurCommande : null,
-                      ),
-                      commande(
-                        etroit ? 'Noir' : 'Écran noir',
-                        Icons.tv_off_rounded,
-                        () => _mettreDirect(BureauDiapo.noir),
-                        cle: const ValueKey('projection-noir'),
-                        largeur: etroit ? largeurCommande : null,
-                      ),
-                      commande(
-                        etroit ? 'Logo' : 'Logo église',
-                        Icons.church_rounded,
-                        () => _mettreDirect(BureauDiapo.logo),
-                        cle: const ValueKey('projection-logo'),
-                        largeur: etroit ? largeurCommande : null,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
+                  // Envoyer retiré, Projeter entête, double clic direct.
+                  const SizedBox(height: 2),
                   Center(
-                    child: SizedBox(width: largeurMoniteur, child: apercu),
+                    child: SizedBox(
+                      width: largeurMoniteur,
+                      child: GestureDetector(
+                        key: const ValueKey('direct-double-clic'),
+                        onDoubleTap: envoyerDirect,
+                        child: direct,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Center(
-                    child: SizedBox(width: largeurMoniteur, child: direct),
+                    child: SizedBox(
+                      width: largeurMoniteur,
+                      child: GestureDetector(
+                        key: const ValueKey('apercu-double-clic'),
+                        onDoubleTap: envoyerDirect,
+                        child: apercu,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   if (_message.isNotEmpty) ...[
@@ -9042,13 +9376,49 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                 ),
               ),
               const Divider(height: 1, color: BureauCouleurs.bordure),
-              if (_estProjection && (_sasTablette.isNotEmpty || _sasVerrouille))
-                _sasCompact(),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: _estProjection ? _reglagesSortie() : _etatDirect(),
-                ),
-              ),
+              if (_estProjection)
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_sasTablette.isNotEmpty || _sasVerrouille)
+                          _sasCompact(),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color:
+                                  _fenetre == null
+                                      ? BureauCouleurs.fondDoux
+                                      : const Color(0xFFE7F7EE),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              child: Text(
+                                _fenetre == null
+                                    ? 'HDMI à ouvrir, rail Sortie'
+                                    : 'HDMI prêt, télévision ouverte',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Flexible(child: SingleChildScrollView(child: _etatDirect())),
             ],
           );
         },
@@ -9411,85 +9781,6 @@ class _BureauRegieProjectionState extends State<BureauRegieProjection> {
                   ],
                 );
               },
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Text(
-                  'Taille du texte',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-                Expanded(
-                  child: Slider(
-                    activeColor: _palette.accent,
-                    thumbColor: _palette.accent,
-                    value: _reglages.taille,
-                    min: 0.7,
-                    max: 1.6,
-                    divisions: 18,
-                    onChanged: (v) {
-                      setState(() => _reglages = _reglages.copie(taille: v));
-                      _envoyerFenetre();
-                    },
-                    onChangeEnd: (_) => unawaited(_sauverCache()),
-                  ),
-                ),
-                Text(
-                  '${(_reglages.taille * 100).round()} %',
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                for (final fond in const [
-                  BureauFondProjection.blanc,
-                  BureauFondProjection.bleu,
-                ]) ...[
-                  Expanded(
-                    child: _segment(
-                      fond == BureauFondProjection.blanc ? 'Blanc' : 'Bleu',
-                      _reglages.fond == fond &&
-                          _reglages.contraste !=
-                              BureauContrasteProjection.bleuSurNuit,
-                      () {
-                        setState(
-                          () =>
-                              _reglages = _reglages.copie(
-                                fond: fond,
-                                contraste:
-                                    fond == BureauFondProjection.blanc
-                                        ? BureauContrasteProjection.nuitSurBlanc
-                                        : BureauContrasteProjection
-                                            .blancSurNuit,
-                              ),
-                        );
-                        _envoyerFenetre();
-                        unawaited(_sauverCache());
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Expanded(
-                  child: _segment(
-                    'Bleu clair',
-                    _reglages.contraste ==
-                        BureauContrasteProjection.bleuSurNuit,
-                    () {
-                      setState(
-                        () =>
-                            _reglages = _reglages.copie(
-                              fond: BureauFondProjection.bleu,
-                              contraste: BureauContrasteProjection.bleuSurNuit,
-                            ),
-                      );
-                      _envoyerFenetre();
-                      unawaited(_sauverCache());
-                    },
-                  ),
-                ),
-              ],
             ),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,

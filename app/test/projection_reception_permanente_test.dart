@@ -258,7 +258,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 900));
       expect(find.textContaining('élévision'), findsWidgets);
       expect(find.text('Aperçu'), findsOneWidget);
-      expect(find.text('Sources'), findsOneWidget);
+      expect(find.text('Sources'), findsWidgets);
+    expect(find.text('Bibliothèque'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(BureauCoquille),
