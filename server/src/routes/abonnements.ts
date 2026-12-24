@@ -19,6 +19,10 @@ import {
   resoudreLignePack,
 } from "../pack_go.js";
 import { prochaineReferenceAutomatique } from "../references_automatiques.js";
+import {
+  normaliserTypeOrganisation,
+  tarificationOrganisation,
+} from "../organisations.js";
 
 /**
  * Tranche P3 — Mon abonnement : abonnement annuel de l'église mère
@@ -71,16 +75,50 @@ const codePromoSchema = z.object({
 export async function racineMereAbonnement(db: Pool, churchId: string) {
   const { rows } = await db.query(
     `WITH RECURSIVE ancetres AS (
-       SELECT id, parent_church_id, name, code FROM churches WHERE id = $1
+       SELECT id, parent_church_id, name, code,
+              type_organisation, niveau_organisation
+         FROM churches WHERE id = $1
        UNION ALL
-       SELECT c.id, c.parent_church_id, c.name, c.code
+       SELECT c.id, c.parent_church_id, c.name, c.code,
+              c.type_organisation, c.niveau_organisation
          FROM churches c JOIN ancetres a ON c.id = a.parent_church_id
      )
-     SELECT id, name, code FROM ancetres
+     SELECT id, name, code, type_organisation, niveau_organisation
+       FROM ancetres
       WHERE parent_church_id IS NULL LIMIT 1`,
     [churchId],
   );
-  return rows[0] as { id: string; name: string; code: string } | undefined;
+  return rows[0] as
+    | {
+        id: string;
+        name: string;
+        code: string;
+        type_organisation: string;
+        niveau_organisation: string;
+      }
+    | undefined;
+}
+
+/**
+ * Facturation mouvement et cellule désactivée. Confirmation Axel
+ * requise avant activation des montants. Aucune facture, aucun
+ * paiement, aucun code promo pour ces types. Stockage payé en pack
+ * séparé seulement. Église inchangée, null.
+ */
+export async function refusFacturationOrganisation(
+  db: Pool,
+  churchId: string,
+): Promise<{ error: string; message: string } | null> {
+  const racine = await racineMereAbonnement(db, churchId);
+  const type = normaliserTypeOrganisation(racine?.type_organisation);
+  if (type === "eglise") return null;
+  return {
+    error: "facturation_organisation_desactivee",
+    message:
+      type === "cellule_association"
+        ? "Cellule ou association gratuite. Stockage payé seulement, en pack séparé."
+        : "Forfaits mouvement en proposition. Facturation désactivée, confirmation requise avant activation des montants.",
+  };
 }
 
 export interface PromoValidee {
@@ -429,13 +467,17 @@ export function registerAbonnementsRoutes(
       try {
         const { rows: racines } = await db.query(
           `WITH RECURSIVE ancetres AS (
-             SELECT id, parent_church_id, name FROM churches WHERE id = $1
+             SELECT id, parent_church_id, name,
+                    type_organisation, niveau_organisation
+               FROM churches WHERE id = $1
              UNION ALL
-             SELECT c.id, c.parent_church_id, c.name
+             SELECT c.id, c.parent_church_id, c.name,
+                    c.type_organisation, c.niveau_organisation
                FROM churches c
                JOIN ancetres a ON c.id = a.parent_church_id
            )
-           SELECT id, name FROM ancetres
+           SELECT id, name, type_organisation, niveau_organisation
+             FROM ancetres
             WHERE parent_church_id IS NULL LIMIT 1`,
           [req.session.churchId],
         );
@@ -445,7 +487,12 @@ export function registerAbonnementsRoutes(
             message: "Église introuvable.",
           });
         }
-        const mere = racines[0] as { id: string; name: string };
+        const mere = racines[0] as {
+          id: string;
+          name: string;
+          type_organisation: string;
+          niveau_organisation: string;
+        };
         const estAnnexe = mere.id !== req.session.churchId;
         const reglages = await lireReglages(db);
         const plans = await lirePlansAbonnement(db);
@@ -488,30 +535,62 @@ export function registerAbonnementsRoutes(
             }
           | undefined;
         const android = estClientAndroid(req.headers);
+        const typeOrganisation = normaliserTypeOrganisation(
+          mere.type_organisation,
+        );
+        const tarification = tarificationOrganisation(
+          mere.type_organisation,
+          usage?.membres ?? 0,
+        );
+        // Android, aucun prix. Proposition sans montants affichés.
+        const tarificationAffichee = tarification
+          ? android
+            ? {
+                ...tarification,
+                forfaits: tarification.forfaits.map((f) => {
+                  const { prix_annuel_fcfa: _prix, ...reste } = f;
+                  return reste;
+                }),
+              }
+            : tarification
+          : null;
         return reply.send({
+          type_organisation: normaliserTypeOrganisation(
+            mere.type_organisation,
+          ),
+          niveau_organisation: mere.niveau_organisation,
+          organisation: tarificationAffichee,
+          facturation_active: tarification ? false : true,
           est_annexe: estAnnexe,
           eglise_mere_nom: null,
           // Android, aucun prix, aucune recommandation achat.
-          ...(android ? {} : { tarifs_fcfa: tarifs }),
-          plans: plans.map((plan) =>
-            android ? planSansPrix(planJson(plan)) : planJson(plan),
-          ),
+          ...(android || tarification ? {} : { tarifs_fcfa: tarifs }),
+          plans: tarification
+            ? tarificationAffichee!.forfaits
+            : plans.map((plan) =>
+                android ? planSansPrix(planJson(plan)) : planJson(plan),
+              ),
           usage,
-          plan_recommande: android ? null : recommande.code,
+          plan_recommande: android
+            ? null
+            : tarification
+              ? tarification.forfait_recommande
+              : recommande.code,
           abonnement: ligne
             ? {
                 plan: ligne.plan, plan_code: ligne.plan_code,
-                membres_max: ligne.membres_max, annexes_max: ligne.annexes_max,
-                stockage_octets: ligne.stockage_octets===null?null:Number(ligne.stockage_octets),
-                publication_enseignements: ligne.publication_enseignements,
+                membres_max: tarification ? null : ligne.membres_max,
+                annexes_max: tarification ? null : ligne.annexes_max,
+                stockage_octets: tarification ? 0 : ligne.stockage_octets===null?null:Number(ligne.stockage_octets),
+                publication_enseignements: tarification ? true : ligne.publication_enseignements,
                 duree_annees: ligne.duree_annees,
                 ...(android ? {} : { montant_fcfa: ligne.montant_fcfa }),
-                statut: statutAbonnementAffiche(ligne.statut, ligne.date_debut, ligne.date_expiration, reglages.essai_jours),
+                statut: tarification ? "gratuit" : statutAbonnementAffiche(ligne.statut, ligne.date_debut, ligne.date_expiration, reglages.essai_jours),
                 date_debut: ligne.date_debut,
                 date_expiration: ligne.date_expiration,
                 essai_jours: reglages.essai_jours,
                 grace_jours: reglages.grace_jours,
-                lecture_seule: estClientIos(req.headers) ? false : ligne.lecture_seule,
+                lecture_seule: tarification ? false : estClientIos(req.headers) ? false : ligne.lecture_seule,
               }
             : {
                 plan: "base", plan_code: "base",
@@ -550,6 +629,11 @@ export function registerAbonnementsRoutes(
       }
       const { code, duree_annees, plan_code } = parsed.data;
       try {
+        const refus = await refusFacturationOrganisation(
+          db,
+          req.session.churchId,
+        );
+        if (refus) return reply.code(409).send(refus);
         const racine = await racineMereAbonnement(db, req.session.churchId);
         const promo = await validerCodePromoAbonnement(db, code, duree_annees, plan_code, racine?.id ?? req.session.churchId);
         if (!promo) {
@@ -658,6 +742,10 @@ export function registerAbonnementsRoutes(
         );
         const plans = await lirePlansAbonnement(db);
         const packs = await cataloguePacksMere(db, mere.id);
+        const tarificationOffrir = tarificationOrganisation(
+          mere.type_organisation,
+          (await lireUsageAbonnement(db, mere.id))?.membres ?? 0,
+        );
         const usage = await lireUsageAbonnement(db, mere.id);
         const recommande = usage ? planRecommande(plans.filter(p=>p.code!=="gratuit"), usage) : plans[2];
         const tarifs: Record<number,number> = {1:prixPlanDuree(recommande,1),3:prixPlanDuree(recommande,3),10:prixPlanDuree(recommande,10)};
@@ -685,10 +773,21 @@ export function registerAbonnementsRoutes(
           devise: "CAD",
           statut_mere: abo[0]?.statut ?? null, plan_actuel: abo[0]?.plan_code ?? 'base',
           date_expiration_mere: abo[0]?.date_expiration ?? null,
-          tarifs_fcfa: tarifs, plans: plans.map(planJson), packs,
+          type_organisation: normaliserTypeOrganisation(
+            mere.type_organisation,
+          ),
+          organisation: tarificationOffrir,
+          facturation_active: tarificationOffrir ? false : true,
+          ...(tarificationOffrir ? {} : { tarifs_fcfa: tarifs }),
+          plans: tarificationOffrir
+            ? tarificationOffrir.forfaits
+            : plans.map(planJson),
+          packs,
           catalogue_packs: packs, usage,
-          plan_recommande: recommande.code,
-          offres,
+          plan_recommande: tarificationOffrir
+            ? tarificationOffrir.forfait_recommande
+            : recommande.code,
+          offres: tarificationOffrir ? [] : offres,
           taux_cad: taux
             ? {
                 taux_change: taux.taux,
@@ -722,6 +821,11 @@ export function registerAbonnementsRoutes(
       try {
         const mere = await racineMere(req.session.churchId);
         if (!mere) return reply.code(404).send({ error: "not_found", message: "Église cible introuvable." });
+        const refus = await refusFacturationOrganisation(
+          db,
+          req.session.churchId,
+        );
+        if (refus) return reply.code(409).send(refus);
         const plan = await lirePlanAbonnement(db, parsed.data.plan_code);
         const montantAbonnementFcfa = prixPlanDuree(plan, parsed.data.duree_annees);
         if (!montantAbonnementFcfa || montantAbonnementFcfa <= 0) {

@@ -52,9 +52,12 @@ async function egliseParCode(db: Pool, codeBrut: string) {
     pays: string | null;
     country: string | null;
     logo_url: string | null;
+    type_organisation: string;
+    niveau_organisation: string;
   }>(
     `SELECT id, code, name AS nom, nom_temple,
-            temple_reduit, city AS ville, commune, pays, country, logo_url
+            temple_reduit, city AS ville, commune, pays, country, logo_url,
+            type_organisation, niveau_organisation
        FROM churches
       WHERE status = 'active'
         AND upper(code) = $1
@@ -109,6 +112,8 @@ export function registerVisiteurPublicRoutes(
         code_tutelle: string | null;
         temple_id: string;
         temple_nom: string;
+        type_organisation: string;
+        niveau_organisation: string;
         ville: string | null;
         pays: string | null;
         code: string;
@@ -156,7 +161,7 @@ export function registerVisiteurPublicRoutes(
                 coalesce(nullif(t.nom_temple, ''), t.name) AS temple_nom,
                 coalesce(nullif(t.commune, ''), t.city) AS ville,
                 coalesce(nullif(t.pays, ''), t.country) AS pays,
-                t.code
+                t.code, t.type_organisation, t.niveau_organisation
            FROM ministeres m
            JOIN churches t
              ON (t.id = m.id OR t.parent_church_id = m.id)
@@ -176,6 +181,8 @@ export function registerVisiteurPublicRoutes(
           ville: string | null;
           pays: string | null;
           code: string;
+          type_organisation: string;
+          niveau_organisation: string;
         }>;
       }> = [];
       for (const ligne of rows) {
@@ -198,6 +205,8 @@ export function registerVisiteurPublicRoutes(
           ville: ligne.ville,
           pays: ligne.pays,
           code: ligne.code,
+          type_organisation: ligne.type_organisation,
+          niveau_organisation: ligne.niveau_organisation,
         });
       }
       return reply.send({ ministeres });
@@ -248,6 +257,8 @@ export function registerVisiteurPublicRoutes(
           ville: eglise.commune || eglise.ville,
           pays: eglise.pays || eglise.country,
           logo_url: eglise.logo_url,
+          type_organisation: eglise.type_organisation,
+          niveau_organisation: eglise.niveau_organisation,
         },
         activites: activites.rows,
         calendrier: activites.rows,

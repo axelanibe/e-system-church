@@ -44,6 +44,13 @@ class Abonnement {
   final UsageAbonnement? usage;
   final String? planRecommande;
 
+  /// Organisations chrétiennes. Mouvement et cellule, facturation
+  /// désactivée, proposition serveur, confirmation requise.
+  final String typeOrganisation;
+  final String niveauOrganisation;
+  final bool facturationActive;
+  final String? messageOrganisation;
+
   const Abonnement({
     required this.estAnnexe,
     this.egliseMereNom,
@@ -63,6 +70,10 @@ class Abonnement {
     this.plans = const [],
     this.usage,
     this.planRecommande,
+    this.typeOrganisation = 'eglise',
+    this.niveauOrganisation = 'racine',
+    this.facturationActive = true,
+    this.messageOrganisation,
   });
 
   bool get essaiProlonge =>
@@ -165,6 +176,11 @@ class Abonnement {
               )
               : null,
       planRecommande: json['plan_recommande'] as String?,
+      typeOrganisation: json['type_organisation'] as String? ?? 'eglise',
+      niveauOrganisation: json['niveau_organisation'] as String? ?? 'racine',
+      facturationActive: json['facturation_active'] as bool? ?? true,
+      messageOrganisation:
+          (json['organisation'] as Map?)?['message'] as String?,
     );
   }
 }
@@ -244,7 +260,9 @@ class PlanAbonnement {
     nom: j['nom'] as String? ?? 'Base',
     membresMax: (j['membres_max'] as num?)?.toInt(),
     annexesMax: (j['annexes_max'] as num?)?.toInt(),
-    stockageOctets: (j['stockage_octets'] as num?)?.toInt(),
+    stockageOctets:
+        ((j['stockage_octets'] ?? j['stockage_inclus_octets']) as num?)
+            ?.toInt(),
     prixAnnuelFcfa: (j['prix_annuel_fcfa'] as num?)?.toInt() ?? 0,
     publicationEnseignements: j['publication_enseignements'] as bool? ?? true,
     prixDurees: (j['prix_durees_fcfa'] as Map? ?? const {}).map(

@@ -145,6 +145,19 @@ export function dbError(reply: FastifyReply, e: unknown): void {
     reply.code(409).send({ error: err.detail, message: err.message });
     return;
   }
+  if (
+    err?.code === "P0001" &&
+    err.detail &&
+    [
+      "fonction_organisation_invalide",
+      "leader_mouvement_unique",
+      "type_organisation_different",
+      "organisation_racine_introuvable",
+    ].includes(err.detail)
+  ) {
+    reply.code(409).send({ error: err.detail, message: err.message });
+    return;
+  }
   if (err?.code === "P0001" && err.detail === "enseignements_gratuit_fermes") {
     reply.code(403).send({ error: err.detail, message: err.message });
     return;

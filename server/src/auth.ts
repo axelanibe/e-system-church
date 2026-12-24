@@ -20,6 +20,14 @@ import {
   type ResolutionTutelle,
 } from "./tutelle.js";
 import {
+  configurationOrganisation,
+  normaliserNiveauOrganisation,
+  normaliserTypeOrganisation,
+  type ConfigurationOrganisation,
+  type NiveauOrganisation,
+  type TypeOrganisation,
+} from "./organisations.js";
+import {
   envoyerCourrielsQuota,
   verifierQuotaAvantAjout,
   type AlerteQuota,
@@ -70,6 +78,13 @@ export const registerSchema = z.object({
      * les anciens clients sont évalués sur le nom d'église seul.
      */
     affiliation: z.enum(["independante", "annexe", "inconnu"]).optional(),
+    /**
+     * Organisations chrétiennes, choix à l'inscription. Défaut église,
+     * anciens clients inchangés. Satellite, type de la racine exigé.
+     */
+    type_organisation: z
+      .enum(["eglise", "mouvement", "cellule_association"])
+      .default("eglise"),
     nom_ministere: z.string().min(2).max(200).optional(),
     nom_temple: z.string().min(2).max(200).optional(),
     adresse: z.string().min(2).max(300).optional(),
@@ -175,11 +190,37 @@ export interface ChurchSummary {
   modele_financier?: string | null;
   pays_facturation_iso?: string | null;
   pays_facturation_date_effet?: string | null;
+  /** Organisations chrétiennes, défaut église racine. */
+  type_organisation?: TypeOrganisation;
+  niveau_organisation?: NiveauOrganisation;
+  configuration_organisation?: ConfigurationOrganisation;
 }
 
 export interface Membership {
   church: ChurchSummary;
   role: string;
+}
+
+/** Type, niveau et configuration séparée, réponse serveur unique. */
+export function champsOrganisation(ligne: {
+  type_organisation?: unknown;
+  niveau_organisation?: unknown;
+  parent_church_id?: string | null;
+}): {
+  type_organisation: TypeOrganisation;
+  niveau_organisation: NiveauOrganisation;
+  configuration_organisation: ConfigurationOrganisation;
+} {
+  const type = normaliserTypeOrganisation(ligne.type_organisation);
+  const niveau = normaliserNiveauOrganisation(
+    ligne.niveau_organisation,
+    ligne.parent_church_id,
+  );
+  return {
+    type_organisation: type,
+    niveau_organisation: niveau,
+    configuration_organisation: configurationOrganisation(type, niveau),
+  };
 }
 
 export type LoginResult =
@@ -280,6 +321,7 @@ export async function issueTokenForChurch(
 > {
   const { rows } = await db.query(
     `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.parent_church_id, c.status,
+            c.type_organisation, c.niveau_organisation,
             c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
             c.description, c.horaires_cultes
        FROM church_users cu
@@ -308,6 +350,7 @@ export async function issueTokenForChurch(
     fuseau_horaire: m.fuseau_horaire as string,
     description: m.description as string | null,
     horaires_cultes: m.horaires_cultes as unknown,
+    ...champsOrganisation(m),
   };
   const token = signToken(
     { sub: userId, churchId, role: church.role, v: tokenVersion },
@@ -653,7 +696,7 @@ export async function registerChurch(
   rawInput: unknown,
 ): Promise<
   | { ok: true; token: string; refreshToken: string; user: { id: string; full_name: string; email: string }; church: ChurchSummary & { role: "admin_eglise" }; eglises: Membership[]; rattachement: { id: string; status: string; parent_church_id: string; parent_nom: string; origine: string } | null; pack_capacite: { taille_go: number; statut: string } | null }
-  | { ok: false; reason: "invalid_input" | "email_taken" | "phone_taken" | "invalid_parent_code" | "quota_indisponible" }
+  | { ok: false; reason: "invalid_input" | "email_taken" | "phone_taken" | "invalid_parent_code" | "quota_indisponible" | "type_organisation_different" }
   | { ok: false; reason: "pare_feu_ministere"; pare_feu: BlocagePareFeu }
 > {
   const parsed = registerSchema.safeParse(rawInput);
@@ -698,6 +741,24 @@ export async function registerChurch(
       resolutionTutelle = resolution;
     }
     const parent = resolutionTutelle?.parent ?? null;
+
+    // Satellite, même type que la racine seulement. Isolation des
+    // configurations, aucun rattachement entre types différents.
+    if (
+      parent &&
+      normaliserTypeOrganisation(parent.type_organisation) !==
+        eglise.type_organisation
+    ) {
+      await client.query("ROLLBACK");
+      return { ok: false, reason: "type_organisation_different" };
+    }
+    const niveauOrganisation: NiveauOrganisation = parent
+      ? "satellite"
+      : "racine";
+    const configuration = configurationOrganisation(
+      eglise.type_organisation,
+      niveauOrganisation,
+    );
 
     // Pare-feu intelligent ministère : nom exact d'une racine active,
     // ou nom fortement semblable avec signaux concordants, bloqué
@@ -792,10 +853,11 @@ export async function registerChurch(
       `INSERT INTO churches (code, code_fidele, name, city, phone, email, status,
                              pays, country, modele_financier,
                              nom_ministere, nom_temple, affiliation_declaree,
-                             address)
+                             address, type_organisation, niveau_organisation)
        VALUES ($1, $2, $3, $4, $5, $6, 'active', $7,
-               COALESCE($8, 'Côte d’Ivoire'), $9, $10, $11, $12, $13)
+               COALESCE($8, 'Côte d’Ivoire'), $9, $10, $11, $12, $13, $14, $15)
        RETURNING id, code, code_fidele, name, parent_church_id, status,
+                 type_organisation, niveau_organisation,
                  logo_url, couleur_principale, devise, fuseau_horaire,
                  description, horaires_cultes, pays, country, modele_financier,
                  nom_ministere, nom_temple, affiliation_declaree`,
@@ -803,9 +865,10 @@ export async function registerChurch(
        eglise.email ?? null, paysIso, eglise.country ?? null, modele,
        eglise.nom_ministere ?? null, eglise.nom_temple ?? null,
        eglise.affiliation ?? "inconnu",
-       eglise.adresse ?? eglise.address ?? null],
+       eglise.adresse ?? eglise.address ?? null,
+       eglise.type_organisation, niveauOrganisation],
     );
-    const church = churchRows[0];
+    const church = { ...churchRows[0], ...champsOrganisation(churchRows[0]) };
 
     // Essai gratuit 30 jours (point O) : la nouvelle église naît avec
     // une ligne d'abonnement 'essai' ; après l'expiration + 30 jours
@@ -828,10 +891,10 @@ export async function registerChurch(
       [user.id, church.id],
     );
 
-    // Fondateur, Pasteur Principal partout. Fiche membre créée dès
-    // l'inscription, fonction Pasteur Principal, département
-    // Conseil de l'église. Aucun responsable générique pour lui.
-    // Fiche, conseil, annuaire et actes lisent cette fonction.
+    // Fondateur selon configuration séparée. Église, Pasteur
+    // Principal, Conseil de l'église, inchangé. Mouvement racine,
+    // Leader, Bureau. Cellule racine, Président, Bureau national.
+    // Satellite, responsable ou président simple selon type.
     const matriculeFondateur = await generateMatricule(
       client,
       admin.full_name,
@@ -842,11 +905,11 @@ export async function registerChurch(
       `INSERT INTO members
          (church_id, user_id, matricule, full_name, phone, email,
           department, fonction, status)
-       VALUES ($1,$2,$3,$4,$5,$6,'Conseil de l’église',
-               'Pasteur Principal','actif')
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'actif')
        RETURNING id`,
       [church.id, user.id, matriculeFondateur, admin.full_name,
-       adminPhone, emailNorm],
+       adminPhone, emailNorm, configuration.departement_fondateur,
+       configuration.fonction_fondateur],
     );
     await client.query(
       `UPDATE users SET member_id = $2 WHERE id = $1`,
@@ -855,9 +918,9 @@ export async function registerChurch(
     await client.query(
       `INSERT INTO membre_departements (church_id, member_id, departement_id)
        SELECT $1, $2, id FROM departements
-        WHERE church_id = $1 AND nom = 'Conseil de l’église'
+        WHERE church_id = $1 AND nom = $3
        ON CONFLICT DO NOTHING`,
-      [church.id, membreFondateur[0].id],
+      [church.id, membreFondateur[0].id, configuration.departement_fondateur],
     );
 
     let rattachement: {
@@ -910,7 +973,12 @@ export async function registerChurch(
       churchId: church.id,
       userId: user.id,
       action: "eglise.inscrite",
-      details: { church_name: church.name, rattachement_demande: rattachement !== null },
+      details: {
+        church_name: church.name,
+        rattachement_demande: rattachement !== null,
+        type_organisation: eglise.type_organisation,
+        niveau_organisation: niveauOrganisation,
+      },
     });
 
     await client.query("COMMIT");
@@ -1001,14 +1069,39 @@ export async function seedCatalogues(
   client: Pool | PoolClient,
   churchId: string,
 ): Promise<void> {
-  for (const d of DEPARTEMENTS_DEFAUT) {
+  // Configuration séparée lue en base, tous les chemins de création
+  // couverts. Église, catalogues historiques inchangés. Mouvement et
+  // cellule, départements et fonctions de leur gouvernance seulement.
+  const { rows: orgRows } = await client.query<{
+    type_organisation: string;
+    niveau_organisation: string;
+    parent_church_id: string | null;
+  }>(
+    `SELECT type_organisation, niveau_organisation, parent_church_id
+       FROM churches WHERE id = $1`,
+    [churchId],
+  );
+  const configuration = configurationOrganisation(
+    orgRows[0]?.type_organisation,
+    orgRows[0]?.niveau_organisation,
+    orgRows[0]?.parent_church_id,
+  );
+  const departements =
+    configuration.type_organisation === "eglise"
+      ? DEPARTEMENTS_DEFAUT
+      : configuration.departements;
+  const fonctions: readonly string[] =
+    configuration.type_organisation === "eglise"
+      ? FONCTIONS_DEFAUT
+      : configuration.fonctions;
+  for (const d of departements) {
     await client.query(
       `INSERT INTO departements (church_id, nom, description) VALUES ($1, $2, $3)
        ON CONFLICT (church_id, nom) DO NOTHING`,
       [churchId, d.nom, `Pôle : ${d.pole}`],
     );
   }
-  for (const nom of FONCTIONS_DEFAUT) {
+  for (const nom of fonctions) {
     await client.query(
       `INSERT INTO fonctions (church_id, nom) VALUES ($1, $2)
        ON CONFLICT (church_id, nom) DO NOTHING`,
@@ -1137,6 +1230,7 @@ export async function inscriptionMembreParCode(
     const { rows: churchRows } = invitation || eglise_id
       ? await client.query(
           `SELECT id, code, code_fidele, name, parent_church_id, status,
+                  type_organisation, niveau_organisation,
                   logo_url, couleur_principale, devise, fuseau_horaire,
                   description, horaires_cultes
              FROM churches WHERE id = $1 AND status = 'active'`,
@@ -1144,6 +1238,7 @@ export async function inscriptionMembreParCode(
         )
       : await client.query(
           `SELECT id, code, code_fidele, name, parent_church_id, status,
+                  type_organisation, niveau_organisation,
                   logo_url, couleur_principale, devise, fuseau_horaire,
                   description, horaires_cultes
              FROM churches WHERE upper(code_fidele) = $1 AND status = 'active'`,
@@ -1264,13 +1359,24 @@ export async function inscriptionMembreParCode(
       type: "membre.nouveau",
       referenceId: memberId,
       titre: "Nouveau membre",
-      message: `${nom_prenom} vient de s'inscrire dans votre église. Matricule ${matricule}.`,
+      message: `${nom_prenom} vient de s'inscrire dans votre ${configurationOrganisation(church.type_organisation, church.niveau_organisation, church.parent_church_id).vocabulaire.organisation.toLowerCase()}. Matricule ${matricule}.`,
     });
     await auditLog(client, {
       churchId: church.id as string,
       userId,
       action: "fidele.inscrit_par_code",
-      details: { member_id: memberId, matricule, source: sourceInscription, department: department ?? null, fonction: fonctionNorm },
+      details: {
+        member_id: memberId,
+        matricule,
+        source: sourceInscription,
+        department: department ?? null,
+        fonction: fonctionNorm,
+        type_organisation: normaliserTypeOrganisation(church.type_organisation),
+        niveau_organisation: normaliserNiveauOrganisation(
+          church.niveau_organisation,
+          church.parent_church_id,
+        ),
+      },
     });
     await client.query("COMMIT");
 
@@ -1303,6 +1409,7 @@ export async function chargerEglises(
 ): Promise<Membership[]> {
   const { rows: memberships } = await db.query(
     `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id, c.status,
+            c.type_organisation, c.niveau_organisation,
             c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
             c.description, c.horaires_cultes, c.nom_temple, c.temple_reduit,
             c.abreviation, c.commune, c.pays, c.country, c.prefere_temple_reduit,
@@ -1341,6 +1448,7 @@ export async function chargerEglises(
       pays_facturation_iso: m.pays_facturation_iso as string | null,
       pays_facturation_date_effet:
         m.pays_facturation_date_effet as string | null,
+      ...champsOrganisation(m),
     },
   }));
 }

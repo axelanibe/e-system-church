@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, generateChurchCode, seedCatalogues, tirerCodeFideleLibre } from "../auth.js";
+import { auditLog, champsOrganisation, generateChurchCode, seedCatalogues, tirerCodeFideleLibre } from "../auth.js";
 import { dbError, refuserSiTutelle, requireAuth, requireRole } from "../middleware.js";
 import { seedPostesPrevisibles } from "../postes_previsibles.js";
 import {
@@ -62,6 +62,8 @@ interface TreeNode {
   description: string | null;
   horaires_cultes: unknown;
   membres_actifs: number;
+  type_organisation: string;
+  niveau_organisation: string;
   children: TreeNode[];
 }
 
@@ -129,10 +131,11 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
         const { rows } = await client.query(
           `INSERT INTO churches (code, code_fidele, name, city, phone, email, parent_church_id, status)
            VALUES ($1, $2, $3, $4, $5, $6, $7, 'active')
-           RETURNING id, code, code_fidele, name, parent_church_id, city, status`,
+           RETURNING id, code, code_fidele, name, parent_church_id, city, status,
+                    type_organisation, niveau_organisation`,
           [code, codeFidele, name, city, phone ?? null, email ?? null, req.session.churchId],
         );
-        const sub = rows[0];
+        const sub = { ...rows[0], ...champsOrganisation(rows[0]) };
 
         // Le créateur devient l'admin initial de la sous-église.
         await client.query(
@@ -255,11 +258,13 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
       const { rows } = await db.query(
         `WITH RECURSIVE arbre AS (
            SELECT id, code, name, city, status, parent_church_id,
+                  type_organisation, niveau_organisation,
                   logo_url, couleur_principale, devise, fuseau_horaire,
                   description, horaires_cultes
              FROM churches WHERE id = $1
            UNION ALL
            SELECT c.id, c.code, c.name, c.city, c.status, c.parent_church_id,
+                  c.type_organisation, c.niveau_organisation,
                   c.logo_url, c.couleur_principale, c.devise, c.fuseau_horaire,
                   c.description, c.horaires_cultes
              FROM churches c
@@ -290,6 +295,7 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
           description: r.description as string | null,
           horaires_cultes: r.horaires_cultes as unknown,
           membres_actifs: r.membres_actifs as number,
+          ...champsOrganisation(r),
           children: [],
         });
       }
@@ -306,7 +312,8 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
       // Demandes de rattachement en attente adressées à mon église (elle est la mère).
       const { rows: demandes } = await db.query(
         `SELECT r.id, r.status, r.created_at,
-                c.id AS eglise_id, c.code AS eglise_code, c.name AS eglise_nom, c.city AS eglise_ville
+                c.id AS eglise_id, c.code AS eglise_code, c.name AS eglise_nom, c.city AS eglise_ville,
+                c.type_organisation, c.niveau_organisation
            FROM rattachements r
            JOIN churches c ON c.id = r.church_id
           WHERE r.parent_church_id = $1 AND r.status = 'en_attente'

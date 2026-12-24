@@ -9,6 +9,7 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../services/api_service.dart';
 import '../state/app_state.dart';
+import '../utils/organisation_config.dart';
 import '../utils/organes_eglise.dart';
 import '../utils/villes_pays.dart';
 import 'login_plateforme_screen.dart';
@@ -73,6 +74,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _deviseController = TextEditingController(text: 'FCFA');
   final _adresseController = TextEditingController();
   String _affiliation = 'inconnu';
+  String _typeOrganisation = 'eglise';
+
+  OrganisationConfig get _organisation =>
+      organisationConfig(_typeOrganisation);
 
   bool _loading = false;
   String? _error;
@@ -304,6 +309,176 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  /// Choix du type, champ compact, tiroir bas. Configuration et
+  /// vocabulaire séparés dès l'inscription. Satellite, même type
+  /// que la racine, contrôle serveur à la demande.
+  Future<void> _ouvrirTiroirTypeOrganisation() async {
+    final choisi = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: PaletteEsc.blanc,
+      constraints: const BoxConstraints(maxWidth: 560),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder:
+          (contexte) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: PaletteEsc.ligne,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Que créez-vous ?',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final choix in organisationsChretiennes)
+                  Material(
+                    color: PaletteEsc.blanc,
+                    child: InkWell(
+                      key: Key('type_organisation_choix_${choix.type}'),
+                      onTap: () => Navigator.of(contexte).pop(choix.type),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    choix.libelle,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 15.5,
+                                      fontWeight:
+                                          _typeOrganisation == choix.type
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                      color: PaletteEsc.texte,
+                                    ),
+                                  ),
+                                  Text(
+                                    choix.gouvernance,
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 12.5,
+                                      color: PaletteEsc.texteSecondaire,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_typeOrganisation == choix.type)
+                              const IconeLucide(
+                                nom: 'check',
+                                taille: 22,
+                                couleur: PaletteEsc.bleu,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+    );
+    if (choisi != null && mounted) {
+      setState(() => _typeOrganisation = choisi);
+    }
+  }
+
+  Widget _champTypeOrganisation() {
+    return Material(
+      color: PaletteEsc.blanc,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        key: const Key('champ_type_organisation'),
+        onTap: _ouvrirTiroirTypeOrganisation,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: PaletteEsc.ligne),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'Type d’organisation',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                    Text(
+                      _organisation.libelle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: PaletteEsc.texte,
+                      ),
+                    ),
+                    Text(
+                      _organisation.gouvernance,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        color: PaletteEsc.texteSecondaire,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const IconeLucide(
+                nom: 'chevron-down',
+                taille: 22,
+                couleur: PaletteEsc.texteSecondaire,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _champAffiliation() {
     return Material(
       color: PaletteEsc.blanc,
@@ -449,6 +624,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         nomMinistere: _ministereController.text.trim(),
         nomTemple: _churchNameController.text.trim(),
         adresse: _adresseController.text.trim(),
+        typeOrganisation: _typeOrganisation,
       );
       try {
         await etat.api.updateProfil(
@@ -563,6 +739,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       'pays': _paysIso,
                       'country': indicatifParIso(_paysIso).nom,
                       'affiliation': _annexe ? 'annexe' : _affiliation,
+                      'type_organisation': _typeOrganisation,
                       'nom_ministere': _ministereController.text.trim(),
                       'nom_temple': _churchNameController.text.trim(),
                       if (_adresseController.text.trim().isNotEmpty)
@@ -666,7 +843,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Text(
                 '${_cityController.text.trim()}, '
                 '${indicatifParIso(_paysIso).nom} · '
-                'Compte créé, essai gratuit, 30 jours',
+                '${_organisation.estEglise ? 'Compte créé, essai gratuit, 30 jours' : 'Compte créé, ${_organisation.libelle}'}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontFamily: 'Inter',
@@ -677,7 +854,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 12),
               _ligneBienvenue(
-                'Pasteur Principal',
+                _organisation.dirigeantPourNiveau(
+                  _annexe ? 'satellite' : 'racine',
+                ),
                 _adminNameController.text.trim(),
               ),
               _ligneBienvenue(
@@ -686,7 +865,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               if (_deviseController.text.trim().isNotEmpty)
                 _ligneBienvenue('Devise', _deviseController.text.trim()),
-              _ligneBienvenue('Code église', _bienvenueCode),
+              _ligneBienvenue(
+                _organisation.estEglise ? 'Code église' : 'Code organisation',
+                _bienvenueCode,
+              ),
               if (_bienvenueCodeFidele != null &&
                   _bienvenueCodeFidele!.isNotEmpty)
                 _ligneBienvenue('Code fidèle', _bienvenueCodeFidele!),
@@ -698,7 +880,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         const SizedBox(height: 12),
         BoutonConnexionMaquette(
-          libelle: _annexe ? 'Ouvrir mon annexe' : 'Ouvrir mon église',
+          libelle: _annexe
+              ? (_organisation.estEglise
+                  ? 'Ouvrir mon annexe'
+                  : 'Ouvrir mon satellite')
+              : 'Ouvrir mon ${_organisation.libelle.toLowerCase()}',
           onPressed:
               () => Navigator.of(context).popUntil((route) => route.isFirst),
         ),
@@ -708,7 +894,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   String get _nomApercu {
     final temple = _churchNameController.text.trim();
-    if (temple.isEmpty) return 'Mon église';
+    if (temple.isEmpty) {
+      return _organisation.estEglise
+          ? 'Mon église'
+          : 'Mon ${_organisation.libelle.toLowerCase()}';
+    }
     if (temple.length <= 24) return temple;
     final reduit = _reduitController.text.trim();
     final abreviation = _abreviationController.text.trim();
@@ -973,7 +1163,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
               titre:
                   _bienvenue
                       ? 'Bienvenue'
-                      : (_annexe ? 'Nouvelle annexe' : 'Créer une église'),
+                      : (_annexe
+                          ? (_organisation.estEglise
+                              ? 'Nouvelle annexe'
+                              : 'Nouveau satellite')
+                          : _organisation.libelleCreation),
             ),
             Expanded(
               child: SingleChildScrollView(
@@ -1001,18 +1195,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           999,
                                         ),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          IconeLucide(
+                                          const IconeLucide(
                                             nom: 'check',
                                             taille: 16,
                                             couleur: PaletteEsc.bleuFonce,
                                           ),
-                                          SizedBox(width: 6),
+                                          const SizedBox(width: 6),
                                           Text(
-                                            'Essai gratuit, 30 jours, sans carte',
-                                            style: TextStyle(
+                                            _organisation.estEglise
+                                                ? 'Essai gratuit, 30 jours, sans carte'
+                                                : _typeOrganisation ==
+                                                        'cellule_association'
+                                                ? 'Gratuit, stockage payé seulement'
+                                                : 'Proposition, facturation désactivée',
+                                            style: const TextStyle(
                                               fontFamily: 'Inter',
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
@@ -1030,11 +1229,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        _champAffiliation(),
+                                        _champTypeOrganisation(),
                                         const SizedBox(height: 12),
+                                        if (_organisation.estEglise) ...[
+                                          _champAffiliation(),
+                                          const SizedBox(height: 12),
+                                        ],
                                         if (!_bienvenue) ...[
                                           RechercheEgliseSmart(
-                                            libelle: 'Code ou ministère',
+                                            libelle: _organisation.estEglise
+                                                ? 'Code ou ministère'
+                                                : 'Code ou racine',
                                             boutonPrincipal: false,
                                             onTemple: (ministere, temple) {
                                               setState(() {
@@ -1173,8 +1378,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         ),
                                         ChampTexteConnexion(
                                           controller: _ministereController,
-                                          libelle: 'Nom complet du ministère',
-                                          aide: 'Ministère, nom officiel',
+                                          libelle: _organisation.nomComplet,
+                                          aide: 'Nom officiel',
                                           action: TextInputAction.next,
                                         ),
                                         Column(
@@ -1183,9 +1388,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           children: [
                                             Row(
                                               children: [
-                                                const Expanded(
+                                                Expanded(
                                                   child: Text(
-                                                    'Nom du temple',
+                                                    _organisation.nomLieu,
                                                     style: TextStyle(
                                                       fontFamily: 'Inter',
                                                       fontSize: 13,
@@ -1247,7 +1452,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                 color: PaletteEsc.texte,
                                               ),
                                               decoration: InputDecoration(
-                                                hintText: 'Temple Shalom',
+                                                hintText: _organisation.estEglise
+                                                    ? 'Temple Shalom'
+                                                    : 'Nom du siège',
                                                 filled: true,
                                                 fillColor: PaletteEsc.blanc,
                                                 contentPadding:
@@ -1296,13 +1503,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         if (templeLong) ...[
                                           ChampTexteConnexion(
                                             controller: _reduitController,
-                                            libelle: 'Nom du temple réduit',
-                                            aide: 'Temple Shalom',
+                                            libelle: 'Nom réduit',
+                                            aide: _organisation.estEglise
+                                                ? 'Temple Shalom'
+                                                : 'Nom réduit',
                                             action: TextInputAction.next,
                                           ),
                                           ChampTexteConnexion(
                                             controller: _abreviationController,
-                                            libelle: 'Abréviation du ministère',
+                                            libelle: 'Abréviation',
                                             aide: 'MEIPP',
                                             action: TextInputAction.next,
                                           ),
@@ -1385,7 +1594,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         ),
                                         ChampTexteConnexion(
                                           controller: _adresseController,
-                                          libelle: 'Adresse du temple',
+                                          libelle: 'Adresse',
                                           aide: 'Quartier, rue, repère',
                                           action: TextInputAction.next,
                                         ),
@@ -1397,14 +1606,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         ),
                                         ChampTexteConnexion(
                                           controller: _adminNameController,
-                                          libelle: 'Pasteur Principal',
-                                          aide: 'Nom du Pasteur Principal',
+                                          libelle: _organisation.dirigeantPourNiveau(
+                                            _annexe ? 'satellite' : 'racine',
+                                          ),
+                                          aide: 'Nom du dirigeant',
                                           action: TextInputAction.next,
                                           validateur:
                                               (v) =>
                                                   (v == null ||
                                                           v.trim().length < 2)
-                                                      ? 'Écris le nom du Pasteur Principal.'
+                                                      ? 'Écris le nom du dirigeant.'
                                                       : null,
                                         ),
                                         ChampTexteConnexion(
@@ -1489,8 +1700,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         _loading
                                             ? 'Création…'
                                             : (_annexe
-                                                ? 'Créer mon annexe'
-                                                : 'Créer mon église'),
+                                                ? (_organisation.estEglise
+                                                    ? 'Créer mon annexe'
+                                                    : 'Créer mon satellite')
+                                                : _organisation
+                                                    .libelleBoutonCreation),
                                     onPressed: _loading ? null : _register,
                                   ),
                                 ],

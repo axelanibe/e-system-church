@@ -553,6 +553,7 @@ class HttpApiService implements ApiService {
     String? nomMinistere,
     String? nomTemple,
     String? adresse,
+    String? typeOrganisation,
   }) async {
     final data = await _call(
       'POST',
@@ -573,6 +574,7 @@ class HttpApiService implements ApiService {
           if (nomTemple != null && nomTemple.isNotEmpty)
             'nom_temple': nomTemple,
           if (adresse != null && adresse.isNotEmpty) 'adresse': adresse,
+          if (typeOrganisation != null) 'type_organisation': typeOrganisation,
         },
         'admin': {
           'full_name': adminName,

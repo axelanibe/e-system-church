@@ -19,6 +19,8 @@ export interface MereTutelle {
   city: string | null;
   parent_church_id: string | null;
   status: string;
+  type_organisation: string;
+  niveau_organisation: string;
 }
 
 export interface ResolutionTutelle {
@@ -56,7 +58,8 @@ async function lireEglise(
   verrouiller = false,
 ): Promise<MereTutelle | null> {
   const { rows } = await client.query<MereTutelle>(
-    `SELECT id, code, name, city, parent_church_id, status
+    `SELECT id, code, name, city, parent_church_id, status,
+            type_organisation, niveau_organisation
        FROM churches
       WHERE id = $1${verrouiller ? " FOR UPDATE" : ""}`,
     [id],
@@ -129,7 +132,8 @@ export async function resoudreMereTutelle(
       );
     } else {
       const { rows } = await client.query<MereTutelle>(
-        `SELECT id, code, name, city, parent_church_id, status
+        `SELECT id, code, name, city, parent_church_id, status,
+                type_organisation, niveau_organisation
            FROM churches
           WHERE code = $1${entree.verrouiller === false ? "" : " FOR UPDATE"}`,
         [code],

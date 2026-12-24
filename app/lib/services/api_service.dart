@@ -126,6 +126,7 @@ abstract class ApiService {
     String? nomMinistere,
     String? nomTemple,
     String? adresse,
+    String? typeOrganisation,
   });
 
   Future<Map<String, dynamic>> demandePareFeu(Map<String, dynamic> payload);

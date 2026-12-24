@@ -659,9 +659,11 @@ class FauxApiService implements ApiService {
     String? nomMinistere,
     String? nomTemple,
     String? adresse,
+    String? typeOrganisation,
   }) async {
     await _latence();
     packCapaciteInscriptionTest = packCapaciteGo;
+    typeOrganisationInscriptionTest = typeOrganisation;
     Church? parent;
     if (parentCode != null && parentCode.isNotEmpty) {
       parent = _data.churchByCode(parentCode.trim().toUpperCase());
@@ -689,6 +691,8 @@ class FauxApiService implements ApiService {
       status: 'active',
       devise: 'FCFA',
       fuseauHoraire: 'Africa/Abidjan',
+      typeOrganisation: typeOrganisation ?? 'eglise',
+      niveauOrganisation: parent == null ? 'racine' : 'satellite',
     );
     _data.churches.add(eglise);
     _data.membersByChurch[eglise.id] = [];
@@ -8593,6 +8597,7 @@ class FauxApiService implements ApiService {
 
   /// Pack capacité choisi à l'inscription de test.
   int? packCapaciteInscriptionTest;
+  String? typeOrganisationInscriptionTest;
 
   /// Commandes de pack de test en attente de paiement.
   final List<PackEnAttente> packsEnAttenteTest = [];

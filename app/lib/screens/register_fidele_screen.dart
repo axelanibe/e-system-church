@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../state/app_state.dart';
+import '../utils/organisation_config.dart';
 import '../utils/organes_eglise.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/recherche_eglise.dart';
@@ -60,6 +61,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   Map<String, dynamic>? _egliseReconnue;
   Map<String, dynamic>? _templeChoisi;
   String? _matricule;
+  String? _organisationReconnue;
   String? _photoAvertissement;
 
   @override
@@ -237,6 +239,13 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
       if (!mounted) return;
       setState(() {
         _matricule = result.matricule;
+        // Code unique reconnu, type et niveau satellite compris.
+        final organisation = result.auth?.church;
+        _organisationReconnue =
+            organisation == null
+                ? null
+                : '${organisation.organisation.libelle} · '
+                    '${organisation.organisation.libelleNiveau(organisation.niveauOrganisation)}';
         _photoAvertissement = avertissement;
         _etape = 4;
       });
@@ -315,6 +324,19 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                   ),
                 ),
               ],
+              if (_organisationReconnue != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _organisationReconnue!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.bleu,
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               const Text(
                 'Compte créé. Ta carte membre est prête.',
@@ -364,11 +386,17 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         : '${invitation['eglise_nom'] ?? 'Code fidèle'}';
     final sousTitre = _templeChoisi != null
         ? [
+            if (_templeChoisi!['type_organisation'] != null)
+              '${libelleTypeOrganisation(_templeChoisi!['type_organisation'] as String?)} · '
+                  '${libelleNiveauOrganisation(_templeChoisi!['type_organisation'] as String?, _templeChoisi!['niveau_organisation'] as String?)}',
             _templeChoisi!['ville'],
             _templeChoisi!['pays'],
           ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
         : reconnue != null
         ? [
+            if (reconnue['type_organisation'] != null)
+              '${libelleTypeOrganisation(reconnue['type_organisation'] as String?)} · '
+                  '${libelleNiveauOrganisation(reconnue['type_organisation'] as String?, reconnue['niveau_organisation'] as String?)}',
             reconnue['ville'],
             reconnue['pays'],
             reconnue['code'] ?? _codeController.text.trim().toUpperCase(),

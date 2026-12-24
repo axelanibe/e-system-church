@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, creerTicketUrl, login, refreshSession, registerChurch, revokeRefreshToken } from "../auth.js";
+import { auditLog, champsOrganisation, creerTicketUrl, login, refreshSession, registerChurch, revokeRefreshToken } from "../auth.js";
 import { dbError, requireAuth } from "../middleware.js";
 import { reponseBlocagePareFeu } from "../pare_feu_ministere.js";
 import {
@@ -57,7 +57,9 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
               ? "Cet e-mail est déjà utilisé."
               : result.reason === "phone_taken"
                 ? "Ce numéro de téléphone est déjà utilisé."
-                : "Code d'invitation de l'église mère invalide.";
+                : result.reason === "type_organisation_different"
+                  ? "Type d'organisation différent de la racine visée. Choisissez le même type, église, mouvement ou cellule."
+                  : "Code d'invitation de l'église mère invalide.";
         return reply.code(status).send({ error: result.reason, message });
       }
       return reply.code(201).send({
@@ -229,6 +231,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
     try {
       const { rows: churchRows } = await db.query(
         `SELECT id, code, code_fidele, name, parent_church_id,
+                type_organisation, niveau_organisation,
                 EXISTS (
                   SELECT 1 FROM churches enfant
                    WHERE enfant.parent_church_id = churches.id
@@ -243,7 +246,9 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
            FROM churches WHERE id = $1`,
         [req.session.churchId],
       );
-      const church = churchRows[0];
+      const church = churchRows[0]
+        ? { ...churchRows[0], ...champsOrganisation(churchRows[0]) }
+        : churchRows[0];
       if (!church) return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
 
       const { rows: userRows } = await db.query(
@@ -254,6 +259,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
       // Toutes les églises de l'utilisateur (pour changer d'église active).
       const { rows: memberships } = await db.query(
         `SELECT cu.role, c.id, c.code, c.code_fidele, c.name, c.city, c.parent_church_id,
+                c.type_organisation, c.niveau_organisation,
                 EXISTS (
                   SELECT 1 FROM churches enfant
                    WHERE enfant.parent_church_id = c.id
@@ -303,6 +309,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
             modele_financier: m.modele_financier,
             pays_facturation_iso: m.pays_facturation_iso,
             pays_facturation_date_effet: m.pays_facturation_date_effet,
+            ...champsOrganisation(m),
           },
         })),
       });
@@ -377,6 +384,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
       const { rows: memberships } = await db.query(
         `SELECT cu.role, c.id, c.code, c.code_fidele, c.name,
                 c.parent_church_id,
+                c.type_organisation, c.niveau_organisation,
                 EXISTS (
                   SELECT 1 FROM churches enfant
                    WHERE enfant.parent_church_id = c.id
@@ -424,6 +432,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
             modele_financier: m.modele_financier,
             pays_facturation_iso: m.pays_facturation_iso,
             pays_facturation_date_effet: m.pays_facturation_date_effet,
+            ...champsOrganisation(m),
           },
         })),
         total: Number(total.rows[0]?.n ?? 0),
