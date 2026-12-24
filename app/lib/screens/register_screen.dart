@@ -1209,7 +1209,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             _organisation.estEglise
                                                 ? 'Essai gratuit, 30 jours, sans carte'
                                                 : _typeOrganisation ==
-                                                        'cellule_association'
+                                                        'cellule'
                                                 ? 'Gratuit, stockage payé seulement'
                                                 : 'Proposition, facturation désactivée',
                                             style: const TextStyle(
@@ -1236,7 +1236,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           _champAffiliation(),
                                           const SizedBox(height: 12),
                                         ],
-                                        if (!_bienvenue) ...[
+                                        if (!_bienvenue && _organisation.peutAvoirSatellites) ...[
                                           RechercheEgliseSmart(
                                             libelle:
                                                 _organisation.estEglise

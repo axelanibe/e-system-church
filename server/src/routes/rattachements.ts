@@ -80,7 +80,7 @@ async function wouldCreateCycle(
   return (rows.length ?? 0) > 0;
 }
 
-/** Même type seulement, église, mouvement ou cellule. */
+/** Même type seulement, église, mouvement ou association. */
 async function typeOrganisationDe(
   db: Pool | PoolClient,
   churchId: string,
@@ -96,7 +96,7 @@ function reponseTypeDifferent(reply: FastifyReply) {
   return reply.code(409).send({
     error: "type_organisation_different",
     message:
-      "Type d'organisation différent de la racine visée. Un satellite garde le type de sa racine, église, mouvement ou cellule.",
+      "Type d'organisation différent de la racine visée. Un satellite garde le type de sa racine, église, mouvement ou association.",
   });
 }
 
@@ -136,9 +136,10 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
             message: "Une église ne peut pas passer sous sa propre tutelle.",
           });
         }
+        const typeDemandeur = await typeOrganisationDe(db, req.session.churchId);
         if (
-          normaliserTypeOrganisation(resolution.parent.type_organisation) !==
-          (await typeOrganisationDe(db, req.session.churchId))
+          typeDemandeur === "cellule" ||
+          normaliserTypeOrganisation(resolution.parent.type_organisation) !== typeDemandeur
         ) {
           return reponseTypeDifferent(reply);
         }
@@ -215,9 +216,10 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
             message: "Une église ne peut pas passer sous sa propre tutelle.",
           });
         }
+        const typeDemandeur = await typeOrganisationDe(client, req.session.churchId);
         if (
-          normaliserTypeOrganisation(resolution.parent.type_organisation) !==
-          (await typeOrganisationDe(client, req.session.churchId))
+          typeDemandeur === "cellule" ||
+          normaliserTypeOrganisation(resolution.parent.type_organisation) !== typeDemandeur
         ) {
           await client.query("ROLLBACK");
           return reponseTypeDifferent(reply);

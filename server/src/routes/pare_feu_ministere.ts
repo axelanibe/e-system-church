@@ -601,7 +601,7 @@ export function registerPareFeuMinistereRoutes(app: FastifyInstance, db: Pool) {
 
           let code = "";
           for (let attempt = 0; attempt < 50; attempt++) {
-            code = generateChurchCode();
+            code = generateChurchCode(demande.type_organisation);
             const clash = await client.query(
               `SELECT 1 FROM churches WHERE right(code, 4) = $1 OR right(code_fidele, 4) = $1`,
               [code.slice(-4)],
@@ -609,8 +609,9 @@ export function registerPareFeuMinistereRoutes(app: FastifyInstance, db: Pool) {
             if (clash.rowCount === 0) break;
             if (attempt === 49) throw new Error("Impossible de générer un code d'église unique.");
           }
-          const codeFidele = await tirerCodeFideleLibre((sql, params) =>
-            client.query(sql, params),
+          const codeFidele = await tirerCodeFideleLibre(
+            (sql, params) => client.query(sql, params),
+            demande.type_organisation,
           );
           const modele = demande.pays_iso
             ? (deduirePaysFacturation(demande.pays_iso)?.modele_financier ?? "generique")

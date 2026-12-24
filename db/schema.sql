@@ -3239,10 +3239,11 @@ END $$;
 
 -- Migration 117, organisations chrétiennes, 23 décembre 2026.
 -- Base exacte main 30689b4. Tenant interne churches réutilisé.
--- Type église, mouvement, cellule ou association. Défaut église,
+-- Types église, mouvement, cellule, association. Défaut église,
 -- existant inchangé. Niveau racine ou satellite, repris du parent.
 -- Isolation par type, un satellite garde le type de sa racine.
--- Cellules gratuites, stockage payé seulement. Mouvements, zéro
+-- Cellules gratuites, stockage payé seulement. Association,
+facturation désactivée sans montant. Mouvements, zéro
 -- gigaoctet inclus, facturation désactivée avant confirmation Axel.
 -- Aucun plafond membres ou satellites pendant cette désactivation.
 -- Idempotente. Miroir en fin de db/schema.sql.
@@ -3253,7 +3254,7 @@ ALTER TABLE churches
 
 ALTER TABLE churches DROP CONSTRAINT IF EXISTS churches_type_organisation_check;
 ALTER TABLE churches ADD CONSTRAINT churches_type_organisation_check
-  CHECK (type_organisation IN ('eglise', 'mouvement', 'cellule_association'));
+  CHECK (type_organisation IN ('eglise', 'mouvement', 'cellule', 'association'));
 
 ALTER TABLE churches DROP CONSTRAINT IF EXISTS churches_niveau_organisation_check;
 ALTER TABLE churches ADD CONSTRAINT churches_niveau_organisation_check
@@ -3275,7 +3276,7 @@ ALTER TABLE demandes_pare_feu_ministere
   DROP CONSTRAINT IF EXISTS demandes_pare_feu_type_organisation_check;
 ALTER TABLE demandes_pare_feu_ministere
   ADD CONSTRAINT demandes_pare_feu_type_organisation_check
-  CHECK (type_organisation IN ('eglise', 'mouvement', 'cellule_association'));
+  CHECK (type_organisation IN ('eglise', 'mouvement', 'cellule', 'association'));
 
 -- Cohérence type et niveau, garde serveur base de données.
 -- Création satellite par la racine, type hérité de la racine.
@@ -3292,6 +3293,10 @@ BEGIN
     IF type_parent IS NULL THEN
       RAISE EXCEPTION 'Organisation racine introuvable.'
         USING ERRCODE = 'P0001', DETAIL = 'organisation_racine_introuvable';
+    END IF;
+    IF NEW.type_organisation = 'cellule' OR type_parent = 'cellule' THEN
+      RAISE EXCEPTION 'Cellule locale, aucun satellite.'
+        USING ERRCODE = 'P0001', DETAIL = 'cellule_sans_satellite';
     END IF;
     IF TG_OP = 'INSERT' THEN
       NEW.type_organisation := type_parent;
@@ -3347,8 +3352,8 @@ $$ LANGUAGE plpgsql STABLE;
 
 -- Fonctions selon configuration séparée, garde base de données.
 -- Église inchangée, fonctions libres historiques. Mouvement, Leader
--- seul dans tout le mouvement, racine et satellites. Cellule racine,
--- Président et Vice-président. Satellite cellule, président simple,
+-- seul dans tout le mouvement, racine et satellites. Cellule locale, Président et responsables.
+-- Association racine, Président et Vice-président. Satellite, président simple,
 -- aucun Vice-président, aucun Bureau national en fonction.
 CREATE OR REPLACE FUNCTION verifier_fonction_organisation() RETURNS trigger AS $$
 DECLARE
@@ -3394,7 +3399,12 @@ BEGIN
           USING ERRCODE = 'P0001', DETAIL = 'leader_mouvement_unique';
       END IF;
     END IF;
-  ELSIF type_org = 'cellule_association' THEN
+  ELSIF type_org = 'cellule' THEN
+    IF niveau_org <> 'racine' OR NEW.fonction NOT IN ('Président', 'Secrétaire', 'Responsable', 'Membre') THEN
+      RAISE EXCEPTION 'Fonction hors configuration de la cellule.'
+        USING ERRCODE = 'P0001', DETAIL = 'fonction_organisation_invalide';
+    END IF;
+  ELSIF type_org = 'association' THEN
     IF niveau_org = 'racine' THEN
       IF NEW.fonction NOT IN ('Président', 'Vice-président', 'Secrétaire', 'Responsable', 'Membre') THEN
         RAISE EXCEPTION 'Fonction hors configuration du Bureau national.'

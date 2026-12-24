@@ -44,7 +44,7 @@ class Abonnement {
   final UsageAbonnement? usage;
   final String? planRecommande;
 
-  /// Organisations chrétiennes. Mouvement et cellule, facturation
+  /// Organisations chrétiennes. Mouvement, cellule et association, facturation
   /// désactivée, proposition serveur, confirmation requise.
   final String typeOrganisation;
   final String niveauOrganisation;

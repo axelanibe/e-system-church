@@ -1469,8 +1469,10 @@ class _VueMere extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  abonnement.typeOrganisation == 'cellule_association'
-                      ? 'Cellule ou association, gratuit'
+                  abonnement.typeOrganisation == 'cellule'
+                      ? 'Cellule, gratuit'
+                      : abonnement.typeOrganisation == 'association'
+                      ? 'Association, facturation désactivée'
                       : 'Mouvement, proposition de forfaits',
                   style: const TextStyle(
                     fontFamily: 'Inter',

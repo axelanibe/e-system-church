@@ -30,18 +30,22 @@ assert.equal(mouv.fonction_fondateur, "Leader");
 assert.equal(mouv.fonction_sommet_unique, "Leader");
 assert.ok(!configurationOrganisation("mouvement", "satellite").fonctions.includes("Leader"));
 
-const cellule = configurationOrganisation("cellule_association", "racine");
-assert.deepEqual(cellule.gouvernance, [
+const cellule = configurationOrganisation("cellule", "satellite");
+assert.equal(cellule.niveau_organisation, "racine");
+assert.deepEqual(cellule.gouvernance, ["Président", "Responsables", "Réunions"]);
+assert.ok(!cellule.fonctions.includes("Vice-président"));
+const association = configurationOrganisation("association", "racine");
+assert.deepEqual(association.gouvernance, [
   "Bureau national",
   "Président",
   "Vice-président",
   "Secrétariat",
   "Responsables",
 ]);
-const celluleSat = configurationOrganisation("cellule_association", "satellite");
-assert.ok(celluleSat.fonctions.includes("Président"));
-assert.ok(!celluleSat.fonctions.includes("Vice-président"));
-assert.ok(!celluleSat.departements.some((d) => d.nom === "Bureau national"));
+const associationSat = configurationOrganisation("association", "satellite");
+assert.ok(associationSat.fonctions.includes("Président"));
+assert.ok(!associationSat.fonctions.includes("Vice-président"));
+assert.ok(!associationSat.departements.some((d) => d.nom === "Bureau national"));
 assert.equal(
   configurationOrganisation(undefined, undefined).type_organisation,
   "eglise",
@@ -71,10 +75,14 @@ const tarifMouv = tarificationOrganisation("mouvement", 250);
 assert.equal(tarifMouv.facturation_active, false);
 assert.equal(tarifMouv.confirmation_requise, true);
 assert.equal(tarifMouv.stockage_inclus_octets, 0);
-const tarifCellule = tarificationOrganisation("cellule_association", 5000);
+const tarifCellule = tarificationOrganisation("cellule", 5000);
 assert.equal(tarifCellule.gratuit, true);
 assert.equal(tarifCellule.membres_max, null);
 assert.equal(tarifCellule.stockage_paye_seulement, true);
+const tarifAssociation = tarificationOrganisation("association", 5000);
+assert.equal(tarifAssociation.facturation_active, false);
+assert.deepEqual(tarifAssociation.forfaits, []);
+assert.equal(tarifAssociation.forfait_recommande, null);
 assert.equal(tarificationOrganisation("eglise", 10), null);
 
 const sql = readFileSync(
@@ -84,7 +92,8 @@ const sql = readFileSync(
 for (const texte of [
   "type_organisation TEXT NOT NULL DEFAULT 'eglise'",
   "niveau_organisation TEXT NOT NULL DEFAULT 'racine'",
-  "'cellule_association'",
+  "'cellule'",
+  "'association'",
   "trg_organisation_coherence",
   "trg_fonction_organisation",
   "leader_mouvement_unique",
@@ -93,10 +102,10 @@ for (const texte of [
 }
 assert.equal(libelleVotreOrganisation("eglise"), "votre église");
 assert.equal(libelleVotreOrganisation("mouvement"), "votre mouvement");
-assert.equal(libelleVotreOrganisation("cellule_association"), "votre cellule");
+assert.equal(libelleVotreOrganisation("cellule"), "votre cellule");
 assert.ok(
   decodeURIComponent(
-    lienWhatsappVisite("2250700000000", "Alpha", "cellule_association"),
+    lienWhatsappVisite("2250700000000", "Alpha", "cellule"),
   ).includes("visiter votre cellule"),
 );
 console.log("OK statique organisations");
@@ -351,7 +360,7 @@ try {
     inscription(
       "Cellule Croisée",
       "cross@test.ci",
-      "cellule_association",
+      "cellule",
       mouvement.j.church.code,
     ),
   );
@@ -361,12 +370,12 @@ try {
     cross.texte,
   );
 
-  // Cellule racine, Bureau national Président Vice-président.
+  // Cellule locale simple, Président responsables réunions.
   const celluleRes = await appel(
     "POST",
     "/auth/register",
     null,
-    inscription("Cellule Beta", "cellule@test.ci", "cellule_association"),
+    inscription("Cellule Beta", "cellule@test.ci", "cellule"),
   );
   check("cellule inscrite", celluleRes.status === 201, celluleRes.texte);
   const celluleId = celluleRes.j.church.id;
@@ -376,9 +385,11 @@ try {
     [celluleId],
   );
   check(
-    "cellule Président Bureau national",
+    "cellule Président Bureau",
     fondateurCellule[0]?.fonction === "Président" &&
-      fondateurCellule[0]?.department === "Bureau national",
+      fondateurCellule[0]?.department === "Bureau" &&
+      celluleRes.j.church.code.startsWith("CEL-") &&
+      celluleRes.j.church.code_fidele.startsWith("CEL-"),
   );
   const crossRattach = await appel("POST", "/rattachements", celluleToken, {
     code: mouvement.j.church.code,
@@ -390,15 +401,35 @@ try {
     crossRattach.texte,
   );
 
-  // Satellite cellule créé par racine, président simple.
-  const satCellule = await appel("POST", "/eglises", celluleToken, {
+  const satCelluleRefuse = await appel("POST", "/eglises", celluleToken, {
+    name: "Satellite Cellule Refusé",
+    city: "Abidjan",
+  });
+  check("cellule satellite refusé", satCelluleRefuse.status >= 400, satCelluleRefuse.texte);
+
+  // Association Bureau national, satellite président simple.
+  const associationRes = await appel(
+    "POST",
+    "/auth/register",
+    null,
+    inscription("Association Beta", "association@test.ci", "association"),
+  );
+  check("association inscrite", associationRes.status === 201, associationRes.texte);
+  check(
+    "association codes ASS",
+    associationRes.j.church.code.startsWith("ASS-") &&
+      associationRes.j.church.code_fidele.startsWith("ASS-"),
+    associationRes.texte,
+  );
+  const associationToken = associationRes.j.token;
+  const satCellule = await appel("POST", "/eglises", associationToken, {
     name: "Satellite Beta",
     city: "Abidjan",
   });
-  check("satellite cellule créé", satCellule.status === 201, satCellule.texte);
+  check("satellite association créé", satCellule.status === 201, satCellule.texte);
   check(
-    "satellite cellule type hérité",
-    satCellule.j.type_organisation === "cellule_association" &&
+    "satellite association type hérité",
+    satCellule.j.type_organisation === "association" &&
       satCellule.j.niveau_organisation === "satellite",
     satCellule.texte,
   );
@@ -406,7 +437,7 @@ try {
     await q("SELECT nom FROM fonctions WHERE church_id=$1", [satCellule.j.id])
   ).map((r) => r.nom);
   check(
-    "satellite cellule président simple",
+    "satellite association président simple",
     fonctionsSatCellule.includes("Président") &&
       !fonctionsSatCellule.includes("Vice-président"),
     fonctionsSatCellule.join(","),
@@ -438,6 +469,15 @@ try {
       aboCellule.j.abonnement?.membres_max === null &&
       aboCellule.j.abonnement?.stockage_octets === 0,
     aboCellule.texte,
+  );
+
+  const aboAssociation = await appel("GET", "/moi/abonnement", associationToken);
+  check(
+    "association facturation désactivée sans prix",
+    aboAssociation.status === 200 &&
+      aboAssociation.j.facturation_active === false &&
+      aboAssociation.j.organisation?.forfaits?.length === 0,
+    aboAssociation.texte,
   );
 
   // Mouvement proposition, facturation désactivée partout.

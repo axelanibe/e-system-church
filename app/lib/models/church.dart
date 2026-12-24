@@ -80,7 +80,8 @@ class Church {
 
   OrganisationConfig get organisation => organisationConfig(typeOrganisation);
   bool get estMouvement => typeOrganisation == 'mouvement';
-  bool get estCellule => typeOrganisation == 'cellule_association';
+  bool get estCellule => typeOrganisation == 'cellule';
+  bool get estAssociation => typeOrganisation == 'association';
   bool get estSatellite => niveauOrganisation == 'satellite';
 
   /// Pays du modèle de rapport, repli facturation puis nom stocké.
@@ -214,10 +215,11 @@ class Church {
   bool get isMere => parentChurchId == null;
 
   /// Garde racine. Seule une racine peut avoir des annexes.
-  bool get peutAvoirAnnexes => isMere;
+  bool get peutAvoirAnnexes => isMere && organisation.peutAvoirSatellites;
 
   /// Une racine ayant déjà des annexes ne peut pas passer sous tutelle.
-  bool get peutPasserSousTutelle => isMere && !aDesAnnexes;
+  bool get peutPasserSousTutelle =>
+      isMere && organisation.peutAvoirSatellites && !aDesAnnexes;
 
   /// Code fidèle aléatoire indépendant, fourni par le serveur.
   /// Jamais dérivé du code de tutelle, lot 1 sécurité.

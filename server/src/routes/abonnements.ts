@@ -100,7 +100,7 @@ export async function racineMereAbonnement(db: Pool, churchId: string) {
 }
 
 /**
- * Facturation mouvement et cellule désactivée. Confirmation Axel
+ * Facturation mouvement, cellule et association désactivée. Confirmation Axel
  * requise avant activation des montants. Aucune facture, aucun
  * paiement, aucun code promo pour ces types. Stockage payé en pack
  * séparé seulement. Église inchangée, null.
@@ -115,9 +115,11 @@ export async function refusFacturationOrganisation(
   return {
     error: "facturation_organisation_desactivee",
     message:
-      type === "cellule_association"
-        ? "Cellule ou association gratuite. Stockage payé seulement, en pack séparé."
-        : "Forfaits mouvement en proposition. Facturation désactivée, confirmation requise avant activation des montants.",
+      type === "cellule"
+        ? "Cellule gratuite. Stockage payé seulement, en pack séparé."
+        : type === "association"
+          ? "Association, facturation désactivée. Montants à confirmer. Stockage payé seulement, en pack séparé."
+          : "Forfaits mouvement en proposition. Facturation désactivée, confirmation requise avant activation des montants.",
   };
 }
 

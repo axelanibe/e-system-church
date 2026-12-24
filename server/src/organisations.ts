@@ -6,8 +6,9 @@
  * racine et satellite. Église inchangée, configuration historique.
  *
  * Mouvement, Leader seul au sommet, bureau, secrétariat, responsables.
- * Cellule ou association, Bureau national, Président, Vice-président,
- * secrétariat, responsables. Satellite cellule, président simple.
+ * Cellule simple locale, Président, responsables, réunions.
+ * Association, Bureau national, Président, Vice-président,
+ * secrétariat, responsables. Satellite association, président simple.
  *
  * Prix serveur seulement. Cellules gratuites, stockage payé seulement.
  * Mouvements, proposition ci-dessous, zéro gigaoctet inclus.
@@ -15,19 +16,24 @@
  * des montants. Aucun blocage quota pendant cette désactivation.
  */
 
-export type TypeOrganisation = "eglise" | "mouvement" | "cellule_association";
+export type TypeOrganisation =
+  | "eglise"
+  | "mouvement"
+  | "cellule"
+  | "association";
 export type NiveauOrganisation = "racine" | "satellite";
 
 export const TYPES_ORGANISATION: readonly TypeOrganisation[] = [
   "eglise",
   "mouvement",
-  "cellule_association",
+  "cellule",
+  "association",
 ];
 
 export function normaliserTypeOrganisation(
   valeur: unknown,
 ): TypeOrganisation {
-  return valeur === "mouvement" || valeur === "cellule_association"
+  return valeur === "mouvement" || valeur === "cellule" || valeur === "association"
     ? valeur
     : "eglise";
 }
@@ -82,8 +88,17 @@ const VOCABULAIRE: Record<TypeOrganisation, ConfigurationOrganisation["vocabulai
     dirigeant: "Leader",
     lieu: "Siège",
   },
-  cellule_association: {
-    organisation: "Cellule ou association",
+  cellule: {
+    organisation: "Cellule",
+    racine: "Cellule",
+    satellite: "Satellite",
+    membre: "Membre",
+    responsable: "Responsable",
+    dirigeant: "Président",
+    lieu: "Lieu de réunion",
+  },
+  association: {
+    organisation: "Association",
     racine: "Bureau national",
     satellite: "Satellite",
     membre: "Membre",
@@ -131,13 +146,35 @@ export function configurationOrganisation(
     };
   }
 
-  if (type === "cellule_association") {
+  if (type === "cellule") {
+    return {
+      type_organisation: type,
+      niveau_organisation: "racine",
+      libelle: "Cellule",
+      libelle_niveau: "Cellule",
+      vocabulaire: VOCABULAIRE.cellule,
+      gouvernance: ["Président", "Responsables", "Réunions"],
+      departements: [
+        { nom: "Bureau", pole: "Gouvernance" },
+        { nom: "Prière et intercession", pole: "Vie de l’association" },
+        { nom: "Évangélisation et missions", pole: "Vie de l’association" },
+        { nom: "Formation biblique", pole: "Service" },
+        { nom: "Communication et médias", pole: "Service" },
+      ],
+      fonctions: ["Président", "Secrétaire", "Responsable", "Membre", "Aucun"],
+      fonction_fondateur: "Président",
+      departement_fondateur: "Bureau",
+      fonction_sommet_unique: null,
+    };
+  }
+
+  if (type === "association") {
     return {
       type_organisation: type,
       niveau_organisation: niveau,
-      libelle: "Cellule ou association",
+      libelle: "Association",
       libelle_niveau: racine ? "Bureau national" : "Satellite",
-      vocabulaire: VOCABULAIRE.cellule_association,
+      vocabulaire: VOCABULAIRE.association,
       gouvernance: racine
         ? [
             "Bureau national",
@@ -152,8 +189,8 @@ export function configurationOrganisation(
             { nom: "Bureau national", pole: "Gouvernance" },
             { nom: "Secrétariat", pole: "Gouvernance" },
             { nom: "Responsables", pole: "Gouvernance" },
-            { nom: "Prière et intercession", pole: "Vie de la cellule" },
-            { nom: "Évangélisation et missions", pole: "Vie de la cellule" },
+            { nom: "Prière et intercession", pole: "Vie de l’association" },
+            { nom: "Évangélisation et missions", pole: "Vie de l’association" },
             { nom: "Formation biblique", pole: "Service" },
             { nom: "Communication et médias", pole: "Service" },
             { nom: "Département financier", pole: "Service" },
@@ -162,8 +199,8 @@ export function configurationOrganisation(
             { nom: "Bureau", pole: "Gouvernance" },
             { nom: "Secrétariat", pole: "Gouvernance" },
             { nom: "Responsables", pole: "Gouvernance" },
-            { nom: "Prière et intercession", pole: "Vie de la cellule" },
-            { nom: "Évangélisation et missions", pole: "Vie de la cellule" },
+            { nom: "Prière et intercession", pole: "Vie de l’association" },
+            { nom: "Évangélisation et missions", pole: "Vie de l’association" },
             { nom: "Formation biblique", pole: "Service" },
             { nom: "Communication et médias", pole: "Service" },
             { nom: "Département financier", pole: "Service" },
@@ -231,7 +268,7 @@ export function forfaitMouvementRecommande(
 
 /**
  * Prix serveur par type. Église, grille historique ailleurs, null ici.
- * Facturation mouvement et cellule désactivée jusqu'à confirmation
+ * Facturation mouvement, cellule et association désactivée jusqu'à confirmation
  * explicite d'Axel sur les montants. Stockage payé séparément, packs
  * existants. Aucun prix client accepté.
  */
@@ -241,7 +278,7 @@ export function tarificationOrganisation(
 ) {
   const type = normaliserTypeOrganisation(typeBrut);
   if (type === "eglise") return null;
-  if (type === "cellule_association") {
+  if (type === "cellule") {
     return {
       type_organisation: type,
       facturation_active: false,
@@ -253,7 +290,7 @@ export function tarificationOrganisation(
       forfaits: [
         {
           code: "cellule_gratuit",
-          nom: "Cellule ou association, gratuit",
+          nom: "Cellule, gratuit",
           membres_min: 0,
           membres_max: null,
           prix_annuel_fcfa: 0,
@@ -261,8 +298,22 @@ export function tarificationOrganisation(
         },
       ],
       forfait_recommande: "cellule_gratuit",
+      message: "Cellule gratuite. Stockage payé seulement, en pack séparé.",
+    };
+  }
+  if (type === "association") {
+    return {
+      type_organisation: type,
+      facturation_active: false,
+      confirmation_requise: true,
+      gratuit: false,
+      membres_max: null,
+      stockage_inclus_octets: 0,
+      stockage_paye_seulement: true,
+      forfaits: [],
+      forfait_recommande: null,
       message:
-        "Cellule ou association gratuite. Stockage payé seulement, en pack séparé.",
+        "Association, facturation désactivée. Montants à confirmer. Stockage payé seulement, en pack séparé.",
     };
   }
   const recommande = forfaitMouvementRecommande(membres);
@@ -285,7 +336,9 @@ export function libelleVotreOrganisation(typeBrut: unknown): string {
   const type = normaliserTypeOrganisation(typeBrut);
   return type === "mouvement"
     ? "votre mouvement"
-    : type === "cellule_association"
+    : type === "cellule"
       ? "votre cellule"
-      : "votre église";
+      : type === "association"
+        ? "votre association"
+        : "votre église";
 }

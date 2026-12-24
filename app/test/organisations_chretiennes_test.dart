@@ -106,22 +106,26 @@ void main() {
     expect(organisationMouvement.gouvernance, contains('Leader seul'));
     expect(organisationMouvement.fonctionsRacine.first, 'Leader');
     expect(organisationMouvement.fonctionsSatellite, isNot(contains('Leader')));
-    expect(organisationCellule.gouvernance, contains('Bureau national'));
-    expect(organisationCellule.fonctionsRacine, contains('Vice-président'));
+    expect(organisationCellule.gouvernance, contains('réunions'));
+    expect(organisationCellule.peutAvoirSatellites, isFalse);
+    expect(organisationCellule.prefixeCodeMembre, 'CEL');
+    expect(organisationAssociation.gouvernance, contains('Bureau national'));
+    expect(organisationAssociation.fonctionsRacine, contains('Vice-président'));
     expect(
-      organisationCellule.fonctionsSatellite,
+      organisationAssociation.fonctionsSatellite,
       isNot(contains('Vice-président')),
     );
-    expect(organisationCellule.fonctionsSatellite.first, 'Président');
+    expect(organisationAssociation.fonctionsSatellite.first, 'Président');
+    expect(organisationAssociation.prefixeCodeMembre, 'ASS');
+    expect(organisationsChretiennes.length, 4);
     expect(organisationConfig(null).type, 'eglise');
     expect(organisationEglise.libellePossessif, 'Mon église');
     expect(organisationMouvement.libellePossessif, 'Mon mouvement');
     expect(organisationCellule.libellePossessif, 'Ma cellule');
     expect(organisationCellule.libelleOuverture, 'Ouvrir ma cellule');
     expect(organisationCellule.libelleVie, 'Vie de la cellule');
-    expect(organisationCellule.libelleSatellites, 'Mes satellites');
-    expect(organisationCellule.libelleNouveauSatellite, 'Nouveau satellite');
-    expect(organisationCellule.libelleAucunSatellite, 'Aucun satellite.');
+    expect(organisationAssociation.libelleSatellites, 'Mes satellites');
+    expect(organisationAssociation.libellePossessif, 'Mon association');
     expect(organisationCellule.libelleAdmin, 'Admin de la cellule');
     expect(organisationCellule.libelleCodeMembre, 'Code membre');
     expect(organisationMouvement.libellePresDeMoi, 'Mouvements près de moi');
@@ -167,10 +171,10 @@ void main() {
       'name': 'Satellite Alpha',
       'parent_church_id': 'racine-1',
       'status': 'active',
-      'type_organisation': 'cellule_association',
+      'type_organisation': 'association',
       'niveau_organisation': 'satellite',
     });
-    expect(church.estCellule, isTrue);
+    expect(church.estAssociation, isTrue);
     expect(church.estSatellite, isTrue);
     expect(church.organisation.libelleNiveau('satellite'), 'Satellite');
   });
@@ -186,7 +190,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Que créez-vous ?'), findsOneWidget);
     expect(find.text('Mouvement'), findsWidgets);
-    expect(find.text('Cellule ou association'), findsOneWidget);
+    expect(find.text('Cellule'), findsWidgets);
+    expect(find.text('Association'), findsOneWidget);
     expect(
       find.text('Leader seul, bureau, secrétariat, responsables'),
       findsOneWidget,
@@ -216,9 +221,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('champ_type_organisation')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const Key('type_organisation_choix_cellule_association')),
-    );
+    await tester.tap(find.byKey(const Key('type_organisation_choix_cellule')));
     await tester.pumpAndSettle();
 
     expect(find.text('Créer une cellule'), findsOneWidget);
@@ -226,12 +229,8 @@ void main() {
     expect(find.text('Mon cellule'), findsNothing);
     expect(find.text('Nom complet de la cellule'), findsOneWidget);
     expect(find.text('Président'), findsWidgets);
-    expect(
-      find.text(
-        'Bureau national, Président, Vice-président, secrétariat, responsables',
-      ),
-      findsWidgets,
-    );
+    expect(find.text('Président, responsables, réunions'), findsWidgets);
+    expect(find.textContaining('Bureau national'), findsNothing);
     expect(tester.takeException(), isNull);
 
     if (File('test/goldens/organisations_inscription_834.png').existsSync()) {

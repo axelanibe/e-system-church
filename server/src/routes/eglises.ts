@@ -99,6 +99,19 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
           });
         }
 
+        const { rows: parentRows } = await client.query<{ type_organisation: string }>(
+          `SELECT type_organisation FROM churches WHERE id = $1`,
+          [req.session.churchId],
+        );
+        const typeParent = parentRows[0]?.type_organisation ?? "eglise";
+        if (typeParent === "cellule") {
+          await client.query("ROLLBACK");
+          return reply.code(409).send({
+            error: "cellule_sans_satellite",
+            message: "Cellule locale, aucun satellite.",
+          });
+        }
+
         // Quota avant création annexe, avertissement mère.
         const alerte = await verifierQuotaAvantAjout(client, req.session.churchId, "annexes");
         if (alerte) {
@@ -116,7 +129,7 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
         // naissance, M-LA-171268-01, et ne croisent plus les codes).
         let code = "";
         for (let attempt = 0; attempt < 50; attempt++) {
-          code = generateChurchCode();
+          code = generateChurchCode(typeParent);
           const clash = await client.query(
             `SELECT 1 FROM churches WHERE right(code, 4) = $1 OR right(code_fidele, 4) = $1`,
             [code.slice(-4)],
@@ -124,8 +137,9 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
           if (clash.rowCount === 0) break;
           if (attempt === 49) throw new Error("Impossible de générer un code d'église unique.");
         }
-        const codeFidele = await tirerCodeFideleLibre((sql, params) =>
-          client.query(sql, params),
+        const codeFidele = await tirerCodeFideleLibre(
+          (sql, params) => client.query(sql, params),
+          typeParent,
         );
 
         const { rows } = await client.query(
@@ -197,8 +211,9 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
           id: string;
           code: string;
           code_fidele: string | null;
+          type_organisation: string;
         }>(
-          `SELECT id, code, code_fidele FROM churches WHERE id = $1 FOR UPDATE`,
+          `SELECT id, code, code_fidele, type_organisation FROM churches WHERE id = $1 FOR UPDATE`,
           [req.session.churchId],
         );
         const courante = verrouillees[0];
@@ -212,7 +227,7 @@ export function registerEglisesRoutes(app: FastifyInstance, db: Pool) {
         }
         let nouveau = "";
         for (let attempt = 0; attempt < 50; attempt++) {
-          nouveau = generateChurchCode();
+          nouveau = generateChurchCode(courante.type_organisation);
           const clash = await client.query(
             `SELECT 1 FROM churches WHERE right(code, 4) = $1 OR right(code_fidele, 4) = $1`,
             [nouveau.slice(-4)],

@@ -83,7 +83,7 @@ export const registerSchema = z.object({
      * anciens clients inchangés. Satellite, type de la racine exigé.
      */
     type_organisation: z
-      .enum(["eglise", "mouvement", "cellule_association"])
+      .enum(["eglise", "mouvement", "cellule", "association"])
       .default("eglise"),
     nom_ministere: z.string().min(2).max(200).optional(),
     nom_temple: z.string().min(2).max(200).optional(),
@@ -374,8 +374,18 @@ export async function issueTokenForChurch(
  * restent valides : la recherche se fait par valeur exacte, sans
  * validation de format stricte.
  */
-export function generateChurchCode(): string {
-  return `ESC-${String(randomInt(0, 10000)).padStart(4, "0")}`;
+export function prefixeCodeOrganisation(type: unknown): string {
+  return type === "cellule"
+    ? "CEL"
+    : type === "association"
+      ? "ASS"
+      : type === "mouvement"
+        ? "MOV"
+        : "ESC";
+}
+
+export function generateChurchCode(type: unknown = "eglise"): string {
+  return `${prefixeCodeOrganisation(type)}-${String(randomInt(0, 10000)).padStart(4, "0")}`;
 }
 
 /**
@@ -387,20 +397,21 @@ export function generateChurchCode(): string {
  */
 const ALPHABET_CODE_FIDELE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const LETTRES_CODE_FIDELE = "ABCDEFGHJKMNPQRSTUVWXYZ";
-export function generateCodeFidele(): string {
+export function generateCodeFidele(type: unknown = "eglise"): string {
   let suffixe = LETTRES_CODE_FIDELE[randomInt(LETTRES_CODE_FIDELE.length)];
   for (let i = 0; i < 5; i++) {
     suffixe += ALPHABET_CODE_FIDELE[randomInt(ALPHABET_CODE_FIDELE.length)];
   }
-  return `ESC-F-${suffixe}`;
+  return type === "eglise" ? `ESC-F-${suffixe}` : `${prefixeCodeOrganisation(type)}-${suffixe}`;
 }
 
 /** Tire un code fidèle libre, unique entre les deux colonnes codes. */
 export async function tirerCodeFideleLibre(
   requete: (sql: string, params: unknown[]) => Promise<{ rowCount: number | null }>,
+  type: unknown = "eglise",
 ): Promise<string> {
   for (let attempt = 0; attempt < 50; attempt++) {
-    const candidat = generateCodeFidele();
+    const candidat = generateCodeFidele(type);
     const clash = await requete(
       `SELECT 1 FROM churches WHERE upper(code) = $1 OR upper(code_fidele) = $1`,
       [candidat],
@@ -746,8 +757,9 @@ export async function registerChurch(
     // configurations, aucun rattachement entre types différents.
     if (
       parent &&
-      normaliserTypeOrganisation(parent.type_organisation) !==
-        eglise.type_organisation
+      (eglise.type_organisation === "cellule" ||
+        normaliserTypeOrganisation(parent.type_organisation) !==
+          eglise.type_organisation)
     ) {
       await client.query("ROLLBACK");
       return { ok: false, reason: "type_organisation_different" };
@@ -830,7 +842,7 @@ export async function registerChurch(
     // M-LA-171268-01, et ne croisent plus les codes).
     let code = "";
     for (let attempt = 0; attempt < 50; attempt++) {
-      code = generateChurchCode();
+      code = generateChurchCode(eglise.type_organisation);
       const clash = await client.query(
         `SELECT 1 FROM churches WHERE right(code, 4) = $1 OR right(code_fidele, 4) = $1`,
         [code.slice(-4)],
@@ -839,8 +851,9 @@ export async function registerChurch(
       if (attempt === 49) throw new Error("Impossible de générer un code d'église unique.");
     }
     // Code fidèle aléatoire indépendant, jamais dérivé du tutelle.
-    const codeFidele = await tirerCodeFideleLibre((sql, params) =>
-      client.query(sql, params),
+    const codeFidele = await tirerCodeFideleLibre(
+      (sql, params) => client.query(sql, params),
+      eglise.type_organisation,
     );
 
     // Inscription libre : l'église naît ACTIVE. Le parent n'est rattaché
@@ -893,8 +906,8 @@ export async function registerChurch(
 
     // Fondateur selon configuration séparée. Église, Pasteur
     // Principal, Conseil de l'église, inchangé. Mouvement racine,
-    // Leader, Bureau. Cellule racine, Président, Bureau national.
-    // Satellite, responsable ou président simple selon type.
+    // Leader, Bureau. Cellule, Président. Association racine, Bureau national.
+    // Cellule, Président. Satellite, responsable ou président simple.
     const matriculeFondateur = await generateMatricule(
       client,
       admin.full_name,
