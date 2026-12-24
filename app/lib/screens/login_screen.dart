@@ -126,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   /// Entrée vitrine maquette. Contenu ancré en haut, badge essai
-  /// une seule fois, aucun doublon sous Créer une église.
+  /// une seule fois, aucun doublon sous Créer une organisation.
   /// Plateforme discret en pied de l'écran.
   Widget _vueEntrees() {
     return LayoutBuilder(
@@ -157,8 +157,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 10),
                       BoutonEntreeEsc(
                         icone: 'church',
-                        titre: 'Créer une église',
-                        sousTitre: 'Nouvelle église',
+                        titre: 'Créer une organisation',
+                        sousTitre: 'Église, Mouvement, Cellule, Association',
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => const RegisterScreen(),
@@ -169,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       BoutonEntreeEsc(
                         icone: 'qr-code',
                         titre: 'Rejoindre avec un code',
-                        sousTitre: 'Fidèle ou annexe, selon le code',
+                        sousTitre: 'Membre ou satellite, selon le code',
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => const RegisterFideleScreen(),
