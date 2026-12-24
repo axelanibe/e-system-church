@@ -302,7 +302,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Grâce Divine — Plateau').last);
     await tester.pumpAndSettle();
-    expect(find.text('Inscription fidèle'), findsOneWidget);
+    expect(find.text('Inscription membre'), findsOneWidget);
     expect(find.text('Ton nom'), findsOneWidget);
     expect(find.text('Courriel ou téléphone'), findsOneWidget);
     expect(find.text('Mot de passe'), findsOneWidget);
