@@ -4,7 +4,7 @@
 -- existant inchangé. Niveau racine ou satellite, repris du parent.
 -- Isolation par type, un satellite garde le type de sa racine.
 -- Cellules gratuites, stockage payé seulement. Association,
-facturation désactivée sans montant. Mouvements, zéro
+-- facturation désactivée sans montant. Mouvements, zéro
 -- gigaoctet inclus, facturation désactivée avant confirmation Axel.
 -- Aucun plafond membres ou satellites pendant cette désactivation.
 -- Idempotente. Miroir en fin de db/schema.sql.

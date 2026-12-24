@@ -441,7 +441,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               const ReunionsConseilScreen(),
               route: 'conseil',
             ),
-            if (church?.peutAvoirAnnexes ?? false)
+            if (church?.peutAvoirAnnexes ?? true)
               _ligne(
                 context,
                 'network',
