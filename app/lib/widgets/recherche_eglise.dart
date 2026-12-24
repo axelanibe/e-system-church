@@ -187,7 +187,7 @@ class _RechercheEgliseSmartState extends State<RechercheEgliseSmart> {
           const SizedBox(height: 12),
         ],
         Text(
-          ministere == null ? widget.libelle : organisation.nomLieu,
+          ministere == null ? widget.libelle : organisation.libelleLieu,
           style: const TextStyle(
             fontFamily: 'Inter',
             fontSize: 13,

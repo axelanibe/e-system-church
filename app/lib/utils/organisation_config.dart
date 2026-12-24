@@ -52,6 +52,7 @@ class OrganisationConfig {
     'cellule_association' => 'Vie de la cellule',
     _ => 'Vie de l’église',
   };
+  String get libelleLieu => estEglise ? 'Temple' : 'Siège';
   String get libelleCode => estEglise ? 'Code église' : 'Code organisation';
   String get libelleMembre => estEglise ? 'Fidèle' : 'Membre';
   String get libelleCodeMembre => estEglise ? 'Code fidèle' : 'Code membre';
