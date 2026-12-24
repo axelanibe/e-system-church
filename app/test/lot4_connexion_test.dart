@@ -106,8 +106,13 @@ void main() {
     expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
     expect(find.text('Essai gratuit, sans carte'), findsNothing);
     expect(find.text('Connexion'), findsOneWidget);
-    expect(find.text('Créer une église'), findsOneWidget);
+    expect(find.text('Créer une organisation'), findsOneWidget);
+    expect(
+      find.text('Église, Mouvement, Cellule, Association'),
+      findsOneWidget,
+    );
     expect(find.text('Rejoindre avec un code'), findsOneWidget);
+    expect(find.text('Membre ou satellite, selon le code'), findsOneWidget);
     expect(find.text('Découvrir'), findsOneWidget);
     expect(find.text('Plateforme'), findsOneWidget);
     final plateforme = tester.getRect(find.text('Plateforme'));
@@ -199,7 +204,7 @@ void main() {
     tester,
   ) async {
     await _pomper(tester, const RegisterScreen());
-    expect(find.text('Créer une église'), findsOneWidget);
+    expect(find.text('Créer une organisation'), findsOneWidget);
     expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
     expect(find.text('Nom complet du ministère'), findsOneWidget);
     expect(find.textContaining('Sans code'), findsNothing);
