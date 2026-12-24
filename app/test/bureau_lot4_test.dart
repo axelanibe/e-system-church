@@ -307,20 +307,19 @@ void main() {
     await _stabiliser(tester);
     expect(find.textContaining('Jean 3:16'), findsWidgets);
 
-    // Pause, logo pro blanc animé, jamais noir vide.
+    // Pause bloquée sans liaison Écran, explication visible.
     await tester.tap(find.byKey(const ValueKey('projection-pause')));
     await tester.pump(const Duration(milliseconds: 140));
-    expect(find.text('Direct · pause logo'), findsOneWidget);
-    expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
-    expect(find.byKey(const ValueKey('logo-pause-blanc-anime')), findsWidgets);
-    expect(find.text('Temple Exemple'), findsWidgets);
+    expect(
+      find.textContaining('Liaison inactive, touchez Écran'),
+      findsWidgets,
+    );
+    expect(find.text('Direct · pause logo'), findsNothing);
+    expect(find.text('Direct télévision'), findsOneWidget);
     await _capture(tester, 'bureau_lot4_pause_logo_debut_1440.png');
     await tester.pump(const Duration(milliseconds: 1700));
     await _capture(tester, 'bureau_lot4_pause_logo_1440.png');
-    // Reprise exacte du verset en direct.
-    await tester.tap(find.text('Reprendre'));
     await _stabiliser(tester);
-    expect(find.text('Direct télévision'), findsOneWidget);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('projection-noir')));
@@ -343,13 +342,14 @@ void main() {
     await _capture(tester, 'bureau_lot4_regie_tutelle_1280.png');
     await tester.tap(find.byKey(const ValueKey('projection-pause')));
     await tester.pump(const Duration(milliseconds: 140));
-    expect(find.text('Direct · pause logo'), findsOneWidget);
-    expect(find.byKey(const ValueKey('logo-pause-fond-blanc')), findsWidgets);
-    expect(find.text('Temple Exemple'), findsWidgets);
+    expect(
+      find.textContaining('Liaison inactive, touchez Écran'),
+      findsWidgets,
+    );
+    expect(find.text('Direct · pause logo'), findsNothing);
     await _capture(tester, 'bureau_lot4_pause_logo_debut_tutelle_1280.png');
     await tester.pump(const Duration(milliseconds: 1700));
     await _capture(tester, 'bureau_lot4_pause_logo_tutelle_1280.png');
-    await tester.tap(find.text('Reprendre'));
     await _stabiliser(tester);
 
     await tester.pump();
@@ -843,31 +843,25 @@ void main() {
     await _ouvrirRegie(tester);
     await tester.pump();
     await _stabiliser(tester);
-    expect(find.text('Aucune 2e version'), findsOneWidget);
+    expect(find.text('Double Bible'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Genèse 1:1');
     await _attendre(tester);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('deuxieme-version-bible')),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
+    await tester.tap(find.text('Programme'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Double Bible'));
     await _stabiliser(tester);
-    expect(find.text('Deuxième version, King James Version'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('double-bible-deuxieme-version')),
+    );
+    await _stabiliser(tester);
+    expect(find.text('King James Version'), findsWidgets);
+    expect(find.text('Ostervald · télécharger'), findsOneWidget);
+    expect(find.text('World English Bible · télécharger'), findsOneWidget);
     expect(
-      find.text('Deuxième version, Ostervald · télécharger'),
+      find.text('American Standard Version 1901 · télécharger'),
       findsOneWidget,
     );
-    expect(
-      find.text('Deuxième version, World English Bible · télécharger'),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'Deuxième version, American Standard Version 1901 · télécharger',
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Deuxième version, King James Version'));
+    await tester.tap(find.text('King James Version').last);
     await _attendre(tester);
     await tester.pump();
     await _stabiliser(tester);
@@ -904,13 +898,15 @@ void main() {
 
     await tester.pump();
     await _stabiliser(tester);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('deuxieme-version-bible')),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
+    await tester.tap(find.text('Programme'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Double Bible'));
     await _stabiliser(tester);
-    await tester.tap(find.text('Aucune 2e version').last);
+    await tester.tap(
+      find.byKey(const ValueKey('double-bible-deuxieme-version')),
+    );
+    await _stabiliser(tester);
+    await tester.tap(find.text('Aucune deuxième version').last);
     await _attendre(tester);
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsNothing);
@@ -931,13 +927,15 @@ void main() {
     await _stabiliser(tester);
     await tester.enterText(find.byType(TextField).first, 'Genèse 1:1');
     await _attendre(tester);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('deuxieme-version-bible')),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
+    await tester.tap(find.text('Programme'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Double Bible'));
     await _stabiliser(tester);
-    await tester.tap(find.text('Deuxième version, King James Version'));
+    await tester.tap(
+      find.byKey(const ValueKey('double-bible-deuxieme-version')),
+    );
+    await _stabiliser(tester);
+    await tester.tap(find.text('King James Version').last);
     await _attendre(tester);
     await tester.pump();
     await _stabiliser(tester);

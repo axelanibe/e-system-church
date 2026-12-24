@@ -385,23 +385,25 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump(const Duration(milliseconds: 800));
-    for (final onglet in ['Bible', 'Chants', 'Annonce', 'Bibliothèque']) {
+    for (final onglet in ['Versets', 'Chants', 'Annonce', 'Récents']) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
     expect(find.text('Fichiers importés'), findsOneWidget);
-    expect(find.text('Glisser photos et vidéos ici'), findsOneWidget);
+    expect(find.text('Glisser images ou vidéos ici'), findsOneWidget);
     expect(find.text('Importer'), findsWidgets);
-    expect(find.text('Local hors ligne, aucun envoi serveur.'), findsOneWidget);
+    expect(find.text('clic aperçu, + programme'), findsOneWidget);
     await expectLater(
       find.byType(BureauCoquille),
       matchesGoldenFile('goldens/bureau_regie_medias_1440.png'),
     );
 
-    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tap(find.text('Temps du culte'));
+    await tester.tap(find.byKey(const ValueKey('parametres-temps-culte')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Animations'), findsOneWidget);
     for (final groupe in ['Début', 'Parole', 'Réponse', 'Clôture']) {
@@ -429,7 +431,9 @@ void main() {
       expect(find.text(controle), findsWidgets, reason: controle);
     }
     expect(find.text('Or'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('entete-parametres-projection')));
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -464,13 +468,15 @@ void main() {
       find.byType(BureauCoquille),
       matchesGoldenFile('goldens/bureau_regie_animations_1440.png'),
     );
-    await tester.tap(find.byTooltip('Fermer'));
+    await tester.tap(find.byTooltip('Retour').first);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byKey(const ValueKey('plus-sources-projection')));
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tap(find.textContaining('Temps du culte'));
+    await tester.tap(find.byKey(const ValueKey('parametres-temps-culte')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

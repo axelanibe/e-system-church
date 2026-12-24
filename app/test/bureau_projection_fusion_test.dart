@@ -81,7 +81,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
     // Seize, régie gauche, direct haut, aperçu bas, rail droite.
-    for (final onglet in ['Bible', 'Chants', 'Annonce', 'Bibliothèque']) {
+    for (final onglet in ['Versets', 'Chants', 'Annonce', 'Récents']) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
     expect(find.text('Sources'), findsWidgets);
@@ -98,7 +98,9 @@ void main() {
     expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
     expect(find.byKey(const ValueKey('separateur-gauche')), findsNothing);
     expect(find.byKey(const ValueKey('separateur-droite')), findsNothing);
-    expect(find.textContaining('Sas tablette 0'), findsNothing);
+    expect(find.text('Sas tablette · 0'), findsOneWidget);
+    expect(find.text('Choisis un contenu à gauche'), findsOneWidget);
+    expect(find.text("Rien à l'ouverture."), findsOneWidget);
     expect(find.text('Calques'), findsNothing);
     expect(find.text('TAKE'), findsNothing);
     expect(find.text('Studio chant'), findsNothing);
@@ -108,8 +110,8 @@ void main() {
     final boutonY =
         tester.getTopLeft(find.byKey(const ValueKey('entete-envoyer'))).dy;
     final programmeX = tester.getTopLeft(find.text('Programme')).dx;
-    expect(contenuX, greaterThan(programmeX - 400));
-    expect(tvY, lessThan(apercuY));
+    expect(contenuX, lessThan(programmeX));
+    expect(apercuY, lessThan(tvY));
     expect(boutonY, lessThan(tvY));
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('rail-bleu-nuit-droite'))).dx,
@@ -136,22 +138,24 @@ void main() {
     expect(find.textContaining('Contraste vérifié'), findsOneWidget);
     await tester.tap(find.text('Blanc').first);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byTooltip('Fermer'));
+    await tester.tap(find.byTooltip('Retour').first);
     await tester.pump(const Duration(milliseconds: 300));
-    // Bibliothèque unique, onglet téléchargements.
-    await tester.tap(find.byKey(const ValueKey('source-onglet-5')));
+    // Bibliothèque unique entête, Bibles Recueils Fonds.
+    await tester.tap(find.byKey(const ValueKey('entete-bibliotheque')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Louis Segond 1910'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('bibliotheque-onglet-1')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Bibliothèque téléchargeable'), findsOneWidget);
-    expect(find.text('Versions Bible'), findsOneWidget);
-    await tester.drag(
-      find.byKey(const ValueKey('sources-bibliotheque-defilement')),
-      const Offset(0, -900),
-    );
+    expect(find.text('Open Hymnal'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bibliotheque-onglet-2')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Recueils et chansons'), findsOneWidget);
-    expect(find.text('Fonds en ligne'), findsOneWidget);
-    // Télécommande QR, menu Plus Programme.
-    await tester.tap(find.byKey(const ValueKey('plus-programme-projection')));
+    expect(find.text('Fond lumière'), findsOneWidget);
+    await tester.tap(find.byTooltip('Retour').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    // Télécommande QR, pilule Sas Programme.
+    await tester.tap(find.byKey(const ValueKey('programme-sas-tablette')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -169,12 +173,12 @@ void main() {
       );
     });
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.textContaining('Sas tablette 1'), findsWidgets);
+    expect(find.text('Sas tablette · 1'), findsOneWidget);
     expect(find.text('Photo baptême'), findsWidgets);
     await tester.ensureVisible(find.text('Préparation').last);
     await tester.tap(find.text('Préparation').last);
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.textContaining('Sas tablette 0'), findsNothing);
+    expect(find.text('Sas tablette · 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
