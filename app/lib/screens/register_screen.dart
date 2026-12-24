@@ -1168,7 +1168,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ? (_organisation.estEglise
                               ? _organisation.libelleNouveauSatellite
                               : 'Nouveau satellite')
-                          : 'Créer une organisation'),
+                          : (_organisation.estEglise
+                              ? 'Créer une organisation'
+                              : _organisation.libelleCreation)),
             ),
             Expanded(
               child: SingleChildScrollView(
