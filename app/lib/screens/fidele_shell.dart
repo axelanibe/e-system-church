@@ -335,6 +335,19 @@ class _FideleShellState extends State<FideleShell> {
                 onTap: () => _aller(3),
               ),
             ],
+            indicateurs: [
+              IndicateurWeb(
+                icone: 'bell',
+                valeur: '$_notifications',
+                libelle: 'Notifications',
+              ),
+              IndicateurWeb(
+                icone: 'messenger',
+                valeur: '$_messagesNonLus',
+                libelle: 'Messages non lus',
+              ),
+            ],
+            onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
             logoUrl: eglise?.logoUrl,
             logoBaseUrl: state.apiBaseUrl,
             photoMembreUrl: state.user?.photoUrl,

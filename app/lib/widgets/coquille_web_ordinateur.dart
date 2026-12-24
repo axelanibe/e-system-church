@@ -46,6 +46,17 @@ class DestinationWeb {
   final int badge;
 }
 
+class IndicateurWeb {
+  const IndicateurWeb({
+    required this.icone,
+    required this.valeur,
+    required this.libelle,
+  });
+  final String icone;
+  final String valeur;
+  final String libelle;
+}
+
 class ActionRailWeb {
   const ActionRailWeb({
     required this.icone,
@@ -82,6 +93,8 @@ class CoquilleWebOrdinateur extends StatelessWidget {
     required this.onDestination,
     required this.actions,
     required this.centre,
+    this.indicateurs = const [],
+    this.onRecherche,
     this.logoUrl,
     this.logoBaseUrl,
     this.photoMembreUrl,
@@ -100,6 +113,8 @@ class CoquilleWebOrdinateur extends StatelessWidget {
   final int indexActif;
   final ValueChanged<int> onDestination;
   final List<ActionRailWeb> actions;
+  final List<IndicateurWeb> indicateurs;
+  final VoidCallback? onRecherche;
   final Widget centre;
   final String? logoUrl;
   final String? logoBaseUrl;
@@ -113,21 +128,192 @@ class CoquilleWebOrdinateur extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (disposition == DispositionWeb.telephone) return centre;
-    return Row(
+    return Column(
       key: const Key('coquille-web-ordinateur'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _navigation(context),
+        _barreHaute(),
         Expanded(
-          child:
-              disposition == DispositionWeb.tablette
-                  ? Column(
-                    children: [_actionsTablette(), Expanded(child: centre)],
-                  )
-                  : centre,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _navigation(context),
+              Expanded(
+                child:
+                    disposition == DispositionWeb.tablette
+                        ? Column(
+                          children: [
+                            _actionsTablette(),
+                            Expanded(child: centre),
+                          ],
+                        )
+                        : centre,
+              ),
+              if (disposition.ordinateur) _rail(),
+            ],
+          ),
         ),
-        if (disposition.ordinateur) _rail(),
+        _piedEtat(),
       ],
+    );
+  }
+
+  String get _destinationActive {
+    for (final d in destinations) {
+      if (d.index == indexActif) return d.libelle;
+    }
+    return typeOrganisation;
+  }
+
+  Widget _barreHaute() {
+    return Container(
+      key: const Key('barre-haute-web'),
+      height: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: const BoxDecoration(
+        color: MaquetteTokens.blanc,
+        border: Border(bottom: BorderSide(color: MaquetteTokens.ligne)),
+      ),
+      child: Row(
+        children: [
+          Text(
+            _destinationActive,
+            style: MaquetteTokens.texte(taille: 16, poids: FontWeight.w800),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            nomOrganisation,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MaquetteTokens.texte(
+              taille: 13,
+              couleur: MaquetteTokens.gris,
+            ),
+          ),
+          const Spacer(),
+          if (onRecherche != null)
+            OutlinedButton.icon(
+              key: const ValueKey('recherche-web-ordinateur'),
+              onPressed: onRecherche,
+              icon: const IconeLucide(
+                nom: 'search',
+                taille: 18,
+                couleur: MaquetteTokens.bleu,
+              ),
+              label: const Text('Rechercher'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                foregroundColor: MaquetteTokens.bleu,
+                side: const BorderSide(color: MaquetteTokens.ligne),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _piedEtat() {
+    return Container(
+      key: const Key('pied-etat-web'),
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: const BoxDecoration(
+        color: MaquetteTokens.blanc,
+        border: Border(top: BorderSide(color: MaquetteTokens.ligne)),
+      ),
+      child: Row(
+        children: [
+          Text(
+            typeOrganisation,
+            style: MaquetteTokens.texte(
+              taille: 12,
+              couleur: MaquetteTokens.gris,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            notifications > 0 ? '$notifications à traiter' : 'Rien à traiter',
+            style: MaquetteTokens.texte(
+              taille: 12,
+              poids: FontWeight.w700,
+              couleur: MaquetteTokens.bleu,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _indicateurs({bool deuxColonnes = false}) {
+    if (indicateurs.isEmpty) return const SizedBox.shrink();
+    final cartes = [
+      for (final i in indicateurs)
+        Container(
+          key: ValueKey('indicateur-web-${i.libelle}'),
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: MaquetteTokens.surface,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              IconeLucide(
+                nom: i.icone,
+                taille: 22,
+                couleur: MaquetteTokens.bleu,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      i.valeur,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MaquetteTokens.texte(
+                        taille: 18,
+                        poids: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      i.libelle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MaquetteTokens.texte(
+                        taille: 12,
+                        couleur: MaquetteTokens.gris,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+    if (!deuxColonnes) {
+      return Column(
+        children: [
+          for (final c in cartes) ...[c, const SizedBox(height: 8)],
+        ],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        final largeur = (contraintes.maxWidth - 8) / 2;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in cartes) SizedBox(width: largeur, child: c),
+          ],
+        );
+      },
     );
   }
 
@@ -463,6 +649,8 @@ class CoquilleWebOrdinateur extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            _indicateurs(),
+            if (indicateurs.isNotEmpty) const SizedBox(height: 8),
             for (final action in actions) _action(action),
           ],
         ),
@@ -471,7 +659,7 @@ class CoquilleWebOrdinateur extends StatelessWidget {
   }
 
   Widget _actionsTablette() {
-    if (actions.isEmpty) return const SizedBox.shrink();
+    if (actions.isEmpty && indicateurs.isEmpty) return const SizedBox.shrink();
     return Container(
       key: const Key('actions-tablette-deux-colonnes'),
       color: MaquetteTokens.blanc,
@@ -479,15 +667,22 @@ class CoquilleWebOrdinateur extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, contraintes) {
           final largeur = (contraintes.maxWidth - 10) / 2;
-          return Wrap(
-            spacing: 10,
-            runSpacing: 0,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final action in actions)
-                SizedBox(
-                  width: largeur,
-                  child: _action(action, compacte: true),
-                ),
+              _indicateurs(deuxColonnes: true),
+              if (indicateurs.isNotEmpty) const SizedBox(height: 10),
+              Wrap(
+                spacing: 10,
+                runSpacing: 0,
+                children: [
+                  for (final action in actions)
+                    SizedBox(
+                      width: largeur,
+                      child: _action(action, compacte: true),
+                    ),
+                ],
+              ),
             ],
           );
         },

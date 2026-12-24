@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:esystem_church/config/app_theme.dart';
+import 'package:esystem_church/maquette/composants.dart';
 import 'package:esystem_church/widgets/coquille_web_ordinateur.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -39,6 +40,23 @@ Future<void> _pomper(
       theme: AppTheme.theme,
       home: Scaffold(
         backgroundColor: const Color(0xFFF0F2F5),
+        resizeToAvoidBottomInset: false,
+        extendBody: true,
+        bottomNavigationBar:
+            largeur < 700
+                ? MaquettePilule(
+                  onglets: const [
+                    MaquetteOnglet(icone: 'home', libelle: 'Réunion'),
+                    MaquetteOnglet(icone: 'users', libelle: 'Membres'),
+                    MaquetteOnglet(icone: 'calendar', libelle: 'Présences'),
+                    MaquetteOnglet(icone: 'wallet', libelle: 'Finances'),
+                    MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
+                  ],
+                  indexActif: 0,
+                  onTap: destinations.add,
+                  avatarNom: 'Axel Maurice',
+                )
+                : null,
         body: CoquilleWebOrdinateur(
           disposition: dispositionWeb(largeur),
           nomOrganisation: 'Cellule Béthel',
@@ -85,29 +103,94 @@ Future<void> _pomper(
             ),
           ],
           notifications: 3,
+          indicateurs: const [
+            IndicateurWeb(icone: 'users', valeur: '24', libelle: 'Membres'),
+            IndicateurWeb(icone: 'check', valeur: '18', libelle: 'Présences'),
+            IndicateurWeb(icone: 'bell', valeur: '3', libelle: 'Notifications'),
+            IndicateurWeb(icone: 'wallet', valeur: '0', libelle: 'Stockage'),
+          ],
+          onRecherche: () => actions.add('Rechercher'),
           onChanger: () => actions.add('Changer'),
           onNotifications: () => actions.add('Notifications'),
           onQr: () => actions.add('Carte QR'),
           centre: ListView(
-            padding: const EdgeInsets.all(18),
-            children: const [
-              Text(
+            padding: EdgeInsets.fromLTRB(18, 18, 18, largeur < 700 ? 104 : 18),
+            children: [
+              const Text(
                 'Prochaine réunion',
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
               ),
-              SizedBox(height: 14),
-              Card(
-                child: Padding(
-                  padding: EdgeInsets.all(18),
-                  child: Text('Jeudi, prière et enseignement'),
+              const SizedBox(height: 14),
+              if (largeur >= 700)
+                Row(
+                  key: const Key('centre-deux-colonnes-test'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        children: [
+                          for (final titre in [
+                            'Jeudi, prière et enseignement',
+                            'Membres et présences',
+                            'Demandes de prière',
+                            'Responsables',
+                            'Nouveaux membres',
+                            'Réseau',
+                            'Finances du mois',
+                            'Documents',
+                          ])
+                            Card(
+                              child: ListTile(
+                                title: Text(titre),
+                                subtitle: const Text('Détail réel'),
+                                trailing: const Text('24'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          for (final titre in [
+                            'À traiter',
+                            'Prochains rendez-vous',
+                            'Actes récents',
+                            'Stockage',
+                            'Notifications',
+                            'Messages',
+                            'Carte QR',
+                            'Bureau et accès',
+                          ])
+                            Card(
+                              child: ListTile(
+                                title: Text(titre),
+                                subtitle: const Text('Action directe'),
+                                trailing: const Text('3'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Text('Jeudi, prière et enseignement'),
+                  ),
                 ),
-              ),
-              Card(
-                child: Padding(
-                  padding: EdgeInsets.all(18),
-                  child: Text('Membres et présences'),
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Text('Membres et présences'),
+                  ),
                 ),
-              ),
+                for (var i = 0; i < 8; i++)
+                  Card(child: ListTile(title: Text('Ligne ${i + 1}'))),
+              ],
             ],
           ),
         ),
@@ -166,6 +249,12 @@ void main() {
         expect(find.byKey(const Key('rail-web-ordinateur')), findsOneWidget);
         expect(find.text('Priorités'), findsOneWidget);
         expect(find.text('Changer'), findsOneWidget);
+        expect(find.byKey(const Key('barre-haute-web')), findsOneWidget);
+        expect(find.byKey(const Key('pied-etat-web')), findsOneWidget);
+        expect(
+          find.byKey(const Key('centre-deux-colonnes-test')),
+          findsOneWidget,
+        );
         await tester.tap(find.byKey(const ValueKey('destination-web-Membres')));
         await tester.tap(find.byKey(const ValueKey('action-rail-Présence')));
         await tester.tap(
@@ -175,8 +264,17 @@ void main() {
           find.byKey(const ValueKey('action-membre-Notifications')),
         );
         await tester.tap(find.byKey(const ValueKey('action-membre-Carte QR')));
+        await tester.tap(
+          find.byKey(const ValueKey('recherche-web-ordinateur')),
+        );
         expect(destinations, [1]);
-        expect(actions, ['Présence', 'Changer', 'Notifications', 'Carte QR']);
+        expect(actions, [
+          'Présence',
+          'Changer',
+          'Notifications',
+          'Carte QR',
+          'Rechercher',
+        ]);
       } else if (largeur >= 700) {
         expect(find.byKey(const Key('nav-tablette-84')), findsOneWidget);
         expect(
@@ -184,6 +282,14 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const Key('rail-web-ordinateur')), findsNothing);
+        expect(
+          find.byKey(const Key('centre-deux-colonnes-test')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('indicateur-web-Membres')),
+          findsOneWidget,
+        );
         await tester.tap(find.byKey(const ValueKey('destination-web-Membres')));
         await tester.tap(find.byKey(const ValueKey('action-rail-Prière')));
         expect(destinations, [1]);
@@ -192,6 +298,8 @@ void main() {
         expect(find.byKey(const Key('coquille-web-ordinateur')), findsNothing);
         expect(find.byKey(const Key('nav-web-ordinateur')), findsNothing);
         expect(find.byKey(const Key('rail-web-ordinateur')), findsNothing);
+        expect(find.byKey(const Key('pilule-fixe')), findsOneWidget);
+        expect(find.bySemanticsLabel('Réunion'), findsOneWidget);
       }
 
       // Captures locales relues. Binaires non poussables par connecteur.

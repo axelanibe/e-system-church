@@ -432,6 +432,24 @@ class _HomeScreenState extends State<HomeScreen> {
           indexActif: courant,
           onDestination: _aller,
           actions: _actionsWeb(state),
+          indicateurs: [
+            IndicateurWeb(
+              icone: 'check',
+              valeur: '$_presences',
+              libelle: 'Présences du mois',
+            ),
+            IndicateurWeb(
+              icone: 'bell',
+              valeur: '$_notifications',
+              libelle: 'Notifications',
+            ),
+            IndicateurWeb(
+              icone: 'message-circle',
+              valeur: '$_messagesNonLus',
+              libelle: 'Messages non lus',
+            ),
+          ],
+          onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
           logoUrl: church?.logoUrl,
           logoBaseUrl: state.apiBaseUrl,
           photoMembreUrl: state.user?.photoUrl,
