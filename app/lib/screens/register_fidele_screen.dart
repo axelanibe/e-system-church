@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../state/app_state.dart';
+import '../utils/organisation_config.dart';
 import '../utils/organes_eglise.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/recherche_eglise.dart';
@@ -18,8 +19,9 @@ import 'register_screen.dart';
 /// Extrait un code ESC d’un texte scanné, code seul ou lien qui le
 /// contient. Null si aucun code lisible.
 String? extraireCodeScanne(String brut) {
-  final m = RegExp(r'ESC-?[FT]?-?[A-Z0-9]{4,}')
-      .firstMatch(brut.trim().toUpperCase());
+  final m = RegExp(
+    r'ESC-?[FT]?-?[A-Z0-9]{4,}',
+  ).firstMatch(brut.trim().toUpperCase());
   if (m == null) return null;
   return normaliserCodeEntree(m.group(0)!);
 }
@@ -60,6 +62,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   Map<String, dynamic>? _egliseReconnue;
   Map<String, dynamic>? _templeChoisi;
   String? _matricule;
+  String? _organisationReconnue;
   String? _photoAvertissement;
 
   @override
@@ -141,7 +144,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
           if (!mounted) return;
           final eglise = donnees['eglise'];
           setState(() {
-            _egliseReconnue = eglise is Map
+            _egliseReconnue =
+                eglise is Map
                 ? Map<String, dynamic>.from(eglise)
                 : <String, dynamic>{'code': code};
             _etape = 3;
@@ -209,11 +213,11 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
       final result = await context.read<AppState>().registerMembreParCode(
         nomPrenom: _nomController.text.trim(),
         email: estEmail ? contact : null,
-        telephone: estEmail
-            ? null
-            : identifiantConnexionCompose(_pays.iso, contact),
+        telephone:
+            estEmail ? null : identifiantConnexionCompose(_pays.iso, contact),
         password: _passwordController.text,
-        codeEglise: widget.invitationCode == null && _templeChoisi == null
+        codeEglise:
+            widget.invitationCode == null && _templeChoisi == null
             ? normaliserCodeEntree(_codeController.text)
             : null,
         egliseId: _templeChoisi?['id'] as String?,
@@ -237,6 +241,13 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
       if (!mounted) return;
       setState(() {
         _matricule = result.matricule;
+        // Code unique reconnu, type et niveau satellite compris.
+        final organisation = result.auth?.church;
+        _organisationReconnue =
+            organisation == null
+                ? null
+                : '${organisation.organisation.libelle} · '
+                    '${organisation.organisation.libelleNiveau(organisation.niveauOrganisation)}';
         _photoAvertissement = avertissement;
         _etape = 4;
       });
@@ -249,8 +260,11 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
 
   String get _titre => switch (_etape) {
     1 => 'Rejoindre',
-    2 => 'Inscription fidèle',
-    3 => 'Code église',
+    2 => 'Inscription membre',
+    3 =>
+      organisationConfig(
+        _egliseReconnue?['type_organisation'] as String?,
+      ).libelleCode,
     _ => 'Bienvenue',
   };
 
@@ -279,10 +293,10 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                 child: CircleAvatar(
                   radius: 34,
                   backgroundColor: PaletteEsc.bleuPale,
-                  backgroundImage: _photoBytes == null
-                      ? null
-                      : MemoryImage(_photoBytes!),
-                  child: _photoBytes == null
+                  backgroundImage:
+                      _photoBytes == null ? null : MemoryImage(_photoBytes!),
+                  child:
+                      _photoBytes == null
                       ? const IconeLucide(
                           nom: 'user',
                           taille: 32,
@@ -312,6 +326,19 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+              ],
+              if (_organisationReconnue != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _organisationReconnue!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.bleu,
                   ),
                 ),
               ],
@@ -345,8 +372,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         const SizedBox(height: 12),
         BoutonConnexionMaquette(
           libelle: 'Ouvrir mon espace',
-          onPressed: () =>
-              Navigator.of(context).popUntil((route) => route.isFirst),
+          onPressed:
+              () => Navigator.of(context).popUntil((route) => route.isFirst),
         ),
       ],
     );
@@ -355,20 +382,28 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   Widget _bandeauCode() {
     final invitation = _invitation;
     final reconnue = _egliseReconnue;
-    final titre = _templeChoisi != null
+    final titre =
+        _templeChoisi != null
         ? '${_templeChoisi!['nom'] ?? ''}'
         : reconnue != null
-        ? '${reconnue['nom'] ?? 'Code église'}'
+            ? '${reconnue['nom'] ?? organisationConfig(reconnue['type_organisation'] as String?).libelleCode}'
         : invitation == null
-        ? 'Code fidèle'
-        : '${invitation['eglise_nom'] ?? 'Code fidèle'}';
-    final sousTitre = _templeChoisi != null
+            ? 'Code membre'
+            : '${invitation['eglise_nom'] ?? 'Code membre'}';
+    final sousTitre =
+        _templeChoisi != null
         ? [
+            if (_templeChoisi!['type_organisation'] != null)
+              '${libelleTypeOrganisation(_templeChoisi!['type_organisation'] as String?)} · '
+                  '${libelleNiveauOrganisation(_templeChoisi!['type_organisation'] as String?, _templeChoisi!['niveau_organisation'] as String?)}',
             _templeChoisi!['ville'],
             _templeChoisi!['pays'],
           ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
         : reconnue != null
         ? [
+            if (reconnue['type_organisation'] != null)
+              '${libelleTypeOrganisation(reconnue['type_organisation'] as String?)} · '
+                  '${libelleNiveauOrganisation(reconnue['type_organisation'] as String?, reconnue['niveau_organisation'] as String?)}',
             reconnue['ville'],
             reconnue['pays'],
             reconnue['code'] ?? _codeController.text.trim().toUpperCase(),
@@ -443,8 +478,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
               if (codeTutelle != null && codeTutelle.isNotEmpty) {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) =>
-                        RegisterScreen(codeTutelleInitial: codeTutelle),
+                    builder:
+                        (_) => RegisterScreen(codeTutelleInitial: codeTutelle),
                   ),
                 );
                 return;
@@ -492,12 +527,12 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _bandeauCode(),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
-                  'Code église.',
+                  '${organisationConfig(_egliseReconnue?['type_organisation'] as String?).libelleCode}.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
@@ -511,7 +546,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         const SizedBox(height: 12),
         BoutonConnexionMaquette(
           libelle: 'Connexion admin',
-          onPressed: () => Navigator.of(context).push(
+          onPressed:
+              () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => const LoginScreen(formulaireInitial: true),
             ),
@@ -585,7 +621,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                             color: PaletteEsc.bleuPale,
                             shape: BoxShape.circle,
                           ),
-                          child: _photoBytes == null
+                          child:
+                              _photoBytes == null
                               ? const Center(
                                   child: IconeLucide(
                                     nom: 'user',
@@ -593,7 +630,10 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                                     couleur: PaletteEsc.bleu,
                                   ),
                                 )
-                              : Image.memory(_photoBytes!, fit: BoxFit.cover),
+                                  : Image.memory(
+                                    _photoBytes!,
+                                    fit: BoxFit.cover,
+                                  ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -675,7 +715,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 16,
-                            color: naissance == null
+                            color:
+                                naissance == null
                                 ? PaletteEsc.texteSecondaire
                                 : PaletteEsc.texte,
                           ),
@@ -801,7 +842,8 @@ class _ScanCodeEntreeState extends State<_ScanCodeEntree> {
                     }
                   }
                 },
-                errorBuilder: (context, erreur) => const Center(
+                errorBuilder:
+                    (context, erreur) => const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(

@@ -331,6 +331,7 @@ class AppState extends ChangeNotifier {
     String? nomMinistere,
     String? nomTemple,
     String? adresse,
+    String? typeOrganisation,
   }) async {
     final result = await _api.register(
       churchName: churchName,
@@ -351,6 +352,7 @@ class AppState extends ChangeNotifier {
       nomMinistere: nomMinistere,
       nomTemple: nomTemple,
       adresse: adresse,
+      typeOrganisation: typeOrganisation,
     );
     _applyAuth(result);
     await _chargerAbonnement();

@@ -29,6 +29,7 @@ import {
   normaliserCodePromo,
   racineMereAbonnement,
   refusCodePromoAbonnement,
+  refusFacturationOrganisation,
   validerCodePromoAbonnement,
 } from "./abonnements.js";
 import { prochaineReferenceAutomatique } from "../references_automatiques.js";
@@ -1286,6 +1287,13 @@ export function registerPaiementsPaypalRoutes(
             message: "Seule l'église mère paie son abonnement.",
           });
         }
+        const refusOrganisation = await refusFacturationOrganisation(
+          db,
+          req.session.churchId,
+        );
+        if (refusOrganisation) {
+          return reply.code(409).send(refusOrganisation);
+        }
         let montantAbonnementFcfa: number;
         let codePromoApplique: string | null = null;
         if (parsed.data.code_promo) {
@@ -1437,6 +1445,13 @@ export function registerPaiementsPaypalRoutes(
             error: "mere_seulement",
             message: "Seule l'église mère paie son abonnement.",
           });
+        }
+        const refusOrganisation = await refusFacturationOrganisation(
+          db,
+          req.session.churchId,
+        );
+        if (refusOrganisation) {
+          return reply.code(409).send(refusOrganisation);
         }
         const { duree_annees, code_promo } = parsed.data;
         const choix = await resoudreChoixCarte(
@@ -1731,6 +1746,13 @@ export function registerPaiementsPaypalRoutes(
       }
       try {
         const mere = await racineMereAbonnement(db, req.session.churchId);
+        const refusOrganisation = await refusFacturationOrganisation(
+          db,
+          req.session.churchId,
+        );
+        if (refusOrganisation) {
+          return reply.code(409).send(refusOrganisation);
+        }
         const montantAbonnementOffrir = mere
           ? prixPlanDuree(await lirePlanAbonnement(db, parsed.data.plan_code), parsed.data.duree_annees)
           : 0;
@@ -1824,6 +1846,13 @@ export function registerPaiementsPaypalRoutes(
             error: "not_found",
             message: "Église cible introuvable.",
           });
+        }
+        const refusOrganisation = await refusFacturationOrganisation(
+          db,
+          req.session.churchId,
+        );
+        if (refusOrganisation) {
+          return reply.code(409).send(refusOrganisation);
         }
         const choix = await resoudreChoixCarte(
           req.session.userId,

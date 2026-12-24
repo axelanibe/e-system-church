@@ -199,12 +199,13 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
                 description, horaires_cultes, nom_temple, temple_reduit,
                 abreviation, commune, pays, prefere_temple_reduit, modele_financier,
                 annuaire_visibilite, adresse_revendication_statut,
+                type_organisation, niveau_organisation,
                 whatsapp_numero, whatsapp_consentement
            FROM churches WHERE code = $1 AND status = 'active'`,
         [code],
       );
       if (rows.length === 0) {
-        return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
+        return reply.code(404).send({ error: "not_found", message: "Organisation introuvable." });
       }
       const eglise = rows[0];
       // Consentement annuaire, adresse exacte seulement si vérifiée.
@@ -220,7 +221,9 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
           && eglise.whatsapp_numero
           && eglise.annuaire_visibilite !== "masque"
         ? lienWhatsappVisite(
-            eglise.whatsapp_numero, eglise.nom_temple || eglise.name)
+            eglise.whatsapp_numero,
+            eglise.nom_temple || eglise.name,
+            eglise.type_organisation)
         : null;
       delete eglise.whatsapp_numero;
       const { rows: pasteurRows } = await db.query(
@@ -260,7 +263,7 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
         [churchId],
       );
       if (cibleRows.length === 0) {
-        return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
+        return reply.code(404).send({ error: "not_found", message: "Organisation introuvable." });
       }
       const parent = cibleRows[0].parent_church_id;
       const autorise =
@@ -311,7 +314,7 @@ export function registerProfilEgliseRoutes(app: FastifyInstance, db: Pool) {
           values,
         );
         if (rows.length === 0) {
-          return reply.code(404).send({ error: "not_found", message: "Église introuvable." });
+          return reply.code(404).send({ error: "not_found", message: "Organisation introuvable." });
         }
         // Synchronisation vers `eglise_parametres` (source de référence) :
         // coordonnées dans les deux cas, champs institutionnels en plus

@@ -146,7 +146,7 @@ void main() {
         contact: 'katia@example.ci',
       );
       expect(etat.isLoggedIn, isFalse);
-      expect(find.text('Aucune église trouvée.'), findsOneWidget);
+      expect(find.text('Aucune organisation trouvée.'), findsOneWidget);
     });
   });
 }

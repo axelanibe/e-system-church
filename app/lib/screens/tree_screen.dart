@@ -17,6 +17,7 @@ import '../widgets/vitrine_esc.dart';
 /// Après création, codes de l’annexe copiables et partageables.
 /// Renvoie vrai si une annexe a été créée, l’appelant rafraîchit.
 Future<bool> demanderCreationAnnexe(BuildContext context) async {
+  final organisation = context.read<AppState>().church?.organisation;
   final nameController = TextEditingController();
   final cityController = TextEditingController();
   final phoneController = TextEditingController();
@@ -32,8 +33,8 @@ Future<bool> demanderCreationAnnexe(BuildContext context) async {
 
   await ouvrirCreationMaquette(
     context: context,
-    titre: 'Créer une annexe',
-    libelleEnregistrer: 'Créer l’annexe',
+    titre: organisation?.libelleCreationSatellite ?? 'Créer une annexe',
+    libelleEnregistrer: organisation?.libelleCreerSatellite ?? 'Créer l’annexe',
     fermerApresEnregistrement: false,
     estValide: estValide,
     messageInvalide:
@@ -41,8 +42,11 @@ Future<bool> demanderCreationAnnexe(BuildContext context) async {
     champs: [
       ChampEsc(
         controller: nameController,
-        libelle: 'Nom de l’église *',
-        aide: 'Ex. Église Annexe de Bouaké',
+        libelle: organisation?.libelleNomSatellite ?? 'Nom de l’église *',
+        aide:
+            organisation?.estEglise ?? true
+                ? 'Ex. Église Annexe de Bouaké'
+                : 'Ex. Satellite de Bouaké',
         capitalisation: TextCapitalization.words,
         action: TextInputAction.next,
       ),
@@ -72,7 +76,9 @@ Future<bool> demanderCreationAnnexe(BuildContext context) async {
       ),
       const SizedBox(height: 14),
       Text(
-        'Code de l’église généré automatiquement à la création.',
+        organisation?.estEglise ?? true
+            ? 'Code de l’église généré automatiquement à la création.'
+            : 'Code du satellite généré automatiquement à la création.',
         style: MaquetteTokens.texte(taille: 13, couleur: MaquetteTokens.gris),
       ),
     ],
@@ -96,7 +102,10 @@ Future<bool> demanderCreationAnnexe(BuildContext context) async {
 
   final annexe = creee;
   if (annexe == null || !context.mounted) return false;
-  showSuccess(context, 'Annexe créée.');
+  showSuccess(
+    context,
+    '${organisation?.libelleSatelliteCree ?? 'Annexe créée'}.',
+  );
   final codeFidele = annexe.codeFidele ?? '';
   await showModalBottomSheet<void>(
     context: context,
@@ -111,7 +120,7 @@ Future<bool> demanderCreationAnnexe(BuildContext context) async {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Annexe créée',
+                  organisation?.libelleSatelliteCree ?? 'Annexe créée',
                   style: MaquetteTokens.texte(
                     taille: 19,
                     poids: FontWeight.w800,
@@ -126,17 +135,19 @@ Future<bool> demanderCreationAnnexe(BuildContext context) async {
                   ),
                 ),
                 CodeCopiableEsc(
-                  libelle: 'Code de l’annexe',
+                  libelle:
+                      organisation?.libelleCodeSatellite ?? 'Code de l’annexe',
                   code: annexe.code,
                   textePartage:
-                      'Code de l’annexe ${annexe.name} : ${annexe.code}',
+                      '${organisation?.libelleCodeSatellite ?? 'Code de l’annexe'} ${annexe.name} : ${annexe.code}',
                 ),
                 if (codeFidele.isNotEmpty) ...[
                   const Divider(height: 1, color: MaquetteTokens.ligne),
                   CodeCopiableEsc(
-                    libelle: 'Code fidèle',
+                    libelle: organisation?.libelleCodeMembre ?? 'Code fidèle',
                     code: codeFidele,
-                    textePartage: 'Code fidèle ${annexe.name} : $codeFidele',
+                    textePartage:
+                        '${organisation?.libelleCodeMembre ?? 'Code fidèle'} ${annexe.name} : $codeFidele',
                   ),
                 ],
                 const SizedBox(height: 8),

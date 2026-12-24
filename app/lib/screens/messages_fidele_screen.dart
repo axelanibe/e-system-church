@@ -121,7 +121,14 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         NomUneLigne(
-                          texte: fil.destinataireNom ?? 'Mon église',
+                          texte:
+                              fil.destinataireNom ??
+                              context
+                                  .read<AppState>()
+                                  .church
+                                  ?.organisation
+                                  .libellePossessif ??
+                              'Mon église',
                           style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 17,
@@ -132,8 +139,9 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                         const SizedBox(height: 2),
                         Text(
                           'Privé',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(fontSize: 14),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(fontSize: 14),
                         ),
                       ],
                     ),
@@ -150,7 +158,8 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
               ),
             ),
             Expanded(
-              child: messages.isEmpty
+              child:
+                  messages.isEmpty
                   ? ListView(
                       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
                       children: [
@@ -162,7 +171,8 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                               vertical: 10,
                             ),
                             constraints: BoxConstraints(
-                              maxWidth: MediaQuery.of(context).size.width * 0.8,
+                                maxWidth:
+                                    MediaQuery.of(context).size.width * 0.8,
                             ),
                             decoration: BoxDecoration(
                               color: PaletteEsc.surface,
@@ -181,8 +191,8 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                                 label: Text(s),
                                 onPressed: () {
                                   _controller.text = s;
-                                  _controller.selection =
-                                      TextSelection.fromPosition(
+                                    _controller
+                                        .selection = TextSelection.fromPosition(
                                         TextPosition(offset: s.length),
                                       );
                                 },
@@ -199,7 +209,8 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                         final m = messages[i];
                         final moi = m.deMoi;
                         return Align(
-                          alignment: moi
+                            alignment:
+                                moi
                               ? Alignment.centerRight
                               : Alignment.centerLeft,
                           child: Container(
@@ -213,7 +224,8 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                                   MediaQuery.of(context).size.width * 0.75,
                             ),
                             decoration: BoxDecoration(
-                              color: moi ? PaletteEsc.bleu : PaletteEsc.surface,
+                                color:
+                                    moi ? PaletteEsc.bleu : PaletteEsc.surface,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Column(
@@ -224,7 +236,8 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                                   style: TextStyle(
                                     fontFamily: 'Inter',
                                     fontSize: 16,
-                                    color: moi
+                                      color:
+                                          moi
                                         ? PaletteEsc.blanc
                                         : PaletteEsc.texte,
                                   ),
@@ -232,8 +245,9 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   formatDateTime(m.createdAt),
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall?.copyWith(
                                         color: PaletteEsc.texteSecondaire,
                                       ),
                                 ),
@@ -282,7 +296,8 @@ class _MessagesFideleScreenState extends State<MessagesFideleScreen> {
                         backgroundColor: PaletteEsc.bleu,
                         foregroundColor: PaletteEsc.blanc,
                       ),
-                      child: _envoi
+                      child:
+                          _envoi
                           ? const SizedBox(
                               width: 20,
                               height: 20,

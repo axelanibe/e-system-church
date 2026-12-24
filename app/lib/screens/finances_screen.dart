@@ -110,8 +110,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
   }
 
   Future<void> _ouvrirNouvelleDepense() async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const NouvelleDepenseScreen()));
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const NouvelleDepenseScreen()));
     if (mounted) _rafraichirSections();
   }
 
@@ -171,7 +172,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
         state.church?.modeleFinancier,
       ),
     );
-    final lignes = _section == 3
+    final lignes =
+        _section == 3
         ? [
             ('pdf', 'PDF, ${modele.nomCourt}', 'file-text'),
             ('excel', 'Excel, ${modele.nomCourt}', 'table'),
@@ -184,7 +186,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final choix = await montrerFeuilleEsc<String>(
       context: context,
       titre: 'Imprimer',
-      builder: (sheetContext) => Column(
+      builder:
+          (sheetContext) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < lignes.length; i++)
@@ -208,8 +211,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
           'Historique des contributions',
         );
       case 'recus':
-        await Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => const RecusScreen()));
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const RecusScreen()));
         if (mounted) _rafraichirSections();
       case 'pdf':
         await _partagerPdf(
@@ -231,7 +235,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 XFile.fromData(
                   Uint8List.fromList(bytes),
                   name: '${modele.code}-${maintenant.year}.xlsx',
-                  mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                  mimeType:
+                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 ),
               ],
               subject: 'États financiers ${modele.nomCourt} ${maintenant.year}',
@@ -249,7 +254,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final choix = await montrerFeuilleEsc<String>(
       context: context,
       titre: 'Finances',
-      builder: (sheetContext) => Column(
+      builder:
+          (sheetContext) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (gestion)
@@ -328,8 +334,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
             children: [
               _titreFinances(false),
               const SizedBox(height: 12),
-              const EtatVideMaquette(
+              EtatVideMaquette(
                 message:
+                    state.church?.organisation.libelleFinancesAcces ??
                     'Votre rôle ne donne pas accès aux finances de l’église.',
               ),
             ],
@@ -558,8 +565,11 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
   Future<void> _ouvrir(Widget ecran) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) =>
-            Theme(data: AppTheme.themeAdmin(Theme.of(context)), child: ecran),
+        builder:
+            (context) => Theme(
+              data: AppTheme.themeAdmin(Theme.of(context)),
+              child: ecran,
+            ),
       ),
     );
     if (mounted) _refresh();
@@ -595,7 +605,8 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 9),
       decoration: BoxDecoration(
-        border: separateur
+        border:
+            separateur
             ? const Border(bottom: BorderSide(color: PaletteEsc.ligne))
             : null,
       ),
@@ -1097,7 +1108,8 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
           return true;
         }
 
-        final contributions = d.page.contributions.where((c) {
+        final contributions =
+            d.page.contributions.where((c) {
           if (_typeFilter == null && c.promesseId != null) return false;
           if (!dansPeriode(c.dateAffichee)) return false;
           if (requete.isEmpty) return true;
@@ -1108,7 +1120,8 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
             '${_moisLibelle(c.dateAffichee)}',
           ).contains(requete);
         }).toList();
-        final promesses = (_typeFilter == null || _typeFilter == 'engagement')
+        final promesses =
+            (_typeFilter == null || _typeFilter == 'engagement')
             ? d.promesses.where((promesse) {
                 final date = DateTime.tryParse(promesse.dateDebut);
                 if (!dansPeriode(date)) return false;
@@ -1119,8 +1132,7 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                 ).contains(requete);
               }).toList()
             : const <Promesse>[];
-        final historique =
-            <_EntreeHistorique>[
+        final historique = <_EntreeHistorique>[
               for (final c in contributions) _EntreeHistorique.contribution(c),
               for (final promesse in promesses)
                 _EntreeHistorique.promesse(
@@ -1150,9 +1162,8 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                 .where((c) => c.type != 'engagement')
                 .fold<int>(0, (total, c) => total + c.amountFcfa) +
             verse;
-        final libelleType = _types.entries
-            .firstWhere((e) => e.value == _typeFilter)
-            .key;
+        final libelleType =
+            _types.entries.firstWhere((e) => e.value == _typeFilter).key;
         final libellePeriode = libellePeriodeFinancesMaquette(
           _periode,
           optionsPeriode,
@@ -1166,7 +1177,8 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
               RechercheMaquette(
                 controller: _rechercheController,
                 libelleAccessible: 'Rechercher dans l’historique',
-                onChanged: (v) => setState(() {
+                onChanged:
+                    (v) => setState(() {
                   _requete = v.trim();
                   _historiqueAffiche = _limiteHistorique;
                 }),
@@ -1186,7 +1198,8 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                         libelle: entree.key,
                       ),
                   ],
-                  onChanged: (v) => setState(() {
+                  onChanged:
+                      (v) => setState(() {
                     _typeFilter = v;
                     _historiqueAffiche = _limiteHistorique;
                     _future = _charger();
@@ -1198,7 +1211,8 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                   valeur: _periode,
                   valeurParDefaut: periodeToutesMaquette,
                   options: optionsPeriode,
-                  onChanged: (v) => setState(() {
+                  onChanged:
+                      (v) => setState(() {
                     _periode = v;
                     _historiqueAffiche = _limiteHistorique;
                     _future = _charger();
@@ -1247,8 +1261,10 @@ class _VueEnsembleFinancesState extends State<_VueEnsembleFinances> {
                 PaginationEsc(
                   affichees: affichees.length,
                   total: historique.length,
-                  onPlus: () =>
-                      setState(() => _historiqueAffiche += _limiteHistorique),
+                  onPlus:
+                      () => setState(
+                        () => _historiqueAffiche += _limiteHistorique,
+                      ),
                 ),
               ],
             ],

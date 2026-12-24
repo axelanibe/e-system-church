@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// Formateur de saisie des codes d'église (`ESC-…`, `ESC-F-…`, `ESC-T-…`).
+/// Formateur codes organisation (`ESC`, `CEL`, `ASS`, `MOV`).
 ///
 /// L'utilisateur ne tape jamais le tiret « - » : il tape seulement les
 /// caractères, le champ insère le préfixe et les tirets tout seul, en
@@ -29,14 +29,22 @@ class CodeInputFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     // 1. Normalise : majuscules, sans espaces ni tirets.
-    final raw =
-        newValue.text.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
+    final raw = newValue.text.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
     if (raw.isEmpty) return const TextEditingValue();
 
     // 2. Détecte le préfixe tapé (ESCF / ESCT / ESC), sinon celui de l'écran.
     String prefix;
     String rest;
-    if (raw.startsWith('ESCF')) {
+    if (raw.startsWith('CEL')) {
+      prefix = 'CEL-';
+      rest = raw.substring(3);
+    } else if (raw.startsWith('ASS')) {
+      prefix = 'ASS-';
+      rest = raw.substring(3);
+    } else if (raw.startsWith('MOV')) {
+      prefix = 'MOV-';
+      rest = raw.substring(3);
+    } else if (raw.startsWith('ESCF')) {
       prefix = 'ESC-F-';
       rest = raw.substring(4);
     } else if (raw.startsWith('ESCT')) {
@@ -45,7 +53,16 @@ class CodeInputFormatter extends TextInputFormatter {
     } else if (raw.startsWith('ESC')) {
       prefix = expectedPrefix;
       rest = raw.substring(3);
-    } else if (raw == 'E' || raw == 'ES') {
+    } else if (const {
+      'E',
+      'ES',
+      'C',
+      'CE',
+      'A',
+      'AS',
+      'M',
+      'MO',
+    }.contains(raw)) {
       // Préfixe en cours de frappe : on le laisse tel quel.
       return TextEditingValue(
         text: raw,

@@ -47,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Grâce Divine — Plateau').last);
     await tester.pumpAndSettle();
-    expect(find.text('Inscription fidèle'), findsOneWidget);
+    expect(find.text('Inscription membre'), findsOneWidget);
     expect(find.text('Date de naissance'), findsOneWidget);
     expect(find.text('Photo de profil'), findsOneWidget);
     expect(find.text('Masquer l’année'), findsOneWidget);

@@ -212,9 +212,15 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
 
   MaquetteLigneMenu _ligne(_PorteMenu porte, BadgeMenuFidele? badge) {
     final badgePorte = _badgePorte(porte, badge);
+    final organisation = context.read<AppState>().church?.organisation;
+    final titre = switch (porte.id) {
+      PortesMenuFidele.monEglise =>
+        organisation?.libellePossessif ?? porte.titre,
+      _ => porte.titre,
+    };
     return MaquetteLigneMenu(
       icone: porte.icone,
-      titre: porte.titre,
+      titre: titre,
       badgeTexte: badgePorte > 0 ? maquetteBadge(badgePorte) : null,
       onTap: () => _ouvrir(porte.ecran(), route: _routePorte(porte.id)),
     );
@@ -223,18 +229,21 @@ class MenuFideleScreenState extends State<MenuFideleScreen> {
   /// Deux groupes fixes, une entrée une place.
   /// Aucune étoile, aucun Favoris, aucun Récents.
   List<Widget> _sections(BadgeMenuFidele? badge) {
+    final organisation = context.read<AppState>().church?.organisation;
     List<MaquetteLigneMenu> lignes(_GroupeMenu groupe) => [
       for (final porte in _portes.where(
         (p) =>
             p.groupe == groupe &&
-            !(surMobileSansAchat && p.id == PortesMenuFidele.offrir),
+            !(surMobileSansAchat && p.id == PortesMenuFidele.offrir) &&
+            !((organisation?.estEglise ?? true) == false &&
+                p.id == PortesMenuFidele.maCellule),
       ))
         _ligne(porte, badge),
     ];
     return [
       MaquetteGroupeMenu(
         icone: 'church',
-        titre: 'Vie de l’église',
+        titre: organisation?.libelleVie ?? 'Vie de l’église',
         lignes: lignes(_GroupeMenu.vieEglise),
         fixe: true,
       ),

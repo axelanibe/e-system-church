@@ -1,3 +1,5 @@
+import '../utils/organisation_config.dart';
+
 /// Bienvenue église lot 1, adresse consentement qualité WhatsApp.
 class QualiteAdresse {
   const QualiteAdresse({
@@ -179,6 +181,7 @@ class EgliseCarte {
     this.whatsappLien,
     this.prochainCulteTitre,
     this.prochainCulteAt,
+    this.typeOrganisation = 'eglise',
   });
 
   final String id;
@@ -202,6 +205,8 @@ class EgliseCarte {
   final String? whatsappLien;
   final String? prochainCulteTitre;
   final DateTime? prochainCulteAt;
+  final String typeOrganisation;
+  OrganisationConfig get organisation => organisationConfig(typeOrganisation);
 
   String get distanceLibelle {
     final metres = distanceMetres;
@@ -233,6 +238,7 @@ class EgliseCarte {
     whatsappLien: whatsappLien,
     prochainCulteTitre: prochainCulteTitre,
     prochainCulteAt: prochainCulteAt,
+    typeOrganisation: typeOrganisation,
   );
 
   factory EgliseCarte.fromJson(Map<String, dynamic> json) {
@@ -263,6 +269,7 @@ class EgliseCarte {
       whatsappLien: json['whatsapp_lien'] as String?,
       prochainCulteTitre: culte?['titre'] as String?,
       prochainCulteAt: DateTime.tryParse(culte?['date_heure'] as String? ?? ''),
+      typeOrganisation: json['type_organisation'] as String? ?? 'eglise',
     );
   }
 }

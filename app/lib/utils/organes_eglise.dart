@@ -77,13 +77,14 @@ enum TypeCodeEntree { fidele, annexe, eglise, inconnu }
 /// Code intelligent à l'entrée, un seul champ.
 TypeCodeEntree typeCodeEntree(String brut) {
   final code = brut.trim().toUpperCase();
-  if (RegExp(r'^ESC-F-[A-Z0-9]{4,}$').hasMatch(code)) {
+  if (RegExp(r'^(ESC-F|CEL|ASS|MOV)-[A-Z][A-Z0-9]{5}$').hasMatch(code) ||
+      RegExp(r'^ESC-F-[A-Z0-9]{4,}$').hasMatch(code)) {
     return TypeCodeEntree.fidele;
   }
   if (RegExp(r'^ESC-T-[A-Z0-9]{4,}$').hasMatch(code)) {
     return TypeCodeEntree.annexe;
   }
-  if (RegExp(r'^ESC-[A-Z0-9]{4,}$').hasMatch(code)) {
+  if (RegExp(r'^(ESC|CEL|ASS|MOV)-[A-Z0-9]{4,}$').hasMatch(code)) {
     return TypeCodeEntree.eglise;
   }
   return TypeCodeEntree.inconnu;

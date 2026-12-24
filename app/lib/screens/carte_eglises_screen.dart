@@ -357,6 +357,7 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
           const SizedBox(width: 4),
           Expanded(
             child: Text(
+              context.read<AppState>().church?.organisation.libellePresDeMoi ??
               'Églises près de moi',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -730,9 +731,14 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
               color: MaquetteTokens.blanc,
               borderRadius: BorderRadius.circular(16),
               elevation: 2,
-              child: const Padding(
-                padding: EdgeInsets.all(16),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
                 child: Text(
+                  context
+                          .read<AppState>()
+                          .church
+                          ?.organisation
+                          .libelleAucuneVisible ??
                   'Aucune église visible ici. Élargis la recherche.',
                   textAlign: TextAlign.center,
                 ),
@@ -745,10 +751,15 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
 
   Widget _liste() {
     if (_eglises.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Text(
+            context
+                    .read<AppState>()
+                    .church
+                    ?.organisation
+                    .libelleAucuneVisible ??
             'Aucune église visible ici. Élargis la recherche.',
             textAlign: TextAlign.center,
           ),
@@ -868,7 +879,8 @@ class _CarteEglisesScreenState extends State<CarteEglisesScreen> {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          if (eglise.propreEglise) _badge('Mon église'),
+                          if (eglise.propreEglise)
+                            _badge(eglise.organisation.libellePossessif),
                           if (!eglise.propreEglise && eglise.memeMinistere)
                             _badge('Même ministère'),
                           if (eglise.visitePrevue) _badge('Visite prévue'),
@@ -1153,7 +1165,9 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
                             ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                             )
                             : const Icon(Icons.favorite_border),
                       label: Text(
@@ -1166,9 +1180,12 @@ class _FicheEgliseCarteState extends State<_FicheEgliseCarte> {
             ),
             if (eglise.telephone == null || eglise.whatsappLien == null) ...[
               const SizedBox(height: 8),
-              const Text(
-                'Contact public non consenti par cette église.',
-                style: TextStyle(fontSize: 12, color: MaquetteTokens.gris),
+              Text(
+                eglise.organisation.libelleContactNonConsenti,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: MaquetteTokens.gris,
+                ),
               ),
             ],
             if (widget.actionsVisite) ...[

@@ -427,13 +427,14 @@ class _AbonnementScreenState extends State<AbonnementScreen> {
                           _dernierAbonnement = abonnement;
                           if (!_planInitialise && abonnement.plans.isNotEmpty) {
                             _planInitialise = true;
-                            _planCode =
-                                abonnement.planCode == 'gratuit'
-                                    ? (abonnement.planRecommande == 'gratuit'
-                                        ? 'mission'
-                                        : abonnement.planRecommande ??
-                                            'mission')
-                                    : abonnement.planCode;
+                            _planCode = !abonnement.facturationActive
+                                ? (abonnement.planRecommande ??
+                                    abonnement.plans.first.code)
+                                : abonnement.planCode == 'gratuit'
+                                ? (abonnement.planRecommande == 'gratuit'
+                                    ? 'mission'
+                                    : abonnement.planRecommande ?? 'mission')
+                                : abonnement.planCode;
                           }
                           return SingleChildScrollView(
                             padding: const EdgeInsets.fromLTRB(14, 2, 14, 104),
@@ -1455,8 +1456,58 @@ class _VueMere extends StatelessWidget {
                   ? 'Échéance, À compléter'
                   : 'Échéance, ${formatDate(abonnement.dateExpiration)}',
         ),
+        if (!abonnement.facturationActive)
+          Container(
+            key: const Key('facturation_organisation_desactivee'),
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: PaletteEsc.bleuPale,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  abonnement.typeOrganisation == 'cellule'
+                      ? 'Cellule, gratuit'
+                      : abonnement.typeOrganisation == 'association'
+                      ? 'Association, facturation désactivée'
+                      : 'Mouvement, proposition de forfaits',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  abonnement.messageOrganisation ??
+                      'Facturation désactivée. Confirmation requise avant activation des montants.',
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13.5,
+                    color: PaletteEsc.texteSecondaire,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Stockage inclus, 0 Go. Stockage payé seulement, en pack séparé.',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: PaletteEsc.texte,
+                  ),
+                ),
+              ],
+            ),
+          ),
         PlanAbonnementSmart(
-          titrePlan: 'Forfait choisi',
+          titrePlan: abonnement.facturationActive
+              ? 'Forfait choisi'
+              : 'Forfait proposé',
           actuel: abonnement.plans.where((p) => p.code == planCode).firstOrNull,
           recommande: abonnement.recommande,
           usage: abonnement.usage,
@@ -1464,6 +1515,7 @@ class _VueMere extends StatelessWidget {
           planChoisi: planCode,
           onChoisir: onPlan,
         ),
+        if (abonnement.facturationActive) ...[
         ListeMaquette(
           bas: 8,
           enfants: [
@@ -1481,6 +1533,7 @@ class _VueMere extends StatelessWidget {
         DureeSegmentee(duree: dureeAnnees, onChoisir: onDuree),
         const SizedBox(height: 10),
         _offre(dureeAnnees),
+        ],
         _PacksEspaceSection(
           key: ValueKey(rafraichissementStockage),
           planChoisi:
@@ -1493,7 +1546,9 @@ class _VueMere extends StatelessWidget {
           onDureePack: onDureePack,
         ),
         const SizedBox(height: 4),
-        if (promoValidee != null)
+        if (!abonnement.facturationActive)
+          const SizedBox.shrink()
+        else if (promoValidee != null)
           Container(
             padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
             decoration: BoxDecoration(
@@ -1591,6 +1646,7 @@ class _VueMere extends StatelessWidget {
             ),
           ),
         ],
+        if (abonnement.facturationActive) ...[
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(12),
@@ -1728,6 +1784,7 @@ class _VueMere extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _AnnulationSupportSection(abonnement: abonnement),
+        ],
       ],
     );
   }

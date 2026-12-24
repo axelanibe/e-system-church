@@ -279,6 +279,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
 
   List<_EcranCherchable> _catalogue() {
     final state = context.read<AppState>();
+    final organisation = state.church?.organisation;
     if (state.isMembre) {
       // Index fidèle maquette §5.4 : titre de la porte, origine en
       // sous-ligne, chaque écran une seule fois.
@@ -333,17 +334,18 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         ),
         _EcranCherchable(
           'building-2',
-          'Mon église',
+          organisation?.libellePossessif ?? 'Mon église',
           'Menu',
           () => const MonEgliseScreen(),
           porteMenuFidele: PortesMenuFidele.monEglise,
         ),
         _EcranCherchable(
           'map-pin',
-          'Églises près de moi',
+          organisation?.libellePresDeMoi ?? 'Églises près de moi',
           'Accueil',
           () => const CarteEglisesScreen(),
         ),
+        if (organisation?.estEglise ?? true)
         _EcranCherchable(
           'users-round',
           'Ma cellule',
@@ -423,20 +425,24 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
     return [
       _EcranCherchable(
         'church',
-        'Mon église',
-        'Présentation et identité de mon église',
+        organisation?.libellePossessif ?? 'Mon église',
+        organisation?.estEglise ?? true
+            ? 'Présentation et identité de mon église'
+            : 'Présentation et identité de mon organisation',
         () => const MonEgliseIdentiteScreen(),
       ),
       _EcranCherchable(
         'map-pin',
-        'Églises près de moi',
-        'Carte, liste et visite des églises consenties',
+        organisation?.libellePresDeMoi ?? 'Églises près de moi',
+        organisation?.estEglise ?? true
+            ? 'Carte, liste et visite des églises consenties'
+            : 'Carte, liste et visite des organisations consenties',
         () => const CarteEglisesScreen(),
       ),
       if (state.church?.peutAvoirAnnexes ?? false)
         _EcranCherchable(
           'network',
-          'Mes annexes',
+          organisation?.libelleSatellites ?? 'Mes annexes',
           'Réseau, transferts et rattachements',
           () => const AnnexesScreen(),
         ),
@@ -552,7 +558,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       _EcranCherchable(
         'message-square-heart',
         'Témoignages',
-        'Témoignages modérés par l’église',
+        organisation?.estEglise ?? true
+            ? 'Témoignages modérés par l’église'
+            : 'Témoignages modérés par l’organisation',
         () => const TemoignagesScreen(),
       ),
       _EcranCherchable(
@@ -601,7 +609,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         _EcranCherchable(
           'bell',
           'Alertes du réseau',
-          'Alertes des annexes',
+          organisation?.libelleAlertesSatellites ?? 'Alertes des annexes',
           () => const AlertesMereScreen(),
         ),
       _EcranCherchable(
@@ -632,7 +640,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
         _EcranCherchable(
           'heart',
           'Offrir l’abonnement',
-          'Offrir à l’église mère racine',
+          organisation?.libelleOffrirRacine ?? 'Offrir à l’église mère racine',
           () => const OffrirAbonnementScreen(),
         ),
     ];

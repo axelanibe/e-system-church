@@ -10,6 +10,7 @@ import {
   resoudreMereTutelle,
   verifierEgliseAutonomeSansAnnexe,
 } from "../tutelle.js";
+import { normaliserTypeOrganisation } from "../organisations.js";
 import {
   envoyerCourrielsQuota,
   lireQuotaAbonnement,
@@ -79,6 +80,26 @@ async function wouldCreateCycle(
   return (rows.length ?? 0) > 0;
 }
 
+/** Même type seulement, église, mouvement ou association. */
+async function typeOrganisationDe(
+  db: Pool | PoolClient,
+  churchId: string,
+): Promise<string> {
+  const { rows } = await db.query<{ type_organisation: string }>(
+    `SELECT type_organisation FROM churches WHERE id = $1`,
+    [churchId],
+  );
+  return normaliserTypeOrganisation(rows[0]?.type_organisation);
+}
+
+function reponseTypeDifferent(reply: FastifyReply) {
+  return reply.code(409).send({
+    error: "type_organisation_different",
+    message:
+      "Type d'organisation différent de la racine visée. Un satellite garde le type de sa racine, église, mouvement ou association.",
+  });
+}
+
 export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
   // Confirmation identité mère avant envoi. Lecture seule, aucune
   // demande créée, aucun code consommé, identité publique seulement.
@@ -115,6 +136,13 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
             message: "Une église ne peut pas passer sous sa propre tutelle.",
           });
         }
+        const typeDemandeur = await typeOrganisationDe(db, req.session.churchId);
+        if (
+          typeDemandeur === "cellule" ||
+          normaliserTypeOrganisation(resolution.parent.type_organisation) !== typeDemandeur
+        ) {
+          return reponseTypeDifferent(reply);
+        }
         // Avertissement quota avant demande, message neutre.
         const alerte = await verifierQuotaAvantAjout(db, resolution.parent.id, "annexes") ??
           await verifierQuotaAvantAjout(db, resolution.parent.id, "membres");
@@ -126,6 +154,10 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
           nom: resolution.parent.name,
           ville: resolution.parent.city,
           code: resolution.parent.code,
+          type_organisation: normaliserTypeOrganisation(
+            resolution.parent.type_organisation,
+          ),
+          niveau_organisation: "racine",
         });
       } catch (e) {
         return dbError(reply, e);
@@ -183,6 +215,14 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
             error: "invalid_parent",
             message: "Une église ne peut pas passer sous sa propre tutelle.",
           });
+        }
+        const typeDemandeur = await typeOrganisationDe(client, req.session.churchId);
+        if (
+          typeDemandeur === "cellule" ||
+          normaliserTypeOrganisation(resolution.parent.type_organisation) !== typeDemandeur
+        ) {
+          await client.query("ROLLBACK");
+          return reponseTypeDifferent(reply);
         }
         if (
           await wouldCreateCycle(
@@ -295,7 +335,8 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
           r.id, r.status, r.origine, r.message, r.decision_motif,
           r.transfert_snapshot, r.created_at, r.decided_at,
           c.id AS eglise_id, c.code AS eglise_code,
-          c.name AS eglise_nom, c.city AS eglise_ville`;
+          c.name AS eglise_nom, c.city AS eglise_ville,
+          c.type_organisation, c.niveau_organisation`;
         const { rows: recues } = await db.query(
           `SELECT ${champs}
              FROM rattachements r
@@ -353,10 +394,14 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
         code_tutelle_id: string | null;
         eglise_nom: string;
         mere_nom: string;
+        enfant_type: string;
+        mere_type: string;
       }>(
         `SELECT r.id, r.church_id, r.parent_church_id, r.status,
                 r.code_tutelle_id, enfant.name AS eglise_nom,
-                mere.name AS mere_nom
+                mere.name AS mere_nom,
+                enfant.type_organisation AS enfant_type,
+                mere.type_organisation AS mere_type
            FROM rattachements r
            JOIN churches enfant ON enfant.id = r.church_id
            JOIN churches mere ON mere.id = r.parent_church_id
@@ -434,6 +479,18 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
           });
           return;
         }
+        if (
+          normaliserTypeOrganisation(r.enfant_type) !==
+          normaliserTypeOrganisation(r.mere_type)
+        ) {
+          await client.query("ROLLBACK");
+          reply.code(409).send({
+            error: "type_organisation_different",
+            message:
+              "Type d'organisation différent. Un satellite garde le type de sa racine.",
+          });
+          return;
+        }
         // Quota revérifié acceptation, annexes et membres ensemble.
         // Plein, demande gardée en attente, mère avertie.
         const quotaEnfant = await lireQuotaAbonnement(client, r.church_id);
@@ -479,12 +536,23 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
         // Transfert sans copie. Même compte, mêmes données.
         await client.query(
           `UPDATE churches
-              SET parent_church_id = $2, updated_at = now()
+              SET parent_church_id = $2,
+                  niveau_organisation = 'satellite',
+                  updated_at = now()
             WHERE id = $1 AND parent_church_id IS NULL`,
           [r.church_id, r.parent_church_id],
         );
       }
 
+      if (!accepter) {
+        // Demande refusée, organisation autonome, niveau racine repris.
+        await client.query(
+          `UPDATE churches
+              SET niveau_organisation = 'racine', updated_at = now()
+            WHERE id = $1 AND parent_church_id IS NULL`,
+          [r.church_id],
+        );
+      }
       const status = accepter ? "acceptee" : "refusee";
       await client.query(
         `UPDATE rattachements
@@ -623,6 +691,12 @@ export function registerRattachementsRoutes(app: FastifyInstance, db: Pool) {
               SET status = 'annulee', annulee_at = now()
             WHERE id = $1`,
           [id],
+        );
+        await client.query(
+          `UPDATE churches
+              SET niveau_organisation = 'racine', updated_at = now()
+            WHERE id = $1 AND parent_church_id IS NULL`,
+          [r.church_id],
         );
         await client.query(
           `UPDATE notifications

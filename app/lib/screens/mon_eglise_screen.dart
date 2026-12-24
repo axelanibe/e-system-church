@@ -133,7 +133,12 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
         motif: motif.text.trim(),
       );
       if (!mounted) return;
-      showSuccess(context, 'Contestation envoyée à l’église mère.');
+      showSuccess(
+        context,
+        context.read<AppState>().church?.organisation.estEglise ?? true
+            ? 'Contestation envoyée à l’église mère.'
+            : 'Contestation envoyée à la racine.',
+      );
       setState(_refreshDemandes);
     } catch (e) {
       if (mounted) showApiError(context, e);
@@ -191,7 +196,10 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
         showSuccess(
           context,
           accepter
+              ? (context.read<AppState>().church?.organisation.estEglise ??
+                      true
               ? 'Liaison validée : le fidèle peut se connecter.'
+                  : 'Liaison validée : le membre peut se connecter.')
               : 'Demande refusée.',
         );
       }
@@ -249,12 +257,32 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                         ),
                         dialogDropdown<String>(
                           value: role,
-                          label: 'Rôle dans l’église',
-                          options: const {
-                            'membre': 'Membre (fidèle)',
+                          label:
+                              context
+                                  .read<AppState>()
+                                  .church
+                                  ?.organisation
+                                  .libelleRoleDans ??
+                              'Rôle dans l’église',
+                          options: {
+                            'membre':
+                                context
+                                            .read<AppState>()
+                                            .church
+                                            ?.organisation
+                                            .estEglise ??
+                                        true
+                                    ? 'Membre (fidèle)'
+                                    : 'Membre',
                             'tresorier': 'Trésorier',
                             'responsable_culte': 'Responsable de culte',
-                            'admin_eglise': 'Admin d’église',
+                            'admin_eglise':
+                                context
+                                    .read<AppState>()
+                                    .church
+                                    ?.organisation
+                                    .libelleAdmin ??
+                                'Admin d’église',
                           },
                           onChanged: (v) {
                             if (v != null) setDialogState(() => role = v);
@@ -557,13 +585,16 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
     );
     await showCreateDialog(
       context: context,
-      title: 'Modifier le profil de l’église',
+      title: eglise.organisation.libelleProfil,
       saveLabel: 'Enregistrer',
       fields: [
         dialogTextField(
           controller: nomController,
-          label: 'Nom de l’église *',
-          aide: 'Ex. Église Évangélique de Cocody',
+          label: eglise.organisation.libelleNom,
+          aide:
+              eglise.organisation.estEglise
+                  ? 'Ex. Église Évangélique de Cocody'
+                  : 'Ex. Organisation de Cocody',
         ),
         dialogTextField(
           controller: descriptionController,
@@ -609,7 +640,10 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
         ),
       ],
       isValid: () => nomController.text.trim().length >= 2,
-      messageInvalide: 'Entrez le nom de l’église (2 lettres au minimum).',
+      messageInvalide:
+          eglise.organisation.estEglise
+              ? 'Entrez le nom de l’église (2 lettres au minimum).'
+              : 'Entrez le nom de l’organisation (2 lettres au minimum).',
       onSave: () async {
         final horaires = <HoraireCulte>[];
         for (final line in horairesController.text.split('\n')) {
@@ -777,7 +811,10 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
 
   Widget _ligneValeur(String libelle, String valeur, {bool separateur = true}) {
     final pleineLargeur =
-        libelle == 'Nom complet' || libelle == 'Pasteur principal';
+        libelle == 'Nom complet' ||
+        libelle == 'Pasteur principal' ||
+        libelle == 'Leader' ||
+        libelle == 'Président';
     return Column(
       children: [
         Container(
@@ -932,11 +969,14 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                     ),
                   _carteValeurs([
                     ('Nom complet', eglise.name),
-                    ('Nom du temple', _temple(eglise)),
+                    (eglise.organisation.nomLieu, _temple(eglise)),
                     ('Commune ou ville', _commune(eglise)),
                     ('Pays', _pays(eglise)),
                     ('Devise', state.devise),
-                    ('Code fidèle', eglise.codeFidele ?? ''),
+                    (
+                      eglise.organisation.libelleCodeMembre,
+                      eglise.codeFidele ?? '',
+                    ),
                   ]),
                   if (enAttente) ...[
                     const MaquetteTitreSection(titre: 'Transfert en attente'),
@@ -1116,7 +1156,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                   children: [
                     if (codeFidele.isNotEmpty)
                       _ligneCodeCompact(
-                        'Code fidèle',
+                        eglise.organisation.libelleCodeMembre,
                         codeFidele,
                         separateur: code.isNotEmpty,
                       ),
@@ -1195,7 +1235,9 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
   Future<void> _surplusEglise() async {
     final choix = await montrerFeuilleEsc<String>(
       context: context,
-      titre: 'Mon église',
+      titre:
+          context.read<AppState>().church?.organisation.libellePossessif ??
+          'Mon église',
       builder:
           (sheetContext) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1263,7 +1305,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                   if (codeFidele.isNotEmpty)
                     LigneMaquette(
                       icone: 'qr-code',
-                      titre: 'Code fidèle',
+                      titre: eglise.organisation.libelleCodeMembre,
                       sousTitre: codeFidele,
                       fin: const IconeLucide(
                         nom: 'copy',
@@ -1551,7 +1593,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
             ('Commune ou ville', _commune(eglise)),
             ('Pays', _pays(eglise)),
             ('Devise', state.devise),
-            ('Pasteur principal', profil.pasteurPrincipal ?? ''),
+            (eglise.organisation.dirigeant, profil.pasteurPrincipal ?? ''),
           ]),
           ListeMaquette(
             enfants: [
@@ -1621,11 +1663,13 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
         appBar:
             widget.sansAppBar
                 ? null
-                : const AppBarMaquette(
+                : AppBarMaquette(
                   automaticallyImplyLeading: false,
                   leadingWidth: 84,
-                  leading: RetourMotMaquette(),
-                  title: Text('Mon église'),
+                  leading: const RetourMotMaquette(),
+                  title: Text(
+                    state.church?.organisation.libellePossessif ?? 'Mon église',
+                  ),
                 ),
         body: FutureBuilder<ProfilEglise>(
           future: _future,
@@ -1638,7 +1682,7 @@ class _MonEgliseScreenState extends State<MonEgliseScreen> {
                 message:
                     snapshot.hasError
                         ? messageErreurSimple(snapshot.error!)
-                        : 'Mon église non lisible.',
+                        : '${state.church?.organisation.libellePossessif ?? 'Mon église'} non lisible.',
                 onRetry: _refresh,
               );
             }

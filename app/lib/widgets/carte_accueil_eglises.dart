@@ -155,7 +155,8 @@ class _CarteAccueilEglisesState extends State<CarteAccueilEglises> {
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CarteEglisesScreen(
+        builder:
+            (_) => CarteEglisesScreen(
           annuaireInitial: _annuaire,
           fournisseurPosition: widget.fournisseurPosition,
           fournisseurTuiles: widget.fournisseurTuiles,
@@ -170,7 +171,8 @@ class _CarteAccueilEglisesState extends State<CarteAccueilEglises> {
     final eglises = _eglises;
     if (eglises.isEmpty) return const SizedBox.shrink();
     final tablette = MediaQuery.sizeOf(context).width >= 600;
-    final centre = _position == null
+    final centre =
+        _position == null
         ? LatLng(eglises.first.latitude, eglises.first.longitude)
         : LatLng(_position!.latitude, _position!.longitude);
     return Column(
@@ -179,6 +181,7 @@ class _CarteAccueilEglisesState extends State<CarteAccueilEglises> {
         Padding(
           padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
           child: Text(
+            context.read<AppState>().church?.organisation.libellePresDeMoi ??
             'Églises près de moi',
             style: MaquetteTokens.texte(
               taille: 16.5,
@@ -212,13 +215,15 @@ class _CarteAccueilEglisesState extends State<CarteAccueilEglises> {
                           ),
                           children: [
                             TileLayer(
-                              urlTemplate: _annuaire!.fournisseurCarte.urlTuiles,
+                              urlTemplate:
+                                  _annuaire!.fournisseurCarte.urlTuiles,
                               userAgentPackageName:
                                   'ci.esystemchurch.esystem_church',
                               maxNativeZoom: 19,
                               panBuffer: 0,
                               keepBuffer: 1,
-                              tileProvider: widget.fournisseurTuiles ?? _tuilesProduction,
+                              tileProvider:
+                                  widget.fournisseurTuiles ?? _tuilesProduction,
                             ),
                             MarkerLayer(
                               markers: [
@@ -285,7 +290,15 @@ class _CarteAccueilEglisesState extends State<CarteAccueilEglises> {
                     Positioned.fill(
                       child: Semantics(
                         button: true,
-                        label: 'Ouvrir la carte des églises',
+                        label:
+                            context
+                                        .read<AppState>()
+                                        .church
+                                        ?.organisation
+                                        .estEglise ??
+                                    true
+                                ? 'Ouvrir la carte des églises'
+                                : 'Ouvrir la carte des organisations',
                         child: InkWell(onTap: _ouvrirCarte),
                       ),
                     ),
@@ -317,7 +330,8 @@ class _CarteAccueilEglisesState extends State<CarteAccueilEglises> {
                       bottom: 12,
                       child: FilledButton.icon(
                         onPressed: _localisation ? null : _localiser,
-                        icon: _localisation
+                        icon:
+                            _localisation
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,

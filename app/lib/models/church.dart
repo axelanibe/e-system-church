@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import '../utils/organisation_config.dart';
 import '../utils/organes_eglise.dart';
 import '../utils/pays_nom_iso.dart';
 import 'json_lecture.dart';
@@ -73,6 +74,16 @@ class Church {
   /// Date d'effet du pays de facturation courant. Null si inconnue.
   final DateTime? paysFacturationDate;
 
+  /// Organisations chrétiennes, défaut église racine.
+  final String typeOrganisation;
+  final String niveauOrganisation;
+
+  OrganisationConfig get organisation => organisationConfig(typeOrganisation);
+  bool get estMouvement => typeOrganisation == 'mouvement';
+  bool get estCellule => typeOrganisation == 'cellule';
+  bool get estAssociation => typeOrganisation == 'association';
+  bool get estSatellite => niveauOrganisation == 'satellite';
+
   /// Pays du modèle de rapport, repli facturation puis nom stocké.
   String? get paysRapportIso => paysRapportIsoResolu(
     paysIso: paysIso,
@@ -120,6 +131,8 @@ class Church {
     this.modeleFinancier,
     this.paysFacturationIso,
     this.paysFacturationDate,
+    this.typeOrganisation = 'eglise',
+    this.niveauOrganisation = 'racine',
   });
 
   factory Church.fromJson(Map<String, dynamic> json) => Church(
@@ -156,6 +169,12 @@ class Church {
       json['pays_facturation_iso'] ?? json['pays_facturation'],
     ),
     paysFacturationDate: _dateFacturationJson(json),
+    typeOrganisation: texteOptionnelJson(json['type_organisation']) ?? 'eglise',
+    niveauOrganisation:
+        texteOptionnelJson(json['niveau_organisation']) ??
+        (texteOptionnelJson(json['parent_church_id']) == null
+            ? 'racine'
+            : 'satellite'),
   );
 
   /// Copie immédiate après téléversement logo, autres champs gardés.
@@ -188,16 +207,19 @@ class Church {
     modeleFinancier: modeleFinancier,
     paysFacturationIso: paysFacturationIso,
     paysFacturationDate: paysFacturationDate,
+    typeOrganisation: typeOrganisation,
+    niveauOrganisation: niveauOrganisation,
   );
 
   /// Une église sans mère est une église mère (racine de son réseau).
   bool get isMere => parentChurchId == null;
 
   /// Garde racine. Seule une racine peut avoir des annexes.
-  bool get peutAvoirAnnexes => isMere;
+  bool get peutAvoirAnnexes => isMere && organisation.peutAvoirSatellites;
 
   /// Une racine ayant déjà des annexes ne peut pas passer sous tutelle.
-  bool get peutPasserSousTutelle => isMere && !aDesAnnexes;
+  bool get peutPasserSousTutelle =>
+      isMere && organisation.peutAvoirSatellites && !aDesAnnexes;
 
   /// Code fidèle aléatoire indépendant, fourni par le serveur.
   /// Jamais dérivé du code de tutelle, lot 1 sécurité.
@@ -300,6 +322,8 @@ class ChurchNode extends Church {
     super.modeleFinancier,
     super.paysFacturationIso,
     super.paysFacturationDate,
+    super.typeOrganisation,
+    super.niveauOrganisation,
     this.membresActifs = 0,
     this.children = const [],
   });
@@ -337,6 +361,12 @@ class ChurchNode extends Church {
       json['pays_facturation_iso'] ?? json['pays_facturation'],
     ),
     paysFacturationDate: _dateFacturationJson(json),
+    typeOrganisation: texteOptionnelJson(json['type_organisation']) ?? 'eglise',
+    niveauOrganisation:
+        texteOptionnelJson(json['niveau_organisation']) ??
+        (texteOptionnelJson(json['parent_church_id']) == null
+            ? 'racine'
+            : 'satellite'),
     membresActifs: entierJson(json['membres_actifs']),
     children: listeMapsJson(json['children']).map(ChurchNode.fromJson).toList(),
   );

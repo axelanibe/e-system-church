@@ -299,7 +299,10 @@ Future<void> ouvrirActivite(
       dialogTextField(
         controller: lieuController,
         label: 'Lieu',
-        aide: 'Ex. Temple principal',
+        aide:
+            context.read<AppState>().church?.organisation.nomLieu == 'Temple'
+                ? 'Ex. Temple principal'
+                : 'Ex. Siège principal',
       ),
       SectionPhotosProgramme(
         photosInitiales: photosChoisies,
@@ -451,6 +454,11 @@ class _ActivitesScreenState extends State<ActivitesScreen> {
             children: [
               const Text('Activités à venir'),
               Text(
+                context
+                        .read<AppState>()
+                        .church
+                        ?.organisation
+                        .libelleProgrammesPublies ??
                 'Programmes publiés par l’église',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,

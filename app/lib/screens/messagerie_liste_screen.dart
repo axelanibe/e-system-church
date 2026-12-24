@@ -126,7 +126,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
           enrichies.add(
             conversation.copyWith(
               dernierMessage: messages.isEmpty ? null : messages.last.content,
-              nonLus: messages.isEmpty
+              nonLus:
+                  messages.isEmpty
                   ? conversation.nonLus
                   : compterMessagesNonLus(
                       messages,
@@ -176,11 +177,12 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
       default:
         parType = actives;
     }
-    final mots = normaliserRecherche(_recherche)
-        .split(RegExp(r'\s+'))
-        .where((mot) => mot.isNotEmpty)
-        .toList();
-    final cherchees = mots.isEmpty
+    final mots =
+        normaliserRecherche(
+          _recherche,
+        ).split(RegExp(r'\s+')).where((mot) => mot.isNotEmpty).toList();
+    final cherchees =
+        mots.isEmpty
         ? parType
         : parType.where((conversation) {
             final texte = normaliserRecherche(
@@ -214,7 +216,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
   Future<void> _ouvrir(ConversationMessagerie conversation) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => MessagerieConversationScreen(
+        builder:
+            (_) => MessagerieConversationScreen(
           conversation: conversation,
           titre: _nomAffiche(conversation),
           monMembreId: _monMembreId,
@@ -244,8 +247,7 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _conversations =
-            [
+        _conversations = [
               for (final c in _conversations)
                 if (c.id == conversation.id)
                   c.copyWith(
@@ -290,7 +292,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                 style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 16,
-                  fontWeight: conversation.nonLus > 0
+                  fontWeight:
+                      conversation.nonLus > 0
                       ? FontWeight.w800
                       : FontWeight.w600,
                   color: PaletteEsc.texte,
@@ -339,9 +342,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 14,
-                fontWeight: conversation.nonLus > 0
-                    ? FontWeight.w700
-                    : FontWeight.w400,
+                fontWeight:
+                    conversation.nonLus > 0 ? FontWeight.w700 : FontWeight.w400,
                 color: PaletteEsc.texteSecondaire,
               ),
             ),
@@ -379,7 +381,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
             PopupMenuButton<String>(
               tooltip: 'Actions',
               onSelected: (action) => _preference(conversation, action),
-              itemBuilder: (context) => [
+              itemBuilder:
+                  (context) => [
                 PopupMenuItem(
                   value: 'epingler',
                   child: Text(
@@ -427,16 +430,16 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
   Widget _puceFiltre(String valeur, String libelle, String? icone) {
     final choisi = _filtre == valeur;
     return Material(
-      color: choisi
-          ? PaletteEsc.bleu
-          : PaletteEsc.blanc.withValues(alpha: 0.55),
+      color:
+          choisi ? PaletteEsc.bleu : PaletteEsc.blanc.withValues(alpha: 0.55),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(999),
         side: BorderSide(color: choisi ? PaletteEsc.bleu : PaletteEsc.bordure),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => setState(() {
+        onTap:
+            () => setState(() {
           _filtre = valeur;
           _limiteAffichee = 100000;
         }),
@@ -487,7 +490,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
           children: [
             BandeMessagerie(
               titre: titre,
-              onRetour: widget.sansAppBar
+              onRetour:
+                  widget.sansAppBar
                   ? null
                   : () => Navigator.of(context).maybePop(),
               actions: [
@@ -505,7 +509,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
               ],
             ),
             Expanded(
-              child: _chargement
+              child:
+                  _chargement
                   ? const AppLoading()
                   : _erreur != null
                   ? AppError(message: _erreur!, onRetry: _charger)
@@ -522,7 +527,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                           ChampRechercheEsc(
                             controller: _rechercheController,
                             aide: 'Rechercher',
-                            onChanged: (valeur) => setState(() {
+                              onChanged:
+                                  (valeur) => setState(() {
                               _recherche = valeur;
                               _limiteAffichee = 100000;
                             }),
@@ -548,16 +554,27 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                   horizontal: 12,
                                   vertical: 2,
                                 ),
-                                leading: const AvatarMessagerie(
-                                  nom: 'Mon église',
+                                  leading: AvatarMessagerie(
+                                    nom:
+                                        context
+                                            .read<AppState>()
+                                            .church
+                                            ?.organisation
+                                            .libellePossessif ??
+                                        'Mon église',
                                   radius: 18,
                                   icone: 'church',
                                 ),
-                                title: const Text(
+                                  title: Text(
+                                    context
+                                            .read<AppState>()
+                                            .church
+                                            ?.organisation
+                                            .libellePossessif ??
                                   'Mon église',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                     color: PaletteEsc.texte,
@@ -577,13 +594,23 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                   size: 20,
                                   color: PaletteEsc.bleu,
                                 ),
-                                onTap: () => Navigator.of(context).push(
+                                  onTap:
+                                      () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
-                                    builder: (_) => const Scaffold(
+                                          builder:
+                                              (_) => Scaffold(
                                       appBar: AppBarMaquette(
-                                        title: Text('Mon église'),
+                                                  title: Text(
+                                                    context
+                                                            .read<AppState>()
+                                                            .church
+                                                            ?.organisation
+                                                            .libellePossessif ??
+                                                        'Mon église',
                                       ),
-                                      body: MessagesFideleScreen(),
+                                                ),
+                                                body:
+                                                    const MessagesFideleScreen(),
                                     ),
                                   ),
                                 ),
@@ -657,7 +684,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                               ),
                             const SizedBox(height: 8),
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                               children: [
                                 const Spacer(),
                                 if (_affichees.length < _filtrees.length)
@@ -667,8 +695,10 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
                                     pleinLargeur: false,
                                     chiffre:
                                         _filtrees.length - _affichees.length,
-                                    onPressed: () =>
-                                        setState(() => _limiteAffichee += 4),
+                                      onPressed:
+                                          () => setState(
+                                            () => _limiteAffichee += 4,
+                                          ),
                                   ),
                               ],
                             ),
@@ -688,7 +718,8 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
   Future<void> _menuListe() async {
     final choix = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => SafeArea(
+      builder:
+          (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: Column(
@@ -719,7 +750,9 @@ class _MessagerieListeScreenState extends State<MessagerieListeScreen> {
     if (!mounted || choix == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => choix == 'moderation'
+        builder:
+            (_) =>
+                choix == 'moderation'
             ? const MessagerieModerationScreen()
             : const MesSanctionsScreen(),
       ),
@@ -806,9 +839,8 @@ class _FeuilleNouvelleConversationState
             title: _type == 'directe' ? null : _titreController.text.trim(),
             participantMemberIds: _selectionnes.map((m) => m.id).toList(),
             dureeType: estGroupe ? _dureeType : 'permanent',
-            dureeMois: estGroupe && _dureeType == 'temporaire'
-                ? _dureeMois
-                : null,
+            dureeMois:
+                estGroupe && _dureeType == 'temporaire' ? _dureeMois : null,
           );
       if (mounted) Navigator.of(context).pop(conversation);
     } catch (e) {
@@ -841,10 +873,18 @@ class _FeuilleNouvelleConversationState
           Wrap(
             spacing: 8,
             children: [
-              for (final (valeur, libelle) in const [
+              for (final (valeur, libelle) in [
                 ('directe', 'Directe'),
                 ('groupe_departement', 'Groupe de département'),
-                ('groupe_eglise', 'Groupe d’église'),
+                (
+                  'groupe_eglise',
+                  context
+                          .read<AppState>()
+                          .church
+                          ?.organisation
+                          .libelleGroupe ??
+                      'Groupe d’église',
+                ),
               ])
                 ChoiceChip(
                   label: Text(libelle),
@@ -854,11 +894,11 @@ class _FeuilleNouvelleConversationState
                   side: const BorderSide(color: PaletteEsc.bordure),
                   labelStyle: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: _type == valeur
-                        ? PaletteEsc.blanc
-                        : PaletteEsc.texte,
+                    color:
+                        _type == valeur ? PaletteEsc.blanc : PaletteEsc.texte,
                   ),
-                  onSelected: (_) => setState(() {
+                  onSelected:
+                      (_) => setState(() {
                     _type = valeur;
                     _selection.clear();
                     _tousLesMembres = false;
@@ -901,7 +941,8 @@ class _FeuilleNouvelleConversationState
                     side: const BorderSide(color: PaletteEsc.bordure),
                     labelStyle: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: _dureeType == valeur
+                      color:
+                          _dureeType == valeur
                           ? PaletteEsc.blanc
                           : PaletteEsc.texte,
                     ),
@@ -934,23 +975,36 @@ class _FeuilleNouvelleConversationState
             const SizedBox(height: 8),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Tous les membres de l’église'),
+              title: Text(
+                context
+                        .read<AppState>()
+                        .church
+                        ?.organisation
+                        .libelleTousMembres ??
+                    'Tous les membres de l’église',
+              ),
               value: _tousLesMembres,
-              onChanged: (valeur) =>
-                  setState(() => _tousLesMembres = valeur ?? false),
+              onChanged:
+                  (valeur) => setState(() => _tousLesMembres = valeur ?? false),
             ),
           ],
           const SizedBox(height: 8),
           Text(
             _type == 'directe'
-                ? 'Choisissez un membre de votre église.'
+                ? (context
+                        .read<AppState>()
+                        .church
+                        ?.organisation
+                        .libelleChoisissezMembre ??
+                    'Choisissez un membre de votre église.')
                 : 'Choisissez les membres du groupe.',
             style: const TextStyle(fontSize: 13),
           ),
           const SizedBox(height: 4),
           SizedBox(
             height: 280,
-            child: _tousLesMembres && _type == 'groupe_eglise'
+            child:
+                _tousLesMembres && _type == 'groupe_eglise'
                 ? Center(
                     child: Text(
                       '${widget.membres.length} membres seront ajoutés.',
@@ -958,10 +1012,15 @@ class _FeuilleNouvelleConversationState
                     ),
                   )
                 : widget.membres.isEmpty
-                ? const Center(
+                    ? Center(
                     child: Text(
+                        context
+                                .read<AppState>()
+                                .church
+                                ?.organisation
+                                .libelleAucunMembre ??
                       'Aucun membre dans votre église.',
-                      style: TextStyle(fontSize: 14),
+                        style: const TextStyle(fontSize: 14),
                     ),
                   )
                 : ListView.builder(
@@ -981,7 +1040,8 @@ class _FeuilleNouvelleConversationState
                         ),
                         subtitle: Text(membre.matricule),
                         value: choisi,
-                        onChanged: (valeur) => setState(() {
+                          onChanged:
+                              (valeur) => setState(() {
                           if (_type == 'directe') {
                             _selection.clear();
                             if (valeur ?? false) {

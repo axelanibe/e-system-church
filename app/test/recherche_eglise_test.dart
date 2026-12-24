@@ -64,6 +64,7 @@ void main() {
     await tester.tap(find.text('Grâce Divine — Plateau'));
     await tester.pumpAndSettle();
     expect(find.text('Temple'), findsOneWidget);
+    expect(find.text('Nom du temple'), findsOneWidget);
     expect(find.text('Continuer'), findsOneWidget);
   });
 

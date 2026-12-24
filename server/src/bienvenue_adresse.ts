@@ -1,3 +1,4 @@
+import { libelleVotreOrganisation } from "./organisations.js";
 /**
  * Bienvenue église lot 1, logique pure adresse et WhatsApp.
  * Aucun fournisseur, aucune extraction de page map.
@@ -127,8 +128,13 @@ export function normaliserWhatsapp(
 }
 
 /** Lien officiel WhatsApp, message visite prérempli, aucun envoi. */
-export function lienWhatsappVisite(numero: string, egliseNom: string): string {
-  const message = `Bonjour ${egliseNom}, je souhaite visiter votre église.`;
+export function lienWhatsappVisite(
+  numero: string,
+  egliseNom: string,
+  typeOrganisation?: unknown,
+): string {
+  const message =
+    `Bonjour ${egliseNom}, je souhaite visiter ${libelleVotreOrganisation(typeOrganisation)}.`;
   return "https://api.whatsapp.com/send?phone=" + numero
     + "&text=" + encodeURIComponent(message);
 }
