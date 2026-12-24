@@ -301,7 +301,9 @@ void main() {
     expect(find.text('Genèse 1:1'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'Genèse 1:1');
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
     await tester.pump();
     expect(find.text('Genèse 1:1'), findsWidgets);
     await tester.pump();
@@ -358,7 +360,9 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byKey(const ValueKey('entete-parametres-projection')));
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -437,7 +441,13 @@ void main() {
       await tester.ensureVisible(
         find.byKey(const ValueKey('afficher-nom-temoignage')),
       );
-      await tester.tap(find.byKey(const ValueKey('afficher-nom-temoignage')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('afficher-nom-temoignage')),
+          matching: find.byType(Switch),
+        ),
+      );
       await tester.pump(const Duration(seconds: 2));
       expect(find.byKey(const ValueKey('sortie-nom-temoignage')), findsWidgets);
       expect(

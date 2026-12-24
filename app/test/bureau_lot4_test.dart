@@ -117,7 +117,7 @@ Future<void> _ouvrirRegie(WidgetTester tester) async {
   await _attendre(tester);
   await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
   await _attendre(tester);
-  expect(find.text('Programme du culte'), findsOneWidget);
+  expect(find.text('Programme'), findsOneWidget);
   expect(find.text('Direct télévision'), findsOneWidget);
 }
 
@@ -291,7 +291,10 @@ void main() {
     await tester.pumpWidget(_app());
     await _ouvrirRegie(tester);
     // Ouverture sans verset traînant, logo seulement.
-    expect(find.textContaining('Au commencement, Dieu créa les cieux'), findsNothing);
+    expect(
+      find.textContaining('Au commencement, Dieu créa les cieux'),
+      findsNothing,
+    );
     expect(find.text('Temple Exemple'), findsWidgets);
     expect(tester.takeException(), isNull);
     await _capture(tester, 'bureau_lot4_regie_1440.png');
@@ -300,7 +303,7 @@ void main() {
     await _stabiliser(tester);
     await _attendre(tester);
     expect(find.textContaining('Car Dieu a tant aimé le monde'), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('entete-projeter')));
+    await tester.tap(find.byKey(const ValueKey('entete-envoyer')));
     await _stabiliser(tester);
     expect(find.textContaining('Jean 3:16'), findsWidgets);
 
@@ -353,10 +356,30 @@ void main() {
     await _stabiliser(tester);
     await tester.tap(find.byKey(const ValueKey('source-onglet-1')));
     await _stabiliser(tester);
-    final champs = find.byType(TextField);
-    await tester.enterText(champs.at(1), 'Chant Exemple');
+    await tester.scrollUntilVisible(
+      find.text('Titre du chant'),
+      120,
+      scrollable:
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('source-recueils-defilement')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+    );
+    await _stabiliser(tester);
     await tester.enterText(
-      champs.at(2),
+      find.ancestor(
+        of: find.text('Titre du chant'),
+        matching: find.byType(TextField),
+      ),
+      'Chant Exemple',
+    );
+    await tester.enterText(
+      find.ancestor(
+        of: find.text('Paroles, ligne vide entre sections'),
+        matching: find.byType(TextField),
+      ),
       'Couplet 1\nParole exemple un\n\nRefrain\nParole exemple refrain',
     );
     await tester.scrollUntilVisible(
@@ -375,7 +398,9 @@ void main() {
     await tester.tap(find.text('Enregistrer'));
     await _stabiliser(tester);
     expect(find.text('Chant Exemple'), findsWidgets);
-    await tester.tap(find.text('Au programme'));
+    await tester.ensureVisible(find.text('Au programme').first);
+    await tester.pump();
+    await tester.tap(find.text('Au programme').first);
     await _stabiliser(tester);
     expect(find.textContaining('Couplet 1'), findsWidgets);
 
@@ -654,7 +679,7 @@ void main() {
     expect(find.text('Matthieu 1:1-3'), findsWidgets);
     await _attendre(tester);
     expect(find.textContaining('Matthieu 1:1'), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('entete-projeter')));
+    await tester.tap(find.byKey(const ValueKey('entete-envoyer')));
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
@@ -678,7 +703,7 @@ void main() {
     await _attendre(tester);
     expect(find.textContaining('1 Jean 1:1'), findsWidgets);
     expect(find.textContaining('1 Jean 1:3'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('entete-projeter')));
+    await tester.tap(find.byKey(const ValueKey('entete-envoyer')));
     await _stabiliser(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _stabiliser(tester);
@@ -821,7 +846,9 @@ void main() {
     expect(find.text('Aucune 2e version'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Genèse 1:1');
     await _attendre(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey('deuxieme-version-bible')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('deuxieme-version-bible')),
+    );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
@@ -871,13 +898,15 @@ void main() {
     );
     await _capture(tester, 'bureau_deux_versions_1440.png');
 
-    await tester.tap(find.byKey(const ValueKey('entete-projeter')));
+    await tester.tap(find.byKey(const ValueKey('entete-envoyer')));
     await _stabiliser(tester);
     expect(find.byKey(const ValueKey('sortie-deux-versions')), findsWidgets);
 
     await tester.pump();
     await _stabiliser(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey('deuxieme-version-bible')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('deuxieme-version-bible')),
+    );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);
@@ -902,7 +931,9 @@ void main() {
     await _stabiliser(tester);
     await tester.enterText(find.byType(TextField).first, 'Genèse 1:1');
     await _attendre(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey('deuxieme-version-bible')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('deuxieme-version-bible')),
+    );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('deuxieme-version-bible')));
     await _stabiliser(tester);

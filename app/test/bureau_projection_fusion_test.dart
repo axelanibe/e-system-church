@@ -88,11 +88,11 @@ void main() {
     expect(find.text('Bibliothèque'), findsOneWidget);
     expect(find.text('Fichiers importés'), findsOneWidget);
     expect(find.byKey(const ValueKey('rail-bleu-nuit-droite')), findsOneWidget);
-    expect(find.text('Sortir'), findsOneWidget);
+    expect(find.text('Écran\nW+P'), findsOneWidget);
     expect(find.text('Précédent'), findsNothing);
     expect(find.text('Suivant'), findsNothing);
     expect(find.text('Régie'), findsOneWidget);
-    expect(find.text('Programme du culte'), findsOneWidget);
+    expect(find.text('Programme'), findsOneWidget);
     expect(find.text('Sortie télévision'), findsNothing);
     expect(find.text('Taille du texte'), findsNothing);
     expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
@@ -106,8 +106,8 @@ void main() {
     final apercuY = tester.getTopLeft(find.text('Aperçu')).dy;
     final tvY = tester.getTopLeft(find.text('Direct télévision')).dy;
     final boutonY =
-        tester.getTopLeft(find.byKey(const ValueKey('entete-projeter'))).dy;
-    final programmeX = tester.getTopLeft(find.text('Programme du culte')).dx;
+        tester.getTopLeft(find.byKey(const ValueKey('entete-envoyer'))).dy;
+    final programmeX = tester.getTopLeft(find.text('Programme')).dx;
     expect(contenuX, greaterThan(programmeX - 400));
     expect(tvY, lessThan(apercuY));
     expect(boutonY, lessThan(tvY));

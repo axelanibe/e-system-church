@@ -92,7 +92,7 @@ void main() {
     expect(find.text('Bibliothèque'), findsOneWidget);
     expect(find.text('Fichiers importés'), findsOneWidget);
     expect(find.text('Régie'), findsOneWidget);
-    expect(find.text('Programme du culte'), findsOneWidget);
+    expect(find.text('Programme'), findsOneWidget);
     expect(find.byKey(const ValueKey('rail-bleu-nuit-droite')), findsOneWidget);
     for (final onglet in ['Bible', 'Chants', 'Annonce', 'Bibliothèque']) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
@@ -148,7 +148,7 @@ void main() {
     expect(find.text('Aperçu'), findsOneWidget);
     expect(find.text('Direct télévision'), findsOneWidget);
     expect(find.text('Envoyer en direct'), findsNothing);
-    expect(find.text('Projeter'), findsOneWidget);
+    expect(find.text('Envoyer'), findsOneWidget);
     expect(find.byKey(const ValueKey('separateur-gauche')), findsNothing);
     expect(find.byKey(const ValueKey('separateur-droite')), findsNothing);
     expect(tester.takeException(), isNull);
