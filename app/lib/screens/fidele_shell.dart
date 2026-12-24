@@ -2,20 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
-import '../config/icones_lucide.dart';
 import '../services/badge_menu_fidele.dart';
 import '../services/messagerie_lecture_service.dart';
 import '../services/route_fragment.dart';
 import '../state/app_state.dart';
 import '../maquette/composants.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/coquille_web_ordinateur.dart';
 import '../widgets/route_introuvable.dart';
 import 'liste_notifications_screen.dart';
 import 'bible_fidele_screen.dart';
 import 'carte_fidele_screen.dart';
 import 'fidele_home_screen.dart';
 import 'menu_fidele_screen.dart';
+import 'mes_eglises_screen.dart';
 import 'messagerie_liste_screen.dart';
+import 'prieres_screen.dart';
 import 'recherche_globale_screen.dart';
 
 /// Coquille membre, lot 1. Cinq onglets, Accueil, Bible, Carte,
@@ -149,7 +151,8 @@ class _FideleShellState extends State<FideleShell> {
       final conversations = await api.getConversationsMessagerie();
       if (!mounted) return;
       setState(
-        () => _messagesNonLus = MessagerieLectureService.instance
+        () =>
+            _messagesNonLus = MessagerieLectureService.instance
                 .compterConversationsNonLues(conversations),
       );
     } catch (_) {
@@ -236,56 +239,13 @@ class _FideleShellState extends State<FideleShell> {
     });
   }
 
-  /// Avatar Menu du rail large, même badge total que la pilule.
-  Widget _avatarMenu(String nom, String? photoUrl, bool actif) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        MaquetteAvatar(nom: nom, photoUrl: photoUrl, taille: 36, actif: actif),
-        if (_badgeMenu > 0)
-          Positioned(
-            top: -6,
-            right: -10,
-            child: MaquettePastille(valeur: _badgeMenu),
-          ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final wide = MediaQuery.of(context).size.width >= 900;
+    final disposition = dispositionWeb(MediaQuery.of(context).size.width);
+    final telephone = disposition == DispositionWeb.telephone;
 
-    const destinations = [
-      NavigationDestination(
-        icon: IconeLucide(nom: 'home', taille: 24),
-        selectedIcon: IconeLucide(nom: 'home', taille: 24),
-        label: 'Accueil',
-      ),
-      NavigationDestination(
-        icon: IconeLucide(nom: 'book-open', taille: 24),
-        selectedIcon: IconeLucide(nom: 'book-open', taille: 24),
-        label: 'Bible',
-      ),
-      NavigationDestination(
-        icon: IconeLucide(nom: 'id-card', taille: 24),
-        selectedIcon: IconeLucide(nom: 'id-card', taille: 24),
-        label: 'Carte',
-      ),
-      NavigationDestination(
-        icon: IconeLucide(nom: 'messenger', taille: 22),
-        selectedIcon: IconeLucide(nom: 'messenger', taille: 22),
-        label: 'Clavardage',
-      ),
-      NavigationDestination(
-        icon: IconeLucide(nom: 'layout-dashboard', taille: 24),
-        selectedIcon: IconeLucide(nom: 'layout-dashboard', taille: 24),
-        label: 'Menu',
-      ),
-    ];
-
-    final courant = _index.clamp(0, destinations.length - 1);
+    final courant = _index.clamp(0, 4);
 
     final nom = state.user?.fullName ?? 'Membre';
     final eglise = state.church;
@@ -305,78 +265,150 @@ class _FideleShellState extends State<FideleShell> {
           resizeToAvoidBottomInset: false,
           extendBody: true,
           backgroundColor: PaletteEsc.surface,
-          body: Row(
-            children: [
-              if (wide)
-                NavigationRail(
-                  selectedIndex: courant,
-                  onDestinationSelected: _aller,
-                  labelType: NavigationRailLabelType.selected,
-                  destinations: [
-                    for (var i = 0; i < destinations.length; i++)
-                      NavigationRailDestination(
-                        icon: i == destinations.length - 1
-                                ? _avatarMenu(nom, state.user?.photoUrl, false)
-                                : destinations[i].icon,
-                        selectedIcon: i == destinations.length - 1
-                                ? _avatarMenu(nom, state.user?.photoUrl, true)
-                                : destinations[i].selectedIcon,
-                        label: Text(destinations[i].label),
-                      ),
-                  ],
-                ),
-              Expanded(
-                child: Column(
-                  children: [
-                    MaquetteEntete(
-                      nom: eglise?.nomAffiche ?? 'e-System Church',
-                      sousTitre: sousTitre,
-                      actions: [
-                        MaquetteActionEntete(
-                          icone: 'bell',
-                          libelle: 'Notifications',
-                          badge: _notifications,
-                          onTap: () =>
-                              _ouvrir(const ListeNotificationsScreen()),
-                        ),
-                      ],
-                      onRecherche: () =>
-                          _ouvrir(const RechercheGlobaleScreen()),
-                      afficherRecherche: false,
-                      logoUrl: eglise?.logoUrl,
-                      logoBaseUrl: state.apiBaseUrl,
-                      onLogo: _accueil,
-                    ),
-                    if (state.lectureSeule) const BandeauLectureSeule(),
-                    Expanded(
-                      child: Padding(
-                        // Intérieur poussé : contenu au-dessus pilule fixe.
-                        padding: EdgeInsets.only(
-                          bottom: !wide && _interieur ? 78 : 0,
-                        ),
-                        child: Navigator(
-                          key: _navKey,
-                          observers: [_ObservateurInterieur(_routeInterieure)],
-                          onGenerateRoute: (_) => MaterialPageRoute<void>(
-                                settings: const RouteSettings(
-                                  name: 'onglet-fidele',
-                                ),
-                                builder: (_) => _ecranPour(_indexInitialRoute),
-                              ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+          body: CoquilleWebOrdinateur(
+            disposition: disposition,
+            nomOrganisation: eglise?.nomAffiche ?? 'e-System Church',
+            typeOrganisation: eglise?.organisation.libelle ?? 'Église',
+            nomMembre: nom,
+            destinations: [
+              DestinationWeb(
+                index: 0,
+                icone: 'home',
+                libelle: switch (eglise?.typeOrganisation) {
+                  'mouvement' => 'Vision',
+                  'cellule' => 'Réunion',
+                  'association' => 'Supervision',
+                  _ => 'Accueil',
+                },
+              ),
+              const DestinationWeb(
+                index: 1,
+                icone: 'book-open',
+                libelle: 'Bible',
+              ),
+              const DestinationWeb(
+                index: 2,
+                icone: 'id-card',
+                libelle: 'Carte',
+              ),
+              DestinationWeb(
+                index: 3,
+                icone: 'messenger',
+                libelle: 'Clavardage',
+                badge: _messagesNonLus,
+              ),
+              DestinationWeb(
+                index: 4,
+                icone: 'layout-dashboard',
+                libelle: 'Menu',
+                badge: _badgeMenu,
               ),
             ],
+            indexActif: courant,
+            onDestination: _aller,
+            actions: [
+              ActionRailWeb(
+                icone: 'qr-code',
+                libelle: 'Carte QR',
+                detail: eglise?.organisation.libelle ?? 'Église',
+                principale: true,
+                onTap: () => _aller(2),
+              ),
+              if (eglise?.typeOrganisation == 'cellule')
+                ActionRailWeb(
+                  icone: 'heart-handshake',
+                  libelle: 'Prière',
+                  onTap: () => _ouvrir(const PrieresScreen()),
+                ),
+              ActionRailWeb(
+                icone: 'book-open',
+                libelle:
+                    eglise?.typeOrganisation == 'mouvement'
+                        ? 'Formation'
+                        : 'Bible',
+                onTap: () => _aller(1),
+              ),
+              ActionRailWeb(
+                icone: 'message-circle',
+                libelle: 'Clavardage',
+                badge: _messagesNonLus,
+                onTap: () => _aller(3),
+              ),
+            ],
+            logoUrl: eglise?.logoUrl,
+            logoBaseUrl: state.apiBaseUrl,
+            photoMembreUrl: state.user?.photoUrl,
+            notifications: _notifications,
+            onLogo: _accueil,
+            onChanger: () => _ouvrir(const MesEglisesScreen()),
+            onNotifications: () => _ouvrir(const ListeNotificationsScreen()),
+            onQr: () => _aller(2),
+            centre: Column(
+              children: [
+                if (telephone)
+                  MaquetteEntete(
+                    nom: eglise?.nomAffiche ?? 'e-System Church',
+                    sousTitre: sousTitre,
+                    actions:
+                        telephone
+                            ? [
+                              MaquetteActionEntete(
+                                icone: 'bell',
+                                libelle: 'Notifications',
+                                badge: _notifications,
+                                onTap:
+                                    () => _ouvrir(
+                                      const ListeNotificationsScreen(),
+                                    ),
+                              ),
+                            ]
+                            : const [],
+                    onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
+                    afficherRecherche: false,
+                    logoUrl: eglise?.logoUrl,
+                    logoBaseUrl: state.apiBaseUrl,
+                    onLogo: _accueil,
+                  ),
+                if (state.lectureSeule) const BandeauLectureSeule(),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      bottom: telephone && _interieur ? 78 : 0,
+                    ),
+                    child: Navigator(
+                      key: _navKey,
+                      observers: [_ObservateurInterieur(_routeInterieure)],
+                      onGenerateRoute:
+                          (_) => MaterialPageRoute<void>(
+                            settings: const RouteSettings(
+                              name: 'onglet-fidele',
+                            ),
+                            builder: (_) => _ecranPour(_indexInitialRoute),
+                          ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          bottomNavigationBar: wide
+          bottomNavigationBar:
+              !telephone
                   ? null
                   : MaquettePilule(
                     onglets: [
-                      const MaquetteOnglet(icone: 'home', libelle: 'Accueil'),
-                    const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
+                      MaquetteOnglet(
+                        icone: 'home',
+                        libelle: switch (eglise?.typeOrganisation) {
+                          'mouvement' => 'Vision',
+                          'cellule' => 'Réunion',
+                          'association' => 'Supervision',
+                          _ => 'Accueil',
+                        },
+                      ),
+                      const MaquetteOnglet(
+                        icone: 'book-open',
+                        libelle: 'Bible',
+                      ),
                       const MaquetteOnglet(icone: 'id-card', libelle: 'Carte'),
                       MaquetteOnglet(
                         icone: 'messenger',
