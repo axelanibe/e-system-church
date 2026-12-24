@@ -329,7 +329,7 @@ class _FideleShellState extends State<FideleShell> {
                 onTap: () => _aller(1),
               ),
               ActionRailWeb(
-                icone: 'message-circle',
+                icone: 'messenger',
                 libelle: 'Clavardage',
                 badge: _messagesNonLus,
                 onTap: () => _aller(3),
