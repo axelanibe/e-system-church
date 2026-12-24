@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../config/icones_lucide.dart';
 import '../screens/login_plateforme_screen.dart';
 import '../state/app_state.dart';
+import '../utils/organisation_config.dart';
 import 'common_widgets.dart';
 
 /// Recherche smart église puis temple, maquette exacte.
@@ -82,7 +83,9 @@ class _RechercheEgliseSmartState extends State<RechercheEgliseSmart> {
       setState(() {
         _ministeres = resultats;
         _cherche = true;
-        if (resultats.isEmpty) _erreur = 'Aucune église trouvée.';
+        if (resultats.isEmpty) {
+          _erreur = 'Aucune organisation trouvée.';
+        }
       });
     } catch (e) {
       if (mounted) setState(() => _erreur = messageErreurConnexion(e));
@@ -163,6 +166,12 @@ class _RechercheEgliseSmartState extends State<RechercheEgliseSmart> {
   @override
   Widget build(BuildContext context) {
     final ministere = _ministere;
+    final organisation = organisationConfig(
+      ministere?['type_organisation'] as String? ??
+          (_temples.isEmpty
+              ? null
+              : _temples.first['type_organisation'] as String?),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -178,7 +187,7 @@ class _RechercheEgliseSmartState extends State<RechercheEgliseSmart> {
           const SizedBox(height: 12),
         ],
         Text(
-          ministere == null ? widget.libelle : 'Temple',
+          ministere == null ? widget.libelle : organisation.nomLieu,
           style: const TextStyle(
             fontFamily: 'Inter',
             fontSize: 13,
@@ -201,7 +210,7 @@ class _RechercheEgliseSmartState extends State<RechercheEgliseSmart> {
             color: PaletteEsc.texte,
           ),
           decoration: InputDecoration(
-            hintText: ministere == null ? 'Nom ou code' : 'Nom du temple',
+            hintText: ministere == null ? 'Nom ou code' : organisation.nomLieu,
             filled: true,
             fillColor: PaletteEsc.blanc,
             contentPadding: const EdgeInsets.symmetric(
@@ -231,7 +240,7 @@ class _RechercheEgliseSmartState extends State<RechercheEgliseSmart> {
               sousTitre:
                   [
                     if (m['temples'] is List)
-                      '${(m['temples'] as List).length} temple${(m['temples'] as List).length > 1 ? 's' : ''}',
+                      '${(m['temples'] as List).length} ${organisationConfig(m['type_organisation'] as String?).estEglise ? 'temple' : 'satellite'}${(m['temples'] as List).length > 1 ? 's' : ''}',
                   ].join(),
               onTap:
                   () => setState(() {

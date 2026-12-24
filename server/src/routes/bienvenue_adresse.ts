@@ -130,6 +130,7 @@ function fournisseurCarte() {
 
 const SELECT_REGLAGE = `
   SELECT c.id, c.name, c.nom_temple, c.parent_church_id, c.status,
+         c.type_organisation, c.niveau_organisation,
          COALESCE(p.adresse, c.address) AS adresse,
          COALESCE(p.ville, c.city) AS ville,
          c.country, c.pays, c.phone,
@@ -173,7 +174,7 @@ function vue(r: Ligne) {
     whatsapp_consentement: whatsappActif,
     whatsapp_consentement_at: whatsappActif ? r.whatsapp_consentement_at : null,
     whatsapp_lien: whatsappActif
-      ? lienWhatsappVisite(r.whatsapp_numero, nom) : null,
+      ? lienWhatsappVisite(r.whatsapp_numero, nom, r.type_organisation) : null,
     qualite: qualiteAdresse({
       adresse: r.adresse,
       ville: r.ville,
@@ -231,6 +232,7 @@ async function signauxDoublon(
 
 const SELECT_ANNUAIRE = `
   SELECT c.id, c.code, c.name, c.nom_temple,
+         c.type_organisation, c.niveau_organisation,
          COALESCE(mere.nom_temple, mere.name, c.nom_temple, c.name)
            AS ministere_nom,
          c.parent_church_id,
@@ -305,7 +307,7 @@ function refuserPlateforme(req: any, reply: any): boolean {
       && req.session.role !== "aide_plateforme") return false;
   reply.code(403).send({
     error: "forbidden",
-    message: "Carte réservée aux espaces église et fidèle.",
+    message: "Carte réservée aux espaces organisation et membre.",
   });
   return true;
 }
@@ -318,7 +320,7 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
   app.get("/bienvenue-adresse", garde, async (req, reply) => {
     if (req.session.role !== "admin_eglise") {
       return reply.code(403).send({ error: "forbidden",
-        message: "Réglage réservé à l’admin de l’église." });
+        message: "Réglage réservé à l’admin de l’organisation." });
     }
     try {
       const ligne = await lire(db, req.session.churchId);
@@ -331,7 +333,7 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
   app.patch("/bienvenue-adresse", garde, async (req, reply) => {
     if (req.session.role !== "admin_eglise") {
       return reply.code(403).send({ error: "forbidden",
-        message: "Réglage réservé à l’admin de l’église." });
+        message: "Réglage réservé à l’admin de l’organisation." });
     }
     const parsed = patchSchema.safeParse(req.body);
     if (!parsed.success) { invalidInput(reply, parsed.error); return; }
@@ -483,7 +485,7 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
   app.post("/bienvenue-adresse/import-apercu", garde, async (req, reply) => {
     if (req.session.role !== "admin_eglise") {
       return reply.code(403).send({ error: "forbidden",
-        message: "Réglage réservé à l’admin de l’église." });
+        message: "Réglage réservé à l’admin de l’organisation." });
     }
     const parsed = lienSchema.safeParse(req.body);
     if (!parsed.success) { invalidInput(reply, parsed.error); return; }
@@ -522,7 +524,7 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
   app.post("/bienvenue-adresse/revendiquer", garde, async (req, reply) => {
     if (req.session.role !== "admin_eglise") {
       return reply.code(403).send({ error: "forbidden",
-        message: "Réglage réservé à l’admin de l’église." });
+        message: "Réglage réservé à l’admin de l’organisation." });
     }
     const parsed = revendicationSchema.safeParse(req.body);
     if (!parsed.success) { invalidInput(reply, parsed.error); return; }
@@ -789,7 +791,7 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
     if (req.session.role === "super_admin") {
       return reply.code(403).send({
         error: "forbidden",
-        message: "Scan réservé à l’accueil de l’église.",
+        message: "Scan réservé à l’accueil de l’organisation.",
       });
     }
     const parsed = verifierQrSchema.safeParse(req.body);
@@ -843,7 +845,7 @@ export function registerBienvenueAdresseRoutes(app: FastifyInstance, db: Pool) {
   app.get("/bienvenue-adresse/annexes", garde, async (req, reply) => {
     if (req.session.role !== "admin_eglise") {
       return reply.code(403).send({ error: "forbidden",
-        message: "Lecture réservée à l’admin de l’église." });
+        message: "Lecture réservée à l’admin de l’organisation." });
     }
     try {
       const { rows } = await db.query(

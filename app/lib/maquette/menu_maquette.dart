@@ -249,7 +249,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
                           if (codeFidele.isNotEmpty)
                             Flexible(
                               child: Text(
-                                'Fidèle $codeFidele',
+                                '${church?.organisation.libelleMembre ?? 'Fidèle'} $codeFidele',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: MaquetteTokens.texte(
@@ -317,7 +317,9 @@ class MaquetteMenuState extends State<MaquetteMenu> {
                       const SizedBox(height: 2),
                       Text(
                         switch (state.role) {
-                          'admin_eglise' => 'Admin d’église',
+                          'admin_eglise' =>
+                            state.church?.organisation.libelleAdmin ??
+                                'Admin d’église',
                           'tresorier' => 'Trésorier',
                           'responsable_culte' => 'Responsable de culte',
                           'membre' => 'Membre',
@@ -393,6 +395,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final church = state.church;
+    final organisation = church?.organisation;
     final estMere = church?.isMere ?? true;
     final jours = state.abonnement?.joursRestants;
     return ListView(
@@ -420,14 +423,14 @@ class MaquetteMenuState extends State<MaquetteMenu> {
             _ligne(
               context,
               'church',
-              'Mon église',
+              organisation?.libellePossessif ?? 'Mon église',
               const MonEgliseIdentiteScreen(),
               route: 'mon-eglise',
             ),
             _ligne(
               context,
               'map-pin',
-              'Églises près de moi',
+              organisation?.libellePresDeMoi ?? 'Églises près de moi',
               const CarteEglisesScreen(),
               route: 'eglises-pres-de-moi',
             ),
@@ -442,7 +445,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
               _ligne(
                 context,
                 'network',
-                'Mes annexes',
+                organisation?.libelleSatellites ?? 'Mes annexes',
                 const AnnexesScreen(),
                 route: 'mes-annexes',
               ),
@@ -478,7 +481,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
         ),
         GroupeMenuExactEsc(
           icone: 'church',
-          titre: 'Vie de l’église',
+          titre: organisation?.libelleVie ?? 'Vie de l’église',
           lignes: [
             _ligne(
               context,

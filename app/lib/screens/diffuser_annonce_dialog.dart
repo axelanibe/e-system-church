@@ -127,10 +127,7 @@ class _PublierScreenState extends State<PublierScreen> {
                   titre: types[i],
                   separateur: i < types.length - 1,
                   fin: _type == types[i] ? _cocheBleue() : null,
-                  onTap:
-                      () => Navigator.of(
-                        sheetContext,
-                      ).pop(types[i]),
+                  onTap: () => Navigator.of(sheetContext).pop(types[i]),
                 ),
             ],
           ),
@@ -244,13 +241,25 @@ class _PublierScreenState extends State<PublierScreen> {
             children: [
               LigneMaquette(
                 icone: 'church',
-                titre: 'Mon église',
+                titre:
+                    context
+                        .read<AppState>()
+                        .church
+                        ?.organisation
+                        .libellePossessif ??
+                    'Mon église',
                 fin: _destinataires == 'eglise' ? _cocheBleue() : null,
                 onTap: () => Navigator.of(sheetContext).pop('eglise'),
               ),
               LigneMaquette(
                 icone: 'users',
-                titre: 'Églises sous tutelle',
+                titre:
+                    context
+                        .read<AppState>()
+                        .church
+                        ?.organisation
+                        .libelleSousTutellePluriel ??
+                    'Églises sous tutelle',
                 separateur: false,
                 fin: _destinataires == 'reseau' ? _cocheBleue() : null,
                 onTap: () => Navigator.of(sheetContext).pop('reseau'),
@@ -491,8 +500,18 @@ class _PublierScreenState extends State<PublierScreen> {
                       libelle: 'Destinataires',
                       valeur:
                           _destinataires == 'reseau'
-                              ? 'Églises sous tutelle'
-                              : 'Mon église',
+                              ? (context
+                                      .read<AppState>()
+                                      .church
+                                      ?.organisation
+                                      .libelleSousTutellePluriel ??
+                                  'Églises sous tutelle')
+                              : (context
+                                      .read<AppState>()
+                                      .church
+                                      ?.organisation
+                                      .libellePossessif ??
+                                  'Mon église'),
                       onTap: _choisirDestinataires,
                     ),
                   ] else ...[

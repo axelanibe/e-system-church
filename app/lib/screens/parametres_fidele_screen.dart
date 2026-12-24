@@ -106,7 +106,13 @@ class ParametresFideleScreen extends StatelessWidget {
               LigneMaquette(
                 icone: 'trash-2',
                 titre: 'Supprimer mon compte',
-                sousTitre: 'Votre compte seulement, église conservée',
+                sousTitre:
+                    context
+                        .read<AppState>()
+                        .church
+                        ?.organisation
+                        .libelleConservee ??
+                    'Votre compte seulement, église conservée',
                 danger: true,
                 separateur: false,
                 onTap: () => _ouvrir(context, const SupprimerCompteScreen()),

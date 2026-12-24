@@ -461,8 +461,13 @@ class CarteEnteteMenu extends StatelessWidget {
 /// copie en un toucher. Rien affiché sans code.
 class CarteCodeEglise extends StatelessWidget {
   final String? code;
+  final String libelle;
 
-  const CarteCodeEglise({super.key, required this.code});
+  const CarteCodeEglise({
+    super.key,
+    required this.code,
+    this.libelle = 'Code église',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -488,9 +493,9 @@ class CarteCodeEglise extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Code église',
-                    style: TextStyle(
+                  Text(
+                    libelle,
+                    style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 13,
                       color: PaletteEsc.texteSecondaire,

@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { getJwtSecret } from "./auth.js";
 import { distanceMetres } from "./bienvenue_adresse.js";
+import { libelleVotreOrganisation } from "./organisations.js";
 
 /**
  * Carte églises Bienvenue, logique pure et QR temporaire.
@@ -35,6 +36,8 @@ export interface EgliseCarteBrute {
   propre_eglise: boolean;
   meme_ministere: boolean;
   visite_prevue: boolean;
+  type_organisation?: string | null;
+  niveau_organisation?: string | null;
 }
 
 /** Coordonnée approximative, grille environ 1,1 km. */
@@ -92,6 +95,8 @@ export function vueEgliseCarte(
     visibilite,
     distance_metres: distance,
     propre_eglise: ligne.propre_eglise,
+    type_organisation: ligne.type_organisation ?? "eglise",
+    niveau_organisation: ligne.niveau_organisation ?? "racine",
     meme_ministere: ligne.meme_ministere,
     visite_prevue: ligne.visite_prevue,
     bienvenue_active: Boolean(ligne.bienvenue_active),
@@ -99,7 +104,9 @@ export function vueEgliseCarte(
     telephone: whatsapp ? `+${whatsapp}` : null,
     whatsapp_lien: whatsapp
       ? "https://api.whatsapp.com/send?phone=" + whatsapp + "&text="
-        + encodeURIComponent(`Bonjour ${nom}, je souhaite visiter votre église.`)
+        + encodeURIComponent(
+          `Bonjour ${nom}, je souhaite visiter ${libelleVotreOrganisation(ligne.type_organisation)}.`)
+
       : null,
     prochain_culte: ligne.prochain_culte_at
       ? {

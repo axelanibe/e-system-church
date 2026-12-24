@@ -142,6 +142,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
   /// À donner à une église qui veut se rattacher à la mère.
   /// La mère valide ensuite la demande, le code seul ne rattache pas.
   Widget _sectionCodeTutelle() {
+    final organisation = context.read<AppState>().church?.organisation;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -196,7 +197,9 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Usage unique. À donner à une église qui veut se rattacher.',
+          organisation?.estEglise ?? true
+              ? 'Usage unique. À donner à une église qui veut se rattacher.'
+              : 'Usage unique. À donner à un satellite qui veut se rattacher.',
           style: MaquetteTokens.texte(taille: 13, couleur: MaquetteTokens.gris),
         ),
         FutureBuilder<List<CodeTutelle>>(
@@ -433,6 +436,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final organisation = context.watch<AppState>().church?.organisation;
     if (context.watch<AppState>().church?.peutAvoirAnnexes == false) {
       return Theme(
         data: AppTheme.themeAdmin(Theme.of(context)),
@@ -441,15 +445,17 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
           body: Column(
             children: [
               MaquetteBarreRetour(
-                titre: 'Mes annexes',
+                titre: organisation?.libelleSatellites ?? 'Mes annexes',
                 onRetour: () => Navigator.of(context).pop(),
               ),
-              const Expanded(
+              Expanded(
                 child: Center(
                   child: Padding(
-                    padding: EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(24),
                     child: Text(
-                      'Église sous tutelle autonome. Aucune annexe sous elle.',
+                      organisation?.estEglise ?? true
+                          ? 'Église sous tutelle autonome. Aucune annexe sous elle.'
+                          : 'Satellite autonome. Aucun satellite sous lui.',
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -469,7 +475,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
             Column(
               children: [
                 MaquetteBarreRetour(
-                  titre: 'Mes annexes',
+                  titre: organisation?.libelleSatellites ?? 'Mes annexes',
                   onRetour: () => Navigator.of(context).pop(),
                 ),
                 Expanded(
@@ -524,7 +530,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                             const SizedBox(height: 10),
                             ...demandes.map(_demande),
                             Text(
-                              'Mes annexes',
+                              organisation?.libelleSatellites ?? 'Mes annexes',
                               style: MaquetteTokens.texte(
                                 taille: 16.5,
                                 poids: FontWeight.w700,
@@ -554,6 +560,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                             ),
                           if (annexes.isEmpty && demandes.isEmpty)
                             Text(
+                              organisation?.libelleAucunSatellite ??
                               'Aucune annexe.',
                               style: MaquetteTokens.texte(
                                 taille: 14,
@@ -593,6 +600,7 @@ class _AnnexesScreenState extends State<AnnexesScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
+                            organisation?.libelleNouveauSatellite ??
                             'Nouvelle annexe',
                             maxLines: 1,
                             style: MaquetteTokens.texte(

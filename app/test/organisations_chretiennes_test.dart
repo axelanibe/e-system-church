@@ -114,6 +114,18 @@ void main() {
     );
     expect(organisationCellule.fonctionsSatellite.first, 'Président');
     expect(organisationConfig(null).type, 'eglise');
+    expect(organisationEglise.libellePossessif, 'Mon église');
+    expect(organisationMouvement.libellePossessif, 'Mon mouvement');
+    expect(organisationCellule.libellePossessif, 'Ma cellule');
+    expect(organisationCellule.libelleOuverture, 'Ouvrir ma cellule');
+    expect(organisationCellule.libelleVie, 'Vie de la cellule');
+    expect(organisationCellule.libelleSatellites, 'Mes satellites');
+    expect(organisationCellule.libelleNouveauSatellite, 'Nouveau satellite');
+    expect(organisationCellule.libelleAucunSatellite, 'Aucun satellite.');
+    expect(organisationCellule.libelleAdmin, 'Admin de la cellule');
+    expect(organisationCellule.libelleCodeMembre, 'Code membre');
+    expect(organisationMouvement.libellePresDeMoi, 'Mouvements près de moi');
+    expect(organisationCellule.libellePresDeMoi, 'Cellules près de moi');
   });
 
   test('abonnement mouvement, proposition facturation désactivée', () {
@@ -210,6 +222,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Créer une cellule'), findsOneWidget);
+    expect(find.text('Ma cellule'), findsOneWidget);
+    expect(find.text('Mon cellule'), findsNothing);
     expect(find.text('Nom complet de la cellule'), findsOneWidget);
     expect(find.text('Président'), findsWidgets);
     expect(

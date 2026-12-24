@@ -14,7 +14,9 @@ const {
   forfaitMouvementRecommande,
   tarificationOrganisation,
   FORFAITS_MOUVEMENT_PROPOSITION,
+  libelleVotreOrganisation,
 } = await import("./dist/organisations.js");
+const { lienWhatsappVisite } = await import("./dist/bienvenue_adresse.js");
 
 // Configurations séparées, vocabulaire et gouvernance.
 const mouv = configurationOrganisation("mouvement", "racine");
@@ -89,6 +91,14 @@ for (const texte of [
 ]) {
   assert.ok(sql.includes(texte), texte);
 }
+assert.equal(libelleVotreOrganisation("eglise"), "votre église");
+assert.equal(libelleVotreOrganisation("mouvement"), "votre mouvement");
+assert.equal(libelleVotreOrganisation("cellule_association"), "votre cellule");
+assert.ok(
+  decodeURIComponent(
+    lienWhatsappVisite("2250700000000", "Alpha", "cellule_association"),
+  ).includes("visiter votre cellule"),
+);
 console.log("OK statique organisations");
 
 const DB = process.env.DATABASE_URL;

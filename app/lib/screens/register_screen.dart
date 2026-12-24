@@ -76,8 +76,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _affiliation = 'inconnu';
   String _typeOrganisation = 'eglise';
 
-  OrganisationConfig get _organisation =>
-      organisationConfig(_typeOrganisation);
+  OrganisationConfig get _organisation => organisationConfig(_typeOrganisation);
 
   bool _loading = false;
   String? _error;
@@ -871,7 +870,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               if (_bienvenueCodeFidele != null &&
                   _bienvenueCodeFidele!.isNotEmpty)
-                _ligneBienvenue('Code fidèle', _bienvenueCodeFidele!),
+                _ligneBienvenue(
+                  _organisation.libelleCodeMembre,
+                  _bienvenueCodeFidele!,
+                ),
               if (_bienvenueTutelle != null)
                 _ligneBienvenue('Tutelle', _bienvenueTutelle!),
               const SizedBox(height: 12),
@@ -880,11 +882,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         const SizedBox(height: 12),
         BoutonConnexionMaquette(
-          libelle: _annexe
+          libelle:
+              _annexe
               ? (_organisation.estEglise
                   ? 'Ouvrir mon annexe'
                   : 'Ouvrir mon satellite')
-              : 'Ouvrir mon ${_organisation.libelle.toLowerCase()}',
+                  : _organisation.libelleOuverture,
           onPressed:
               () => Navigator.of(context).popUntil((route) => route.isFirst),
         ),
@@ -895,9 +898,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String get _nomApercu {
     final temple = _churchNameController.text.trim();
     if (temple.isEmpty) {
-      return _organisation.estEglise
-          ? 'Mon église'
-          : 'Mon ${_organisation.libelle.toLowerCase()}';
+      return _organisation.libellePossessif;
     }
     if (temple.length <= 24) return temple;
     final reduit = _reduitController.text.trim();
@@ -1165,7 +1166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ? 'Bienvenue'
                       : (_annexe
                           ? (_organisation.estEglise
-                              ? 'Nouvelle annexe'
+                              ? _organisation.libelleNouveauSatellite
                               : 'Nouveau satellite')
                           : _organisation.libelleCreation),
             ),
@@ -1237,7 +1238,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         ],
                                         if (!_bienvenue) ...[
                                           RechercheEgliseSmart(
-                                            libelle: _organisation.estEglise
+                                            libelle:
+                                                _organisation.estEglise
                                                 ? 'Code ou ministère'
                                                 : 'Code ou racine',
                                             boutonPrincipal: false,
@@ -1391,7 +1393,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                 Expanded(
                                                   child: Text(
                                                     _organisation.nomLieu,
-                                                    style: TextStyle(
+                                                    style: const TextStyle(
                                                       fontFamily: 'Inter',
                                                       fontSize: 13,
                                                       fontWeight:
@@ -1452,7 +1454,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                 color: PaletteEsc.texte,
                                               ),
                                               decoration: InputDecoration(
-                                                hintText: _organisation.estEglise
+                                                hintText:
+                                                    _organisation.estEglise
                                                     ? 'Temple Shalom'
                                                     : 'Nom du siège',
                                                 filled: true,
@@ -1504,7 +1507,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           ChampTexteConnexion(
                                             controller: _reduitController,
                                             libelle: 'Nom réduit',
-                                            aide: _organisation.estEglise
+                                            aide:
+                                                _organisation.estEglise
                                                 ? 'Temple Shalom'
                                                 : 'Nom réduit',
                                             action: TextInputAction.next,
@@ -1606,8 +1610,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         ),
                                         ChampTexteConnexion(
                                           controller: _adminNameController,
-                                          libelle: _organisation.dirigeantPourNiveau(
-                                            _annexe ? 'satellite' : 'racine',
+                                          libelle: _organisation
+                                              .dirigeantPourNiveau(
+                                                _annexe
+                                                    ? 'satellite'
+                                                    : 'racine',
                                           ),
                                           aide: 'Nom du dirigeant',
                                           action: TextInputAction.next,

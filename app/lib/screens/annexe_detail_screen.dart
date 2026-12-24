@@ -389,7 +389,9 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Supervision mère, lecture seule. Autonomie annexe intacte.',
+                context.read<AppState>().church?.organisation.estEglise ?? true
+                    ? 'Supervision mère, lecture seule. Autonomie annexe intacte.'
+                    : 'Supervision racine, lecture seule. Autonomie satellite intacte.',
                 style: MaquetteTokens.texte(
                   taille: 13,
                   couleur: MaquetteTokens.gris,
@@ -454,9 +456,16 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
           ),
         ),
         CodeCopiableEsc(
-          libelle: 'Code de l’annexe',
+          libelle:
+              context
+                  .read<AppState>()
+                  .church
+                  ?.organisation
+                  .libelleCodeSatellite ??
+              'Code de l’annexe',
           code: d.code,
-          textePartage: 'Code de l’annexe ${d.name} : ${d.code}',
+          textePartage:
+              '${context.read<AppState>().church?.organisation.libelleCodeSatellite ?? 'Code de l’annexe'} ${d.name} : ${d.code}',
         ),
       ],
     );
@@ -651,7 +660,13 @@ class _AnnexeDetailScreenState extends State<AnnexeDetailScreen> {
         body: Column(
           children: [
             MaquetteBarreRetour(
-              titre: 'Annexe',
+              titre:
+                  context
+                      .read<AppState>()
+                      .church
+                      ?.organisation
+                      .libelleSatellite ??
+                  'Annexe',
               onRetour: () => Navigator.of(context).pop(),
             ),
             Expanded(

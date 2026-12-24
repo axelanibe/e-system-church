@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../maquette/bouton_flottant_maquette.dart';
+import '../state/app_state.dart';
 import 'mon_eglise_screen.dart';
 
 /// Mon église, côté église. Aucun segment Présentation ou
@@ -15,15 +17,18 @@ class MonEgliseIdentiteScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       backgroundColor: PaletteEsc.surface,
       appBar: AppBarMaquette(
         automaticallyImplyLeading: false,
         leadingWidth: 84,
-        leading: RetourMotMaquette(),
-        title: Text('Mon église'),
+        leading: const RetourMotMaquette(),
+        title: Text(
+          context.read<AppState>().church?.organisation.libellePossessif ??
+              'Mon église',
       ),
-      body: MonEgliseScreen(sansAppBar: true),
+      ),
+      body: const MonEgliseScreen(sansAppBar: true),
     );
   }
 }

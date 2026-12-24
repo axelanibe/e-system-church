@@ -325,29 +325,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
             hintRecherche: 'Rechercher un rôle',
             valeur: _filtreRole,
             valeurParDefaut: null,
-            options: const [
-              OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+            options: [
+              const OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
               OptionFiltreMaquette<String?>(
                 valeur: 'admin_eglise',
-                libelle: 'Admin d’église',
+                libelle:
+                    context
+                        .read<AppState>()
+                        .church
+                        ?.organisation
+                        .libelleAdmin ??
+                    'Admin d’église',
               ),
-              OptionFiltreMaquette<String?>(
+              const OptionFiltreMaquette<String?>(
                 valeur: 'tresorier',
                 libelle: 'Trésorier',
               ),
-              OptionFiltreMaquette<String?>(
+              const OptionFiltreMaquette<String?>(
                 valeur: 'responsable_culte',
                 libelle: 'Responsable de culte',
               ),
-              OptionFiltreMaquette<String?>(
+              const OptionFiltreMaquette<String?>(
                 valeur: 'accueil_culte',
                 libelle: 'Accueil du culte',
               ),
-              OptionFiltreMaquette<String?>(
+              const OptionFiltreMaquette<String?>(
                 valeur: 'regie_culte',
                 libelle: 'Régie du culte',
               ),
-              OptionFiltreMaquette<String?>(
+              const OptionFiltreMaquette<String?>(
                 valeur: 'membre',
                 libelle: 'Membre',
               ),
@@ -381,7 +387,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               return const EtatVideMaquette(message: 'Aucun utilisateur.');
             }
             String libelleRole(String role) => switch (role) {
-              'admin_eglise' => 'Admin d’église',
+              'admin_eglise' =>
+                context.read<AppState>().church?.organisation.libelleAdmin ??
+                    'Admin d’église',
               'tresorier' => 'Trésorier',
               'responsable_culte' => 'Responsable de culte',
               'accueil_culte' => 'Accueil du culte',
@@ -411,8 +419,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     valeur: libelleRole(items[i].role),
                     separateur: i < items.length - 1,
                     fin: _TroisPointsC(
-                      actions: const [
-                        ('admin_eglise', 'Admin d’église'),
+                      actions: [
+                        (
+                          'admin_eglise',
+                          context
+                                  .read<AppState>()
+                                  .church
+                                  ?.organisation
+                                  .libelleAdmin ??
+                              'Admin d’église',
+                        ),
                         ('tresorier', 'Trésorier'),
                         ('responsable_culte', 'Responsable de culte'),
                         ('accueil_culte', 'Accueil du culte'),
@@ -440,7 +456,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // Responsable ou Outils dans Paramètres.
     if (widget.ongletInitial != 0) {
       final titre = switch (widget.ongletInitial) {
-        1 => 'Église',
+        1 => state.church?.organisation.libelleCourt ?? 'Église',
         2 => 'Clés API',
         3 => 'Rôles et responsables',
         _ => 'Outils',
@@ -584,14 +600,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const TitreSectionMaquette(titre: 'Église entière', haut: 8),
+                TitreSectionMaquette(
+                  titre:
+                      etat.church?.organisation.libelleEntiere ??
+                      'Église entière',
+                  haut: 8,
+                ),
                 ListeMaquette(
                   enfants: [
                     _ligneConfiance(
                       context: context,
                       icone: 'church',
-                      titre: 'Désactiver ou supprimer l’église',
-                      sousTitre: 'Toute l’église, grâce 30 jours',
+                      titre:
+                          etat.church?.organisation.libelleSuppression ??
+                          'Désactiver ou supprimer l’église',
+                      sousTitre:
+                          etat.church?.organisation.libelleToute ??
+                          'Toute l’église, grâce 30 jours',
                       separateur: false,
                       ecran: const CycleEgliseScreen(),
                     ),
@@ -607,7 +632,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             LigneMaquette(
               icone: 'trash-2',
               titre: 'Supprimer mon compte',
-              sousTitre: 'Votre compte seulement, église conservée',
+              sousTitre:
+                  context
+                      .read<AppState>()
+                      .church
+                      ?.organisation
+                      .libelleConservee ??
+                  'Votre compte seulement, église conservée',
               danger: true,
               separateur: false,
               onTap: () => _ouvrir(context, const SupprimerCompteScreen()),
@@ -622,7 +653,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _ongletEglise() {
     return _cadreOnglet(
       enfants: [
-        const TitreSectionMaquette(titre: 'Paramètres de l’église'),
+        TitreSectionMaquette(
+          titre:
+              context
+                  .read<AppState>()
+                  .church
+                  ?.organisation
+                  .libelleParametres ??
+              'Paramètres de l’église',
+        ),
         _formulaireParametres(),
       ],
     );
@@ -1013,17 +1052,17 @@ class _ResponsablesGroupesSectionState
                 hintRecherche: 'Rechercher un type',
                 valeur: _typeGroupe,
                 valeurParDefaut: null,
-                options: const [
-                  OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
-                  OptionFiltreMaquette<String?>(
+                options: [
+                  const OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+                  const OptionFiltreMaquette<String?>(
                     valeur: 'departement',
                     libelle: 'Départements',
                   ),
-                  OptionFiltreMaquette<String?>(
+                  const OptionFiltreMaquette<String?>(
                     valeur: 'famille',
                     libelle: 'Familles',
                   ),
-                  OptionFiltreMaquette<String?>(
+                  const OptionFiltreMaquette<String?>(
                     valeur: 'cellule',
                     libelle: 'Cellules',
                   ),

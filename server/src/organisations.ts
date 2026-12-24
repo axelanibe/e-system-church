@@ -280,3 +280,12 @@ export function tarificationOrganisation(
       "Proposition de forfaits mouvement. Facturation désactivée, confirmation requise avant activation des montants. Zéro gigaoctet inclus.",
   };
 }
+
+export function libelleVotreOrganisation(typeBrut: unknown): string {
+  const type = normaliserTypeOrganisation(typeBrut);
+  return type === "mouvement"
+    ? "votre mouvement"
+    : type === "cellule_association"
+      ? "votre cellule"
+      : "votre église";
+}
