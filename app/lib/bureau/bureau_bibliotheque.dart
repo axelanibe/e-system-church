@@ -4,7 +4,7 @@
 /// après téléchargement dans le cache chiffré de l'église.
 library;
 
-enum BureauTypeBibliotheque { bible, recueil }
+enum BureauTypeBibliotheque { bible, recueil, fond }
 
 class BureauEntreeBibliotheque {
   const BureauEntreeBibliotheque({
@@ -93,6 +93,36 @@ const catalogueBibliotheque = <BureauEntreeBibliotheque>[
     url: 'https://openhymnal.org/OpenHymnal2026.11.abc',
     apercu: 'Recueil de cantiques, paroles et copyright par chant.',
     taille: 'about 2 MB',
+  ),
+  BureauEntreeBibliotheque(
+    id: 'fond-lumiere',
+    type: BureauTypeBibliotheque.fond,
+    titre: 'Fond lumière',
+    langue: 'Image 1920x1080',
+    licence: 'Libre, Picsum',
+    url: 'https://picsum.photos/seed/lumiere-eglise/1920/1080',
+    apercu: 'Fond image en ligne, téléchargé puis hors ligne.',
+    taille: 'environ 200 Ko',
+  ),
+  BureauEntreeBibliotheque(
+    id: 'fond-ciel',
+    type: BureauTypeBibliotheque.fond,
+    titre: 'Fond ciel',
+    langue: 'Image 1920x1080',
+    licence: 'Libre, Picsum',
+    url: 'https://picsum.photos/seed/ciel-eglise/1920/1080',
+    apercu: 'Fond image en ligne, téléchargé puis hors ligne.',
+    taille: 'environ 200 Ko',
+  ),
+  BureauEntreeBibliotheque(
+    id: 'fond-nature',
+    type: BureauTypeBibliotheque.fond,
+    titre: 'Fond nature',
+    langue: 'Image 1920x1080',
+    licence: 'Libre, Picsum',
+    url: 'https://picsum.photos/seed/nature-eglise/1920/1080',
+    apercu: 'Fond image en ligne, téléchargé puis hors ligne.',
+    taille: 'environ 200 Ko',
   ),
 ];
 

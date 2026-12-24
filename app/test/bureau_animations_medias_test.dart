@@ -385,27 +385,25 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump(const Duration(milliseconds: 800));
-    for (final onglet in [
-      'Bible',
-      'Recueils',
-      'Médias',
-      'Bibliothèque',
-      'Annonces',
-      'Temps',
-    ]) {
+    for (final onglet in ['Versets', 'Chants', 'Annonce', 'Récents']) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
-    await tester.tap(find.text('Médias').first);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Glisser photos et vidéos ici'), findsOneWidget);
-    expect(find.text('Importer'), findsOneWidget);
-    expect(find.text('Local hors ligne, aucun envoi serveur.'), findsOneWidget);
+    expect(find.text('Fichiers importés'), findsOneWidget);
+    expect(find.text('Glisser images ou vidéos ici'), findsOneWidget);
+    expect(find.text('Importer'), findsWidgets);
+    expect(find.text('clic aperçu, + programme'), findsOneWidget);
     await expectLater(
       find.byType(BureauCoquille),
       matchesGoldenFile('goldens/bureau_regie_medias_1440.png'),
     );
 
-    await tester.tap(find.text('Temps').first);
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.byKey(const ValueKey('parametres-temps-culte')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Animations'), findsOneWidget);
     for (final groupe in ['Début', 'Parole', 'Réponse', 'Clôture']) {
@@ -433,8 +431,12 @@ void main() {
       expect(find.text(controle), findsWidgets, reason: controle);
     }
     expect(find.text('Or'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('projection-fond')));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.scrollUntilVisible(
       find.descendant(of: find.byType(Dialog), matching: find.text('Auto')),
       300,
@@ -466,16 +468,23 @@ void main() {
       find.byType(BureauCoquille),
       matchesGoldenFile('goldens/bureau_regie_animations_1440.png'),
     );
-    await tester.tap(find.byTooltip('Fermer'));
+    await tester.tap(find.byTooltip('Retour').first);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Temps').first);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.byKey(const ValueKey('parametres-temps-culte')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.tap(find.text('Réponse').first);
     await tester.pump(const Duration(milliseconds: 300));
     for (final moment in ['Prière', 'Offrande', 'Sainte Cène', 'Baptême']) {
       expect(find.text(moment), findsWidgets, reason: moment);
     }
-    expect(find.text('Annonces'), findsWidgets);
     await tester.tap(find.text('Clôture').first);
     await tester.pump(const Duration(milliseconds: 300));
     for (final moment in ['Annonces', 'Bénédiction', 'Au revoir']) {

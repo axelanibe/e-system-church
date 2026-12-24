@@ -97,42 +97,43 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      // Classique, contenu gauche, programme sortie droite.
-      expect(find.text('Bibliothèque'), findsWidgets);
-      expect(find.text('Programme du culte'), findsOneWidget);
-      expect(find.textContaining('Sortie HDMI'), findsWidgets);
-      expect(find.textContaining('Sas tablette'), findsWidgets);
-      for (final onglet in [
-        'Bible',
-        'Recueils',
-        'Médias',
-        'Annonces',
-        'Temps',
-        'Bibliothèque',
-      ]) {
+      // Premier jour, Sources gauche, programme sortie droite.
+      expect(find.text('Sources'), findsWidgets);
+      expect(find.text('Bibliothèque'), findsOneWidget);
+      expect(find.text('Régie'), findsOneWidget);
+      expect(find.text('Programme'), findsOneWidget);
+      expect(find.text('Fichiers importés'), findsOneWidget);
+      expect(find.text('Sas tablette · 0'), findsOneWidget);
+      for (final onglet in ['Versets', 'Chants', 'Annonce', 'Récents']) {
         expect(find.text(onglet), findsWidgets, reason: onglet);
       }
-      expect(find.text('Sources'), findsNothing);
+      expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
+      expect(find.byKey(const ValueKey('separateur-gauche')), findsNothing);
       expect(find.text('Calques'), findsNothing);
       expect(find.text('Ajouter calque'), findsNothing);
       expect(find.text('Régie direct'), findsNothing);
-      // Télévision haut, aperçu bas, bouton smart entre.
-      final tv = tester.getTopLeft(find.text('Programme télévision')).dy;
+      // Pastilles haut, aperçu, direct bas.
+      final apercu = tester.getTopLeft(find.text('Aperçu')).dy;
+      final tv = tester.getTopLeft(find.text('Direct télévision')).dy;
       final bouton =
-          tester.getTopLeft(find.byKey(const ValueKey('envoyer-melangeur'))).dy;
-      final apercu = tester.getTopLeft(find.text('Préparation').last).dy;
-      expect(tv, lessThan(bouton));
+          tester.getTopLeft(find.byKey(const ValueKey('entete-envoyer'))).dy;
+      expect(apercu, lessThan(tv));
       expect(bouton, lessThan(apercu));
-      expect(find.text('Activer projection'), findsOneWidget);
-      expect(find.text('À suivre'), findsOneWidget);
+      expect(find.text('Envoyer en direct'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('entete-projection-allegee')),
+        findsOneWidget,
+      );
+      expect(find.text('Double Bible'), findsOneWidget);
+      expect(find.text('Envoyer'), findsOneWidget);
+      expect(find.text('À suivre'), findsNothing);
       expect(find.text('TAKE'), findsNothing);
-      // Tablette visible droite, sans chercher.
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('ouvrir-projection-tablette')),
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('ouvrir-projection-tablette')),
-      );
+      // Télécommande QR, pilule Sas Programme.
+      await tester.tap(find.byKey(const ValueKey('programme-sas-tablette')));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.tap(find.text('Télécommande QR'));
       await tester.pump();
       expect(tabletteOuverte, isTrue);
       await tester.runAsync(
@@ -167,34 +168,50 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Régie direct'), findsOneWidget);
-      await tester.tap(find.text('Réglages'));
+      expect(find.text('Direct'), findsWidgets);
+      expect(find.text('Diffusion directe'), findsOneWidget);
+      expect(find.text('Lancer le direct'), findsOneWidget);
+      expect(find.text('Non connecté'), findsWidgets);
+      await tester.tap(
+        find.byKey(const ValueKey('entete-parametres-projection')),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.ensureVisible(find.text('Réglages').first);
+      await tester.pump();
+      await tester.tap(find.text('Réglages').first);
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       expect(find.text('Aucun calque choisi.'), findsOneWidget);
       expect(find.text('Transition'), findsOneWidget);
       expect(find.text('Audio du direct'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('ajouter-source-reglages')));
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Aucun calque choisi.'), findsNothing);
+      expect(find.text('Clé de diffusion'), findsWidgets);
+      await tester.tap(find.byTooltip('Retour').first);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.text('Programme direct'), findsOneWidget);
-      expect(find.text('Envoyer au programme'), findsOneWidget);
-      expect(find.text('Réseaux sociaux'), findsOneWidget);
       expect(find.text('YouTube'), findsWidgets);
-      expect(find.text('Facebook'), findsWidgets);
-      expect(find.text('Clé de diffusion'), findsOneWidget);
-      expect(find.text('Clé API'), findsOneWidget);
+      expect(find.text('Page Facebook'), findsOneWidget);
       expect(find.text('Sortie télévision'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('droite-programme')));
-      await tester.pump();
-      expect(find.text('État du direct'), findsOneWidget);
-      expect(find.text('À suivre'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('droite-reseaux-son')));
-      await tester.pump();
+      await tester.tap(
+        find.byKey(const ValueKey('ouvrir-connexion-youtube')),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.enterText(
         find.byKey(const ValueKey('direct-Clé de diffusion')),
         'cle-test-secrete',
       );
       await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const ValueKey('connecter-youtube')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Clé enregistrée, prêt'), findsOneWidget);
       // Coffre seulement, jamais cache programme.
       expect(
         stockage.entries

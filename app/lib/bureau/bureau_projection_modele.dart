@@ -242,8 +242,9 @@ enum BureauQualiteProjection {
     int? largeurSource,
   }) {
     final ecran = largeurEcranPhysique <= 0 ? 1920 : largeurEcranPhysique;
-    final source =
-        largeurSource != null && largeurSource > 0 ? largeurSource : null;
+    final source = largeurSource != null && largeurSource > 0
+        ? largeurSource
+        : null;
     final cible = switch (this) {
       BureauQualiteProjection.auto => ecran,
       BureauQualiteProjection.maximale => source ?? ecran,
@@ -257,7 +258,7 @@ enum BureauQualiteProjection {
 class BureauReglagesProjection {
   const BureauReglagesProjection({
     this.taille = 1.0,
-    this.fond = BureauFondProjection.nuit,
+    this.fond = BureauFondProjection.bleu,
     this.contraste = BureauContrasteProjection.blancSurNuit,
     this.centre = true,
     this.horloge = true,
@@ -380,10 +381,11 @@ class BureauReglagesProjection {
   factory BureauReglagesProjection.fromJson(Map<String, dynamic> json) =>
       BureauReglagesProjection(
         taille: (json['taille'] as num?)?.toDouble() ?? 1.0,
-        fond: BureauFondProjection.values.firstWhere(
-          (f) => f.name == json['fond'],
-          orElse: () => BureauFondProjection.nuit,
-        ),
+        // Ancien fond nuit migré en bleu, identité bleu blanc.
+        fond: switch (json['fond']) {
+          'blanc' => BureauFondProjection.blanc,
+          _ => BureauFondProjection.bleu,
+        },
         // Ancien contraste or lu comme bleu clair, or retiré.
         contraste: switch (json['contraste']) {
           'nuitSurBlanc' => BureauContrasteProjection.nuitSurBlanc,
@@ -486,12 +488,11 @@ class BureauChant {
 /// Ligne commençant par Refrain, Couplet, Pont, Intro, Outro
 /// nomme la section. Aucun texte ajouté ni retiré hors le nom.
 List<BureauDiapo> sectionsChant(String titre, String paroles) {
-  final blocs =
-      paroles
-          .split(RegExp(r'\n\s*\n'))
-          .map((b) => b.trim())
-          .where((b) => b.isNotEmpty)
-          .toList();
+  final blocs = paroles
+      .split(RegExp(r'\n\s*\n'))
+      .map((b) => b.trim())
+      .where((b) => b.isNotEmpty)
+      .toList();
   final diapos = <BureauDiapo>[];
   var couplets = 0;
   for (final bloc in blocs) {
@@ -556,36 +557,36 @@ BureauReferenceBible? analyserReference(String saisie) {
   texte = texte.replaceAll(RegExp(r'[.;]+$'), '');
   if (texte.isEmpty) return null;
   const plage = r'(?:\s*(?:-|à|a|to)\s*(\d{1,3}))?';
-  final motifs = <String>[
-    // Forme longue, chapitre et versets nommés.
-    r'^(.+?)\s+(?:chapitre|chapter|chap\.?|ch\.?)\s*(\d{1,3})'
-        r'(?:\s*(?:versets?|verses?|v\.?)\s*(\d{1,3})@PLAGE@)?$',
-    // Marqueur V, collé ou espacé, « 3v1-5 », « 3 V 1-5 ».
-    r'^(.+?)\s*(\d{1,3})\s*(?:versets?|verses?|v\.?)\s*(\d{1,3})@PLAGE@$',
-    // Séparateur deux points, point ou virgule.
-    r'^(.+?)\s*(\d{1,3})\s*[:.,]\s*(\d{1,3})@PLAGE@$',
-    // Chapitre et verset séparés par espaces seulement.
-    r'^(.+?)\s+(\d{1,3})\s+(\d{1,3})@PLAGE@$',
-    // Chapitre seul, espacé ou collé à une abréviation.
-    r'^(.+?)\s+(\d{1,3})$',
-    r'^(.+?[A-Za-zÀ-ÿ])(\d{1,3})$',
-  ].map(
-    (motif) => RegExp(motif.replaceAll('@PLAGE@', plage), caseSensitive: false),
-  );
+  final motifs =
+      <String>[
+        // Forme longue, chapitre et versets nommés.
+        r'^(.+?)\s+(?:chapitre|chapter|chap\.?|ch\.?)\s*(\d{1,3})'
+            r'(?:\s*(?:versets?|verses?|v\.?)\s*(\d{1,3})@PLAGE@)?$',
+        // Marqueur V, collé ou espacé, « 3v1-5 », « 3 V 1-5 ».
+        r'^(.+?)\s*(\d{1,3})\s*(?:versets?|verses?|v\.?)\s*(\d{1,3})@PLAGE@$',
+        // Séparateur deux points, point ou virgule.
+        r'^(.+?)\s*(\d{1,3})\s*[:.,]\s*(\d{1,3})@PLAGE@$',
+        // Chapitre et verset séparés par espaces seulement.
+        r'^(.+?)\s+(\d{1,3})\s+(\d{1,3})@PLAGE@$',
+        // Chapitre seul, espacé ou collé à une abréviation.
+        r'^(.+?)\s+(\d{1,3})$',
+        r'^(.+?[A-Za-zÀ-ÿ])(\d{1,3})$',
+      ].map(
+        (motif) =>
+            RegExp(motif.replaceAll('@PLAGE@', plage), caseSensitive: false),
+      );
   for (final motif in motifs) {
     final trouve = motif.firstMatch(texte);
     if (trouve == null) continue;
     final livre = trouve.group(1)!.trim().replaceAll(RegExp(r'[.,;]+$'), '');
     if (livre.isEmpty || RegExp(r'^\d+$').hasMatch(livre)) continue;
     final chapitre = int.parse(trouve.group(2)!);
-    final verset =
-        trouve.groupCount < 3 || trouve.group(3) == null
-            ? null
-            : int.parse(trouve.group(3)!);
-    var fin =
-        trouve.groupCount < 4 || trouve.group(4) == null
-            ? null
-            : int.parse(trouve.group(4)!);
+    final verset = trouve.groupCount < 3 || trouve.group(3) == null
+        ? null
+        : int.parse(trouve.group(3)!);
+    var fin = trouve.groupCount < 4 || trouve.group(4) == null
+        ? null
+        : int.parse(trouve.group(4)!);
     if (chapitre < 1 || (verset != null && verset < 1)) continue;
     if (verset != null && fin != null && fin < verset) fin = verset;
     return BureauReferenceBible(livre, chapitre, verset, fin);
@@ -744,14 +745,14 @@ int _scoreLivre(String saisie, BureauLivreReference livre) {
     }
   }
   // Début de chaque mot, « 1 j » vise « 1 Jean », « mat » Matthieu.
-  final motsCherches =
-      normaliserProjection(
-        saisie,
-      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
-  final motsLivre =
-      normaliserProjection(
-        livre.nomCourt,
-      ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+  final motsCherches = normaliserProjection(saisie)
+      .split(RegExp(r'\s+'))
+      .where((m) => m.isNotEmpty)
+      .toList();
+  final motsLivre = normaliserProjection(livre.nomCourt)
+      .split(RegExp(r'\s+'))
+      .where((m) => m.isNotEmpty)
+      .toList();
   if (motsCherches.isNotEmpty && motsCherches.length <= motsLivre.length) {
     var tous = true;
     for (var i = 0; i < motsCherches.length; i++) {
@@ -904,8 +905,11 @@ List<BureauDiapo> paginerDiapo(BureauDiapo diapo, {int caracteresMax = 260}) {
     return [diapo];
   }
   List<String> decouper(String texte, int pagesCible) {
-    final mots =
-        texte.trim().split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
+    final mots = texte
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((m) => m.isNotEmpty)
+        .toList();
     if (mots.isEmpty) return List.filled(pagesCible, '');
     final pages = <String>[];
     var debut = 0;
@@ -932,33 +936,29 @@ List<BureauDiapo> paginerDiapo(BureauDiapo diapo, {int caracteresMax = 260}) {
     return pages;
   }
 
-  final longueur =
-      diapo.texteSecondaire.trim().isEmpty
-          ? diapo.texte.trim().length
-          : (diapo.texte.trim().length > diapo.texteSecondaire.trim().length
-              ? diapo.texte.trim().length
-              : diapo.texteSecondaire.trim().length);
+  final longueur = diapo.texteSecondaire.trim().isEmpty
+      ? diapo.texte.trim().length
+      : (diapo.texte.trim().length > diapo.texteSecondaire.trim().length
+            ? diapo.texte.trim().length
+            : diapo.texteSecondaire.trim().length);
   // Deux colonnes, pages plus courtes, texte plus grand lisible.
-  final limite =
-      diapo.texteSecondaire.trim().isEmpty
-          ? caracteresMax
-          : (caracteresMax < 150 ? caracteresMax : 150);
+  final limite = diapo.texteSecondaire.trim().isEmpty
+      ? caracteresMax
+      : (caracteresMax < 150 ? caracteresMax : 150);
   if (longueur <= limite) return [diapo];
   final nombrePages = (longueur / limite).ceil();
   final principales = decouper(diapo.texte, nombrePages);
-  final secondaires =
-      diapo.texteSecondaire.trim().isEmpty
-          ? List.filled(nombrePages, '')
-          : decouper(diapo.texteSecondaire, nombrePages);
+  final secondaires = diapo.texteSecondaire.trim().isEmpty
+      ? List.filled(nombrePages, '')
+      : decouper(diapo.texteSecondaire, nombrePages);
   return [
     for (var i = 0; i < nombrePages; i++)
       diapo.avecTexte(
         '${diapo.titre} · ${i + 1}/$nombrePages',
         principales[i],
-        nouveauTitreSecondaire:
-            diapo.titreSecondaire.isEmpty
-                ? ''
-                : '${diapo.titreSecondaire} · ${i + 1}/$nombrePages',
+        nouveauTitreSecondaire: diapo.titreSecondaire.isEmpty
+            ? ''
+            : '${diapo.titreSecondaire} · ${i + 1}/$nombrePages',
         nouveauTexteSecondaire: secondaires[i],
       ),
   ];
@@ -1299,10 +1299,9 @@ class BureauEtatSortie {
         for (final e in (json['calques'] as List? ?? const []))
           BureauCalqueMelangeur.fromJson(Map<String, dynamic>.from(e as Map)),
       ],
-      transition:
-          json['transition'] == 'fondu'
-              ? BureauTransitionMelangeur.fondu
-              : BureauTransitionMelangeur.couper,
+      transition: json['transition'] == 'fondu'
+          ? BureauTransitionMelangeur.fondu
+          : BureauTransitionMelangeur.couper,
       dureeFonduMs: (json['duree_fondu_ms'] as num?)?.toInt() ?? 800,
       sequence: (json['sequence'] as num?)?.toInt() ?? 0,
     );

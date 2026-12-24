@@ -211,8 +211,8 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Télévision'), findsOneWidget);
-    expect(find.text('Préparation'), findsOneWidget);
+    expect(find.text('Direct télévision'), findsOneWidget);
+    expect(find.text('Aperçu'), findsOneWidget);
     expect(find.textContaining('1 Corinthiens 13:4-7'), findsWidgets);
     expect(find.textContaining('élément(s)'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -257,8 +257,9 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 900));
       expect(find.textContaining('élévision'), findsWidgets);
-      expect(find.text('Préparation'), findsOneWidget);
-      expect(find.text('Bibliothèque'), findsWidgets);
+      expect(find.text('Aperçu'), findsOneWidget);
+      expect(find.text('Sources'), findsWidgets);
+    expect(find.text('Bibliothèque'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(BureauCoquille),

@@ -171,28 +171,45 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Régie direct'), findsOneWidget);
-    expect(find.text('Prévisualisation'), findsOneWidget);
+    expect(find.text('Direct'), findsWidgets);
+    expect(find.text('Aperçu'), findsOneWidget);
     expect(find.text('Programme direct'), findsOneWidget);
+    expect(find.text('Diffusion directe'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ajouter-calque-apercu')),
+    );
     await tester.tap(find.byKey(const ValueKey('ajouter-calque-apercu')));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Calques'), findsWidgets);
+    await tester.ensureVisible(find.text('Scènes').first);
+    await tester.pump();
     await tester.tap(find.text('Scènes').first);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.widgetWithText(ChoiceChip, 'Louange').first);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('Scène Louange'), findsWidgets);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('enregistrer-scene-melangeur')),
+    );
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('enregistrer-scene-melangeur')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byTooltip('Retour').first);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.byKey(const ValueKey('entete-envoyer-direct')));
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('envoyer-melangeur')));
-    await tester.pump();
-    expect(find.text('En direct.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('plus-regie')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Verrouiller').last);
-    await tester.pump(const Duration(milliseconds: 900));
-    expect(find.text('Déverrouiller'), findsOneWidget);
+    expect(find.text('En direct.'), findsWidgets);
+    await tester.tap(find.byTooltip('Verrouiller'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byTooltip('Déverrouiller'), findsOneWidget);
     await expectLater(
       find.byType(BureauRegieProjection),
       matchesGoldenFile('goldens/bureau_melangeur_1440.png'),
@@ -298,13 +315,27 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.text('Genèse 1:1'), findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'Genèse 1:1');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
+    await tester.pump();
     expect(find.text('Genèse 1:1'), findsWidgets);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Louis Segond 1910').first);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('entete-double-bible')),
+    );
     await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('entete-double-bible')));
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('King James Version').last);
+    await tester.tap(
+      find.byKey(const ValueKey('double-bible-premiere-version')),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('English · King James').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Genesis 1:1'), findsWidgets);
@@ -315,7 +346,7 @@ void main() {
       findsWidgets,
     );
     expect(find.text('Search'), findsOneWidget);
-    expect(find.text('No second version'), findsOneWidget);
+    expect(find.text('Double Bible'), findsOneWidget);
     expect(find.textContaining('Genèse'), findsNothing);
     expect(find.textContaining('Louis Segond'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'John 3:16');
@@ -353,10 +384,12 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.ensureVisible(find.byKey(const ValueKey('entete-parametres')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('entete-parametres')));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('couleurs-eglise')),
       300,
@@ -407,8 +440,16 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('Temps').first);
-      await tester.pump();
+      await tester.tap(
+        find.byKey(const ValueKey('entete-parametres-projection')),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.tap(find.byKey(const ValueKey('parametres-temps-culte')));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.tap(find.text('Parole').first);
       await tester.pump();
       await tester.tap(find.text('Témoignage').first);
@@ -426,7 +467,13 @@ void main() {
       await tester.ensureVisible(
         find.byKey(const ValueKey('afficher-nom-temoignage')),
       );
-      await tester.tap(find.byKey(const ValueKey('afficher-nom-temoignage')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('afficher-nom-temoignage')),
+          matching: find.byType(Switch),
+        ),
+      );
       await tester.pump(const Duration(seconds: 2));
       expect(find.byKey(const ValueKey('sortie-nom-temoignage')), findsWidgets);
       expect(
@@ -473,8 +520,20 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(
+      find.byKey(const ValueKey('entete-parametres-projection')),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.ensureVisible(find.text('Calques').first);
+    await tester.pump();
     await tester.tap(find.text('Calques').first);
     await tester.pump();
+    await tester.tap(find.byTooltip('Retour').first);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await expectLater(
       find.byType(BureauRegieProjection),
       matchesGoldenFile('goldens/bureau_melangeur_1280.png'),
