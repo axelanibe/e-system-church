@@ -346,7 +346,7 @@ void main() {
       findsWidgets,
     );
     expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Double Bible'), findsOneWidget);
+    expect(find.byTooltip('Double Bible'), findsOneWidget);
     expect(find.textContaining('Genèse'), findsNothing);
     expect(find.textContaining('Louis Segond'), findsNothing);
     await tester.enterText(find.byType(TextField).first, 'John 3:16');
