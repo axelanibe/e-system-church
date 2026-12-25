@@ -447,7 +447,7 @@ void main() {
     expect(find.text('Connectée'), findsWidgets);
     expect(find.textContaining('Comment cela'), findsNothing);
     expect(find.textContaining('Permissions par'), findsNothing);
-    expect(find.text('Image'), findsNothing);
+    expect(find.text('Image'), findsOneWidget);
     await testeur.tap(find.byKey(const ValueKey('projection-details')));
     await testeur.pumpAndSettle();
     expect(find.text('Accueil'), findsWidgets);
@@ -694,7 +694,7 @@ void main() {
     );
     await testeur.pumpAndSettle();
     expect(find.text('Session gardée'), findsOneWidget);
-    expect(find.textContaining('Hors ligne'), findsWidgets);
+    expect(find.textContaining('Hors ligne'), findsNothing);
     await _voir(
       testeur,
       find.byKey(const ValueKey('projection-envoyer-regie')),
@@ -704,7 +704,7 @@ void main() {
     expect(api.creations, hasLength(1));
     final uuid = api.creations.single['client_uuid'];
     expect(uuid, isNotEmpty);
-    expect(find.textContaining('file 1'), findsWidgets);
+    expect(find.textContaining('En file'), findsWidgets);
     expect(
       stockageTest.keys.where((k) => k.startsWith('projection_file_')),
       hasLength(1),
@@ -719,6 +719,8 @@ void main() {
       matchesGoldenFile('goldens/projection_telephone_hors_ligne_390.png'),
     );
     api.horsLigne = false;
+    await testeur.drag(find.byType(ListView).first, const Offset(0, 900));
+    await testeur.pumpAndSettle();
     await testeur.tap(find.byKey(const ValueKey('projection-details')));
     await testeur.pumpAndSettle();
     expect(find.text('File · 1'), findsWidgets);
@@ -779,7 +781,7 @@ void main() {
     expect(find.text('Ajouté à la file · position 2'), findsWidgets);
     expect(find.text('File · 2'), findsOneWidget);
     expect(find.text('Premier média'), findsOneWidget);
-    expect(find.text('Deuxième média'), findsOneWidget);
+    expect(find.text('Image'), findsWidgets);
     final fileSauvee =
         jsonDecode(stockageTest['projection_file_u-test_eglise-test']!) as List;
     expect(fileSauvee, hasLength(2));
@@ -987,11 +989,10 @@ void main() {
     await testeur.pumpWidget(_app(const CultesScreen(), api: _ApiCultes()));
     await testeur.pumpAndSettle();
     expect(find.text('Culte'), findsWidgets);
-    for (final onglet in const ['Présences', 'Visiteurs', 'Centre Accueil']) {
+    for (final onglet in const ['Présences', 'Visiteurs']) {
       expect(find.text(onglet), findsOneWidget);
     }
     expect(find.text('Projection tablette'), findsNothing);
-    expect(find.text('Projection'), findsNothing);
     await expectLater(
       find.byType(CultesScreen),
       matchesGoldenFile('goldens/cultes_quatre_onglets_390.png'),

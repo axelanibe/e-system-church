@@ -154,7 +154,7 @@ void main() {
       'Prière',
       'Témoignages',
       'Activités',
-      'Projection',
+      'Culte',
       'Calendrier',
       'Enseignements',
       'Mon abonnement',

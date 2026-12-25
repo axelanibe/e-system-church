@@ -1934,6 +1934,8 @@ class FauxApiService implements ApiService {
       nom: 'Marie K.',
       source: 'main_levee',
       motif: 'Guérison reçue cette semaine',
+      texteTv: 'Dieu agit encore',
+      valideParNom: 'Awa Koné',
       afficherNomTv: true,
       partagerContact: true,
       telephone: '07 00 00 00 01',
@@ -2073,16 +2075,45 @@ class FauxApiService implements ApiService {
     final i = _centreAccueil.indexWhere((d) => d.id == id);
     if (i < 0) throw const ApiException('Demande introuvable.', 404);
     final d = _centreAccueil[i];
+    final modifie =
+        corps.containsKey('nom') ||
+        corps.containsKey('motif') ||
+        corps.containsKey('texte_tv');
+    final relance =
+        modifie &&
+        (d.statut == 'validee' || d.statut == 'en_cours') &&
+        corps['statut'] == null;
     final maj = DemandeCentreAccueil(
       id: d.id,
       type: d.type,
-      nom: d.nom,
+      nom: '${corps['nom'] ?? d.nom}',
       source: d.source,
-      motif: d.motif,
-      afficherNomTv: corps['afficher_nom_tv'] as bool? ?? d.afficherNomTv,
+      motif: corps.containsKey('motif') ? corps['motif']?.toString() : d.motif,
+      texteTv:
+          corps.containsKey('texte_tv')
+              ? corps['texte_tv']?.toString()
+              : d.texteTv,
+      assigneA:
+          corps.containsKey('assigne_a')
+              ? corps['assigne_a']?.toString()
+              : d.assigneA,
+      assigneNom:
+          corps.containsKey('assigne_a')
+              ? (corps['assigne_a'] == null ? null : 'Awa Koné')
+              : d.assigneNom,
+      valideParNom:
+          relance
+              ? null
+              : corps['statut'] == 'validee'
+              ? 'Awa Koné'
+              : d.valideParNom,
+      afficherNomTv:
+          relance
+              ? false
+              : corps['afficher_nom_tv'] as bool? ?? d.afficherNomTv,
       partagerContact: d.partagerContact,
       telephone: d.telephone,
-      statut: '${corps['statut'] ?? d.statut}',
+      statut: relance ? 'en_attente' : '${corps['statut'] ?? d.statut}',
       ordre: corps['monter'] == true && d.ordre > 1 ? d.ordre - 1 : d.ordre,
       visiteurId: d.visiteurId,
       saluee: corps['saluee'] as bool? ?? d.saluee,

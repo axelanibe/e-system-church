@@ -40,7 +40,7 @@ async function compte(email, nom, churchId, role) {
   return u;
 }
 await compte("admin@acc.example.ci", "Admin", e1, "admin_eglise");
-await compte("resp@acc.example.ci", "Responsable", e1, "responsable_culte");
+const respId = await compte("resp@acc.example.ci", "Responsable", e1, "responsable_culte");
 await compte("accueil@acc.example.ci", "Accueil", e1, "accueil_culte");
 await compte("regie@acc.example.ci", "Régie", e1, "regie_culte");
 await compte("membre@acc.example.ci", "Membre", e1, "membre");
@@ -204,6 +204,26 @@ try {
     statut: "validee", afficher_nom_tv: true,
   });
   check("super_admin valide", r.status === 200 && r.json.afficher_nom_tv, r.texte);
+  r = await appel("PATCH", `/centre-accueil/demandes/${nadia}`, resp, {
+    assigne_a: respId, texte_tv: "Merci Seigneur",
+  });
+  check("assignation et texte TV relance validation",
+    r.status === 200 && r.json.statut === "en_attente" &&
+    r.json.assigne_a === respId && r.json.texte_tv === "Merci Seigneur" &&
+    r.json.afficher_nom_tv === false, r.texte);
+  r = await appel("PATCH", `/centre-accueil/demandes/${nadia}`, accueil, {
+    assigne_a: respId,
+  });
+  check("accueil assignation refusée", r.status === 403, r.texte);
+  r = await appel("PATCH", `/centre-accueil/demandes/${nadia}`, resp, {
+    statut: "validee", afficher_nom_tv: true,
+  });
+  check("revalidation après modification", r.status === 200, r.texte);
+  r = await appel("GET", "/centre-accueil", regie);
+  const nadiaRegie = r.json.demandes.find((d) => d.id === nadia);
+  check("régie texte TV sans note interne",
+    nadiaRegie?.texte_tv === "Merci Seigneur" && !("motif" in nadiaRegie) &&
+    nadiaRegie.valide_par_nom === "Responsable", r.texte);
   r = await appel("PATCH", `/centre-accueil/demandes/${nadia}`, regie, {
     afficher_nom_tv: false,
   });

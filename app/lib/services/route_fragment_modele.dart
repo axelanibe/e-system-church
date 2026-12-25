@@ -76,6 +76,7 @@ class RouteFragment {
     'temoignages',
     'activites',
     'projection',
+    'culte',
     'calendrier',
     'enseignements',
     'abonnement',
