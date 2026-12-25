@@ -54,6 +54,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _messagesNonLus = 0;
   int _notifications = 0;
   int _presences = 0;
+  EtatCompteursWeb _etatCompteurs = EtatCompteursWeb.chargement;
+  EtatCompteursWeb _etatPresences = EtatCompteursWeb.chargement;
+  int _generationCompteurs = 0;
 
   final ValueNotifier<DemandeOngletMembres?> _demandeOngletMembres =
       ValueNotifier(null);
@@ -158,42 +161,54 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _chargerCompteurs() async {
+    final generation = ++_generationCompteurs;
     final api = context.read<AppState>().api;
+    if (mounted && _etatCompteurs != EtatCompteursWeb.chargement) {
+      setState(() {
+        _etatCompteurs = EtatCompteursWeb.chargement;
+        _etatPresences = EtatCompteursWeb.chargement;
+      });
+    }
+    var erreur = false;
     try {
       await MessagerieLectureService.instance.charger();
       final conversations = await api.getConversationsMessagerie();
-      if (!mounted) return;
-      setState(
-        () =>
-            _messagesNonLus = MessagerieLectureService.instance
-                .compterConversationsNonLues(conversations),
-      );
+      if (!mounted || generation != _generationCompteurs) return;
+      _messagesNonLus = MessagerieLectureService.instance
+          .compterConversationsNonLues(conversations);
     } catch (_) {
-      // Sans messagerie lisible, pas de pastille.
+      erreur = true;
     }
     try {
       final elements = await chargerNotifications(context.read<AppState>());
-      if (!mounted) return;
-      setState(() => _notifications = compteurNotifications(elements));
+      if (!mounted || generation != _generationCompteurs) return;
+      _notifications = compteurNotifications(elements);
     } catch (_) {
-      // Sans éléments lisibles, pas de pastille.
+      erreur = true;
     }
     try {
       final stats = await api.getStatsGlobales();
-      if (!mounted) return;
-      setState(() => _presences = stats.presencesMois);
+      if (!mounted || generation != _generationCompteurs) return;
+      _presences = stats.presencesMois;
+      _etatPresences = EtatCompteursWeb.succes;
     } catch (_) {
-      // Sans statistiques lisibles, pas de pastille Cultes.
+      erreur = true;
+      _etatPresences = EtatCompteursWeb.erreur;
     }
+    if (!mounted || generation != _generationCompteurs) return;
+    setState(
+      () => _etatCompteurs = erreur
+          ? EtatCompteursWeb.erreur
+          : EtatCompteursWeb.succes,
+    );
   }
 
   void _aller(int index) {
     setState(() {
       _index = index;
-      _segment =
-          (index == 1 || index == 2 || index == 3)
-              ? (_segments[index] ?? (index == 3 ? 3 : 0))
-              : null;
+      _segment = (index == 1 || index == 2 || index == 3)
+          ? (_segments[index] ?? (index == 3 ? 3 : 0))
+          : null;
       if (index != 5) _ecranMenu = null;
     });
     _ecrireRoute();
@@ -333,15 +348,14 @@ class _HomeScreenState extends State<HomeScreen> {
       detail: type == 'cellule' ? 'Prochaine réunion' : null,
       principale: true,
       onTap: peutScanner ? () => _allerCultes(1, scanner: true) : null,
-      raisonDesactivee:
-          peutScanner
-              ? null
-              : 'Votre rôle ne permet pas le scan des présences.',
+      raisonDesactivee: peutScanner
+          ? null
+          : 'Votre rôle ne permet pas le scan des présences.',
     );
     final messagerie = ActionRailWeb(
       icone: 'message-circle',
       libelle: 'Messagerie',
-      badge: _messagesNonLus,
+      badge: _etatCompteurs == EtatCompteursWeb.succes ? _messagesNonLus : 0,
       onTap: () => _ouvrir(const MessagerieListeScreen()),
     );
     final bureau = ActionRailWeb(
@@ -437,23 +451,18 @@ class _HomeScreenState extends State<HomeScreen> {
               icone: 'check',
               valeur: '$_presences',
               libelle: 'Présences du mois',
-            ),
-            IndicateurWeb(
-              icone: 'bell',
-              valeur: '$_notifications',
-              libelle: 'Notifications',
-            ),
-            IndicateurWeb(
-              icone: 'message-circle',
-              valeur: '$_messagesNonLus',
-              libelle: 'Messages non lus',
+              etat: _etatPresences,
             ),
           ],
+          etatCompteurs: _etatCompteurs,
+          onReessayerCompteurs: _chargerCompteurs,
           onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
           logoUrl: church?.logoUrl,
           logoBaseUrl: state.apiBaseUrl,
           photoMembreUrl: state.user?.photoUrl,
-          notifications: _notifications,
+          notifications: _etatCompteurs == EtatCompteursWeb.succes
+              ? _notifications
+              : 0,
           onLogo: _accueil,
           onChanger: () => _ouvrir(const MesEglisesScreen()),
           onNotifications: () => _ouvrir(const ListeNotificationsScreen()),
@@ -464,35 +473,36 @@ class _HomeScreenState extends State<HomeScreen> {
                 MaquetteEntete(
                   nom: church?.nomAffiche ?? 'e-System Church',
                   sousTitre: sousTitre,
-                  actions:
-                      telephone
-                          ? [
-                            if (!state.lectureSeule &&
-                                (state.isAdmin ||
-                                    state.role == 'responsable_culte' ||
-                                    state.role == 'accueil_culte'))
-                              MaquetteActionEntete(
-                                icone: 'scan-line',
-                                libelle: 'Scanner les présences',
-                                onTap: () => _allerCultes(1, scanner: true),
-                              ),
+                  actions: telephone
+                      ? [
+                          if (!state.lectureSeule &&
+                              (state.isAdmin ||
+                                  state.role == 'responsable_culte' ||
+                                  state.role == 'accueil_culte'))
                             MaquetteActionEntete(
-                              icone: 'message-circle',
-                              libelle: 'Messagerie',
-                              badge: _messagesNonLus,
-                              onTap:
-                                  () => _ouvrir(const MessagerieListeScreen()),
+                              icone: 'scan-line',
+                              libelle: 'Scanner les présences',
+                              onTap: () => _allerCultes(1, scanner: true),
                             ),
-                            MaquetteActionEntete(
-                              icone: 'bell',
-                              libelle: 'Notifications',
-                              badge: _notifications,
-                              onTap:
-                                  () =>
-                                      _ouvrir(const ListeNotificationsScreen()),
-                            ),
-                          ]
-                          : const [],
+                          MaquetteActionEntete(
+                            icone: 'message-circle',
+                            libelle: 'Messagerie',
+                            badge: _etatCompteurs == EtatCompteursWeb.succes
+                                ? _messagesNonLus
+                                : 0,
+                            onTap: () => _ouvrir(const MessagerieListeScreen()),
+                          ),
+                          MaquetteActionEntete(
+                            icone: 'bell',
+                            libelle: 'Notifications',
+                            badge: _etatCompteurs == EtatCompteursWeb.succes
+                                ? _notifications
+                                : 0,
+                            onTap: () =>
+                                _ouvrir(const ListeNotificationsScreen()),
+                          ),
+                        ]
+                      : const [],
                   onRecherche: () => _ouvrir(const RechercheGlobaleScreen()),
                   afficherRecherche: false,
                   logoUrl: church?.logoUrl,
@@ -504,39 +514,36 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        bottomNavigationBar:
-            !telephone
-                ? null
-                : MaquettePilule(
-                  onglets: [
-                    MaquetteOnglet(
-                      icone: 'home',
-                      libelle: switch (church?.typeOrganisation) {
-                        'mouvement' => 'Vision',
-                        'cellule' => 'Réunion',
-                        'association' => 'Supervision',
-                        _ => 'Accueil',
-                      },
-                    ),
-                    const MaquetteOnglet(icone: 'users', libelle: 'Membres'),
-                    MaquetteOnglet(
-                      icone: 'calendar-pilule',
-                      libelle: switch (church?.typeOrganisation) {
-                        'cellule' => 'Présences',
-                        'mouvement' || 'association' => 'Réunions',
-                        _ => 'Cultes',
-                      },
-                      badge: _presences,
-                    ),
-                    const MaquetteOnglet(icone: 'wallet', libelle: 'Finances'),
-                    const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
-                  ],
-                  indexActif: courant,
-                  onTap: _aller,
-                  avatarNom:
-                      state.user?.fullName ?? church?.nomAffiche ?? 'ESC',
-                  avatarPhotoUrl: state.user?.photoUrl,
-                ),
+        bottomNavigationBar: !telephone
+            ? null
+            : MaquettePilule(
+                onglets: [
+                  MaquetteOnglet(
+                    icone: 'home',
+                    libelle: switch (church?.typeOrganisation) {
+                      'mouvement' => 'Vision',
+                      'cellule' => 'Réunion',
+                      'association' => 'Supervision',
+                      _ => 'Accueil',
+                    },
+                  ),
+                  const MaquetteOnglet(icone: 'users', libelle: 'Membres'),
+                  MaquetteOnglet(
+                    icone: 'calendar-pilule',
+                    libelle: switch (church?.typeOrganisation) {
+                      'cellule' => 'Présences',
+                      'mouvement' || 'association' => 'Réunions',
+                      _ => 'Cultes',
+                    },
+                  ),
+                  const MaquetteOnglet(icone: 'wallet', libelle: 'Finances'),
+                  const MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
+                ],
+                indexActif: courant,
+                onTap: _aller,
+                avatarNom: state.user?.fullName ?? church?.nomAffiche ?? 'ESC',
+                avatarPhotoUrl: state.user?.photoUrl,
+              ),
       ),
     );
   }
