@@ -308,7 +308,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     );
   }
 
-  Widget _cartesChiffres(_DonneesAccueil donnees) {
+  Widget _cartesChiffres(_DonneesAccueil donnees, {bool dense = false}) {
     final stats = donnees.stats;
     if (stats == null) return const SizedBox.shrink();
     return Padding(
@@ -339,8 +339,309 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
               libelle: 'Cellules',
               icone: 'home',
             ),
+          if (dense) ...[
+            ChiffreCompact(
+              valeur: '${stats.cultesMois}',
+              libelle: 'Cultes mois',
+              icone: 'calendar',
+              onTap: () => widget.onAller(2),
+            ),
+            ChiffreCompact(
+              valeur: '${stats.nouveauxConvertis}',
+              libelle: 'Nouveaux',
+              icone: 'user-plus',
+              onTap: () => widget.onAller(1),
+            ),
+            ChiffreCompact(
+              valeur: '${stats.baptemes}',
+              libelle: 'Baptêmes',
+              icone: 'droplets',
+            ),
+            ChiffreCompact(
+              valeur: formatFcfa(stats.recettesMoisFcfa),
+              libelle: 'Recettes mois',
+              icone: 'wallet',
+              onTap: () => widget.onAller(3),
+            ),
+            ChiffreCompact(
+              valeur: formatFcfa(stats.depensesMoisFcfa),
+              libelle: 'Dépenses mois',
+              icone: 'receipt',
+              onTap: () => widget.onAller(3),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  List<Culte> _prochains(_DonneesAccueil donnees) {
+    final jour = DateTime(_maintenant.year, _maintenant.month, _maintenant.day);
+    return donnees.cultes
+        .where(
+          (c) =>
+              c.date != null &&
+              estVraiCulte(c) &&
+              !DateTime(
+                c.date!.year,
+                c.date!.month,
+                c.date!.day,
+              ).isBefore(jour),
+        )
+        .toList()
+      ..sort((a, b) => a.date!.compareTo(b.date!));
+  }
+
+  Widget _listeProchains(_DonneesAccueil donnees) {
+    final prochains = _prochains(donnees).take(6).toList();
+    return Container(
+      key: const Key('accueil-prochains-dense'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Prochains cultes',
+            style: MaquetteTokens.texte(taille: 16, poids: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          if (prochains.isEmpty)
+            Text(
+              'Aucun culte programmé',
+              style: MaquetteTokens.texte(
+                taille: 13,
+                couleur: MaquetteTokens.gris,
+              ),
+            ),
+          for (var i = 0; i < prochains.length; i++) ...[
+            if (i > 0) const Divider(height: 1, color: MaquetteTokens.ligne),
+            InkWell(
+              onTap: () => widget.onAller(2),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    const IconeLucide(
+                      nom: 'calendar',
+                      taille: 20,
+                      couleur: MaquetteTokens.bleu,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            prochains[i].titre,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MaquetteTokens.texte(
+                              taille: 14,
+                              poids: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            [
+                              formatDateSeule(prochains[i].date),
+                              _heure(prochains[i]),
+                              if ((prochains[i].lieu ?? '').trim().isNotEmpty)
+                                prochains[i].lieu!.trim(),
+                            ].where((e) => e.isNotEmpty).join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MaquetteTokens.texte(
+                              taille: 12.5,
+                              couleur: MaquetteTokens.gris,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _aTraiter(_DonneesAccueil donnees) {
+    final lignes = <(String, String, int, VoidCallback)>[
+      (
+        'radar',
+        'Radar absences',
+        donnees.radar,
+        () => _ouvrir(const PastoralScreen()),
+      ),
+      (
+        'clock',
+        'Rendez-vous du jour',
+        donnees.rendezVous,
+        () => _ouvrir(const RendezVousAdminScreen()),
+      ),
+      (
+        'file',
+        'Actes émis',
+        donnees.actes,
+        () => _ouvrir(const AttestationsScreen()),
+      ),
+    ];
+    return Container(
+      key: const Key('accueil-a-traiter-dense'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: MaquetteTokens.blanc,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'À traiter',
+            style: MaquetteTokens.texte(taille: 16, poids: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < lignes.length; i++) ...[
+            if (i > 0) const Divider(height: 1, color: MaquetteTokens.ligne),
+            InkWell(
+              onTap: lignes[i].$4,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                child: Row(
+                  children: [
+                    IconeLucide(
+                      nom: lignes[i].$1,
+                      taille: 20,
+                      couleur: MaquetteTokens.bleu,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(lignes[i].$2)),
+                    Text(
+                      '${lignes[i].$3}',
+                      style: MaquetteTokens.texte(
+                        taille: 16,
+                        poids: FontWeight.w800,
+                        couleur: MaquetteTokens.bleu,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _reseauFinances(_DonneesAccueil donnees) {
+    final stats = donnees.stats;
+    if (stats == null) return const SizedBox.shrink();
+    final solde = stats.recettesMoisFcfa - stats.depensesMoisFcfa;
+    return Row(
+      key: const Key('accueil-reseau-finances-dense'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Réseau',
+                  style: MaquetteTokens.texte(
+                    taille: 16,
+                    poids: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (stats.reseau.isEmpty)
+                  Text(
+                    'Aucune annexe rattachée',
+                    style: MaquetteTokens.texte(
+                      taille: 13,
+                      couleur: MaquetteTokens.gris,
+                    ),
+                  ),
+                for (final branche in stats.reseau.take(6))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            branche.egliseNom,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text('${branche.membresActifs} membres'),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: MaquetteTokens.blanc,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Finances du mois',
+                  style: MaquetteTokens.texte(
+                    taille: 16,
+                    poids: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final ligne in [
+                  ('Recettes', formatFcfa(stats.recettesMoisFcfa)),
+                  ('Dépenses', formatFcfa(stats.depensesMoisFcfa)),
+                  ('Solde', formatFcfa(solde)),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(ligne.$1)),
+                        Text(
+                          ligne.$2,
+                          style: MaquetteTokens.texte(
+                            poids: FontWeight.w800,
+                            couleur: MaquetteTokens.bleu,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                TextButton(
+                  onPressed: () => widget.onAller(3),
+                  child: const Text('Ouvrir Finances'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -376,55 +677,116 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 actes: 0,
               );
           final bas = MediaQuery.of(context).padding.bottom;
+          final largeur = MediaQuery.of(context).size.width;
+          final ordinateur = largeur >= 1024;
+          final tablette = largeur >= 700 && largeur < 1024;
+          final actions = _GrilleActionsAccueil(
+            colonnes: ordinateur ? 6 : 3,
+            hauteur: 88.5,
+            tailleLibelle: 13,
+            actions: [
+              _ActionAccueil(
+                icone: 'user-plus',
+                libelle: 'Nouveau membre',
+                onTap: () => _ouvrir(const MemberFormScreen()),
+              ),
+              _ActionAccueil(
+                icone: 'megaphone',
+                libelle: 'Publier',
+                onTap: () => diffuserAnnonce(context),
+              ),
+              _ActionAccueil(
+                icone: 'radar',
+                libelle: 'Radar',
+                badge: donnees.radar,
+                onTap: () => _ouvrir(const PastoralScreen()),
+              ),
+              _ActionAccueil(
+                icone: 'clock',
+                libelle: 'Rendez-vous',
+                badge: donnees.rendezVous,
+                onTap: () => _ouvrir(const RendezVousAdminScreen()),
+              ),
+              _ActionAccueil(
+                icone: 'file',
+                libelle: 'Actes',
+                badge: donnees.actes,
+                onTap: () => _ouvrir(const AttestationsScreen()),
+              ),
+              _ActionAccueil(
+                icone: 'users',
+                libelle: 'Membres',
+                onTap: () => widget.onAller(1),
+              ),
+            ],
+          );
           return ColoredBox(
             color: MaquetteTokens.surface,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(14, 14, 14, 104 + bas),
+              padding: EdgeInsets.fromLTRB(
+                ordinateur || tablette ? 18 : 14,
+                14,
+                ordinateur || tablette ? 18 : 14,
+                ordinateur || tablette ? 18 : 104 + bas,
+              ),
               children: [
-                _carteCulte(donnees, state),
-                _cartesChiffres(donnees),
-                const SizedBox(height: 14),
-                _GrilleActionsAccueil(
-                  colonnes: 3,
-                  hauteur: 88.5,
-                  tailleLibelle: 13,
-                  actions: [
-                    _ActionAccueil(
-                      icone: 'user-plus',
-                      libelle: 'Nouveau membre',
-                      onTap: () => _ouvrir(const MemberFormScreen()),
-                    ),
-                    _ActionAccueil(
-                      icone: 'megaphone',
-                      libelle: 'Publier',
-                      onTap: () => diffuserAnnonce(context),
-                    ),
-                    _ActionAccueil(
-                      icone: 'radar',
-                      libelle: 'Radar',
-                      badge: donnees.radar,
-                      onTap: () => _ouvrir(const PastoralScreen()),
-                    ),
-                    _ActionAccueil(
-                      icone: 'clock',
-                      libelle: 'Rendez-vous',
-                      badge: donnees.rendezVous,
-                      onTap: () => _ouvrir(const RendezVousAdminScreen()),
-                    ),
-                    _ActionAccueil(
-                      icone: 'file',
-                      libelle: 'Actes',
-                      badge: donnees.actes,
-                      onTap: () => _ouvrir(const AttestationsScreen()),
-                    ),
-                    _ActionAccueil(
-                      icone: 'users',
-                      libelle: 'Membres',
-                      onTap: () => widget.onAller(1),
-                    ),
-                  ],
-                ),
+                if (ordinateur) ...[
+                  Row(
+                    key: const Key('accueil-ordinateur-deux-colonnes'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _carteCulte(donnees, state),
+                            _cartesChiffres(donnees, dense: true),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _listeProchains(donnees),
+                            const SizedBox(height: 14),
+                            _aTraiter(donnees),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  actions,
+                  const SizedBox(height: 14),
+                  _reseauFinances(donnees),
+                ] else if (tablette) ...[
+                  _carteCulte(donnees, state),
+                  _cartesChiffres(donnees, dense: true),
+                  const SizedBox(height: 14),
+                  Row(
+                    key: const Key('accueil-tablette-deux-colonnes'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _listeProchains(donnees)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _aTraiter(donnees)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  actions,
+                  const SizedBox(height: 14),
+                  _reseauFinances(donnees),
+                ] else ...[
+                  _carteCulte(donnees, state),
+                  _cartesChiffres(donnees),
+                  const SizedBox(height: 14),
+                  actions,
+                ],
               ],
             ),
           );

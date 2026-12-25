@@ -297,8 +297,8 @@ void main() {
 
   test('onglet membre et liste, vraie bulle jamais générique', () {
     final shell = File('lib/screens/fidele_shell.dart').readAsStringSync();
-    expect(shell, contains("nom: 'messenger'"));
-    expect(shell, isNot(contains("nom: 'message-circle'")));
+    expect(shell, contains("icone: 'messenger'"));
+    expect(shell, isNot(contains("'message-circle'")));
     final liste =
         File('lib/screens/messagerie_liste_screen.dart').readAsStringSync();
     expect(liste, contains("'messenger'"));
