@@ -61,7 +61,7 @@ import 'quiz_biblique_screen.dart';
 import 'enseignements_audio_screen.dart';
 import 'notes_predication_screen.dart';
 import 'personnel_paie_screen.dart';
-import 'projection_tablette_screen.dart';
+import 'culte_unique_screen.dart';
 import 'reunions_conseil_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
@@ -346,13 +346,13 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           () => const CarteEglisesScreen(),
         ),
         if (organisation?.estEglise ?? true)
-        _EcranCherchable(
-          'users-round',
-          'Ma cellule',
-          'Menu',
-          () => const MaCelluleScreen(),
-          porteMenuFidele: PortesMenuFidele.maCellule,
-        ),
+          _EcranCherchable(
+            'users-round',
+            'Ma cellule',
+            'Menu',
+            () => const MaCelluleScreen(),
+            porteMenuFidele: PortesMenuFidele.maCellule,
+          ),
         _EcranCherchable(
           'flame',
           'Prière',
@@ -520,9 +520,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       }.contains(state.role))
         _EcranCherchable(
           'video',
-          'Projection',
+          'Culte',
           'Menu',
-          () => const ProjectionTabletteScreen(),
+          () => const CulteUniqueScreen(),
         ),
       _EcranCherchable(
         'users-round',

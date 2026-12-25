@@ -12,6 +12,7 @@ import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:video_player/video_player.dart';
 
 import '../models/projection_tablette.dart';
 import '../services/api_service.dart';
@@ -151,6 +152,9 @@ class MediaProjectionTablette {
 /// Essentiel visible, détails trois points.
 class ProjectionTabletteScreen extends StatefulWidget {
   final bool bureau;
+
+  /// Intégré interface Culte unique.
+  final bool integre;
   final void Function(MediaProjectionTablette media)? onProjeter;
   final void Function(MediaProjectionTablette media)? onMediaAutomatique;
   final VoidCallback? onEcranNoir;
@@ -171,6 +175,7 @@ class ProjectionTabletteScreen extends StatefulWidget {
   const ProjectionTabletteScreen({
     super.key,
     this.bureau = false,
+    this.integre = false,
     this.onProjeter,
     this.onMediaAutomatique,
     this.onEcranNoir,
@@ -221,6 +226,11 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   // Média choisi.
   String _type = 'photo';
   String _titre = '';
+  final _titreControleur = TextEditingController();
+  bool _afficherLegende = true;
+  bool _ecranNoirActif = false;
+  String? _cheminMedia;
+  VideoPlayerController? _video;
   String _nomFichier = '';
   Uint8List? _octets;
   String _place = 'plein_ecran';
@@ -281,8 +291,14 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     super.initState();
     _sessionId = widget.sessionInitiale;
     _nomFichier = widget.mediaInitialNom;
-    _titre = widget.mediaInitialNom.replaceAll(RegExp(r'\.[^.]+$'), '');
     _type = _typeDepuisNom(widget.mediaInitialNom);
+    _titre =
+        widget.mediaInitialNom.isEmpty
+            ? ''
+            : _type == 'video'
+            ? 'Vidéo'
+            : 'Image';
+    _titreControleur.text = _titre;
     _octets = widget.mediaInitialOctets;
     _envoi = widget.envoiInitial;
     _progression = widget.envoiInitial ? 0.62 : null;
@@ -302,6 +318,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   void dispose() {
     _code.dispose();
     _codeFocus.dispose();
+    _titreControleur.dispose();
+    _video?.dispose();
     _sondage?.cancel();
     _sondageReseau?.cancel();
     _serveurLocal.arreter();
@@ -436,7 +454,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _EtatReseauProjection.local => 'Local direct',
     _EtatReseauProjection.internet => 'Internet secours',
     _EtatReseauProjection.horsLigne =>
-      _file.isEmpty ? 'Hors ligne' : 'Hors ligne · file ${_file.length}',
+      _file.isEmpty ? 'TV à vérifier' : 'En file · ${_file.length}',
     _EtatReseauProjection.verification => 'Test régie…',
   };
 
@@ -964,7 +982,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _ => 'photo',
   };
 
-  Future<void> _choisirFichier() async {
+  Future<void> _choisirFichier([String? typeForce]) async {
     if (_choixEnCours || _envoi) {
       _message(_envoi ? 'Envoi en cours' : 'Choix média en cours');
       return;
@@ -976,22 +994,26 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     try {
       final resultat = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const [
-          'jpg',
-          'jpeg',
-          'png',
-          'webp',
-          'heic',
-          'mp4',
-          'mov',
-          'webm',
-          'm4v',
-          'pdf',
-          'pptx',
-          'ppt',
-          'odp',
-          'key',
-        ],
+        allowedExtensions: switch (typeForce) {
+          'image' => const ['jpg', 'jpeg', 'png', 'webp', 'heic'],
+          'video' => const ['mp4', 'mov', 'webm', 'm4v'],
+          _ => const [
+            'jpg',
+            'jpeg',
+            'png',
+            'webp',
+            'heic',
+            'mp4',
+            'mov',
+            'webm',
+            'm4v',
+            'pdf',
+            'pptx',
+            'ppt',
+            'odp',
+            'key',
+          ],
+        },
         withData: true,
       );
       final fichier = resultat?.files.singleOrNull;
@@ -1028,14 +1050,23 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       setState(() {
         _octets = octets;
         _nomFichier = fichier.name;
-        _titre = fichier.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+        _cheminMedia = fichier.path;
         _type = _typeDepuisNom(fichier.name);
+        // Nom du fichier jamais affiché TV, titre modifiable seulement.
+        _titre =
+            _type == 'video'
+                ? 'Vidéo'
+                : _type == 'photo'
+                ? 'Image'
+                : 'Média';
+        _titreControleur.text = _titre;
         _erreurEnvoi = null;
         _clientUuidCourant = _nouveauClientUuid();
         _signaturePrecharge = '';
         _prechargePret = false;
         _progressionPrecharge = null;
       });
+      unawaited(_preparerVideo());
       unawaited(_prechargerMedia());
       _message('Média prêt');
     } catch (_) {
@@ -1048,10 +1079,14 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   }
 
   void _retirerMedia() {
+    _video?.dispose();
+    _video = null;
     setState(() {
       _octets = null;
       _nomFichier = '';
+      _cheminMedia = null;
       _titre = '';
+      _titreControleur.clear();
       _erreurEnvoi = null;
       _clientUuidCourant = '';
       _signaturePrecharge = '';
@@ -1101,6 +1136,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _nomFichier =
             demande.nomFichier.isEmpty ? demande.titre : demande.nomFichier;
         _titre = demande.titre;
+        _titreControleur.text = _titre;
         _type = demande.type == 'image' ? 'photo' : demande.type;
         _place = demande.place;
         _erreurEnvoi = null;
@@ -1281,7 +1317,10 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       clientUuid: _clientUuidCourant,
       sessionId: _sessionId,
       type: _type,
-      titre: _titre.isEmpty ? 'Média' : _titre,
+      titre:
+          !_afficherLegende || _titreControleur.text.trim().isEmpty
+              ? (_type == 'video' ? 'Vidéo' : 'Image')
+              : _titreControleur.text.trim(),
       nomFichier: _nomFichier,
       mime: _mime,
       place: _place,
@@ -2025,7 +2064,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                 telephone ? 112 : 28,
               ),
               children: [
-                _entete(data),
+                if (!widget.integre) _entete(data),
                 if (widget.bureau &&
                     (_receptionEtat.isNotEmpty ||
                         _receptionErreur != null)) ...[
@@ -2121,6 +2160,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                 else if (data != null)
                   if (!_peutEnvoyer && !widget.bureau)
                     _accesRefuse()
+                  else if (widget.integre)
+                    _integre(data)
                   else if (telephone)
                     _tablette(data)
                   else if (largeur >= 1000)
@@ -2153,6 +2194,161 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _preparerVideo() async {
+    await _video?.dispose();
+    _video = null;
+    if (_type != 'video' || _cheminMedia == null || kIsWeb) return;
+    final fichier = fichierLocalVideo(_cheminMedia);
+    if (fichier == null) return;
+    try {
+      final controleur = VideoPlayerController.file(fichier as dynamic);
+      await controleur.initialize();
+      if (!mounted) {
+        await controleur.dispose();
+        return;
+      }
+      setState(() => _video = controleur);
+    } catch (_) {
+      // Aperçu vidéo indisponible, envoi gardé.
+    }
+  }
+
+  Widget _integre(ProjectionTabletteData data) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _diffusion(data),
+      const SizedBox(height: 12),
+      _tablette(data),
+      if (_peutRegie) ...[
+        const SizedBox(height: 12),
+        ExpansionTile(
+          key: const ValueKey('projection-programme-regie'),
+          title: const Text('Programme'),
+          children: [_regieContenu(data)],
+        ),
+      ],
+      const SizedBox(height: 12),
+      ExpansionTile(
+        key: const ValueKey('projection-outils-rares'),
+        title: const Text('Outils rares'),
+        children: [_television(data)],
+      ),
+    ],
+  );
+
+  Widget _diffusion(ProjectionTabletteData data) {
+    final demandes = [..._locales, ...data.demandes];
+    final aLecran =
+        _ecranNoirActif
+            ? 'Écran noir'
+            : _enDirect != null
+            ? _titrePropre(_enDirect!.titre)
+            : demandes
+                    .where((d) => d.statut == 'projetee')
+                    .map((d) => _titrePropre(d.titre))
+                    .firstOrNull ??
+                'Rien';
+    final apercu =
+        _octets != null
+            ? (_afficherLegende && _titreControleur.text.trim().isNotEmpty
+                ? _titreControleur.text.trim()
+                : _typeLibelle)
+            : demandes
+                    .where(
+                      (d) => d.statut == 'validee' || d.statut == 'en_attente',
+                    )
+                    .map((d) => _titrePropre(d.titre))
+                    .firstOrNull ??
+                'Rien';
+    return _carte(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.monitor_rounded, color: _bleu),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'À l’écran · $aLecran',
+                  key: const ValueKey('projection-a-lecran'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _texte,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              _pastilleStatut(
+                _reseauIcone,
+                _reseauLibelle,
+                actif: _localOk == true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Aperçu suivant · $apercu',
+            key: const ValueKey('projection-apercu-suivant'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: _doux, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('projection-ecran-noir'),
+                onPressed: _ecranNoirActif ? null : _confirmerEcranNoir,
+                icon: const Icon(Icons.dark_mode_rounded, size: 18),
+                label: const Text('Écran noir'),
+              ),
+              if (_ecranNoirActif) ...[
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  key: const ValueKey('projection-reprendre-ecran'),
+                  onPressed: () {
+                    setState(() => _ecranNoirActif = false);
+                    _message('Écran repris');
+                  },
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: const Text('Reprendre'),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmerEcranNoir() async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogue) => AlertDialog(
+            title: const Text('Écran noir'),
+            content: const Text('Masquer la télévision ?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogue, false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                key: const ValueKey('projection-confirmer-noir'),
+                onPressed: () => Navigator.pop(dialogue, true),
+                child: const Text('Écran noir'),
+              ),
+            ],
+          ),
+    );
+    if (confirme != true || !mounted) return;
+    setState(() => _ecranNoirActif = true);
+    widget.onEcranNoir?.call();
+    _message('Écran noir télévision');
   }
 
   Widget _entete(ProjectionTabletteData? data) {
@@ -3564,6 +3760,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       );
     }
     if (_octets == null) {
+      if (widget.integre) return const SizedBox.shrink();
       return FilledButton.icon(
         key: const ValueKey('projection-choisir-media'),
         onPressed: _choixEnCours ? null : _choisirFichier,
@@ -3661,6 +3858,73 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     );
   }
 
+  Widget _controlesVideo() {
+    final video = _video;
+    if (video == null || !video.value.isInitialized) {
+      return const Text(
+        'Aperçu vidéo indisponible ici, envoi gardé.',
+        style: TextStyle(color: _doux, fontWeight: FontWeight.w600),
+      );
+    }
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: video,
+      builder: (context, valeur, _) {
+        final duree = valeur.duration;
+        final position = valeur.position;
+        String temps(Duration d) =>
+            '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+        return Column(
+          children: [
+            AspectRatio(
+              aspectRatio:
+                  valeur.aspectRatio == 0 ? 16 / 9 : valeur.aspectRatio,
+              child: VideoPlayer(video),
+            ),
+            LinearProgressIndicator(
+              key: const ValueKey('projection-video-progression'),
+              value:
+                  duree.inMilliseconds == 0
+                      ? 0
+                      : position.inMilliseconds / duree.inMilliseconds,
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  key: const ValueKey('projection-video-retour'),
+                  tooltip: 'Retour début',
+                  onPressed: () => video.seekTo(Duration.zero),
+                  icon: const Icon(Icons.replay_rounded),
+                ),
+                IconButton(
+                  key: const ValueKey('projection-video-lecture'),
+                  tooltip: valeur.isPlaying ? 'Pause' : 'Lecture',
+                  onPressed:
+                      () => valeur.isPlaying ? video.pause() : video.play(),
+                  icon: Icon(
+                    valeur.isPlaying
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('projection-video-arret'),
+                  tooltip: 'Arrêt',
+                  onPressed: () async {
+                    await video.pause();
+                    await video.seekTo(Duration.zero);
+                  },
+                  icon: const Icon(Icons.stop_rounded),
+                ),
+                Text('${temps(position)} / ${temps(duree)}'),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _tablette(ProjectionTabletteData data) {
     final connecte = _sessionId.isNotEmpty;
     return Column(
@@ -3680,10 +3944,11 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
               actif: connecte && _sessionVerifiee,
             ),
             _pastilleStatut(Icons.person_rounded, _roleLibelle),
-            _pastilleStatut(
-              _reseauIcone,
-              _reseauLibelle,
-              key: const ValueKey('projection-reseau-chip'),
+            if (!widget.integre)
+              _pastilleStatut(
+                _reseauIcone,
+                _reseauLibelle,
+                key: const ValueKey('projection-reseau-chip'),
               chargement: _testReseauEnCours,
               onTap: () {
                 if (_testReseauEnCours) {
@@ -3714,7 +3979,57 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
           ),
         ],
         const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('projection-choisir-image'),
+                onPressed:
+                    _choixEnCours || _envoi
+                        ? null
+                        : () => _choisirFichier('image'),
+                icon: const Icon(Icons.photo_rounded),
+                label: const Text('Image'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('projection-choisir-video'),
+                onPressed:
+                    _choixEnCours || _envoi
+                        ? null
+                        : () => _choisirFichier('video'),
+                icon: const Icon(Icons.videocam_rounded),
+                label: const Text('Vidéo'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         _apercu(),
+        if (_octets != null) ...[
+          const SizedBox(height: 10),
+          TextField(
+            key: const ValueKey('projection-titre-media'),
+            controller: _titreControleur,
+            enabled: !_envoi,
+            onChanged: (v) => setState(() => _titre = v),
+            decoration: const InputDecoration(
+              labelText: 'Titre TV',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          SwitchListTile(
+            key: const ValueKey('projection-legende'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Légende TV'),
+            value: _afficherLegende,
+            onChanged:
+                _envoi ? null : (v) => setState(() => _afficherLegende = v),
+          ),
+          if (_type == 'video') _controlesVideo(),
+        ],
         if (_progressionPrecharge != null) ...[
           const SizedBox(height: 8),
           LinearProgressIndicator(

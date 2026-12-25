@@ -20,7 +20,7 @@ import '../screens/rattachements_screen.dart';
 import '../screens/recherche_globale_screen.dart';
 import '../screens/reunions_conseil_screen.dart';
 import '../screens/settings_screen.dart';
-import '../screens/projection_tablette_screen.dart';
+import '../screens/culte_unique_screen.dart';
 import '../screens/temoignages_screen.dart';
 import '../state/app_state.dart';
 import '../utils/plateforme.dart';
@@ -96,7 +96,7 @@ class MaquetteMenuState extends State<MaquetteMenu> {
       'priere' => const PrieresScreen(),
       'temoignages' => const TemoignagesScreen(),
       'activites' => const ActivitesScreen(),
-      'projection' => const ProjectionTabletteScreen(),
+      'projection' || 'culte' => const CulteUniqueScreen(),
       'calendrier' => const CalendrierAnnuelScreen(),
       'enseignements' => const EnseignementsAudioScreen(),
       'abonnement' => const AbonnementScreen(),
@@ -515,9 +515,9 @@ class MaquetteMenuState extends State<MaquetteMenu> {
             _ligne(
               context,
               'video',
-              'Projection',
-              const ProjectionTabletteScreen(),
-              route: 'projection',
+              'Culte',
+              const CulteUniqueScreen(),
+              route: 'culte',
             ),
             _ligne(
               context,

@@ -35,6 +35,7 @@ export const demandeCentreAccueilSchema = z.object({
   nom: z.string().trim().min(2).max(120),
   source: z.enum(["main_levee", "qr_television", "accueil"]).default("accueil"),
   motif: z.string().trim().max(500).nullable().optional(),
+  texte_tv: z.string().trim().max(160).nullable().optional(),
   afficher_nom_tv: z.boolean().default(false),
   partager_contact: z.boolean().default(false),
   telephone: z.string().trim().max(30).nullable().optional(),
@@ -54,6 +55,10 @@ export const demandePubliqueCentreAccueilSchema = z.object({
 }).strict();
 
 export const majCentreAccueilSchema = z.object({
+  nom: z.string().trim().min(2).max(120).optional(),
+  motif: z.string().trim().max(500).nullable().optional(),
+  texte_tv: z.string().trim().max(160).nullable().optional(),
+  assigne_a: uuid.nullable().optional(),
   statut: z
     .enum(["en_attente", "validee", "en_cours", "terminee", "reportee", "ecartee"])
     .optional(),
@@ -86,6 +91,8 @@ export function formaterDemandeCentreAccueil(d: Demande, role: string) {
     type: d.type,
     nom: d.nom,
     source: d.source,
+    texte_tv: d.texte_tv ?? null,
+    valide_par_nom: d.valide_par_nom ?? null,
     afficher_nom_tv: d.afficher_nom_tv === true,
     statut: d.statut,
     ordre: d.ordre,
@@ -102,6 +109,8 @@ export function formaterDemandeCentreAccueil(d: Demande, role: string) {
   const responsable = {
     ...base,
     motif: d.motif,
+    assigne_a: d.assigne_a ?? null,
+    assigne_nom: d.assigne_nom ?? null,
     partager_contact: d.partager_contact === true,
   };
   if (role === "responsable_culte") return responsable;
@@ -156,6 +165,7 @@ export async function creerDemandeCentreAccueil(
   const data = { ...opts.data };
   if (["assistance", "urgence_discrete", "priere"].includes(data.type)) {
     data.afficher_nom_tv = false;
+    data.texte_tv = null;
   }
   if (!data.partager_contact) data.telephone = null;
   // Verrou de file par église: ordre unique, idempotence concurrente sûre.
@@ -207,10 +217,10 @@ export async function creerDemandeCentreAccueil(
   );
   const { rows } = await client.query(
     `INSERT INTO centre_accueil_demandes
-       (church_id, culte_id, type, nom, source, motif, afficher_nom_tv,
+       (church_id, culte_id, type, nom, source, motif, texte_tv, afficher_nom_tv,
         partager_contact, telephone, ordre, visiteur_id, temoignage_id,
         client_uuid, cree_par)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
      RETURNING *`,
     [
       opts.churchId,
@@ -219,6 +229,7 @@ export async function creerDemandeCentreAccueil(
       data.nom,
       data.source,
       data.motif || null,
+      data.texte_tv || null,
       data.afficher_nom_tv,
       data.partager_contact,
       data.telephone || null,
@@ -252,8 +263,8 @@ export async function creerDemandeCentreAccueil(
 
 const TRANSITIONS: Record<string, string[]> = {
   en_attente: ["validee", "reportee", "ecartee"],
-  validee: ["en_cours", "terminee", "reportee", "ecartee"],
-  en_cours: ["terminee", "reportee"],
+  validee: ["en_attente", "en_cours", "terminee", "reportee", "ecartee"],
+  en_cours: ["en_attente", "terminee", "reportee"],
   reportee: ["validee", "ecartee"],
   terminee: [],
   ecartee: [],
@@ -290,6 +301,31 @@ export async function majDemandeCentreAccueil(
       !(data.statut === "validee" || ["validee", "en_cours"].includes(actuelle.statut))) {
     throw Object.assign(new Error("Nom TV après validation seulement."), { statutHttp: 409 });
   }
+  const modificationContenu =
+    data.nom !== undefined || data.motif !== undefined ||
+    data.texte_tv !== undefined;
+  if ((modificationContenu || data.assigne_a !== undefined) && !responsable) {
+    throw Object.assign(new Error("Modification et assignation, responsable seulement."), { statutHttp: 403 });
+  }
+  if (data.texte_tv && !["temoignage", "nouvelle_personne"].includes(actuelle.type)) {
+    throw Object.assign(new Error("Texte TV réservé témoignage et nouvelle personne."), { statutHttp: 400 });
+  }
+  if (data.assigne_a) {
+    const { rows: assigne } = await client.query(
+      `SELECT user_id FROM church_users
+        WHERE church_id = $1 AND user_id = $2
+          AND role::text = ANY($3::text[])`,
+      [opts.churchId, data.assigne_a, ROLES_ACCUEIL],
+    );
+    if (!assigne[0]) {
+      throw Object.assign(new Error("Responsable assigné introuvable dans cette église."), { statutHttp: 400 });
+    }
+  }
+  // Toute modification du contenu validé relance la validation.
+  const relanceValidation =
+    modificationContenu && ["validee", "en_cours"].includes(actuelle.statut) &&
+    data.statut === undefined;
+  if (relanceValidation) data.statut = "en_attente";
   if (data.monter && !responsable) {
     throw Object.assign(new Error("Ordre file, responsable seulement."), { statutHttp: 403 });
   }
@@ -342,12 +378,18 @@ export async function majDemandeCentreAccueil(
   const { rows: maj } = await client.query(
     `UPDATE centre_accueil_demandes SET
        statut = COALESCE($3, statut),
-       afficher_nom_tv = COALESCE($4, afficher_nom_tv),
+       afficher_nom_tv = CASE WHEN $3 = 'en_attente' AND $10 THEN false
+                              ELSE COALESCE($4, afficher_nom_tv) END,
        ordre = $5,
        saluee = COALESCE($6, saluee),
        message_envoye = COALESCE($7, message_envoye),
        appel_fait = COALESCE($8, appel_fait),
-       valide_par = CASE WHEN $3 = 'validee' THEN $9 ELSE valide_par END,
+       valide_par = CASE WHEN $3 = 'validee' THEN $9
+                         WHEN $3 = 'en_attente' THEN NULL ELSE valide_par END,
+       nom = COALESCE($11, nom),
+       motif = CASE WHEN $12 THEN $13 ELSE motif END,
+       texte_tv = CASE WHEN $14 THEN $15 ELSE texte_tv END,
+       assigne_a = CASE WHEN $16 THEN $17 ELSE assigne_a END,
        terminee_le = CASE WHEN $3 = 'terminee' THEN now() ELSE terminee_le END,
        updated_at = now()
      WHERE id = $1 AND church_id = $2 RETURNING *`,
@@ -361,6 +403,14 @@ export async function majDemandeCentreAccueil(
       data.message_envoye ?? null,
       data.appel_fait ?? null,
       opts.userId,
+      relanceValidation,
+      data.nom ?? null,
+      data.motif !== undefined,
+      data.motif ?? null,
+      data.texte_tv !== undefined,
+      data.texte_tv ?? null,
+      data.assigne_a !== undefined,
+      data.assigne_a ?? null,
     ],
   );
   const demande = maj[0];
@@ -412,17 +462,21 @@ export function registerCentreAccueilRoutes(app: FastifyInstance, db: Pool) {
   app.get("/centre-accueil", { preHandler: [auth, garde] }, async (req, reply) => {
     try {
       const { rows } = await db.query(
-        `SELECT * FROM centre_accueil_demandes
-          WHERE church_id = $1
-            AND (statut IN ('en_attente','validee','en_cours','reportee')
-                 OR created_at >= CURRENT_DATE - INTERVAL '1 day')
+        `SELECT d.*, ua.full_name AS assigne_nom,
+                uv.full_name AS valide_par_nom
+           FROM centre_accueil_demandes d
+           LEFT JOIN users ua ON ua.id = d.assigne_a
+           LEFT JOIN users uv ON uv.id = d.valide_par
+          WHERE d.church_id = $1
+            AND (d.statut IN ('en_attente','validee','en_cours','reportee')
+                 OR d.created_at >= CURRENT_DATE - INTERVAL '1 day')
             AND ($2::text <> 'regie_culte' OR
-                 (statut IN ('validee','en_cours') AND
-                  type IN ('temoignage','nouvelle_personne')))
-          ORDER BY CASE WHEN type = 'urgence_discrete'
-                         AND statut IN ('en_attente','validee','en_cours')
+                 (d.statut IN ('validee','en_cours') AND
+                  d.type IN ('temoignage','nouvelle_personne')))
+          ORDER BY CASE WHEN d.type = 'urgence_discrete'
+                         AND d.statut IN ('en_attente','validee','en_cours')
                         THEN 0 ELSE 1 END,
-                   ordre ASC, created_at ASC
+                   d.ordre ASC, d.created_at ASC
           LIMIT 300`,
         [req.session.churchId, req.session.role],
       );

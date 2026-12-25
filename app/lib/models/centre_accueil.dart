@@ -5,6 +5,10 @@ class DemandeCentreAccueil {
   final String nom;
   final String source;
   final String? motif;
+  final String? texteTv;
+  final String? assigneA;
+  final String? assigneNom;
+  final String? valideParNom;
   final bool afficherNomTv;
   final bool partagerContact;
   final String? telephone;
@@ -22,6 +26,10 @@ class DemandeCentreAccueil {
     required this.nom,
     required this.source,
     this.motif,
+    this.texteTv,
+    this.assigneA,
+    this.assigneNom,
+    this.valideParNom,
     this.afficherNomTv = false,
     this.partagerContact = false,
     this.telephone,
@@ -63,6 +71,10 @@ class DemandeCentreAccueil {
         nom: '${json['nom']}',
         source: '${json['source'] ?? 'accueil'}',
         motif: json['motif']?.toString(),
+        texteTv: json['texte_tv']?.toString(),
+        assigneA: json['assigne_a']?.toString(),
+        assigneNom: json['assigne_nom']?.toString(),
+        valideParNom: json['valide_par_nom']?.toString(),
         afficherNomTv: json['afficher_nom_tv'] == true,
         partagerContact: json['partager_contact'] == true,
         telephone: json['telephone']?.toString(),
@@ -91,10 +103,11 @@ class CentreAccueilData {
 
   factory CentreAccueilData.fromJson(Map<String, dynamic> json) =>
       CentreAccueilData(
-        demandes: ((json['demandes'] as List?) ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(DemandeCentreAccueil.fromJson)
-            .toList(),
+        demandes:
+            ((json['demandes'] as List?) ?? const [])
+                .whereType<Map<String, dynamic>>()
+                .map(DemandeCentreAccueil.fromJson)
+                .toList(),
         resume: ((json['resume'] as Map?) ?? const {}).map(
           (k, v) => MapEntry('$k', (v as num?)?.toInt() ?? 0),
         ),

@@ -822,3 +822,7 @@ Uint8List? lireFichierLocalSync(String? chemin) {
     return null;
   }
 }
+
+/// Fichier local aperçu vidéo, null si absent.
+File? fichierLocalVideo(String? chemin) =>
+    chemin == null || chemin.isEmpty ? null : File(chemin);
