@@ -27,6 +27,7 @@ class _DonneesAccueil {
     required this.rendezVous,
     required this.radar,
     required this.actes,
+    this.erreur = false,
   });
 
   final List<Culte> cultes;
@@ -40,6 +41,7 @@ class _DonneesAccueil {
 
   /// Actes d'événement émis de l'année, badge Actes.
   final int actes;
+  final bool erreur;
 }
 
 /// Accueil mère et annexe, maquette exacte.
@@ -83,28 +85,33 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     final state = context.read<AppState>();
     final api = state.api;
 
+    var erreur = false;
     var cultes = <Culte>[];
     try {
       cultes = await api.getCultes();
     } catch (_) {
+      erreur = true;
       cultes = <Culte>[];
     }
     StatsGlobales? stats;
     try {
       stats = await api.getStatsGlobales();
     } catch (_) {
+      erreur = true;
       stats = null;
     }
     int? compteReseau;
     try {
       compteReseau = (await api.getAnnexes()).length;
     } catch (_) {
+      erreur = true;
       compteReseau = stats?.reseau.length;
     }
     int? cellules;
     try {
       cellules = (await api.getCellules()).length;
     } catch (_) {
+      erreur = true;
       cellules = null;
     }
     var rendezVous = 0;
@@ -113,34 +120,35 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
           '${_maintenant.year.toString().padLeft(4, '0')}-'
           '${_maintenant.month.toString().padLeft(2, '0')}-'
           '${_maintenant.day.toString().padLeft(2, '0')}';
-      rendezVous =
-          (await api.getRendezVousAdmin())
-              .where(
-                (r) =>
-                    r.dateSouhaitee == jour &&
-                    (r.statut == 'en_attente' || r.statut == 'confirme'),
-              )
-              .length;
+      rendezVous = (await api.getRendezVousAdmin())
+          .where(
+            (r) =>
+                r.dateSouhaitee == jour &&
+                (r.statut == 'en_attente' || r.statut == 'confirme'),
+          )
+          .length;
     } catch (_) {
+      erreur = true;
       rendezVous = 0;
     }
     var radar = 0;
     try {
       radar = (await api.getRadarAbsences()).length;
     } catch (_) {
+      erreur = true;
       radar = 0;
     }
     var actes = 0;
     try {
-      actes =
-          (await api.getAttestations(annee: _maintenant.year))
-              .where(
-                (a) =>
-                    a.estEmise &&
-                    const {'bapteme', 'naissance', 'mariage'}.contains(a.type),
-              )
-              .length;
+      actes = (await api.getAttestations(annee: _maintenant.year))
+          .where(
+            (a) =>
+                a.estEmise &&
+                const {'bapteme', 'naissance', 'mariage'}.contains(a.type),
+          )
+          .length;
     } catch (_) {
+      erreur = true;
       actes = 0;
     }
     return _DonneesAccueil(
@@ -151,6 +159,7 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
       rendezVous: rendezVous,
       radar: radar,
       actes: actes,
+      erreur: erreur,
     );
   }
 
@@ -179,9 +188,8 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
   }
 
   void _ouvrir(Widget ecran) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (context) => ecran));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (context) => ecran));
   }
 
   String _heure(Culte culte) {
@@ -731,6 +739,26 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                 ordinateur || tablette ? 18 : 104 + bas,
               ),
               children: [
+                if (donnees.erreur)
+                  Card(
+                    key: const Key('accueil-erreur-donnees'),
+                    child: ListTile(
+                      leading: const IconeLucide(
+                        nom: 'circle-alert',
+                        taille: 22,
+                        couleur: Color(0xFFB3261E),
+                      ),
+                      title: const Text('Données indisponibles'),
+                      subtitle: const Text(
+                        'Certains chiffres peuvent être incomplets.',
+                      ),
+                      trailing: TextButton(
+                        key: const Key('accueil-reessayer-donnees'),
+                        onPressed: () => setState(() => _future = _charger()),
+                        child: const Text('Réessayer'),
+                      ),
+                    ),
+                  ),
                 if (ordinateur) ...[
                   Row(
                     key: const Key('accueil-ordinateur-deux-colonnes'),
@@ -858,10 +886,9 @@ class _GrilleActionsAccueil extends StatelessWidget {
   Widget _tuile(_ActionAccueil action) {
     return Semantics(
       button: true,
-      label:
-          action.badge > 0
-              ? '${action.libelle}, ${maquetteBadge(action.badge)}'
-              : action.libelle,
+      label: action.badge > 0
+          ? '${action.libelle}, ${maquetteBadge(action.badge)}'
+          : action.libelle,
       child: Material(
         color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(16),

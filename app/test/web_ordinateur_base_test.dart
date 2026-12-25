@@ -23,17 +23,250 @@ Future<void> _chargerPolices() async {
   }
 }
 
+const _types = {
+  'eglise': ('Église Béthel', 'Église', 'Accueil', 'Cultes'),
+  'mouvement': ('Mouvement Béthel', 'Mouvement', 'Vision', 'Réunions'),
+  'cellule': ('Cellule Béthel', 'Cellule', 'Réunion', 'Présences'),
+  'association': (
+    'Association Béthel',
+    'Association',
+    'Supervision',
+    'Réunions',
+  ),
+};
+
+List<DestinationWeb> _destinations(String type, bool admin) {
+  final accueil = _types[type]!.$3;
+  if (!admin) {
+    return [
+      DestinationWeb(index: 0, icone: 'home', libelle: accueil),
+      const DestinationWeb(index: 1, icone: 'book-open', libelle: 'Bible'),
+      const DestinationWeb(index: 2, icone: 'id-card', libelle: 'Carte'),
+      const DestinationWeb(
+        index: 3,
+        icone: 'messenger',
+        libelle: 'Clavardage',
+        badge: 2,
+      ),
+      const DestinationWeb(
+        index: 4,
+        icone: 'layout-dashboard',
+        libelle: 'Menu',
+      ),
+    ];
+  }
+  return [
+    DestinationWeb(index: 0, icone: 'home', libelle: accueil),
+    const DestinationWeb(index: 1, icone: 'users', libelle: 'Membres'),
+    DestinationWeb(index: 2, icone: 'calendar', libelle: _types[type]!.$4),
+    const DestinationWeb(index: 3, icone: 'wallet', libelle: 'Finances'),
+    const DestinationWeb(index: 4, icone: 'book-open', libelle: 'Bible'),
+    DestinationWeb(
+      index: 5,
+      icone: 'layout-dashboard',
+      libelle: type == 'association' ? 'Bureau national' : 'Menu',
+    ),
+  ];
+}
+
+List<ActionRailWeb> _actions(
+  String type,
+  bool admin,
+  List<String> actions, {
+  bool avecDesactivee = false,
+}) {
+  ActionRailWeb action(
+    String icone,
+    String libelle, {
+    String? detail,
+    bool principale = false,
+    int badge = 0,
+  }) => ActionRailWeb(
+    icone: icone,
+    libelle: libelle,
+    detail: detail,
+    principale: principale,
+    badge: badge,
+    onTap: () => actions.add(libelle),
+  );
+  final liste =
+      admin
+          ? [
+            action(
+              'scan-line',
+              type == 'cellule' ? 'Présence' : 'Scanner les présences',
+              detail: 'Dimanche, 9 h 30',
+              principale: true,
+            ),
+            action(
+              'scroll-text',
+              'Bureau et accès',
+              detail: 'Mandats et documents',
+            ),
+            action('message-circle', 'Messagerie', badge: 2),
+            action(
+              'wallet',
+              'Stockage',
+              detail:
+                  type == 'cellule'
+                      ? 'Cellule gratuite, packs séparés'
+                      : 'Abonnement et espace',
+            ),
+          ]
+          : [
+            action(
+              'heart-handshake',
+              'Prière',
+              detail: _types[type]!.$2,
+              principale: true,
+            ),
+            if (type == 'mouvement')
+              action(
+                'book-open',
+                'Formation',
+                detail: 'Parcours et suivi pastoral',
+              ),
+          ];
+  if (avecDesactivee) {
+    liste.add(
+      const ActionRailWeb(
+        icone: 'lock',
+        libelle: 'Bureau restreint',
+        onTap: null,
+        raisonDesactivee: 'Accès réservé au président.',
+      ),
+    );
+  }
+  return liste;
+}
+
+Widget _centre(double largeur, String type, bool admin) {
+  final titres =
+      admin
+          ? [
+            (
+              'Prochain rendez-vous',
+              'Dimanche, 9 h 30, temple principal',
+              '42',
+            ),
+            ('Membres actifs', 'Douze nouveaux ce mois', '186'),
+            ('Présences récentes', 'Culte de dimanche dernier', '154'),
+            ('Demandes de prière', 'Trois demandes confidentielles', '3'),
+            ('Responsables', 'Quatorze mandats en cours', '14'),
+            ('Nouveaux membres', 'Accueil après le culte', '12'),
+            ('Finances du mois', 'Recettes confirmées', '485 000'),
+            ('Documents', 'Rapport mensuel prêt', '8'),
+            ('À traiter', 'Validations en attente', '5'),
+            ('Rendez-vous pastoral', 'Mardi, 15 h, bureau', '1'),
+            ('Actes récents', 'Deux certificats émis', '2'),
+            ('Stockage utilisé', 'Photos et documents', '1,4 Go'),
+            ('Réseau', 'Annexes et satellites suivis', '7'),
+            ('Formation', 'Session des responsables', 'Samedi'),
+            ('Visiteurs', 'Première visite dimanche', '9'),
+            ('Rapport mensuel', 'Brouillon à relire', 'Prêt'),
+            ('Cellules de maison', 'Quatre rencontres cette semaine', '4'),
+            ('Chorale', 'Répétition jeudi soir', '18 h'),
+            ('Jeunesse', 'Sortie préparée pour samedi', '26'),
+            ('Accueil visiteurs', 'Équipe du dimanche prête', '6'),
+            ('Intercession', 'Veillée du vendredi', '19 h'),
+            ('Bibliothèque', 'Nouveaux livres reçus', '15'),
+            ('Transport', 'Minibus réservé dimanche', '1'),
+            ('Sécurité', 'Contrôle des accès terminé', 'OK'),
+          ]
+          : [
+            (
+              'Prochain rendez-vous',
+              'Dimanche, 9 h 30, temple principal',
+              '42',
+            ),
+            ('Verset du jour', 'Lecture du matin', 'Jean 3:16'),
+            ('Ma carte membre', 'QR prêt pour l’accueil', 'Actif'),
+            ('Demandes de prière', 'Suivi personnel', '2'),
+            ('Formation', 'Prochaine session samedi', '10 h'),
+            ('Activités', 'Chorale et jeunesse', '4'),
+            ('Témoignages', 'Nouveau témoignage publié', '1'),
+            ('Documents', 'Attestation disponible', 'PDF'),
+            ('Groupes', 'Cellule et département', '2'),
+            ('Rendez-vous', 'Rencontre pastorale mardi', '15 h'),
+            ('Annonces', 'Camp de jeunesse annoncé', 'Nouveau'),
+            ('Présences', 'Ce mois-ci', '6'),
+            ('Dons', 'Reçu du dernier don', 'Reçu'),
+            ('Bible audio', 'Lecture reprise', 'Psaume 23'),
+            ('Événements', 'Veillée de prière vendredi', '19 h'),
+            ('Profil', 'Coordonnées à jour', 'Complet'),
+            ('Cellule de maison', 'Rencontre jeudi chez Marie', '18 h'),
+            ('Chorale', 'Répétition ouverte jeudi', '18 h'),
+            ('Jeunesse', 'Sortie samedi confirmée', '26'),
+            ('Accueil visiteurs', 'Service dimanche prochain', '6'),
+            ('Intercession', 'Veillée vendredi', '19 h'),
+            ('Bibliothèque', 'Livre réservé disponible', '1'),
+            ('Transport', 'Place minibus confirmée', 'OK'),
+            ('Sécurité', 'Carte membre vérifiée', 'OK'),
+          ];
+  Card carte((String, String, String) ligne) => Card(
+    child: ListTile(
+      title: Text(ligne.$1),
+      subtitle: Text(ligne.$2),
+      trailing: Text(
+        ligne.$3,
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+    ),
+  );
+  return ListView(
+    padding: EdgeInsets.fromLTRB(18, 18, 18, largeur < 700 ? 104 : 18),
+    children: [
+      Text(
+        admin ? 'Vue d’ensemble' : 'Bonjour Axel',
+        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 14),
+      if (largeur >= 700)
+        Row(
+          key: const Key('centre-deux-colonnes-test'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                children: [
+                  for (final ligne in titres.take(titres.length ~/ 2))
+                    carte(ligne),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                children: [
+                  for (final ligne in titres.skip(titres.length ~/ 2))
+                    carte(ligne),
+                ],
+              ),
+            ),
+          ],
+        )
+      else
+        for (final ligne in titres) carte(ligne),
+    ],
+  );
+}
+
 Future<void> _pomper(
   WidgetTester tester, {
   required double largeur,
   required double hauteur,
   required List<int> destinations,
   required List<String> actions,
+  String type = 'cellule',
+  bool admin = true,
+  EtatCompteursWeb etat = EtatCompteursWeb.succes,
+  bool avecDesactivee = false,
 }) async {
   tester.view.physicalSize = Size(largeur, hauteur);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  final destinationsWeb = _destinations(type, admin);
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -45,12 +278,9 @@ Future<void> _pomper(
         bottomNavigationBar:
             largeur < 700
                 ? MaquettePilule(
-                  onglets: const [
-                    MaquetteOnglet(icone: 'home', libelle: 'Réunion'),
-                    MaquetteOnglet(icone: 'users', libelle: 'Membres'),
-                    MaquetteOnglet(icone: 'calendar', libelle: 'Présences'),
-                    MaquetteOnglet(icone: 'wallet', libelle: 'Finances'),
-                    MaquetteOnglet(icone: 'book-open', libelle: 'Bible'),
+                  onglets: [
+                    for (final d in destinationsWeb.take(5))
+                      MaquetteOnglet(icone: d.icone, libelle: d.libelle),
                   ],
                   indexActif: 0,
                   onTap: destinations.add,
@@ -59,140 +289,38 @@ Future<void> _pomper(
                 : null,
         body: CoquilleWebOrdinateur(
           disposition: dispositionWeb(largeur),
-          nomOrganisation: 'Cellule Béthel',
-          typeOrganisation: 'Cellule',
+          nomOrganisation: _types[type]!.$1,
+          typeOrganisation: _types[type]!.$2,
           nomMembre: 'Axel Maurice',
-          destinations: const [
-            DestinationWeb(index: 0, icone: 'home', libelle: 'Réunion'),
-            DestinationWeb(index: 1, icone: 'users', libelle: 'Membres'),
-            DestinationWeb(index: 2, icone: 'calendar', libelle: 'Présences'),
-            DestinationWeb(index: 3, icone: 'wallet', libelle: 'Finances'),
-            DestinationWeb(index: 4, icone: 'book-open', libelle: 'Bible'),
-            DestinationWeb(
-              index: 5,
-              icone: 'layout-dashboard',
-              libelle: 'Menu',
-            ),
-          ],
+          destinations: destinationsWeb,
           indexActif: 0,
           onDestination: destinations.add,
-          actions: [
-            ActionRailWeb(
-              icone: 'scan-line',
-              libelle: 'Présence',
-              detail: 'Prochaine réunion',
-              principale: true,
-              onTap: () => actions.add('Présence'),
-            ),
-            ActionRailWeb(
-              icone: 'heart-handshake',
-              libelle: 'Prière',
-              onTap: () => actions.add('Prière'),
-            ),
-            ActionRailWeb(
-              icone: 'wallet',
-              libelle: 'Stockage',
-              detail: 'Cellule gratuite, packs séparés',
-              onTap: () => actions.add('Stockage'),
-            ),
-            const ActionRailWeb(
-              icone: 'scroll-text',
-              libelle: 'Bureau et accès',
-              onTap: null,
-              raisonDesactivee: 'Accès réservé au président.',
-            ),
-          ],
-          notifications: 3,
-          indicateurs: const [
-            IndicateurWeb(icone: 'users', valeur: '24', libelle: 'Membres'),
-            IndicateurWeb(icone: 'check', valeur: '18', libelle: 'Présences'),
-            IndicateurWeb(icone: 'bell', valeur: '3', libelle: 'Notifications'),
-            IndicateurWeb(icone: 'wallet', valeur: '0', libelle: 'Stockage'),
-          ],
+          actions: _actions(
+            type,
+            admin,
+            actions,
+            avecDesactivee: avecDesactivee,
+          ),
+          indicateurs:
+              admin
+                  ? [
+                    IndicateurWeb(
+                      icone: 'check',
+                      valeur: '167',
+                      libelle: 'Présences du mois',
+                      etat: etat,
+                    ),
+                  ]
+                  : const [],
+          etatCompteurs: etat,
+          onReessayerCompteurs: () => actions.add('Réessayer compteurs'),
+          notifications: etat == EtatCompteursWeb.succes ? 3 : 0,
           onRecherche: () => actions.add('Rechercher'),
+          onLogo: () => actions.add('Logo'),
           onChanger: () => actions.add('Changer'),
           onNotifications: () => actions.add('Notifications'),
           onQr: () => actions.add('Carte QR'),
-          centre: ListView(
-            padding: EdgeInsets.fromLTRB(18, 18, 18, largeur < 700 ? 104 : 18),
-            children: [
-              const Text(
-                'Prochaine réunion',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 14),
-              if (largeur >= 700)
-                Row(
-                  key: const Key('centre-deux-colonnes-test'),
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        children: [
-                          for (final titre in [
-                            'Jeudi, prière et enseignement',
-                            'Membres et présences',
-                            'Demandes de prière',
-                            'Responsables',
-                            'Nouveaux membres',
-                            'Réseau',
-                            'Finances du mois',
-                            'Documents',
-                          ])
-                            Card(
-                              child: ListTile(
-                                title: Text(titre),
-                                subtitle: const Text('Détail réel'),
-                                trailing: const Text('24'),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          for (final titre in [
-                            'À traiter',
-                            'Prochains rendez-vous',
-                            'Actes récents',
-                            'Stockage',
-                            'Notifications',
-                            'Messages',
-                            'Carte QR',
-                            'Bureau et accès',
-                          ])
-                            Card(
-                              child: ListTile(
-                                title: Text(titre),
-                                subtitle: const Text('Action directe'),
-                                trailing: const Text('3'),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              else ...[
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(18),
-                    child: Text('Jeudi, prière et enseignement'),
-                  ),
-                ),
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(18),
-                    child: Text('Membres et présences'),
-                  ),
-                ),
-                for (var i = 0; i < 8; i++)
-                  Card(child: ListTile(title: Text('Ligne ${i + 1}'))),
-              ],
-            ],
-          ),
+          centre: _centre(largeur, type, admin),
         ),
       ),
     ),
@@ -204,6 +332,13 @@ Future<void> _pomper(
     );
   });
   await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> _toucher(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pump();
 }
 
 void main() {
@@ -229,7 +364,7 @@ void main() {
     (834.0, 1112.0, '834'),
     (390.0, 844.0, '390'),
   ]) {
-    testWidgets('coquille $nom, boutons réels, capture', (tester) async {
+    testWidgets('coquille $nom, chaque bouton touché, capture', (tester) async {
       final destinations = <int>[];
       final actions = <String>[];
       await _pomper(
@@ -238,75 +373,195 @@ void main() {
         hauteur: hauteur,
         destinations: destinations,
         actions: actions,
+        avecDesactivee: largeur >= 700,
       );
 
-      expect(find.text('Prochaine réunion'), findsWidgets);
+      expect(find.text('Vue d’ensemble'), findsOneWidget);
+      expect(find.text('Détail réel'), findsNothing);
+      expect(find.text('Action directe'), findsNothing);
+      expect(find.textContaining('Ligne '), findsNothing);
       expect(find.textContaining('Hors ligne'), findsNothing);
       expect(tester.takeException(), isNull);
 
-      if (largeur >= 1024) {
-        expect(find.byKey(const Key('nav-web-ordinateur')), findsOneWidget);
-        expect(find.byKey(const Key('rail-web-ordinateur')), findsOneWidget);
-        expect(find.text('Priorités'), findsOneWidget);
-        expect(find.text('Changer'), findsOneWidget);
-        expect(find.byKey(const Key('barre-haute-web')), findsOneWidget);
-        expect(find.byKey(const Key('pied-etat-web')), findsOneWidget);
+      if (largeur >= 700) {
         expect(
-          find.byKey(const Key('centre-deux-colonnes-test')),
+          find.byKey(
+            Key(largeur >= 1024 ? 'nav-web-ordinateur' : 'nav-tablette-84'),
+          ),
           findsOneWidget,
         );
-        await tester.tap(find.byKey(const ValueKey('destination-web-Membres')));
-        await tester.tap(find.byKey(const ValueKey('action-rail-Présence')));
-        await tester.tap(
-          find.byKey(const ValueKey('changer-organisation-web')),
+        expect(find.text('Compteurs à jour'), findsOneWidget);
+        expect(find.text('Accès réservé au président.'), findsOneWidget);
+        for (final libelle in [
+          'Réunion',
+          'Membres',
+          'Présences',
+          'Finances',
+          'Bible',
+          'Menu',
+        ]) {
+          await _toucher(
+            tester,
+            find.byKey(ValueKey('destination-web-$libelle')),
+          );
+        }
+        expect(destinations, [0, 1, 2, 3, 4, 5]);
+        await _toucher(
+          tester,
+          find.byKey(const ValueKey('logo-web-ordinateur')),
         );
-        await tester.tap(
-          find.byKey(const ValueKey('action-membre-Notifications')),
-        );
-        await tester.tap(find.byKey(const ValueKey('action-membre-Carte QR')));
-        await tester.tap(
+        await _toucher(
+          tester,
           find.byKey(const ValueKey('recherche-web-ordinateur')),
         );
-        expect(destinations, [1]);
-        expect(actions, [
+        await _toucher(
+          tester,
+          find.byKey(
+            largeur >= 1024
+                ? const ValueKey('changer-organisation-web')
+                : const ValueKey('action-membre-Changer'),
+          ),
+        );
+        await _toucher(
+          tester,
+          find.byKey(const ValueKey('action-membre-Notifications')),
+        );
+        await _toucher(
+          tester,
+          find.byKey(const ValueKey('action-membre-Carte QR')),
+        );
+        for (final libelle in [
           'Présence',
+          'Bureau et accès',
+          'Messagerie',
+          'Stockage',
+        ]) {
+          await _toucher(tester, find.byKey(ValueKey('action-rail-$libelle')));
+        }
+        await _toucher(
+          tester,
+          find.byKey(const ValueKey('action-rail-Bureau restreint')),
+        );
+        expect(actions, [
+          'Logo',
+          'Rechercher',
           'Changer',
           'Notifications',
           'Carte QR',
-          'Rechercher',
+          'Présence',
+          'Bureau et accès',
+          'Messagerie',
+          'Stockage',
         ]);
-      } else if (largeur >= 700) {
-        expect(find.byKey(const Key('nav-tablette-84')), findsOneWidget);
-        expect(
-          find.byKey(const Key('actions-tablette-deux-colonnes')),
-          findsOneWidget,
-        );
-        expect(find.byKey(const Key('rail-web-ordinateur')), findsNothing);
-        expect(
-          find.byKey(const Key('centre-deux-colonnes-test')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('indicateur-web-Membres')),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(const ValueKey('destination-web-Membres')));
-        await tester.tap(find.byKey(const ValueKey('action-rail-Prière')));
-        expect(destinations, [1]);
-        expect(actions, ['Prière']);
       } else {
         expect(find.byKey(const Key('coquille-web-ordinateur')), findsNothing);
-        expect(find.byKey(const Key('nav-web-ordinateur')), findsNothing);
-        expect(find.byKey(const Key('rail-web-ordinateur')), findsNothing);
         expect(find.byKey(const Key('pilule-fixe')), findsOneWidget);
-        expect(find.bySemanticsLabel('Réunion'), findsOneWidget);
+        for (final libelle in [
+          'Réunion',
+          'Membres',
+          'Présences',
+          'Finances',
+          'Bible',
+          'Menu',
+        ]) {
+          await _toucher(tester, find.byKey(ValueKey('onglet-$libelle')));
+        }
+        expect(destinations, [0, 1, 2, 3, 4, 5]);
       }
 
-      // Captures locales relues. Binaires non poussables par connecteur.
-      final golden = 'goldens/web_ordinateur_base_$nom.png';
-      if (File('test/$golden').existsSync()) {
-        await expectLater(find.byType(MaterialApp), matchesGoldenFile(golden));
-      }
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/web_ordinateur_base_$nom.png'),
+      );
     });
   }
+
+  for (final type in _types.keys) {
+    for (final admin in [true, false]) {
+      testWidgets('$type ${admin ? 'admin' : 'membre'}, portes uniques', (
+        tester,
+      ) async {
+        final destinations = <int>[];
+        final actions = <String>[];
+        await _pomper(
+          tester,
+          largeur: 1440,
+          hauteur: 900,
+          destinations: destinations,
+          actions: actions,
+          type: type,
+          admin: admin,
+        );
+        expect(
+          find.byKey(const ValueKey('destination-web-Bible')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('action-rail-Bible')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('action-rail-Notifications')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('indicateur-web-Notifications')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('indicateur-web-Messages non lus')),
+          findsNothing,
+        );
+        if (!admin) {
+          expect(
+            find.byKey(const ValueKey('action-rail-Carte QR')),
+            findsNothing,
+          );
+          expect(
+            find.byKey(const ValueKey('action-rail-Clavardage')),
+            findsNothing,
+          );
+          await _toucher(
+            tester,
+            find.byKey(const ValueKey('action-rail-Prière')),
+          );
+          expect(actions, ['Prière']);
+        } else {
+          expect(
+            find.byKey(const ValueKey('indicateur-web-Présences du mois')),
+            findsOneWidget,
+          );
+          expect(find.text('167'), findsWidgets);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('compteurs chargement puis erreur réessayer', (tester) async {
+    final destinations = <int>[];
+    final actions = <String>[];
+    await _pomper(
+      tester,
+      largeur: 1440,
+      hauteur: 900,
+      destinations: destinations,
+      actions: actions,
+      etat: EtatCompteursWeb.chargement,
+    );
+    expect(find.text('Compteurs en chargement'), findsOneWidget);
+    expect(find.text('…'), findsOneWidget);
+    expect(find.text('167'), findsNothing);
+
+    await _pomper(
+      tester,
+      largeur: 1440,
+      hauteur: 900,
+      destinations: destinations,
+      actions: actions,
+      etat: EtatCompteursWeb.erreur,
+    );
+    expect(find.text('Compteurs indisponibles'), findsOneWidget);
+    expect(find.text('Présences du mois indisponible'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget);
+    await _toucher(tester, find.byKey(const Key('reessayer-compteurs-web')));
+    expect(actions, ['Réessayer compteurs']);
+  });
 }

@@ -46,15 +46,19 @@ class DestinationWeb {
   final int badge;
 }
 
+enum EtatCompteursWeb { chargement, succes, erreur }
+
 class IndicateurWeb {
   const IndicateurWeb({
     required this.icone,
     required this.valeur,
     required this.libelle,
+    this.etat = EtatCompteursWeb.succes,
   });
   final String icone;
   final String valeur;
   final String libelle;
+  final EtatCompteursWeb etat;
 }
 
 class ActionRailWeb {
@@ -103,6 +107,8 @@ class CoquilleWebOrdinateur extends StatelessWidget {
     this.onChanger,
     this.onNotifications,
     this.onQr,
+    this.etatCompteurs = EtatCompteursWeb.succes,
+    this.onReessayerCompteurs,
   });
 
   final DispositionWeb disposition;
@@ -124,6 +130,8 @@ class CoquilleWebOrdinateur extends StatelessWidget {
   final VoidCallback? onChanger;
   final VoidCallback? onNotifications;
   final VoidCallback? onQr;
+  final EtatCompteursWeb etatCompteurs;
+  final VoidCallback? onReessayerCompteurs;
 
   @override
   Widget build(BuildContext context) {
@@ -138,15 +146,14 @@ class CoquilleWebOrdinateur extends StatelessWidget {
             children: [
               _navigation(context),
               Expanded(
-                child:
-                    disposition == DispositionWeb.tablette
-                        ? Column(
-                          children: [
-                            _actionsTablette(),
-                            Expanded(child: centre),
-                          ],
-                        )
-                        : centre,
+                child: disposition == DispositionWeb.tablette
+                    ? Column(
+                        children: [
+                          _actionsTablette(),
+                          Expanded(child: centre),
+                        ],
+                      )
+                    : centre,
               ),
               if (disposition.ordinateur) _rail(),
             ],
@@ -233,14 +240,40 @@ class CoquilleWebOrdinateur extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          if (etatCompteurs == EtatCompteursWeb.chargement) ...[
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+          ],
           Text(
-            notifications > 0 ? '$notifications à traiter' : 'Rien à traiter',
+            switch (etatCompteurs) {
+              EtatCompteursWeb.chargement => 'Compteurs en chargement',
+              EtatCompteursWeb.succes => 'Compteurs à jour',
+              EtatCompteursWeb.erreur => 'Compteurs indisponibles',
+            },
+            key: const Key('etat-compteurs-web'),
             style: MaquetteTokens.texte(
               taille: 12,
               poids: FontWeight.w700,
-              couleur: MaquetteTokens.bleu,
+              couleur: etatCompteurs == EtatCompteursWeb.erreur
+                  ? const Color(0xFFB3261E)
+                  : MaquetteTokens.bleu,
             ),
           ),
+          if (etatCompteurs == EtatCompteursWeb.erreur &&
+              onReessayerCompteurs != null)
+            TextButton(
+              key: const Key('reessayer-compteurs-web'),
+              onPressed: onReessayerCompteurs,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 28),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: const Text('Réessayer'),
+            ),
         ],
       ),
     );
@@ -272,7 +305,11 @@ class CoquilleWebOrdinateur extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      i.valeur,
+                      switch (i.etat) {
+                        EtatCompteursWeb.chargement => '…',
+                        EtatCompteursWeb.succes => i.valeur,
+                        EtatCompteursWeb.erreur => '—',
+                      },
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: MaquetteTokens.texte(
@@ -281,7 +318,9 @@ class CoquilleWebOrdinateur extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      i.libelle,
+                      i.etat == EtatCompteursWeb.erreur
+                          ? '${i.libelle} indisponible'
+                          : i.libelle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: MaquetteTokens.texte(
@@ -338,12 +377,12 @@ class CoquilleWebOrdinateur extends StatelessWidget {
                 12,
               ),
               child: Row(
-                mainAxisAlignment:
-                    tablette
-                        ? MainAxisAlignment.center
-                        : MainAxisAlignment.start,
+                mainAxisAlignment: tablette
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
                 children: [
                   LogoAccueilMaquette(
+                    key: const ValueKey('logo-web-ordinateur'),
                     onTap: onLogo,
                     child: MaquetteLogoEglise(
                       logoUrl: logoUrl,
@@ -411,15 +450,15 @@ class CoquilleWebOrdinateur extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 4),
       padding: EdgeInsets.symmetric(horizontal: tablette ? 0 : 12),
       decoration: BoxDecoration(
-        color:
-            actif
-                ? MaquetteTokens.bleu.withValues(alpha: 0.12)
-                : Colors.transparent,
+        color: actif
+            ? MaquetteTokens.bleu.withValues(alpha: 0.12)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
-        mainAxisAlignment:
-            tablette ? MainAxisAlignment.center : MainAxisAlignment.start,
+        mainAxisAlignment: tablette
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.start,
         children: [
           Stack(
             clipBehavior: Clip.none,
@@ -458,10 +497,9 @@ class CoquilleWebOrdinateur extends StatelessWidget {
     return Semantics(
       button: true,
       selected: actif,
-      label:
-          destination.badge > 0
-              ? '${destination.libelle}, ${maquetteBadge(destination.badge)}'
-              : destination.libelle,
+      label: destination.badge > 0
+          ? '${destination.libelle}, ${maquetteBadge(destination.badge)}'
+          : destination.libelle,
       child: Tooltip(
         message: destination.libelle,
         child: Material(
@@ -602,10 +640,9 @@ class CoquilleWebOrdinateur extends StatelessWidget {
                     child: IconeLucide(
                       nom: icone,
                       taille: 21,
-                      couleur:
-                          onTap == null
-                              ? MaquetteTokens.gris
-                              : MaquetteTokens.encre,
+                      couleur: onTap == null
+                          ? MaquetteTokens.gris
+                          : MaquetteTokens.encre,
                     ),
                   ),
                 ),
@@ -692,25 +729,24 @@ class CoquilleWebOrdinateur extends StatelessWidget {
 
   Widget _action(ActionRailWeb action, {bool compacte = false}) {
     final desactivee = action.onTap == null;
-    final fond =
-        action.principale && !desactivee
-            ? MaquetteTokens.bleu
-            : MaquetteTokens.surface;
-    final couleur =
-        action.principale && !desactivee
-            ? MaquetteTokens.blanc
-            : MaquetteTokens.encre;
+    final fond = action.principale && !desactivee
+        ? MaquetteTokens.bleu
+        : MaquetteTokens.surface;
+    final couleur = action.principale && !desactivee
+        ? MaquetteTokens.blanc
+        : MaquetteTokens.encre;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Semantics(
         button: true,
         enabled: !desactivee,
-        label:
-            desactivee && action.raisonDesactivee != null
-                ? '${action.libelle}. ${action.raisonDesactivee}'
-                : action.libelle,
+        label: desactivee && action.raisonDesactivee != null
+            ? '${action.libelle}. ${action.raisonDesactivee}'
+            : action.libelle,
         child: Tooltip(
-          message: action.raisonDesactivee ?? action.libelle,
+          message: desactivee
+              ? (action.raisonDesactivee ?? 'Indisponible pour le moment.')
+              : action.libelle,
           child: Material(
             color: fond,
             borderRadius: BorderRadius.circular(14),
@@ -745,21 +781,24 @@ class CoquilleWebOrdinateur extends StatelessWidget {
                               style: MaquetteTokens.texte(
                                 taille: 14.5,
                                 poids: FontWeight.w800,
-                                couleur:
-                                    desactivee ? MaquetteTokens.gris : couleur,
+                                couleur: desactivee
+                                    ? MaquetteTokens.gris
+                                    : couleur,
                               ),
                             ),
-                            if (action.detail != null && !compacte)
+                            if (desactivee || action.detail != null)
                               Text(
-                                action.detail!,
+                                desactivee
+                                    ? (action.raisonDesactivee ??
+                                          'Indisponible pour le moment.')
+                                    : action.detail!,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: MaquetteTokens.texte(
                                   taille: 12.5,
-                                  couleur:
-                                      action.principale && !desactivee
-                                          ? MaquetteTokens.blanc
-                                          : MaquetteTokens.gris,
+                                  couleur: action.principale && !desactivee
+                                      ? MaquetteTokens.blanc
+                                      : MaquetteTokens.gris,
                                 ),
                               ),
                           ],
