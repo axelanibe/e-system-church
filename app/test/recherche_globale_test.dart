@@ -66,7 +66,7 @@ Future<(AppState, FauxApiService)> _pomper(
 }
 
 void main() {
-  testWidgets('recherche admin trouve Projection', (tester) async {
+  testWidgets('recherche admin trouve Culte par Projection', (tester) async {
     await _pomper(tester, const RechercheGlobaleScreen());
     await tester.enterText(
       find.widgetWithText(TextField, 'Rechercher'),
@@ -74,7 +74,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Projection'), findsWidgets);
+    expect(find.text('Culte'), findsWidgets);
     expect(find.text('Rien trouvé'), findsNothing);
   });
 

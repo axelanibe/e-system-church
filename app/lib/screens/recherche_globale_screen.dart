@@ -77,12 +77,16 @@ class _EcranCherchable {
   /// dans les Récents du Menu (maquette §5).
   final String? porteMenuFidele;
 
+  /// Anciens noms et synonymes cherchables, jamais affichés.
+  final String motsCles;
+
   const _EcranCherchable(
     this.icone,
     this.titre,
     this.sousTitre,
     this.ecran, {
     this.porteMenuFidele,
+    this.motsCles = '',
   });
 }
 
@@ -523,6 +527,7 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           'Culte',
           'Menu',
           () => const CulteUniqueScreen(),
+          motsCles: 'Projection Centre Accueil Régie',
         ),
       _EcranCherchable(
         'users-round',
@@ -655,7 +660,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
     ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty);
     return _catalogue()
         .where((e) {
-          final texte = normaliserRecherche('${e.titre} ${e.sousTitre}');
+          final texte = normaliserRecherche(
+            '${e.titre} ${e.sousTitre} ${e.motsCles}',
+          );
           return mots.every(texte.contains);
         })
         .take(8)
