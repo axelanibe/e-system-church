@@ -117,7 +117,7 @@ Future<void> _ouvrirRegie(WidgetTester tester) async {
   await _attendre(tester);
   await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
   await _attendre(tester);
-  expect(find.text('Programme'), findsOneWidget);
+  expect(find.text('PROGRAMME DU CULTE'), findsOneWidget);
   expect(find.text('Direct télévision'), findsOneWidget);
 }
 
@@ -843,12 +843,12 @@ void main() {
     await _ouvrirRegie(tester);
     await tester.pump();
     await _stabiliser(tester);
-    expect(find.text('Double Bible'), findsOneWidget);
+    expect(find.byKey(const ValueKey('entete-double-bible')), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Genèse 1:1');
     await _attendre(tester);
-    await tester.tap(find.text('Programme'));
+    await tester.tap(find.text('PROGRAMME DU CULTE'));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Double Bible'));
+    await tester.tap(find.byKey(const ValueKey('entete-double-bible')));
     await _stabiliser(tester);
     await tester.tap(
       find.byKey(const ValueKey('double-bible-deuxieme-version')),
@@ -898,9 +898,9 @@ void main() {
 
     await tester.pump();
     await _stabiliser(tester);
-    await tester.tap(find.text('Programme'));
+    await tester.tap(find.text('PROGRAMME DU CULTE'));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Double Bible'));
+    await tester.tap(find.byKey(const ValueKey('entete-double-bible')));
     await _stabiliser(tester);
     await tester.tap(
       find.byKey(const ValueKey('double-bible-deuxieme-version')),
@@ -927,9 +927,9 @@ void main() {
     await _stabiliser(tester);
     await tester.enterText(find.byType(TextField).first, 'Genèse 1:1');
     await _attendre(tester);
-    await tester.tap(find.text('Programme'));
+    await tester.tap(find.text('PROGRAMME DU CULTE'));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Double Bible'));
+    await tester.tap(find.byKey(const ValueKey('entete-double-bible')));
     await _stabiliser(tester);
     await tester.tap(
       find.byKey(const ValueKey('double-bible-deuxieme-version')),
@@ -979,8 +979,13 @@ void main() {
       );
     });
     await _stabiliser(tester);
+    expect(find.text('Tablette, sas 1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('programme-sas-tablette')));
+    await _stabiliser(tester);
     expect(find.textContaining('Annonce reçue'), findsWidgets);
     expect(find.textContaining('Sas tablette'), findsWidgets);
+    await tester.tap(find.text('Retour'));
+    await _stabiliser(tester);
     maj(() {
       media = const MediaProjectionTablette(
         titre: 'Annonce reçue',

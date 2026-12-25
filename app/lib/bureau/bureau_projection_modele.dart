@@ -31,6 +31,7 @@ class BureauDiapo {
     this.mediaLecture = true,
     this.mediaVolume = 0.8,
     this.mediaBoucle = false,
+    this.fond = '',
   });
 
   final BureauDiapoType type;
@@ -58,6 +59,9 @@ class BureauDiapo {
   final double mediaVolume;
   final bool mediaBoucle;
 
+  /// Fond propre élément, nuit blanc bleu aube, vide réglage global.
+  final String fond;
+
   bool get estMedia =>
       type == BureauDiapoType.photo || type == BureauDiapoType.video;
 
@@ -81,6 +85,25 @@ class BureauDiapo {
     mediaLecture: mediaLecture ?? this.mediaLecture,
     mediaVolume: mediaVolume ?? this.mediaVolume,
     mediaBoucle: mediaBoucle ?? this.mediaBoucle,
+    fond: fond,
+  );
+
+  BureauDiapo copieFond(String nouveauFond) => BureauDiapo(
+    type: type,
+    titre: titre,
+    texte: texte,
+    section: section,
+    version: version,
+    titreSecondaire: titreSecondaire,
+    texteSecondaire: texteSecondaire,
+    versionSecondaire: versionSecondaire,
+    dureeSecondes: dureeSecondes,
+    debutEpochMs: debutEpochMs,
+    cheminMedia: cheminMedia,
+    mediaLecture: mediaLecture,
+    mediaVolume: mediaVolume,
+    mediaBoucle: mediaBoucle,
+    fond: nouveauFond,
   );
 
   static const logo = BureauDiapo(type: BureauDiapoType.logo);
@@ -106,6 +129,7 @@ class BureauDiapo {
     mediaLecture: mediaLecture,
     mediaVolume: mediaVolume,
     mediaBoucle: mediaBoucle,
+    fond: fond,
   );
 
   BureauDiapo demarrerMinuteur(DateTime maintenant) => BureauDiapo(
@@ -123,6 +147,7 @@ class BureauDiapo {
     mediaLecture: mediaLecture,
     mediaVolume: mediaVolume,
     mediaBoucle: mediaBoucle,
+    fond: fond,
   );
 
   int resteSecondes(DateTime maintenant) {
@@ -170,6 +195,7 @@ class BureauDiapo {
     'media_lecture': mediaLecture,
     'media_volume': mediaVolume,
     'media_boucle': mediaBoucle,
+    'fond': fond,
   };
 
   factory BureauDiapo.fromJson(Map<String, dynamic> json) => BureauDiapo(
@@ -193,10 +219,14 @@ class BureauDiapo {
       1.0,
     ),
     mediaBoucle: json['media_boucle'] == true,
+    fond: switch (json['fond']) {
+      'nuit' || 'blanc' || 'bleu' || 'aube' => json['fond'].toString(),
+      _ => '',
+    },
   );
 }
 
-enum BureauFondProjection { nuit, blanc, bleu }
+enum BureauFondProjection { nuit, blanc, bleu, aube }
 
 enum BureauContrasteProjection { blancSurNuit, nuitSurBlanc, bleuSurNuit }
 
@@ -381,9 +411,10 @@ class BureauReglagesProjection {
   factory BureauReglagesProjection.fromJson(Map<String, dynamic> json) =>
       BureauReglagesProjection(
         taille: (json['taille'] as num?)?.toDouble() ?? 1.0,
-        // Ancien fond nuit migré en bleu, identité bleu blanc.
         fond: switch (json['fond']) {
+          'nuit' => BureauFondProjection.nuit,
           'blanc' => BureauFondProjection.blanc,
+          'aube' => BureauFondProjection.aube,
           _ => BureauFondProjection.bleu,
         },
         // Ancien contraste or lu comme bleu clair, or retiré.

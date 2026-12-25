@@ -3775,58 +3775,110 @@ class _BureauCoquilleState extends State<BureauCoquille> {
     // Petit écran, en-tête retiré, espace principal prioritaire.
     // Tout tient sans descendre, portes gardées compactes.
     final petit = MediaQuery.sizeOf(context).height < 600;
+    // Projection maquette validée, espace travail maximal.
+    // Navigation espaces compacte une ligne, aucune entête lourde.
+    final compactProjection = !melangeur;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        marge,
-        petit ? 6 : 12,
-        marge,
-        petit ? 6 : 14,
-      ),
+      padding:
+          compactProjection
+              ? const EdgeInsets.all(5)
+              : EdgeInsets.fromLTRB(
+                marge,
+                petit ? 6 : 12,
+                marge,
+                petit ? 6 : 14,
+              ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!petit) ...[
-            _entetePage(
-              etat,
-              melangeur ? 'Régie direct' : 'Culte',
-              periode: melangeur ? 'Direct en ligne' : 'Régie',
-            ),
+          if (!petit && melangeur) ...[
+            _entetePage(etat, 'Régie direct', periode: 'Direct en ligne'),
             const SizedBox(height: 10),
           ],
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: [
-              FilledButton.icon(
-                onPressed:
-                    () => setState(() => _module = BureauModule.projection),
-                icon: const Icon(Icons.monitor_rounded, size: 17),
-                label: const Text('Culte'),
-              ),
-              OutlinedButton.icon(
-                onPressed:
-                    () =>
-                        setState(() => _module = BureauModule.melangeurDirect),
-                icon: const Icon(Icons.live_tv_rounded, size: 17),
-                label: const Text('Régie direct'),
-              ),
-              OutlinedButton.icon(
-                onPressed:
-                    () => setState(() => _module = BureauModule.centreAccueil),
-                icon: const Icon(Icons.volunteer_activism_rounded, size: 17),
-                label: const Text('Accueil'),
-              ),
-              OutlinedButton.icon(
-                onPressed:
-                    () => setState(
-                      () => _module = BureauModule.projectionTablette,
+              Expanded(
+                child: Wrap(
+                  spacing: compactProjection ? 6 : 8,
+                  runSpacing: 6,
+                  children: [
+                    FilledButton.icon(
+                      onPressed:
+                          () =>
+                              setState(() => _module = BureauModule.projection),
+                      style:
+                          compactProjection
+                              ? FilledButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                minimumSize: const Size(0, 32),
+                              )
+                              : null,
+                      icon: const Icon(Icons.monitor_rounded, size: 16),
+                      label: const Text('Culte'),
                     ),
-                icon: const Icon(Icons.qr_code_2_rounded, size: 17),
-                label: const Text('Télécommande QR'),
+                    OutlinedButton.icon(
+                      onPressed:
+                          () => setState(
+                            () => _module = BureauModule.melangeurDirect,
+                          ),
+                      style:
+                          compactProjection
+                              ? OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                minimumSize: const Size(0, 32),
+                              )
+                              : null,
+                      icon: const Icon(Icons.live_tv_rounded, size: 16),
+                      label: const Text('Régie direct'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed:
+                          () => setState(
+                            () => _module = BureauModule.centreAccueil,
+                          ),
+                      style:
+                          compactProjection
+                              ? OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                minimumSize: const Size(0, 32),
+                              )
+                              : null,
+                      icon: const Icon(
+                        Icons.volunteer_activism_rounded,
+                        size: 16,
+                      ),
+                      label: const Text('Accueil'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed:
+                          () => setState(
+                            () => _module = BureauModule.projectionTablette,
+                          ),
+                      style:
+                          compactProjection
+                              ? OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                minimumSize: const Size(0, 32),
+                              )
+                              : null,
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 16),
+                      label: const Text('Télécommande QR'),
+                    ),
+                  ],
+                ),
               ),
+              if (compactProjection)
+                Text(
+                  '$_dateCourte · ${_perimetre(etat)}',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: BureauCouleurs.attenue,
+                  ),
+                ),
             ],
           ),
-          SizedBox(height: petit ? 6 : 10),
+          SizedBox(height: compactProjection ? 5 : (petit ? 6 : 10)),
           Expanded(
             child: BureauRegieProjection(
               actif: actif,

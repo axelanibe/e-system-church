@@ -214,7 +214,7 @@ void main() {
     expect(find.text('Direct télévision'), findsOneWidget);
     expect(find.text('Aperçu'), findsOneWidget);
     expect(find.textContaining('1 Corinthiens 13:4-7'), findsWidgets);
-    expect(find.textContaining('élément(s)'), findsOneWidget);
+    expect(find.textContaining('Programme,'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -258,7 +258,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 900));
       expect(find.textContaining('élévision'), findsWidgets);
       expect(find.text('Aperçu'), findsOneWidget);
-      expect(find.text('Sources'), findsWidgets);
+      expect(find.text('CONTENUS'), findsWidgets);
     expect(find.text('Bibliothèque'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await expectLater(
