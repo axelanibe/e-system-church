@@ -627,7 +627,7 @@ export function registerCentreAccueilRoutes(app: FastifyInstance, db: Pool) {
         });
         return reply.code(201).send({
           jeton,
-          chemin: `/?accueil=${encodeURIComponent(jeton)}`,
+          chemin: `/app/?accueil=${encodeURIComponent(jeton)}`,
           expire_le: expire.toISOString(),
         });
       } catch (e) {
