@@ -11,7 +11,7 @@ const scriptSite = readFileSync(new URL('website/mise_a_jour.js', racine), 'utf8
 assert.equal(scriptApp, scriptSite, 'copies app et website identiques');
 assert.ok(!scriptApp.includes('localStorage'), 'session locale jamais touchée');
 
-for (const chemin of ['app/web/index.html', 'website/index.html']) {
+for (const chemin of ['app/web/index.html', 'website/app/index.html']) {
   const html = readFileSync(new URL(chemin, racine), 'utf8');
   assert.ok(html.includes('src="mise_a_jour.js"'), `${chemin} charge mise_a_jour.js`);
   assert.ok(
