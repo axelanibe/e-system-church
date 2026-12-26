@@ -889,9 +889,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         BoutonConnexionMaquette(
           libelle:
               _annexe
-              ? (_organisation.estEglise
-                  ? 'Ouvrir mon annexe'
-                  : 'Ouvrir mon satellite')
+                  ? (_organisation.estEglise
+                      ? 'Ouvrir mon annexe'
+                      : 'Ouvrir mon satellite')
                   : _organisation.libelleOuverture,
           onPressed:
               () => Navigator.of(context).popUntil((route) => route.isFirst),
@@ -1215,8 +1215,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           Text(
                                             _organisation.estEglise
                                                 ? 'Essai gratuit, 30 jours, sans carte'
-                                                : _typeOrganisation ==
-                                                        'cellule'
+                                                : _typeOrganisation == 'cellule'
                                                 ? 'Gratuit, stockage payé seulement'
                                                 : 'Proposition, facturation désactivée',
                                             style: const TextStyle(
@@ -1243,12 +1242,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           _champAffiliation(),
                                           const SizedBox(height: 12),
                                         ],
-                                        if (!_bienvenue && _organisation.peutAvoirSatellites) ...[
+                                        if (!_bienvenue &&
+                                            _organisation
+                                                .peutAvoirSatellites) ...[
                                           RechercheEgliseSmart(
                                             libelle:
                                                 _organisation.estEglise
-                                                ? 'Code ou ministère'
-                                                : 'Code ou racine',
+                                                    ? 'Code ou ministère'
+                                                    : 'Code ou racine',
                                             boutonPrincipal: false,
                                             onTemple: (ministere, temple) {
                                               setState(() {
@@ -1463,8 +1464,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                               decoration: InputDecoration(
                                                 hintText:
                                                     _organisation.estEglise
-                                                    ? 'Temple Shalom'
-                                                    : 'Nom du siège',
+                                                        ? 'Temple Shalom'
+                                                        : 'Nom du siège',
                                                 filled: true,
                                                 fillColor: PaletteEsc.blanc,
                                                 contentPadding:
@@ -1516,8 +1517,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             libelle: 'Nom réduit',
                                             aide:
                                                 _organisation.estEglise
-                                                ? 'Temple Shalom'
-                                                : 'Nom réduit',
+                                                    ? 'Temple Shalom'
+                                                    : 'Nom réduit',
                                             action: TextInputAction.next,
                                           ),
                                           ChampTexteConnexion(
@@ -1622,7 +1623,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                 _annexe
                                                     ? 'satellite'
                                                     : 'racine',
-                                          ),
+                                              ),
                                           aide: 'Nom du dirigeant',
                                           action: TextInputAction.next,
                                           validateur:
@@ -1701,18 +1702,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                               ],
                                             ),
                                           ),
-                                        CheckboxListTile(
-                                          key: const Key('age_13_plus'),
-                                          contentPadding: EdgeInsets.zero,
-                                          controlAffinity:
-                                              ListTileControlAffinity.leading,
-                                          value: _age13Plus,
-                                          onChanged:
-                                              (v) => setState(
-                                                () => _age13Plus = v ?? false,
-                                              ),
-                                          title: const Text(
-                                            'J’ai 13 ans ou plus',
+                                        Material(
+                                          type: MaterialType.transparency,
+                                          child: CheckboxListTile(
+                                            key: const Key('age_13_plus'),
+                                            contentPadding: EdgeInsets.zero,
+                                            controlAffinity:
+                                                ListTileControlAffinity.leading,
+                                            value: _age13Plus,
+                                            onChanged:
+                                                (v) => setState(
+                                                  () => _age13Plus = v ?? false,
+                                                ),
+                                            title: const Text(
+                                              'J’ai 13 ans ou plus',
+                                            ),
                                           ),
                                         ),
                                         if (_error != null)

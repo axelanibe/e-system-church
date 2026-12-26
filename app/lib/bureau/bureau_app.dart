@@ -587,14 +587,18 @@ class _BureauConnexionState extends State<BureauConnexion> {
                         (_) => _creation ? _creerCompte() : _connecter(),
                   ),
                   if (_creation)
-                    CheckboxListTile(
-                      key: const Key('age_13_plus'),
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      value: _age13Plus,
-                      onChanged:
-                          (v) => setState(() => _age13Plus = v ?? false),
-                      title: const Text('J’ai 13 ans ou plus'),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: CheckboxListTile(
+                        key: const Key('age_13_plus'),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        tileColor: Colors.transparent,
+                        value: _age13Plus,
+                        onChanged:
+                            (v) => setState(() => _age13Plus = v ?? false),
+                        title: const Text('J’ai 13 ans ou plus'),
+                      ),
                     ),
                   if (_erreur != null) ...[
                     const SizedBox(height: 12),

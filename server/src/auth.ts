@@ -667,6 +667,19 @@ export function verifierChaineAudit(lignes: {
     if (!ligne.hash) continue; // Avant la chaîne (lignes antérieures à T11).
     verifies += 1;
     const cree = ligne.created_at instanceof Date ? ligne.created_at.toISOString() : ligne.created_at;
+    const anonymise =
+      ligne.details !== null &&
+      typeof ligne.details === "object" &&
+      !Array.isArray(ligne.details) &&
+      Object.keys(ligne.details as Record<string, unknown>).length === 1 &&
+      (ligne.details as Record<string, unknown>).anonymise === true;
+    if (anonymise) {
+      if (ligne.hash_precedent !== dernierHash) {
+        return { ok: false, total: lignes.length, verifies, ruptureId: ligne.id };
+      }
+      dernierHash = ligne.hash;
+      continue;
+    }
     const attendu = empreinteAudit({
       hashPrecedent: ligne.hash_precedent,
       churchId: ligne.church_id,

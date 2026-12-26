@@ -56,7 +56,7 @@ Future<AppState> _pomper(
           value: PreferencesLocales(),
         ),
       ],
-      child: const MaterialApp(home: RegisterFideleScreen()),
+      child: MaterialApp(home: RegisterFideleScreen(key: ValueKey(taille))),
     ),
   );
   await tester.pump();
@@ -145,6 +145,10 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
       await tester.tap(find.text('Continuer'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Grâce Divine — Plateau'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Grâce Divine — Plateau').last);
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(0), 'Katia Laurent');
       await tester.enterText(find.byType(TextField).at(1), 'katia@example.ci');
       await tester.enterText(find.byType(TextFormField).at(1), 'Test1234!');
@@ -168,16 +172,17 @@ void main() {
         await tester.enterText(find.byType(TextField).first, 'ESC-F-0001');
         await tester.tap(find.text('Continuer'));
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Grâce Divine — Plateau'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Grâce Divine — Plateau').last);
+        await tester.pumpAndSettle();
         expect(find.byKey(const Key('age_13_plus')), findsOneWidget);
         expect(find.text('J’ai 13 ans ou plus'), findsOneWidget);
         await tester.ensureVisible(find.text('Rejoindre'));
         await tester.tap(find.text('Rejoindre'));
         await tester.pump();
         expect(etat.isLoggedIn, isFalse);
-        expect(
-          find.text('Compte réservé aux 13 ans et plus.'),
-          findsOneWidget,
-        );
+        expect(find.text('Compte réservé aux 13 ans et plus.'), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
     });

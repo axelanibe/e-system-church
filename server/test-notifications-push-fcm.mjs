@@ -205,7 +205,7 @@ async function main() {
     const egliseAId = mereA.json?.church?.id;
     const adminAUserId = mereA.json?.user?.id;
 
-    const fideleA = await appel('POST', '/auth/inscription-par-code', null, {
+    const fideleA = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code_eglise: mereA.json?.church?.code_fidele ?? mereA.json?.church?.code,
       nom_prenom: 'Fidèle EXEMPLE',
       email: 'fidele-exemple-push@example.com',

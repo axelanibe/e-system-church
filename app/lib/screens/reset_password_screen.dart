@@ -259,13 +259,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   },
                 ),
                 if (_isInitialisation)
-                  CheckboxListTile(
-                    key: const Key('age_13_plus'),
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _age13Plus,
-                    onChanged: (v) => setState(() => _age13Plus = v ?? false),
-                    title: const Text('J’ai 13 ans ou plus'),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: CheckboxListTile(
+                      key: const Key('age_13_plus'),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _age13Plus,
+                      onChanged: (v) => setState(() => _age13Plus = v ?? false),
+                      title: const Text('J’ai 13 ans ou plus'),
+                    ),
                   ),
                 if (_error != null) ErreurConnexionMaquette(message: _error!),
               ],

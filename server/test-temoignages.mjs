@@ -236,7 +236,7 @@ async function main() {
     const egliseAId = mereA.json?.church?.id;
     const adminAUserId = mereA.json?.user?.id;
 
-    const fideleA = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
+    const fideleA = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true, confirmation_13_ans_plus: true,
       code_eglise: mereA.json?.church?.code_fidele ?? mereA.json?.church?.code,
       nom_prenom: 'Fidèle EXEMPLE',
       email: 'fidele-exemple-temoignage@example.com',
@@ -247,7 +247,7 @@ async function main() {
     const jetonFideleA = fideleA.json?.token;
     const fideleAUserId = fideleA.json?.user?.id;
 
-    const fideleA2 = await appel('POST', '/auth/inscription-par-code', null, {
+    const fideleA2 = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code_eglise: mereA.json?.church?.code_fidele ?? mereA.json?.church?.code,
       nom_prenom: 'Autre Fidèle EXEMPLE',
       email: 'fidele2-exemple-temoignage@example.com',
