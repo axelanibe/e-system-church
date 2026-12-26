@@ -84,7 +84,7 @@ export async function lireQuotaAbonnement(
   );
   let planCode: CodePlanAbonnement = "base";
   let membresMax: number | null = 5000;
-  let annexesMax: number | null = 10;
+  let annexesMax: number | null = 5;
   if (fonction[0]?.existe) {
     const { rows } = await db.query<{
       plan_code: CodePlanAbonnement;

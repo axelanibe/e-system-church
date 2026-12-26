@@ -191,6 +191,12 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
         // Connexion immédiate (même réponse que /auth/login).
         const result = await login(db, { email: emailNorm, password: mot_de_passe, channel });
         if (!result.ok) {
+          if (result.reason === "capacite_atteinte") {
+            return reply.code(409).send({
+              error: "capacite_atteinte",
+              message: "Compte créé. Capacité du forfait atteinte, contactez l'administrateur de l'église.",
+            });
+          }
           return reply.code(500).send({
             error: "internal",
             message: "Compte créé, mais la connexion a échoué. Essayez de vous connecter.",
@@ -247,6 +253,12 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
       if (!result.ok) {
         if (result.reason === "quota_indisponible") {
           return reply.code(409).send(reponseQuotaDemandeur());
+        }
+        if (result.reason === "capacite_atteinte") {
+          return reply.code(409).send({
+            error: "capacite_atteinte",
+            message: "Compte créé. Capacité du forfait atteinte, contactez l'administrateur de l'église.",
+          });
         }
         const status =
           result.reason === "invalid_input"

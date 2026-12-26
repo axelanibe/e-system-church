@@ -437,7 +437,7 @@ void main() {
     );
     expect(find.text('Abonnement, 1 an'), findsOneWidget);
     expect(find.text('Pack 5 Go, 1 an'), findsOneWidget);
-    expect(find.text('205 000 FCFA'), findsWidgets);
+    expect(find.text('155 000 FCFA'), findsWidgets);
   });
 
   testWidgets('inscription sans pack, packs au paiement seulement', (

@@ -26,6 +26,7 @@ class PlanAbonnementSmart extends StatelessWidget {
   final ValueChanged<String>? onChoisir;
   final bool afficherPrix;
   final String titrePlan;
+  final String devise;
   const PlanAbonnementSmart({
     super.key,
     this.actuel,
@@ -36,6 +37,7 @@ class PlanAbonnementSmart extends StatelessWidget {
     this.onChoisir,
     this.afficherPrix = true,
     this.titrePlan = 'Plan actuel',
+    this.devise = 'FCFA',
   });
 
   Widget _usage(
@@ -138,14 +140,16 @@ class PlanAbonnementSmart extends StatelessWidget {
                             ),
                           ),
                           subtitle: Text(
-                            '${nombreEspace(plan.membresMax)} membres · ${nombreEspace(plan.annexesMax)} annexes · ${stockageLisible(plan.stockageOctets)}${plan.publicationEnseignements ? ' · Enseignements' : ''}',
+                            '${nombreEspace(plan.membresMax)} membres · ${nombreEspace(plan.annexesMax)} annexes · ${stockageLisible(plan.stockageOctets)} inclus, packs payants ensuite${plan.publicationEnseignements ? ' · Enseignements' : ''}${devise == 'CAD' && afficherPrix ? ' · Taxes en sus' : ''}${plan.code == 'sur_mesure' && afficherPrix ? devise == 'CAD' ? ' · Million dès ${nombreEspace(plan.prixMillionCad)} CAD' : ' · Million dès ${formatFcfa(plan.prixMillionFcfa ?? 0)}' : ''}',
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (afficherPrix)
                                 Text(
-                                  formatFcfa(plan.prixAnnuelFcfa),
+                                  devise == 'CAD'
+                                      ? '${nombreEspace(plan.prixAnnuelCad)} CAD'
+                                      : formatFcfa(plan.prixAnnuelFcfa),
                                   style: const TextStyle(
                                     fontFamily: 'Inter',
                                     fontWeight: FontWeight.w800,

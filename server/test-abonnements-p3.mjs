@@ -259,11 +259,11 @@ async function main() {
       { code: 'lancement10', duree_annees: 1 },
     );
     verifier(
-      'code valide, insensible à la casse : 200 000 → 180 000',
+      'code valide, insensible à la casse : 150 000 → 135 000',
       codeValide.statut === 200 &&
         codeValide.json?.valide === true &&
-        codeValide.json?.total_avant === 200000 &&
-        codeValide.json?.total_apres === 180000,
+        codeValide.json?.total_avant === 150000 &&
+        codeValide.json?.total_apres === 135000,
       codeValide.texte,
     );
 

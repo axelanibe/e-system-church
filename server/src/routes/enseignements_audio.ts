@@ -241,7 +241,7 @@ async function espacePool(db: Pool, churchId: string, avecDetail: boolean) {
        LEFT JOIN abonnements a ON a.church_id=$1
       WHERE p.code=COALESCE(a.plan_code,'base')`, [mere.id]).catch(()=>({rows:[]}));
   const basePlanOctets = aboPlan[0]?.stockage_octets===null ? Number.MAX_SAFE_INTEGER
-    : Number(aboPlan[0]?.stockage_octets ?? 10737418240);
+    : Number(aboPlan[0]?.stockage_octets ?? 0);
   const publicationAutorisee = aboPlan[0]?.publication_enseignements !== false;
   const grille =
     mere.pays && mere.devise

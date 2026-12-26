@@ -151,7 +151,7 @@ async function fauxFetch(url, init = {}) {
               {
                 id: "CAPTURE-1",
                 status: "COMPLETED",
-                amount: { value: "456.60", currency_code: "CAD" },
+                amount: { value: "342.45", currency_code: "CAD" },
                 seller_receivable_breakdown: {
                   net_amount: { value: "440.00", currency_code: "CAD" },
                 },
@@ -713,7 +713,7 @@ verifier(
   payloadSave.payment_source.card.attributes.vault.store_in_vault ===
     "ON_SUCCESS" &&
     payloadSave.payment_source.card.attributes.customer.id === "CUST-1" &&
-    payloadSave.purchase_units[0].amount.value === "456.60" &&
+    payloadSave.purchase_units[0].amount.value === "342.45" &&
     !JSON.stringify(payloadSave).includes("4111"),
 );
 verifier(
@@ -835,12 +835,12 @@ verifier("offrir commande 201", offrir.statusCode === 201, offrir.body);
 const factureOffrir = factures.get(corpsOffrir.facture_id);
 verifier(
   "offrir CAD figé serveur, facture donateur mère",
-  corpsOffrir.montant_cad === 456.6 &&
+  corpsOffrir.montant_cad === 342.45 &&
     factureOffrir.church_id === "eglise-mere" &&
     factureOffrir.donateur_user_id === "user-donateur" &&
     factureOffrir.eglise_donatrice_id === "eglise-annexe" &&
     factureOffrir.devise === "CAD" &&
-    Number(factureOffrir.montant_devise) === 456.6,
+    Number(factureOffrir.montant_devise) === 342.45,
 );
 const captureAutreDonateur = await app.inject({
   method: "POST",

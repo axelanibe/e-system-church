@@ -1,5 +1,5 @@
 /// Mon abonnement (tranche P3, migration 021) : abonnement annuel de
-/// l'église mère, 200 000 FCFA par an, couvrant l'église mère et
+/// l'église mère, prix selon grille ajustée, couvrant l'église mère et
 /// toutes ses annexes. Une annexe n'a pas son propre abonnement :
 /// elle est couverte par celui de son église mère.
 class Abonnement {
@@ -50,6 +50,7 @@ class Abonnement {
   final String niveauOrganisation;
   final bool facturationActive;
   final String? messageOrganisation;
+  final Map<String, dynamic> gardeFous;
 
   const Abonnement({
     required this.estAnnexe,
@@ -74,6 +75,7 @@ class Abonnement {
     this.niveauOrganisation = 'racine',
     this.facturationActive = true,
     this.messageOrganisation,
+    this.gardeFous = const {},
   });
 
   bool get essaiProlonge =>
@@ -146,7 +148,7 @@ class Abonnement {
       egliseMereNom: json['eglise_mere_nom'] as String?,
       statut: abo?['statut'] as String? ?? 'actif',
       plan: abo?['plan'] as String? ?? 'annuel',
-      montantFcfa: (abo?['montant_fcfa'] as num?)?.toInt() ?? 200000,
+      montantFcfa: (abo?['montant_fcfa'] as num?)?.toInt() ?? 150000,
       dateDebut:
           abo?['date_debut'] == null
               ? null
@@ -181,6 +183,10 @@ class Abonnement {
       facturationActive: json['facturation_active'] as bool? ?? true,
       messageOrganisation:
           (json['organisation'] as Map?)?['message'] as String?,
+      gardeFous:
+          json['garde_fous'] is Map
+              ? Map<String, dynamic>.from(json['garde_fous'] as Map)
+              : const {},
     );
   }
 }
@@ -219,18 +225,18 @@ class ValidationCodePromo {
 /// serveur : GRACE_JOURS dans routes/abonnements.ts).
 const int dureeGraceJours = 5;
 
-/// Tarifs validés par Axel le 12 novembre 2026, remises déjà incluses.
-/// 1 an 200 000 FCFA, 3 ans 540 000 au lieu de 600 000, 10 ans
-/// 1 600 000 au lieu de 2 000 000.
-const Map<int, int> tarifsAbonnement = {1: 200000, 3: 540000, 10: 1600000};
+/// Tarifs Base validés par Axel le 26 décembre 2026, remises incluses.
+/// 1 an 150 000 FCFA, 3 ans 405 000, 10 ans 1 200 000.
+/// Mensuel sans surcharge, engagement annuel.
+const Map<int, int> tarifsAbonnement = {1: 150000, 3: 405000, 10: 1200000};
 
 /// Ancien prix barré, avant remise de durée (null pour 1 an).
 int? ancienTarifAbonnement(int dureeAnnees) {
   switch (dureeAnnees) {
     case 3:
-      return 600000;
+      return 450000;
     case 10:
-      return 2000000;
+      return 1500000;
     default:
       return null;
   }
@@ -243,8 +249,13 @@ class PlanAbonnement {
   final int? annexesMax;
   final int? stockageOctets;
   final int prixAnnuelFcfa;
+  final int prixAnnuelCad;
+  final int? prixMillionFcfa;
+  final int? prixMillionCad;
+  final bool taxesEnSusCad;
   final bool publicationEnseignements;
   final Map<int, int> prixDurees;
+  final Map<int, int> prixDureesCad;
   const PlanAbonnement({
     required this.code,
     required this.nom,
@@ -252,8 +263,13 @@ class PlanAbonnement {
     this.annexesMax,
     this.stockageOctets,
     required this.prixAnnuelFcfa,
+    this.prixAnnuelCad = 0,
+    this.prixMillionFcfa,
+    this.prixMillionCad,
+    this.taxesEnSusCad = true,
     required this.publicationEnseignements,
     this.prixDurees = const {},
+    this.prixDureesCad = const {},
   });
   factory PlanAbonnement.fromJson(Map<String, dynamic> j) => PlanAbonnement(
     code: j['code'] as String? ?? 'base',
@@ -264,12 +280,20 @@ class PlanAbonnement {
         ((j['stockage_octets'] ?? j['stockage_inclus_octets']) as num?)
             ?.toInt(),
     prixAnnuelFcfa: (j['prix_annuel_fcfa'] as num?)?.toInt() ?? 0,
+    prixAnnuelCad: (j['prix_annuel_cad'] as num?)?.toInt() ?? 0,
+    prixMillionFcfa: (j['prix_million_fcfa'] as num?)?.toInt(),
+    prixMillionCad: (j['prix_million_cad'] as num?)?.toInt(),
+    taxesEnSusCad: j['taxes_en_sus_cad'] as bool? ?? true,
     publicationEnseignements: j['publication_enseignements'] as bool? ?? true,
     prixDurees: (j['prix_durees_fcfa'] as Map? ?? const {}).map(
       (k, v) => MapEntry(int.tryParse('$k') ?? 1, (v as num).toInt()),
     ),
+    prixDureesCad: (j['prix_durees_cad'] as Map? ?? const {}).map(
+      (k, v) => MapEntry(int.tryParse('$k') ?? 1, (v as num).toInt()),
+    ),
   );
   int prixDuree(int duree) => prixDurees[duree] ?? prixAnnuelFcfa * duree;
+  int prixDureeCad(int duree) => prixDureesCad[duree] ?? prixAnnuelCad * duree;
 }
 
 class UsageAbonnement {

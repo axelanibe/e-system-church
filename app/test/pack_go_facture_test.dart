@@ -212,7 +212,7 @@ void main() {
     expect(find.text('Pack 5 Go, 3 ans'), findsOneWidget);
     expect(find.text('30 000 FCFA'), findsWidgets);
 
-    // Promo 10 pour cent sur abonnement 540 000 seulement.
+    // Promo 10 pour cent sur abonnement 405 000 seulement.
     await _voir(tester, find.widgetWithText(TextField, 'Code promo'));
     await tester.enterText(
       find.widgetWithText(TextField, 'Code promo'),
@@ -221,15 +221,15 @@ void main() {
     await _toucher(tester, find.text('Appliquer'));
     await tester.pump(const Duration(milliseconds: 600));
     await _voir(tester, find.text('Récapitulatif'));
-    expect(find.text('486 000 FCFA'), findsWidgets);
-    expect(find.text('516 000 FCFA'), findsWidgets);
+    expect(find.text('364 500 FCFA'), findsWidgets);
+    expect(find.text('394 500 FCFA'), findsWidgets);
 
     // Durée pack manuelle 10 ans, puis abonnement 1 an.
     await _toucher(tester, _segment('duree-pack-segmentee', '10 ans'));
     await _toucher(tester, _segment('duree-segmentee', '1 an'));
     await _voir(tester, find.text('Récapitulatif'));
     expect(find.text('Pack 5 Go, 10 ans'), findsOneWidget);
-    expect(find.text('300 000 FCFA'), findsWidgets);
+    expect(find.text('250 000 FCFA'), findsWidgets);
 
     // Retoucher désélectionne, durée pack disparaît.
     await _toucher(tester, find.byKey(const Key('choisir-pack-5')));
@@ -260,7 +260,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Paiement'), findsOneWidget);
     expect(find.text('6 570 FCFA'), findsWidgets);
-    expect(find.text('206 570 FCFA'), findsWidgets);
+    expect(find.text('156 570 FCFA'), findsWidgets);
     expect(api.dernierPackTailleGo, 5);
     expect(api.dernierePackDureeAnnees, 1);
     expect(api.appelsCommandePaypal, 0);
@@ -380,9 +380,9 @@ void main() {
     ];
     await _pomper(tester, const AbonnementScreen(), api);
     await _voir(tester, find.text('Stockage partagé'));
-    // Pool actif 2 plus 5, jamais quota plan choisi.
+    // Pool actif historique 2 plus 5, jamais quota plan choisi.
     expect(find.textContaining('sur 7 Go'), findsOneWidget);
-    expect(find.text('Plan choisi, 10 Go après paiement.'), findsOneWidget);
+    expect(find.text('Plan choisi, 1 Go après paiement.'), findsOneWidget);
     expect(
       find.text('Limites actuelles au dessus du pool actif.'),
       findsOneWidget,
@@ -443,7 +443,7 @@ void main() {
     await _voir(tester, find.byKey(const Key('resume-offre-offrir')));
     expect(find.text('Abonnement, 3 ans'), findsOneWidget);
     expect(find.text('Pack 5 Go, 3 ans'), findsOneWidget);
-    expect(find.text('570 000 FCFA'), findsWidgets);
+    expect(find.text('435 000 FCFA'), findsWidgets);
     await expectLater(
       find.byType(OffrirAbonnementScreen),
       matchesGoldenFile('goldens/offrir_pack_choisi_390.png'),
@@ -452,7 +452,7 @@ void main() {
     await _toucher(tester, _segment('duree-pack-segmentee', '1 an'));
     await _voir(tester, find.byKey(const Key('resume-offre-offrir')));
     expect(find.text('Pack 5 Go, 1 an'), findsOneWidget);
-    expect(find.text('550 000 FCFA'), findsWidgets);
+    expect(find.text('415 000 FCFA'), findsWidgets);
     await _toucher(tester, find.text('Payer'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Paiement'), findsOneWidget);

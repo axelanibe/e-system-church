@@ -222,7 +222,7 @@ verifier(
 const promo = await validerCodePromoAbonnement(db, "noël", 1, "base");
 verifier(
   "validation noël, réduction appliquée",
-  promo?.code === "NOEL" && promo.total_avant === 200000 && promo.total_apres === 160000,
+  promo?.code === "NOEL" && promo.total_avant === 150000 && promo.total_apres === 120000,
   JSON.stringify(promo),
 );
 r = await appel("POST", "/moi/abonnement/code-promo", jetonAdmin, {

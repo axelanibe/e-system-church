@@ -435,7 +435,7 @@ verifier(
   getMere.statusCode === 200 &&
     corpsGetMere.est_mere === true &&
     corpsGetMere.eglise_cible_nom === "Église Mère" &&
-    corpsGetMere.offres.some((o) => o.plan_code === 'base' && o.duree_annees === 1 && o.montant_fcfa === 200000 && o.montant_cad === 456.6) &&
+    corpsGetMere.offres.some((o) => o.plan_code === 'base' && o.duree_annees === 1 && o.montant_fcfa === 150000 && o.montant_cad === 342.45) &&
     corpsGetMere.plans.some((plan) => plan.code === 'gratuit' && plan.membres_max === 50),
   getMere.body,
 );
@@ -452,8 +452,8 @@ verifier(
     mere.capture.statusCode === 200 &&
     recuMere.church_id === "eglise-mere" &&
     recuMere.eglise_donatrice_id === "eglise-mere" &&
-    recuMere.montant_fcfa === 200000 &&
-    recuMere.montant_cad === 456.6 &&
+    recuMere.montant_fcfa === 150000 &&
+    recuMere.montant_cad === 342.45 &&
     recuMere.statut === "payee" &&
     recuMere.date_expiration_apres === "2027-12-16",
   mere.capture.body,
@@ -477,8 +477,8 @@ verifier(
   "fidèle tutelle paie la racine, prix client ignoré",
   recuTutelle.church_id === "eglise-mere" &&
     recuTutelle.eglise_donatrice_id === "eglise-tutelle" &&
-    recuTutelle.montant_fcfa === 540000 &&
-    recuTutelle.montant_cad === 1232.82,
+    recuTutelle.montant_fcfa === 405000 &&
+    recuTutelle.montant_cad === 924.61,
   tutelle.capture.body,
 );
 
@@ -489,8 +489,8 @@ verifier(
   adminTutelle.capture.statusCode === 200 &&
     recuAdmin.church_id === "eglise-mere" &&
     recuAdmin.eglise_donatrice_id === "eglise-tutelle" &&
-    recuAdmin.montant_fcfa === 1600000 &&
-    recuAdmin.montant_cad === 3652.8,
+    recuAdmin.montant_fcfa === 1200000 &&
+    recuAdmin.montant_cad === 2739.6,
   adminTutelle.capture.body,
 );
 verifier("trois prolongations", prolongations === 3, String(prolongations));
@@ -505,7 +505,7 @@ verifier(
   "historique donateur complet",
   corpsHistorique.historique.length === 1 &&
     corpsHistorique.historique[0].numero === recuAdmin.numero &&
-    corpsHistorique.historique[0].montant_cad === 3652.8 &&
+    corpsHistorique.historique[0].montant_cad === 2739.6 &&
     corpsHistorique.historique[0].eglise_cible_nom === "Église Mère",
   historique.body,
 );

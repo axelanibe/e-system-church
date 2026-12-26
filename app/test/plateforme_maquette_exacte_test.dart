@@ -408,7 +408,7 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('5 000'), findsOneWidget);
-    expect(find.text('200 000'), findsOneWidget);
+    expect(find.text('150 000'), findsNWidgets(2));
     await tester.scrollUntilVisible(
       find.text('Grâce non renouvellement, jours'),
       200,

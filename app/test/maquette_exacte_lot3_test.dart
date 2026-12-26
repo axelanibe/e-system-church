@@ -417,11 +417,11 @@ void main() {
     expect(find.text('1 an'), findsOneWidget);
     expect(find.text('3 ans'), findsOneWidget);
     expect(find.text('10 ans'), findsOneWidget);
-    expect(find.textContaining('200 000 FCFA · 456,60 CAD'), findsOneWidget);
+    expect(find.textContaining('150 000 FCFA · 342,45 CAD'), findsOneWidget);
     expect(find.text('Tarifs verrouillés au paiement.'), findsOneWidget);
     await tester.tap(find.text('3 ans'));
     await tester.pump();
-    expect(find.textContaining('540 000 FCFA · 1 232,82 CAD'), findsOneWidget);
+    expect(find.textContaining('405 000 FCFA · 924,61 CAD'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Payer'),
       200,

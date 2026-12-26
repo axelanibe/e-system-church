@@ -132,8 +132,8 @@ async function fausseRequete(sql, params = []) {
   if (q.includes("ancetres")) {
     return { rows: [{ id: "eglise-mere", name: "Mère", code: "ESC-0001" }] };
   }
-  if (q.includes("SELECT pays, devise FROM churches")) {
-    return { rows: [{ pays: "CI", devise: "FCFA" }] };
+  if (q.includes("pays_facturation_iso") && q.includes("FROM churches")) {
+    return { rows: [{ pays: "CI", pays_facturation_iso: "CI", devise: "FCFA" }] };
   }
   if (q.includes("enseignements_audio_grille_prix")) {
     return { rows: prixGrille === null ? [] : [{ montant: prixGrille }] };

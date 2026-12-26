@@ -6220,6 +6220,9 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
   final _pack10 = TextEditingController();
   final _pack25 = TextEditingController();
   List<PlanAbonnement> _plans = [];
+  int _pack5Cad = 60;
+  int _pack10Cad = 100;
+  int _pack25Cad = 200;
   final Map<String, TextEditingController> _prixPlans = {};
   final Map<String, TextEditingController> _membresPlans = {};
   bool _chargement = true;
@@ -6270,6 +6273,9 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
     _pack5.text = _montant(r.pack5GoFcfa);
     _pack10.text = _montant(r.pack10GoFcfa);
     _pack25.text = _montant(r.pack25GoFcfa);
+    _pack5Cad = r.pack5GoCad;
+    _pack10Cad = r.pack10GoCad;
+    _pack25Cad = r.pack25GoCad;
     _plans = r.plans;
     for (final plan in r.plans) {
       (_prixPlans[plan.code] ??= TextEditingController()).text = _montant(
@@ -6344,6 +6350,9 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
               pack5GoFcfa: pack5,
               pack10GoFcfa: pack10,
               pack25GoFcfa: pack25,
+              pack5GoCad: _pack5Cad,
+              pack10GoCad: _pack10Cad,
+              pack25GoCad: _pack25Cad,
               plans: [
                 for (final plan in _plans)
                   PlanAbonnement(
@@ -6357,6 +6366,7 @@ class _ReglagesPlateformeScreenState extends State<_ReglagesPlateformeScreen> {
                     stockageOctets: plan.stockageOctets,
                     prixAnnuelFcfa:
                         _nombre(_prixPlans[plan.code]!) ?? plan.prixAnnuelFcfa,
+                    prixAnnuelCad: plan.prixAnnuelCad,
                     publicationEnseignements: plan.publicationEnseignements,
                   ),
               ],

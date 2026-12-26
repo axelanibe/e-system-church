@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import type { FetchLike } from "./paiements_paypal.js";
 import { tauxConversionDuJour } from "./taux_change_serveur.js";
+import { deduirePaysFacturation } from "./pays_facturation.js";
 
 /**
  * Pack Go vendu avec l'abonnement, même facture, même commande.
@@ -95,11 +96,18 @@ async function paysDeviseMere(
 ): Promise<{ pays: string | null; devise: string | null }> {
   const { rows } = await db.query<{
     pays: string | null;
+    pays_facturation_iso: string | null;
     devise: string | null;
-  }>(`SELECT pays, devise FROM churches WHERE id = $1`, [mereId]);
+  }>(
+    `SELECT pays, pays_facturation_iso, devise FROM churches WHERE id = $1`,
+    [mereId],
+  );
+  const deduit = deduirePaysFacturation(
+    rows[0]?.pays_facturation_iso ?? rows[0]?.pays,
+  );
   return {
-    pays: rows[0]?.pays ?? null,
-    devise: rows[0]?.devise ?? null,
+    pays: deduit?.pays_facturation_iso ?? rows[0]?.pays ?? null,
+    devise: deduit?.devise ?? rows[0]?.devise ?? null,
   };
 }
 

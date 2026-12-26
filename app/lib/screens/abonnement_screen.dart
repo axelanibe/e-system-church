@@ -1514,6 +1514,7 @@ class _VueMere extends StatelessWidget {
           plans: abonnement.plans,
           planChoisi: planCode,
           onChoisir: onPlan,
+          devise: devise,
         ),
         if (abonnement.facturationActive) ...[
         ListeMaquette(
@@ -1533,7 +1534,19 @@ class _VueMere extends StatelessWidget {
         DureeSegmentee(duree: dureeAnnees, onChoisir: onDuree),
         const SizedBox(height: 10),
         _offre(dureeAnnees),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text(
+            'Mensuel sans surcharge, engagement annuel.',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12.5,
+              color: PaletteEsc.texteSecondaire,
+            ),
+          ),
+        ),
         ],
+        _GardeFousSection(abonnement: abonnement),
         _PacksEspaceSection(
           key: ValueKey(rafraichissementStockage),
           planChoisi:
@@ -2787,6 +2800,64 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Usage et alertes garde-fous, chiffres seulement.
+class _GardeFousSection extends StatelessWidget {
+  final Abonnement abonnement;
+  const _GardeFousSection({required this.abonnement});
+  @override
+  Widget build(BuildContext context) {
+    final gf = abonnement.gardeFous;
+    if (gf.isEmpty) return const SizedBox.shrink();
+    final limites = gf['limites'] as Map? ?? const {};
+    final usage = gf['usage_mensuel'] as Map? ?? const {};
+    final alertes = gf['alertes'] as Map? ?? const {};
+    String ligne(String nom, Object? actuel, Object? max, String cle) {
+      final a = alertes[cle];
+      final suffixe = a == 'bloque_100'
+          ? ', limite atteinte'
+          : a == 'alerte_80'
+              ? ', 80 % atteint'
+              : '';
+      return '$nom, ${actuel ?? 0} sur ${max ?? 'sur mesure'}$suffixe';
+    }
+    final journalier = gf['usage_journalier'] as Map? ?? const {};
+    String go(Object? octets) {
+      final valeur = (octets as num?)?.toDouble() ?? 0;
+      return '${(valeur / (1024 * 1024 * 1024)).toStringAsFixed(1)} Go';
+    }
+
+    final lignes = [
+      ligne('Comptes actifs 90 jours', gf['comptes_actifs_90j'], limites['comptes_actifs_90j'], 'comptes_actifs_90j'),
+      ligne('Sessions simultanées', gf['sessions_simultanees'], limites['sessions_simultanees'], 'sessions_simultanees'),
+      ligne('Administrateurs', gf['administrateurs'], limites['administrateurs'], 'administrateurs'),
+      ligne('Bande passante mois', go(usage['bande_passante_octets']), limites['bande_passante_octets_mois'] == null ? null : go(limites['bande_passante_octets_mois']), 'bande_passante'),
+      ligne('Notifications mois', usage['notifications'], limites['notifications_mois'], 'notifications'),
+      ligne('Imports jour', journalier['imports'], limites['imports_jour'], 'imports'),
+      ligne('Exports jour', journalier['exports'], limites['exports_jour'], 'exports'),
+      ligne('Membres', abonnement.usage?.membres, abonnement.membresMax, 'membres'),
+      ligne('Annexes', abonnement.usage?.annexes, abonnement.annexesMax, 'annexes'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const TitreSectionMaquette(titre: 'Usage', haut: 14),
+          for (final l in lignes)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Text(l,
+                  style: const TextStyle(
+                      fontFamily: 'Inter', fontSize: 13,
+                      color: PaletteEsc.texteSecondaire)),
+            ),
         ],
       ),
     );

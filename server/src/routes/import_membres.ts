@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { auditLog, generateMatricule, normalizeSexe } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
+import { gardeFouBloque, incrementerUsageJour } from "../garde_fous.js";
 import {
   envoyerCourrielsQuota,
   lireQuotaAbonnement,
@@ -419,6 +420,10 @@ export function registerImportMembresRoutes(app: FastifyInstance, db: Pool) {
           details: parsed.error.issues.map((i) => i.message),
         });
       }
+      if (await gardeFouBloque(db, req.session.churchId, "imports")) {
+        return reply.code(429).send({ error: "limite_imports", message: "Limite imports du jour atteinte. Réessayez demain." });
+      }
+      await incrementerUsageJour(db, req.session.churchId, "imports");
       const client: PoolClient = await db.connect();
       try {
         const prep = await preparer(db, req.session.churchId, parsed.data);

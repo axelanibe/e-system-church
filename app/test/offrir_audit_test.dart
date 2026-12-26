@@ -26,7 +26,7 @@ class _ApiOffrir extends FauxApiService {
       titre: 'Offrir l’abonnement',
       message:
           'Reçu DON-2026-TEST01, payé. Pour Église Mère Shalom, '
-          '200 000 FCFA · 456,60 CAD.',
+          '150 000 FCFA · 342,45 CAD.',
       type: 'offrir_abonnement',
       referenceId: 'facture-offrir-test',
     ),
@@ -139,8 +139,8 @@ void main() {
     expect(find.text('Changer'), findsOneWidget);
     expect(find.byKey(const Key('duree-segmentee')), findsOneWidget);
     expect(find.byKey(const Key('resume-offre-offrir')), findsOneWidget);
-    expect(find.textContaining('200 000 FCFA · 456,60 CAD'), findsOneWidget);
-    expect(find.textContaining('1 600 000 FCFA'), findsNothing);
+    expect(find.textContaining('150 000 FCFA · 342,45 CAD'), findsOneWidget);
+    expect(find.textContaining('1 200 000 FCFA'), findsNothing);
     expect(find.textContaining('60 000 FCFA'), findsNothing);
     expect(find.textContaining('environ '), findsWidgets);
     expect(find.textContaining('Soit'), findsNothing);
@@ -195,9 +195,13 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Historique'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('DON-2026-TEST01'), findsWidgets);
-    expect(find.textContaining('456,60 CAD'), findsWidgets);
+    expect(find.textContaining('342,45 CAD'), findsWidgets);
     expect(find.text('payé, activation immédiate'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    await tester.pump(const Duration(milliseconds: 300));
     await _capture(tester, 'offrir_recu_historique_390');
   });
 
@@ -214,10 +218,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('resume-offre-offrir')), findsOneWidget);
     expect(
-      find.textContaining('1 600 000 FCFA · 3 652,80 CAD'),
+      find.textContaining('1 200 000 FCFA · 2 739,60 CAD'),
       findsOneWidget,
     );
-    expect(find.textContaining('200 000 FCFA ·'), findsNothing);
+    expect(find.textContaining('150 000 FCFA ·'), findsNothing);
     await tester.tap(find.text('Changer'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Comparer les forfaits'), findsOneWidget);
@@ -279,6 +283,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(api.appelsAnnulerDemande, 1);
     expect(find.text('Annuler la demande'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.textContaining('annulée, aucun paiement'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('annulée, aucun paiement'), findsOneWidget);
   });
 
