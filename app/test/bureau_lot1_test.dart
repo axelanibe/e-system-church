@@ -289,7 +289,7 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Régie'), findsWidgets);
+    expect(find.text('PROGRAMME DU CULTE'), findsOneWidget);
     expect(find.text('Direct télévision'), findsOneWidget);
     await expectLater(
       find.byType(BureauCoquille),

@@ -385,10 +385,10 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Projection'));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump(const Duration(milliseconds: 800));
-    for (final onglet in ['Versets', 'Chants', 'Annonce', 'Récents']) {
+    for (final onglet in ['Bible', 'Chants', 'Annonces', 'Récents']) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
-    expect(find.text('Fichiers importés'), findsOneWidget);
+    expect(find.text('MÉDIAS'), findsOneWidget);
     expect(find.text('Glisser images ou vidéos ici'), findsOneWidget);
     expect(find.text('Importer'), findsWidgets);
     expect(find.text('clic aperçu, + programme'), findsOneWidget);

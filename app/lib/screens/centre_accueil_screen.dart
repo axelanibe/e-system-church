@@ -288,7 +288,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
   }
 
   String get _urlQr {
-    final chemin = _sessionQr?.chemin ?? '/?accueil=exemple';
+    final chemin = _sessionQr?.chemin ?? '/app/?accueil=exemple';
     if (kIsWeb) return '${Uri.base.origin}$chemin';
     return 'https://e-system-church-web.onrender.com$chemin';
   }

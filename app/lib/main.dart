@@ -98,8 +98,12 @@ class EsystemApp extends StatelessWidget {
           Widget home;
           final accueilQr = kIsWeb ? Uri.base.queryParameters['accueil'] : null;
           final tokenLien = kIsWeb ? Uri.base.queryParameters['token'] : null;
-          final segmentsLien =
+          final segmentsBruts =
               kIsWeb ? Uri.base.pathSegments : const <String>[];
+          final segmentsLien =
+              segmentsBruts.isNotEmpty && segmentsBruts.first == 'app'
+                  ? segmentsBruts.skip(1).toList()
+                  : segmentsBruts;
           if (Uri.base.path.contains('contester-suppression') &&
               tokenLien != null &&
               tokenLien.isNotEmpty) {

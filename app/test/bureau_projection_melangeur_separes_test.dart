@@ -98,13 +98,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       // Premier jour, Sources gauche, programme sortie droite.
-      expect(find.text('Sources'), findsWidgets);
+      expect(find.text('CONTENUS'), findsWidgets);
       expect(find.text('Bibliothèque'), findsOneWidget);
-      expect(find.text('Régie'), findsOneWidget);
-      expect(find.text('Programme'), findsOneWidget);
-      expect(find.text('Fichiers importés'), findsOneWidget);
-      expect(find.text('Sas tablette · 0'), findsOneWidget);
-      for (final onglet in ['Versets', 'Chants', 'Annonce', 'Récents']) {
+      expect(find.text('ÉCRANS'), findsOneWidget);
+      expect(find.text('PROGRAMME DU CULTE'), findsOneWidget);
+      expect(find.text('MÉDIAS'), findsOneWidget);
+      expect(find.text('Tablette, sas 0'), findsOneWidget);
+      for (final onglet in ['Bible', 'Chants', 'Annonces', 'Récents']) {
         expect(find.text(onglet), findsWidgets, reason: onglet);
       }
       expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
@@ -117,14 +117,14 @@ void main() {
       final tv = tester.getTopLeft(find.text('Direct télévision')).dy;
       final bouton =
           tester.getTopLeft(find.byKey(const ValueKey('entete-envoyer'))).dy;
-      expect(apercu, lessThan(tv));
-      expect(bouton, lessThan(apercu));
+      expect(tv, lessThan(apercu));
+      expect(bouton, greaterThan(tv));
       expect(find.text('Envoyer en direct'), findsNothing);
       expect(
         find.byKey(const ValueKey('entete-projection-allegee')),
         findsOneWidget,
       );
-      expect(find.text('Double Bible'), findsOneWidget);
+      expect(find.byKey(const ValueKey('entete-double-bible')), findsOneWidget);
       expect(find.text('Envoyer'), findsOneWidget);
       expect(find.text('À suivre'), findsNothing);
       expect(find.text('TAKE'), findsNothing);

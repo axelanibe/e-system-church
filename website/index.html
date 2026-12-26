@@ -1,43 +1,1123 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-  <base href="/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://e-system-church-web.onrender.com/">
+<script>
+(function(){var p=location.pathname,q=new URLSearchParams(location.search);var ancien=p.indexOf('/i/')===0||p==='/reinitialiser'||p==='/initialiser'||p==='/contester-suppression'||q.has('accueil')||q.has('token');if(ancien&&p.indexOf('/app/')!==0){location.replace('/app'+(p==='/'?'/':p)+location.search+location.hash);}})();
+</script>
 
-  <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="e-System Church — plateforme de centralisation des églises en Côte d'Ivoire.">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="e-System Church">
-  <meta name="theme-color" content="#FFFFFF">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png?v=logo-pro">
-
-  <link rel="icon" type="image/png" href="favicon.png?v=logo-pro">
-
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="e-System Church">
-  <meta property="og:description" content="e-System Church — plateforme de centralisation des églises en Côte d'Ivoire.">
-  <meta property="og:image" content="icons/Icon-512.png?v=logo-pro">
-  <meta property="og:image:width" content="512">
-  <meta property="og:image:height" content="512">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="e-System Church">
-  <meta name="twitter:description" content="e-System Church — plateforme de centralisation des églises en Côte d'Ivoire.">
-  <meta name="twitter:image" content="icons/Icon-512.png?v=logo-pro">
-  <title>e-System Church</title>
-  <link rel="manifest" href="manifest.json?v=logo-pro">
-  <style>body{background-color:#FFFFFF}
-  #chargement{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-  #chargement .spinner{width:48px;height:48px;border:4px solid rgba(24,119,242,.25);border-top-color:#1877F2;border-radius:50%;animation:rotation 1s linear infinite}
-  @keyframes rotation{to{transform:rotate(360deg)}}</style>
+<meta name="description" content="e-System Church, logiciel pour églises, mouvements, cellules et associations. Application mobile, logiciel ordinateur, version web et projection télévision.">
+<meta name="copyright" content="© 2026 CONNEXION PROPHÉTIQUE Canada. Tous droits réservés.">
+<meta property="og:title" content="e-System Church">
+<meta property="og:description" content="Un seul logiciel pour toute votre église. Sans cahiers perdus ni listes dispersées.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://e-system-church-web.onrender.com/">
+<meta property="og:image" content="https://e-system-church-web.onrender.com/assets/projection-tv.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="e-System Church">
+<meta name="twitter:description" content="Un seul logiciel pour toute votre église.">
+<meta name="twitter:image" content="https://e-system-church-web.onrender.com/assets/projection-tv.webp">
+<link rel="icon" href="assets/logo.webp" type="image/webp">
+<title>e-System Church, un seul logiciel pour toute votre église</title>
+<style>
+:root{--blue:#0b63e5;--deep:#063a8f;--navy:#0a2540;--sky:#e8f2ff;--sky2:#f4f9ff;--line:#d6e6fb;--mut:#425f7d}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--navy);background:#fff;line-height:1.45;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,a,input,select,summary{min-height:40px}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:6px}
+section[id],main[id]{scroll-margin-top:92px}
+.skip{position:absolute;left:-999px;top:0;background:var(--deep);color:#fff;padding:10px 16px;z-index:100;font-weight:800}
+.skip:focus{left:8px;top:8px}
+.wrap{width:calc(100% - 96px);max-width:1824px;margin:0 auto;padding:0}
+.top{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 6px 18px rgba(6,58,143,.08)}
+.topin{display:flex;align-items:center;gap:16px;padding:10px 0}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--navy);font-weight:800;white-space:nowrap}
+.brand img{width:46px;height:46px;object-fit:contain}
+.brand small{display:block;font-weight:600;color:var(--mut);font-size:12px}
+nav.main{display:flex;gap:6px;margin-left:auto}
+nav.main a{color:var(--navy);text-decoration:none;font-weight:650;padding:11px 12px;border-radius:10px;font-size:15px;white-space:nowrap}
+nav.main a:hover{background:var(--sky)}
+.lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex:0 0 auto}
+.lang button{border:0;background:#fff;padding:8px 13px;font-weight:800;color:var(--mut)}
+.lang button.on{background:var(--blue);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--blue);background:var(--blue);color:#fff;font-weight:800;text-decoration:none;padding:11px 18px;border-radius:12px;font-size:15px;white-space:nowrap;flex:0 0 auto}
+.btn.ghost{background:#fff;color:var(--blue)}
+.btn:active{transform:translateY(1px)}
+.mobileCta{display:none}
+.menuBtn{display:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 13px;font-weight:800;color:var(--deep);align-items:center;gap:8px}
+.menuBtn svg{width:20px;height:20px}
+.mobileNav{display:none;position:absolute;left:0;right:0;top:100%;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;padding:6px 48px 14px;box-shadow:0 18px 34px rgba(6,58,143,.14)}
+.mobileNav.open{display:block}
+.mobileNav a{display:flex;align-items:center;justify-content:space-between;padding:12px 4px;color:var(--navy);text-decoration:none;font-weight:700;border-bottom:1px solid var(--sky)}
+.mobileNav .row{display:flex;gap:10px;margin-top:12px}
+.mobileNav .row .btn{flex:1}
+.maq{background:var(--deep);color:#fff;text-align:center;font-weight:700;padding:8px 16px;font-size:14px}
+.hero{padding:44px 0 30px;background:linear-gradient(180deg,var(--sky2),#fff)}
+.heroGrid{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:44px;align-items:center}
+h1{font-size:clamp(36px,3.4vw,58px);line-height:1.06;margin:14px 0 16px;letter-spacing:-.02em;max-width:13em}
+h1 .b{color:var(--blue)}
+.lead{font-size:20px;line-height:1.55;color:var(--mut);margin:0 0 24px;max-width:31em}
+.pill{display:inline-block;background:var(--sky);color:var(--deep);font-weight:800;border-radius:999px;padding:6px 12px;font-size:13px}
+.ctaRow{display:flex;gap:10px;flex-wrap:wrap}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:28px}
+.num{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;min-height:104px;display:flex;flex-direction:column;justify-content:center}
+.num b{font-size:30px;color:var(--blue);display:block;line-height:1;margin-bottom:8px}
+.num span{font-size:15px;line-height:1.35;color:var(--mut);font-weight:650}
+.shot{border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 18px 44px rgba(6,58,143,.14)}
+.shot img{width:100%;height:auto;display:block}
+.shot figcaption{padding:10px 14px;font-size:13px;color:var(--mut);font-weight:600}
+figure{margin:0}
+.access{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--sky2);color:var(--navy);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.access b{font-size:15px}.access span{color:var(--mut);font-size:14px}
+.access .sp{flex:1}
+.access .btn.white{background:#fff;color:var(--blue);border-color:var(--line);padding:9px 14px}
+.access .btn.ghost{background:transparent;color:var(--blue);border-color:transparent;padding:9px 10px}
+section{padding:34px 0}
+section.alt{background:var(--sky2)}
+h2{font-size:clamp(26px,3.4vw,38px);margin:0 0 8px;letter-spacing:-.02em}
+.sub{color:var(--mut);font-size:17px;margin:0 0 20px;max-width:48em}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.card{border:1px solid var(--line);border-radius:16px;padding:18px;background:#fff}
+.card h3{margin:8px 0 6px;font-size:18px}
+.card p{margin:0;color:var(--mut)}
+.card .go{margin-top:14px}
+.ic{width:44px;height:44px;border-radius:12px;background:var(--sky);color:var(--blue);display:grid;place-items:center;font-weight:800}
+.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.orgCode{float:right;background:var(--sky);color:var(--deep);font-weight:900;font-size:12px;border-radius:999px;padding:4px 9px}
+.surf{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.surfImg{height:224px;background:var(--sky2);border-bottom:1px solid var(--line);overflow:hidden;padding:14px}
+.surfImg img{width:100%;height:100%;display:block;object-fit:contain;object-position:center}
+.surfImg.contain img{object-fit:contain;object-position:center}
+.surfWeb{height:224px;background:linear-gradient(135deg,var(--blue),var(--deep));color:#fff;display:grid;place-items:center;text-align:center;padding:18px;border-bottom:1px solid var(--line)}
+.surfWeb img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:20px;padding:6px}
+.surfWeb b{display:block;margin-top:10px;font-size:17px}
+.surfWeb span{color:#d6e6fb;font-weight:600;font-size:14px}
+.surfBody{padding:20px;display:flex;flex-direction:column;flex:1}
+.surfBody h3{margin:0 0 4px}
+.surfFor{color:var(--blue);font-weight:800;font-size:14px;margin:0 0 8px}
+.surfBody ul{margin:0 0 18px;padding-left:18px;color:var(--mut);flex:1;line-height:1.55}
+.surfBody li{margin:4px 0}
+.surfBody .btn{width:100%}
+.sync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--sky);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:16px;font-weight:700;color:var(--deep)}
+.sync .arr{color:var(--blue);font-weight:900}
+.videoBox{margin:0;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 22px 54px rgba(6,58,143,.16)}
+.videoBox video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--sky2)}
+.videoBox figcaption{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;font-weight:700;color:var(--deep)}
+.videoBox figcaption .dur{margin-left:auto;background:var(--sky);border-radius:999px;padding:4px 11px;font-size:13px;font-weight:900;white-space:nowrap}
+.videoBox figcaption .hint{width:100%;font-weight:600;color:var(--mut);font-size:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 18px;font-weight:800;color:var(--mut)}
+.tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.demoGrid{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}
+.demoImg{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--sky2);display:grid;place-items:center;min-height:340px}
+.demoImg img{max-width:100%;display:block}
+.demoImg[data-kind="app"] img{height:min(560px,72vh);width:auto}
+.demoImg[data-kind="soft"] img,.demoImg[data-kind="tv"] img{width:100%;height:auto}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#migSteps{grid-template-columns:repeat(3,1fr)}
+.steps li{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+.steps .n{flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-weight:900;display:grid;place-items:center}
+.steps p{margin:2px 0 0;color:var(--mut)}
+details{border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 16px}
+details+details{margin-top:10px}
+summary{cursor:pointer;font-weight:800;padding:14px 0;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--blue);font-size:22px}
+details[open] summary::after{content:"−"}
+details p{color:var(--mut);margin:0 0 16px}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 14px;margin-top:14px}
+.plan{border:1px solid var(--line);border-radius:18px;padding:20px;background:#fff;position:relative;display:flex;flex-direction:column}
+.plan.rec{border:2px solid var(--blue);box-shadow:0 14px 34px rgba(11,99,229,.16)}
+.plan .tag{position:absolute;top:-13px;left:18px;background:var(--blue);color:#fff;font-weight:800;font-size:12px;border-radius:999px;padding:4px 10px}
+.plan h3{margin:2px 0 4px;font-size:20px}
+.plan .aud{color:var(--mut);font-weight:600;margin:0}
+.plan .lim{color:var(--deep);font-weight:800;margin-top:8px}
+.price{font-size:32px;font-weight:900;color:var(--deep);margin:10px 0 2px}
+.price small{font-size:15px;color:var(--mut);font-weight:700}
+.plan ul{margin:12px 0 16px;padding-left:18px;color:var(--mut);flex:1}
+.plan ul li{margin:5px 0}
+.plan .btn{width:100%}
+.toggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#fff}
+.toggle button{border:0;background:#fff;padding:10px 20px;font-weight:800;color:var(--mut)}
+.toggle button.on{background:var(--blue);color:#fff}
+.pricingControls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.taxNote{color:var(--mut);font-weight:700;font-size:13px;margin-top:2px}
+.trialBox{border:2px solid var(--blue);background:var(--sky2);border-radius:16px;padding:18px;margin:0 0 18px}
+.trialBox h3{margin:0 0 8px;font-size:19px}
+.trialBox ul{margin:0;padding-left:18px;color:var(--mut)}
+.trialBox li{margin:5px 0}
+.guard{margin-top:18px;border:2px solid var(--blue);background:var(--sky2);border-radius:16px;padding:18px}
+.guard h3{margin:0 0 8px;font-size:19px}
+.guard ul{margin:0;padding-left:18px;color:var(--mut)}
+.guard li{margin:5px 0}
+.packs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.pack{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+.pack b{display:block;font-size:20px;color:var(--blue)}
+.pack span{color:var(--mut);font-weight:600;font-size:14px}
+.calc{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--blue);height:40px}
+.calcOut{font-size:20px;font-weight:800;color:var(--deep)}
+.calcNums{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.calcNums .grow{flex:1;min-width:180px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+th,td{padding:14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--sky);color:var(--deep)}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:800}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{font-weight:800;display:block}
+input[type=text],input[type=email],input[type=tel],input[type=number],select{width:100%;margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff;color:var(--navy)}
+.consent{display:flex;gap:12px;align-items:flex-start;font-weight:600;color:var(--mut);background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+.consent input{width:22px;height:22px;flex:0 0 22px;margin-top:2px;accent-color:var(--blue)}
+.full{grid-column:1/-1}
+.result{border:2px solid var(--blue);background:var(--sky2);border-radius:16px;padding:18px;margin-top:16px}
+.result[hidden]{display:none}
+.note{font-size:14px;color:var(--mut)}
+.store{display:flex;gap:12px;flex-wrap:wrap}
+.storeTitle{font-size:24px;margin:26px 0 6px}
+.bigPlans{margin-top:16px}
+.legalList{margin:10px 0 0;padding-left:18px;color:var(--mut)}
+.legalList li{margin:6px 0}
+.legalList a{color:var(--blue);font-weight:700}
+.store .card{flex:1;min-width:240px}
+.store .btn{margin-top:12px}
+footer{background:var(--deep);color:#fff;padding:36px 0 calc(36px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+footer a{color:#fff;font-weight:700;text-decoration:none}
+footer a:hover,footer a:focus-visible{text-decoration:underline;text-underline-offset:4px}
+.foot{display:flex;gap:24px 40px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between}
+.footBrand{display:flex;gap:14px;align-items:center}
+.footBrand b{font-size:20px}
+.foot img{width:56px;height:56px;object-fit:contain;background:#fff;border-radius:14px;padding:4px}
+.footNav{min-width:min(520px,100%)}
+.footMail{display:inline-flex;align-items:center;min-height:44px;font-size:16px;overflow-wrap:anywhere}
+.footLinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.footLinks a{display:flex;align-items:center;min-height:48px;padding:10px 12px;border:1px solid rgba(255,255,255,.28);border-radius:12px;line-height:1.3;background:rgba(255,255,255,.06)}
+.copy{margin-top:28px;padding-top:18px;border-top:1px solid rgba(255,255,255,.25);color:#d6e6fb;font-size:15px;line-height:1.6}
+.copy b{color:#fff}
+.toast{visibility:hidden;opacity:0;position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%) translateY(90px);background:var(--navy);color:#fff;font-weight:800;padding:13px 20px;border-radius:999px;z-index:99;transition:transform .25s,opacity .25s;max-width:92vw;text-align:center}
+.toast.show{visibility:visible;opacity:1;transform:translateX(-50%)}
+@media(max-width:1500px){
+ .brand small{display:none}
+ .topin{gap:10px}
+ nav.main{gap:2px}
+ nav.main a{padding:10px 8px;font-size:14px}
+ .topin>.btn{padding:11px 14px;font-size:14px}
+}
+@media(max-width:1280px){
+ .wrap{width:calc(100% - 80px)}
+ .mobileNav{padding-left:40px;padding-right:40px}
+}
+@media(max-width:1180px){
+ .brand small{display:none}
+ nav.main{gap:2px}
+ nav.main a{padding:10px 8px;font-size:14px}
+ .topin{gap:10px}
+}
+@media(max-width:1080px){
+ nav.main{display:none}
+ .menuBtn{display:inline-flex;margin-left:auto}
+ .topin>.btn{display:none}
+}
+@media(max-width:1024px){
+ .wrap{width:calc(100% - 64px)}
+ .mobileNav{padding-left:32px;padding-right:32px}
+}
+@media(max-width:900px){
+ .wrap{width:calc(100% - 56px)}
+ .mobileNav{padding-left:28px;padding-right:28px}
+ #migSteps{grid-template-columns:1fr}
+ nav.main{display:none}
+ .menuBtn{display:inline-flex;margin-left:auto}
+ .topin>.btn{display:none}
+ .heroGrid,.demoGrid,.grid2,.calc{grid-template-columns:1fr}
+ .grid3,.plans{grid-template-columns:1fr 1fr}
+ .grid4,.packs{grid-template-columns:1fr 1fr}
+ .nums{grid-template-columns:1fr 1fr}
+ .surfImg,.surfWeb{height:200px}
+ .heroGrid{gap:28px}
+}
+/* Mobile, une seule colonne, mêmes marges partout */
+@media(max-width:640px){
+ html,body{overflow-x:clip}
+ body{overflow-wrap:break-word}
+ img{max-width:100%}
+ section[id],main[id]{scroll-margin-top:76px}
+ .wrap{width:calc(100% - 32px);padding:0}
+ .maq{font-size:13px;padding:8px 16px}
+ .topin{gap:6px;padding:7px 0}
+ .brand{gap:6px;min-width:0}
+ .brand img{width:32px;height:32px;flex:0 0 32px}
+ .brand span{font-size:14px}
+ .brand small{display:none}
+ .menuBtn{padding:8px 10px;min-height:44px;font-size:14px;gap:6px}
+ .lang button{padding:8px;min-height:44px;font-size:14px}
+ .mobileNav{padding:6px 16px 16px;max-height:calc(100dvh - 60px);overflow-y:auto}
+ .mobileNav a{min-height:48px;padding:12px 2px}
+ .mobileNav .row{display:grid;grid-template-columns:1fr;gap:10px}
+ .mobileNav .row .btn{width:100%;min-height:48px;justify-content:center}
+ .hero{padding:26px 0 22px}
+ .heroGrid{gap:20px}
+ h1{font-size:34px;margin:10px 0 12px}
+ .lead{font-size:17px;margin-bottom:18px}
+ .ctaRow{display:grid;grid-template-columns:1fr;gap:10px}
+ .ctaRow .btn{width:100%;min-height:50px}
+ .nums{gap:10px;margin-top:18px}
+ .num{padding:12px}
+ .num b{font-size:24px}
+ .shot{border-radius:16px}
+ .access{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+ .access>div:first-child{grid-column:1/-1}
+ .access .sp{display:none}
+ .access .btn{width:100%;min-height:44px;padding:9px 8px;font-size:14px}
+ section{padding:30px 0}
+ h2{font-size:28px}
+ .sub{font-size:16px;margin-bottom:16px}
+ .grid2,.grid3,.grid4,.plans,.form{grid-template-columns:1fr;gap:12px}
+ .packs{grid-template-columns:1fr 1fr;gap:10px}
+ .card{padding:16px;border-radius:16px}
+ .card.surf{padding:0}
+ .card .go .btn{width:100%;min-height:48px}
+ .surfImg,.surfWeb{height:190px}
+ .surfBody{padding:16px}
+ .surfBody .btn{min-height:48px}
+ .sync{flex-direction:column;align-items:flex-start;gap:6px;padding:16px;margin-top:12px}
+ .sync .arr{transform:rotate(90deg);margin-left:6px;line-height:1}
+ .tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
+ .tabs button{padding:10px 8px;font-size:14px;min-height:48px;height:100%}
+ .demoGrid{gap:16px}
+ .videoBox{border-radius:16px;margin-bottom:16px}
+ .videoBox figcaption{padding:12px 14px}
+ .demoImg{min-height:0;border-radius:16px}
+ .demoImg[data-kind="app"] img{height:min(480px,62vh)}
+ .steps li{padding:12px}
+ details{padding:0 14px}
+ summary{min-height:52px}
+ .pricingControls{display:grid;grid-template-columns:1fr}
+ .toggle{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .toggle button{padding:12px;min-height:48px}
+ .plans{gap:20px;margin-top:20px}
+ .plan{padding:18px}
+ .price{font-size:30px}
+ .guard{padding:16px;margin-top:16px}
+ .calc{padding:16px;gap:16px;margin-top:16px}
+ .calcNums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .calcNums .grow{grid-column:1/-1;min-width:0}
+ .calcNums>div{width:auto!important}
+ .calcOut{font-size:19px}
+ #calcGo{width:100%;min-height:50px;margin-top:6px}
+ table{border:0;background:transparent;overflow:visible}
+ table,thead,tbody,tr,th,td{display:block}
+ thead{display:none}
+ tr{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px 14px;margin-bottom:10px}
+ td{border:0;padding:3px 0}
+ td:first-child{font-size:17px;margin-bottom:6px}
+ td[data-label]::before{content:attr(data-label);display:block;font-size:12px;font-weight:800;color:var(--blue);margin-bottom:1px}
+ .form{gap:12px}
+ .form .btn{width:100%;min-height:50px}
+ input[type=text],input[type=email],input[type=tel],input[type=number],select{font-size:16px;padding:13px 12px;min-height:50px}
+ .store{flex-direction:column}
+ .store .card{min-width:0;width:100%}
+ .store .btn{width:100%;min-height:48px}
+ .foot{flex-direction:column;align-items:stretch;gap:18px}
+ .footNav{width:100%;min-width:0}
+ .footMail{width:100%;font-size:15px;padding:4px 0}
+ .footLinks{grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+ .footLinks a{min-height:52px;padding:12px;font-size:15px}
+ .footLinks a:last-child{grid-column:1/-1}
+ .copy{margin-top:24px;font-size:15px}
+ .toast{width:calc(100vw - 32px)}
+ /* Ordre strict mobile, produit écrans fonctions tarifs essai sécurité FAQ copyright */
+ main{display:flex;flex-direction:column}
+ main>section{width:100%}
+ .hero{order:1}
+ #acces{order:2}
+ #logiciel{order:3}
+ #organisations{order:4}
+ #demo{order:5}
+ #roles{order:6}
+ #fonctions{order:7}
+ #comparaison{order:8}
+ #tarifs{order:9}
+ #essai{order:10}
+ #securite{order:11}
+ #faq{order:12}
+ #legal{order:13}
+ .nums{grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+ .num{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:14px;min-height:104px}
+ .num b{min-width:0;font-size:26px;margin-bottom:7px}
+ .num span{font-size:14px}
+ .packs{grid-template-columns:1fr}
+ .pack{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;text-align:left}
+ .calcNums{grid-template-columns:1fr}
+ .heroGrid{display:flex;flex-direction:column;gap:16px;align-items:stretch}
+ .hero .ctaRow,.hero .nums{width:100%}
+ .heroGrid>div{display:contents}
+ .hero .pill{order:1;align-self:flex-start}
+ .hero h1{order:2;margin:0}
+ .hero .lead{order:3;margin:0}
+ .hero .ctaRow{order:4}
+ .hero .videoBox{order:5;width:100%}
+ .hero .nums{order:6}
+ .mobileCta{display:flex;width:100%;min-height:50px;margin-top:14px}
+ .shot img{height:200px;object-fit:cover;object-position:center}
+ .surfImg,.surfWeb{height:176px}
+ .surfWeb img{width:52px;height:52px;border-radius:14px}
+ section{padding:28px 0}
+ h2{font-size:26px}
+ .lead{font-size:16px}
+}
+@media(max-width:380px){
+ .wrap{width:calc(100% - 32px);padding:0}
+ .brand span{font-size:14px}
+ .menuBtn span{display:none}
+ .menuBtn{padding:9px 11px}
+ .lang button{padding:8px}
+ h1{font-size:31px}
+ .mobileNav{padding:6px 16px 14px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.toast{transition:none}}
+</style>
 </head>
 <body>
-  <div id="chargement" role="status" aria-label="Chargement de l'application"><div class="spinner"></div></div>
-  <script>window.addEventListener('flutter-first-frame',function(){var e=document.getElementById('chargement');if(e)e.remove();});</script>
-  <!-- Nettoie l'ancien cache Flutter, puis charge flutter_bootstrap.js.
-       Évite l'ancien écran après un déploiement, session gardée. -->
-  <script src="mise_a_jour.js"></script>
+<header class="top"><div class="wrap">
+<div class="topin">
+<a class="brand" href="#accueil"><img src="assets/logo.webp" width="160" height="160" alt="Logo e-System Church" data-alt-fr="Logo e-System Church" data-alt-en="e-System Church logo"><span>e-System Church<small data-fr="Églises et organisations, simple et clair" data-en="Churches and organizations, simple and clear">Églises et organisations, simple et clair</small></span></a>
+<nav class="main" data-aria-fr="Navigation principale" data-aria-en="Main navigation" aria-label="Navigation principale">
+<a href="#logiciel" data-fr="Logiciel" data-en="Software">Logiciel</a>
+<a href="#organisations" data-fr="Organisations" data-en="Organizations">Organisations</a>
+<a href="#demo" data-fr="Démonstration" data-en="Demo">Démonstration</a>
+<a href="#fonctions" data-fr="Fonctions" data-en="Features">Fonctions</a>
+<a href="#tarifs" data-fr="Tarifs" data-en="Pricing">Tarifs</a>
+<a href="#securite" data-fr="Sécurité" data-en="Security">Sécurité</a>
+<a href="#faq">FAQ</a>
+</nav>
+<button class="menuBtn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileNav">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+<span data-fr="Menu" data-en="Menu">Menu</span></button>
+<div class="lang" role="group" aria-label="Langue / Language">
+<button id="btnFr" class="on" type="button" aria-pressed="true">FR</button><button id="btnEn" type="button" aria-pressed="false">EN</button>
+</div>
+<a class="btn ghost" href="/app/" target="_blank" rel="noopener" data-fr="Connexion" data-en="Sign in">Connexion</a>
+<a class="btn" href="#essai" data-fr="Commencer gratuit" data-en="Start free">Commencer gratuit</a>
+</div>
+<nav class="mobileNav" id="mobileNav" data-aria-fr="Menu mobile" data-aria-en="Mobile menu" aria-label="Menu mobile">
+<a href="#logiciel"><span data-fr="Logiciel et application" data-en="Software and app">Logiciel et application</span><span aria-hidden="true">›</span></a>
+<a href="#organisations"><span data-fr="Organisations" data-en="Organizations">Organisations</span><span aria-hidden="true">›</span></a>
+<a href="#demo"><span data-fr="Démonstration" data-en="Demo">Démonstration</span><span aria-hidden="true">›</span></a>
+<a href="#roles"><span data-fr="Rôles" data-en="Roles">Rôles</span><span aria-hidden="true">›</span></a>
+<a href="#fonctions"><span data-fr="Fonctions" data-en="Features">Fonctions</span><span aria-hidden="true">›</span></a>
+<a href="#comparaison"><span data-fr="Comparaison" data-en="Comparison">Comparaison</span><span aria-hidden="true">›</span></a>
+<a href="#tarifs"><span data-fr="Tarifs" data-en="Pricing">Tarifs</span><span aria-hidden="true">›</span></a>
+<a href="#securite"><span data-fr="Sécurité" data-en="Security">Sécurité</span><span aria-hidden="true">›</span></a>
+<a href="#faq"><span>FAQ</span><span aria-hidden="true">›</span></a>
+<div class="row">
+<a class="btn ghost" href="/app/" target="_blank" rel="noopener" data-fr="Connexion" data-en="Sign in">Connexion</a>
+<a class="btn" href="#essai" data-fr="Commencer gratuit" data-en="Start free">Commencer gratuit</a>
+</div>
+</nav>
+</div></header>
+
+<main id="accueil">
+<section class="hero"><div class="wrap heroGrid">
+<div>
+<span class="pill" data-fr="Églises, mouvements, cellules, associations" data-en="Churches, movements, cells, associations">Églises, mouvements, cellules, associations</span>
+<h1><span data-fr="Un seul logiciel " data-en="One software ">Un seul logiciel </span><span class="b" data-fr="pour toute votre église" data-en="for your whole church">pour toute votre église</span></h1>
+<p class="lead" data-fr="Sans cahiers perdus ni listes dispersées. Membres, finances et cultes synchronisés sur tous vos écrans." data-en="No lost notebooks, no scattered lists. Members, finances and services synced across every screen.">Sans cahiers perdus ni listes dispersées. Membres, finances et cultes synchronisés sur tous vos écrans.</p>
+<div class="ctaRow">
+<a class="btn" href="#essai" data-fr="Commencer gratuitement" data-en="Start free">Commencer gratuitement</a>
+<a class="btn ghost" href="#demo" data-fr="Voir la démonstration" data-en="Watch the demo">Voir la démonstration</a>
+</div>
+</div>
+<figure class="videoBox">
+<video controls preload="none" playsinline width="1920" height="1080" poster="assets/video-affiche-premium.webp" data-aria-fr="Vidéo de présentation e-System Church, 56 secondes, en français" data-aria-en="e-System Church presentation video, 56 seconds, in French" aria-label="Vidéo de présentation e-System Church, 56 secondes, en français">
+<source src="assets/presentation-e-system-church-premium-56s.mp4" type="video/mp4">
+<span data-fr="Votre navigateur ne lit pas cette vidéo." data-en="Your browser cannot play this video.">Votre navigateur ne lit pas cette vidéo.</span>
+<a href="assets/presentation-e-system-church-premium-56s.mp4" data-fr="Ouvrir la vidéo" data-en="Open the video">Ouvrir la vidéo</a>
+</video>
+<figcaption>
+<span data-fr="Présentation e-System Church" data-en="e-System Church presentation">Présentation e-System Church</span>
+<span class="dur">0:56</span>
+<span class="hint" data-fr="Touchez pour lancer. Aucun son avant votre toucher. Quatre écrans, toutes les organisations." data-en="Tap to play. No sound before your tap. Video in French. Four screens, every organization.">Touchez pour lancer. Aucun son avant votre toucher. Quatre écrans, toutes les organisations.</span>
+</figcaption>
+</figure>
+</div>
+<div class="wrap"><div class="nums">
+<div class="num"><b>50</b><span data-fr="membres gratuits<br>Essai 30 jours, sans carte" data-en="free members<br>30-day trial, no card">membres gratuits<br>Essai 30 jours, sans carte</span></div>
+<div class="num"><b>30 s</b><span data-fr="QR de présence<br>renouvelé" data-en="attendance QR<br>rotating">QR de présence<br>renouvelé</span></div>
+<div class="num"><b>4</b><span data-fr="types<br>d’organisation" data-en="organization<br>types">types<br>d’organisation</span></div>
+<div class="num"><b>0</b><span data-fr="argent détenu<br>par la plateforme" data-en="funds held<br>by the platform">argent détenu<br>par la plateforme</span></div>
+</div></div>
+</section>
+
+<section class="accessSec" id="acces" style="padding:4px 0 10px"><div class="wrap">
+<div class="access">
+<div><b data-fr="Déjà membre ou responsable ?" data-en="Already a member or leader?">Déjà membre ou responsable ?</b><br>
+<span data-fr="Accès direct application, sans passer par la vitrine." data-en="Direct app access, without passing through the website.">Accès direct application, sans passer par la vitrine.</span></div>
+<div class="sp"></div>
+<a class="btn white" href="/app/" target="_blank" rel="noopener" data-fr="Ouvrir l'application" data-en="Open the app">Ouvrir l'application</a>
+<button class="btn ghost" type="button" id="copyApp" data-fr="Copier le lien direct" data-en="Copy direct link">Copier le lien direct</button>
+</div>
+</div></section>
+
+<section id="logiciel"><div class="wrap">
+<h2 data-fr="Un logiciel, quatre écrans" data-en="One software, four screens">Un logiciel, quatre écrans</h2>
+<p class="sub" data-fr="Application mobile, logiciel ordinateur, version web et projection télévision. Même compte, mêmes données. Chaque écran pour son travail." data-en="Mobile app, desktop software, web version and TV projection. Same account, same data. Each screen for its own work.">Application mobile, logiciel ordinateur, version web et projection télévision. Même compte, mêmes données. Chaque écran pour son travail.</p>
+<div class="grid4">
+<div class="card surf">
+<div class="surfImg"><img src="assets/app-accueil.webp" width="390" height="931" loading="lazy" decoding="async" alt="Application mobile e-System Church, accueil et présence QR" data-alt-fr="Application mobile e-System Church, accueil et présence QR" data-alt-en="e-System Church mobile app, home and QR attendance"></div>
+<div class="surfBody">
+<h3 data-fr="Application mobile" data-en="Mobile app">Application mobile</h3>
+<p class="surfFor" data-fr="Fidèles et responsables, au quotidien" data-en="Members and leaders, every day">Fidèles et responsables, au quotidien</p>
+<ul>
+<li data-fr="Présence pointée par QR" data-en="Attendance checked by QR">Présence pointée par QR</li>
+<li data-fr="Carte membre, cultes, activités" data-en="Member card, services, activities">Carte membre, cultes, activités</li>
+<li data-fr="Dons vers le compte de l’église" data-en="Giving to the church account">Dons vers le compte de l’église</li>
+<li data-fr="Android prêt, iOS en cours" data-en="Android ready, iOS in progress">Android prêt, iOS en cours</li>
+</ul>
+<button class="btn ghost surfGo" type="button" data-target="app" data-fr="Voir l’application" data-en="See the app">Voir l’application</button>
+</div></div>
+<div class="card surf">
+<div class="surfImg contain"><img src="assets/logiciel-import.webp" width="1200" height="390" loading="lazy" decoding="async" alt="Logiciel ordinateur e-System Church, import général" data-alt-fr="Logiciel ordinateur e-System Church, import général" data-alt-en="e-System Church desktop software, general import"></div>
+<div class="surfBody">
+<h3 data-fr="Logiciel ordinateur" data-en="Desktop software">Logiciel ordinateur</h3>
+<p class="surfFor" data-fr="Bureau, trésorerie et régie" data-en="Office, treasury and control room">Bureau, trésorerie et régie</p>
+<ul>
+<li data-fr="Membres, finances, comptabilité" data-en="Members, finances, accounting">Membres, finances, comptabilité</li>
+<li data-fr="Import et export des listes" data-en="List import and export">Import et export des listes</li>
+<li data-fr="Rapports et paie du personnel" data-en="Reports and staff payroll">Rapports et paie du personnel</li>
+<li data-fr="Projection préparée en régie" data-en="Projection prepared in the control room">Projection préparée en régie</li>
+</ul>
+<button class="btn ghost surfGo" type="button" data-target="soft" data-fr="Voir le logiciel" data-en="See the software">Voir le logiciel</button>
+</div></div>
+<div class="card surf">
+<div class="surfWeb"><div><img src="assets/logo.webp" width="160" height="160" loading="lazy" alt=""><b data-fr="Version web" data-en="Web version">Version web</b><span data-fr="Accès direct, sans installation" data-en="Direct access, no installation">Accès direct, sans installation</span></div></div>
+<div class="surfBody">
+<h3 data-fr="Version web" data-en="Web version">Version web</h3>
+<p class="surfFor" data-fr="Ordinateur, tablette et téléphone" data-en="Computer, tablet and phone">Ordinateur, tablette et téléphone</p>
+<ul>
+<li data-fr="Même compte, mêmes données" data-en="Same account, same data">Même compte, mêmes données</li>
+<li data-fr="Gestion complète au navigateur" data-en="Full management in the browser">Gestion complète au navigateur</li>
+<li data-fr="Rien à installer pour commencer" data-en="Nothing to install to start">Rien à installer pour commencer</li>
+<li data-fr="Lien direct gardé en favori" data-en="Direct link kept as a bookmark">Lien direct gardé en favori</li>
+</ul>
+<a class="btn ghost" href="/app/" target="_blank" rel="noopener" data-fr="Ouvrir la version web" data-en="Open the web version">Ouvrir la version web</a>
+</div></div>
+<div class="card surf">
+<div class="surfImg"><img src="assets/projection-tv.webp" width="1152" height="649" loading="lazy" decoding="async" alt="Projection télévision e-System Church, QR de présence" data-alt-fr="Projection télévision e-System Church, QR de présence" data-alt-en="e-System Church TV projection, attendance QR"></div>
+<div class="surfBody">
+<h3 data-fr="Projection télévision" data-en="TV projection">Projection télévision</h3>
+<p class="surfFor" data-fr="Culte, accueil et grand écran" data-en="Service, welcome and big screen">Culte, accueil et grand écran</p>
+<ul>
+<li data-fr="Versets, paroles, images, vidéo" data-en="Verses, lyrics, images, video">Versets, paroles, images, vidéo</li>
+<li data-fr="QR de présence au grand écran" data-en="Attendance QR on the big screen">QR de présence au grand écran</li>
+<li data-fr="Aperçu en régie avant envoi" data-en="Control room preview before sending">Aperçu en régie avant envoi</li>
+<li data-fr="File validée avant affichage" data-en="Queue approved before display">File validée avant affichage</li>
+</ul>
+<button class="btn ghost surfGo" type="button" data-target="tv" data-fr="Voir la projection" data-en="See the projection">Voir la projection</button>
+</div></div>
+</div>
+<div class="sync">
+<span data-fr="Le téléphone pointe la présence" data-en="The phone checks attendance">Le téléphone pointe la présence</span><span class="arr" aria-hidden="true">→</span>
+<span data-fr="Le bureau voit les chiffres" data-en="The office sees the figures">Le bureau voit les chiffres</span><span class="arr" aria-hidden="true">→</span>
+<span data-fr="La télévision affiche le culte" data-en="The TV shows the service">La télévision affiche le culte</span><span class="arr" aria-hidden="true">→</span>
+<span data-fr="Le web suit partout" data-en="The web follows everywhere">Le web suit partout</span>
+</div>
+<a class="btn mobileCta" href="#organisations" data-fr="Voir les organisations" data-en="See the organizations">Voir les organisations</a>
+</div></section>
+
+<section id="organisations"><div class="wrap">
+<h2 data-fr="Pas seulement les églises" data-en="Not only churches">Pas seulement les églises</h2>
+<p class="sub" data-fr="Églises indépendantes, mères, tutelles et annexes. Mouvements, cellules et associations aussi. Chaque type garde son vocabulaire et ses droits." data-en="Independent churches, mother churches, oversight bodies and branches. Movements, cells and associations too. Each type keeps its own words and rights.">Églises indépendantes, mères, tutelles et annexes. Mouvements, cellules et associations aussi. Chaque type garde son vocabulaire et ses droits.</p>
+<div class="grid4">
+<div class="card"><span class="orgCode">ÉGLISE</span><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M10 5h4M5 21v-8l7-4 7 4v8M9 21v-5h6v5M3 21h18"/></svg></div>
+<h3 data-fr="Église" data-en="Church">Église</h3>
+<p data-fr="Indépendante, mère ou tutelle, avec annexes. Membres, cultes, finances et projection complets." data-en="Independent, mother church or oversight body, with branches. Full members, services, finances and projection.">Indépendante, mère ou tutelle, avec annexes. Membres, cultes, finances et projection complets.</p>
+<p class="go"><button class="btn ghost orgGo" type="button" data-org="0" data-fr="Choisir Église" data-en="Choose Church">Choisir Église</button></p></div>
+<div class="card"><span class="orgCode">MOV</span><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c1-4 3.5-6 7-6s6 2 7 6M12 2v2"/></svg></div>
+<h3 data-fr="Mouvement" data-en="Movement">Mouvement</h3>
+<p data-fr="Parcours du Leader seul. Églises affiliées visibles selon les droits accordés." data-en="Leader journey only. Affiliated churches visible according to granted rights.">Parcours du Leader seul. Églises affiliées visibles selon les droits accordés.</p>
+<p class="go"><button class="btn ghost orgGo" type="button" data-org="1" data-fr="Choisir Mouvement" data-en="Choose Movement">Choisir Mouvement</button></p></div>
+<div class="card"><span class="orgCode">CEL</span><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 20c.8-3.4 3-5 6-5s5.2 1.6 6 5M15.5 15.4c2.4.2 4 1.7 4.7 4.6"/></svg></div>
+<h3 data-fr="Cellule" data-en="Cell">Cellule</h3>
+<p data-fr="Ma cellule, locale et simple. Gratuite, aucun giga offert, pack payant si besoin." data-en="My cell, local and simple. Free, no gigabytes included, paid pack if needed.">Ma cellule, locale et simple. Gratuite, aucun giga offert, pack payant si besoin.</p>
+<p class="go"><button class="btn ghost orgGo" type="button" data-org="2" data-fr="Choisir Cellule" data-en="Choose Cell">Choisir Cellule</button></p></div>
+<div class="card"><span class="orgCode">ASS</span><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13M4 21h16M9 21v-6h6v6M9 11h.01M15 11h.01"/></svg></div>
+<h3 data-fr="Association" data-en="Association">Association</h3>
+<p data-fr="Bureau national et satellites rattachés. Vue consolidée, périmètres séparés." data-en="National office and attached satellites. Consolidated view, separate scopes.">Bureau national et satellites rattachés. Vue consolidée, périmètres séparés.</p>
+<p class="go"><button class="btn ghost orgGo" type="button" data-org="3" data-fr="Choisir Association" data-en="Choose Association">Choisir Association</button></p></div>
+</div>
+<a class="btn mobileCta" href="#fonctions" data-fr="Voir les fonctions" data-en="See the features">Voir les fonctions</a>
+</div></section>
+
+<section class="alt" id="demo"><div class="wrap">
+<h2 data-fr="Voyez avant de croire" data-en="See it before you believe it">Voyez avant de croire</h2>
+<p class="sub" data-fr="Captures réelles, église exemple anonymisée. Touchez un écran pour le voir." data-en="Real screenshots, anonymized sample church. Tap a screen to view it.">Captures réelles, église exemple anonymisée. Touchez un écran pour le voir.</p>
+<div class="tabs" id="demoTabs">
+<button type="button" class="on" aria-pressed="true" data-demo="app" data-fr="Application" data-en="App">Application</button>
+<button type="button" aria-pressed="false" data-demo="soft" data-fr="Logiciel ordinateur" data-en="Desktop software">Logiciel ordinateur</button>
+<button type="button" aria-pressed="false" data-demo="tv" data-fr="Projection télévision" data-en="TV projection">Projection télévision</button>
+</div>
+<div class="demoGrid">
+<div class="demoImg" id="demoBox" data-kind="app"><img id="demoImg" src="assets/app-accueil.webp" width="390" height="931" loading="lazy" decoding="async" alt="Capture application e-System Church"></div>
+<div>
+<h3 id="demoTitle" style="margin-top:0;font-size:24px"></h3>
+<p id="demoText" style="color:var(--mut);font-size:17px"></p>
+<ul class="steps" id="demoSteps"></ul>
+</div>
+</div></div></section>
+
+<section class="rolesSec" id="roles"><div class="wrap">
+<h2 data-fr="Chacun voit son travail" data-en="Everyone sees their own work">Chacun voit son travail</h2>
+<p class="sub" data-fr="Cinq parcours réels. Aucun menu inutile pour le rôle." data-en="Five real journeys. No useless menus for the role.">Cinq parcours réels. Aucun menu inutile pour le rôle.</p>
+<div class="tabs" id="roleTabs">
+<button type="button" class="on" aria-pressed="true" data-role="pasteur" data-fr="Pasteur" data-en="Pastor">Pasteur</button>
+<button type="button" aria-pressed="false" data-role="tresorier" data-fr="Trésorier" data-en="Treasurer">Trésorier</button>
+<button type="button" aria-pressed="false" data-role="secretaire" data-fr="Secrétaire" data-en="Secretary">Secrétaire</button>
+<button type="button" aria-pressed="false" data-role="fidele" data-fr="Fidèle" data-en="Member">Fidèle</button>
+<button type="button" aria-pressed="false" data-role="leader" data-fr="Leader et réseau" data-en="Leader and network">Leader et réseau</button>
+</div>
+<div class="grid3" id="roleCards"></div>
+</div></section>
+
+<section class="alt" id="fonctions"><div class="wrap">
+<h2 data-fr="Fonctions essentielles" data-en="Essential features">Fonctions essentielles</h2>
+<p class="sub" data-fr="Touchez une fonction pour le détail. Rien de décoratif." data-en="Tap a feature for details. Nothing decorative.">Touchez une fonction pour le détail. Rien de décoratif.</p>
+<div class="grid2" id="featList"></div>
+<div class="grid4" style="margin-top:22px">
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a15 15 0 0 1 18 0M6.5 12.5a10 10 0 0 1 11 0M10 16a5 5 0 0 1 4 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/><path d="M4 4l16 16"/></svg></div><h3 data-fr="Hors ligne" data-en="Offline">Hors ligne</h3><p data-fr="Saisie gardée, synchronisation reprise au retour du réseau." data-en="Entries kept, sync resumes when the network returns.">Saisie gardée, synchronisation reprise au retour du réseau.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h3v3h-3zM20 17v3h-3"/></svg></div><h3 data-fr="QR signé 30 s" data-en="Signed QR, 30 s">QR signé 30 s</h3><p data-fr="Code renouvelé. Doublon refusé. Nouveau accueilli avec accord." data-en="Rotating code. Duplicates refused. Newcomer welcomed with consent.">Code renouvelé. Doublon refusé. Nouveau accueilli avec accord.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z"/></svg></div><h3 data-fr="Dons directs" data-en="Direct giving">Dons directs</h3><p data-fr="Argent vers le compte marchand de votre église. Jamais détenu ici." data-en="Money to your church merchant account. Never held here.">Argent vers le compte marchand de votre église. Jamais détenu ici.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h6M9 17h6"/></svg></div><h3 data-fr="Rapports pays" data-en="Country reports">Rapports pays</h3><p data-fr="Modèle du pays verrouillé. Canada T3010, SYCEBNL UEMOA." data-en="Locked country template. Canada T3010, SYCEBNL UEMOA.">Modèle du pays verrouillé. Canada T3010, SYCEBNL UEMOA.</p></div>
+</div>
+<a class="btn mobileCta" href="#tarifs" data-fr="Voir les tarifs" data-en="See pricing">Voir les tarifs</a>
+</div></section>
+
+<section id="tarifs"><div class="wrap">
+<h2 id="tarifsTitle">Tarifs FCFA, limites exactes</h2>
+<p class="sub" id="tarifsSub"></p>
+<div class="pricingControls">
+<div class="toggle" id="regionToggle" role="group" aria-label="Grille tarifaire / Pricing grid">
+<button type="button" class="on" aria-pressed="true" data-region="fcfa">FCFA</button>
+<button type="button" aria-pressed="false" data-region="ca">Canada · CAD</button>
+</div>
+<div class="toggle" id="billToggle">
+<button type="button" class="on" aria-pressed="true" data-bill="an" data-fr="Annuel" data-en="Yearly">Annuel</button>
+<button type="button" aria-pressed="false" data-bill="mois" data-fr="Mensuel" data-en="Monthly">Mensuel</button>
+</div>
+</div>
+<div class="plans" id="plans"></div>
+<div class="grid2 bigPlans">
+<div class="card"><h3 data-fr="Sur mesure" data-en="Custom">Sur mesure</h3>
+<p data-fr="Au-delà de 150 000 membres ou 150 annexes. Plafonds, stockage et accompagnement selon usage réel." data-en="Beyond 150,000 members or 150 branches. Caps, storage and support by real usage.">Au-delà de 150 000 membres ou 150 annexes. Plafonds, stockage et accompagnement selon usage réel.</p>
+<div class="price" id="customPrice"></div>
+<p class="go"><a class="btn ghost" href="mailto:e-system@connexionprophetique.com?subject=Devis%20sur%20mesure%20e-System%20Church" data-fr="Demander un devis" data-en="Request a quote">Demander un devis</a></p></div>
+<div class="card"><h3 data-fr="Million" data-en="Million">Million</h3>
+<p data-fr="Réseaux jusqu’à 1 000 000 de membres. Annexes, stockage et migration chiffrés au devis." data-en="Networks up to 1,000,000 members. Branches, storage and migration priced in the quote.">Réseaux jusqu’à 1 000 000 de membres. Annexes, stockage et migration chiffrés au devis.</p>
+<div class="price" id="millionPrice"></div>
+<p class="go"><a class="btn ghost" href="mailto:e-system@connexionprophetique.com?subject=Devis%20Million%20e-System%20Church" data-fr="Demander un devis" data-en="Request a quote">Demander un devis</a></p></div>
+</div>
+<p class="note" style="margin-top:14px" data-fr="Cellule locale gratuite, pack stockage payant si besoin. Mouvement et Association, prix confirmés selon votre organisation, sans prix promis ici." data-en="Local cell free, paid storage pack if needed. Movement and Association, prices confirmed for your organization, no price promised here.">Cellule locale gratuite, pack stockage payant si besoin. Mouvement et Association, prix confirmés selon votre organisation, sans prix promis ici.</p>
+
+<div class="guard">
+<h3 data-fr="Plafond élevé ne veut pas dire usage illimité" data-en="A high cap does not mean unlimited usage">Plafond élevé ne veut pas dire usage illimité</h3>
+<ul>
+<li data-fr="Nombre d’annexes plafonné par forfait. Création verrouillée au plafond, compteur visible." data-en="Number of branches capped by plan. Creation locked at the cap, counter visible.">Nombre d’annexes plafonné par forfait. Création verrouillée au plafond, compteur visible.</li>
+<li data-fr="Membres des annexes additionnés au plafond membres. Aucun contournement par annexe." data-en="Branch members added to the member cap. No bypass through branches.">Membres des annexes additionnés au plafond membres. Aucun contournement par annexe.</li>
+<li data-fr="Ajouts verrouillés au plafond. Compteur, restant et prochain forfait visibles." data-en="Additions locked at the cap. Counter, remaining room and next plan visible.">Ajouts verrouillés au plafond. Compteur, restant et prochain forfait visibles.</li>
+<li data-fr="0 Go Gratuit et Mission. 1 Go inclus dès Base, Croissance, Grande et Réseau compris. Au-delà, pack payant seulement." data-en="0 GB on Free and Mission. 1 GB included from Base, including Growth, Large and Network. Beyond that, paid pack only.">0 Go Gratuit et Mission. 1 Go inclus dès Base, Croissance, Grande et Réseau compris. Au-delà, pack payant seulement.</li>
+<li data-fr="Grâce de cinq jours après échéance. Ensuite lecture seule jusqu’à paiement." data-en="Five day grace period after the due date. Then read only until payment.">Grâce de cinq jours après échéance. Ensuite lecture seule jusqu’à paiement.</li>
+<li id="guardPay"></li>
+</ul>
+<div class="packs">
+<div class="pack"><b>1 Go</b><span data-fr="inclus dès Base" data-en="included from Base">inclus dès Base</span></div>
+<div class="pack"><b>5 Go</b><span id="pack5"></span></div>
+<div class="pack"><b>10 Go</b><span id="pack10"></span></div>
+<div class="pack"><b>25 Go</b><span id="pack25"></span></div>
+</div>
+<p class="note" style="margin:12px 0 0" data-fr="Gratuit et Mission, aucun fichier sans pack. Dès Base, 1 Go inclus, packs ajoutés au-delà. Packs facturés en lignes séparées, quota et reste affichés." data-en="Free and Mission, no files without a pack. From Base, 1 GB included, packs added beyond that. Packs billed as separate lines, quota and remaining space shown.">Gratuit et Mission, aucun fichier sans pack. Dès Base, 1 Go inclus, packs ajoutés au-delà. Packs facturés en lignes séparées, quota et reste affichés.</p>
+</div>
+
+<div class="card calc">
+<div>
+<div class="calcNums">
+<div class="grow"><label for="membersRange"><span data-fr="Combien de membres réels ?" data-en="How many real members?">Combien de membres réels ?</span></label>
+<input type="range" id="membersRange" min="0" max="15" step="1" value="3"></div>
+<div style="width:130px"><label for="membersNum"><span data-fr="Membres exacts" data-en="Exact members">Membres exacts</span></label>
+<input type="number" id="membersNum" min="1" max="1000000" value="320"></div>
+<div style="width:130px"><label for="branchesNum"><span data-fr="Annexes" data-en="Branches">Annexes</span></label>
+<input type="number" id="branchesNum" min="0" max="100000" value="1"></div>
+</div>
+<p class="note" data-fr="Forfait retenu selon membres et annexes. Le plus haut des deux plafonds décide." data-en="Plan chosen by members and branches. The higher of the two caps decides.">Forfait retenu selon membres et annexes. Le plus haut des deux plafonds décide.</p>
+</div>
+<div><div class="calcOut" id="calcOut" aria-live="polite"></div><p class="note" id="calcNote"></p>
+<button class="btn" type="button" id="calcGo" data-fr="Essayer ce forfait" data-en="Try this plan">Essayer ce forfait</button></div>
+</div>
+</div></section>
+
+<section class="alt cmpSec" id="comparaison"><div class="wrap">
+<h2 data-fr="Cahiers perdus ou système clair" data-en="Lost notebooks or a clear system">Cahiers perdus ou système clair</h2>
+<p class="sub" data-fr="Listes papier, écarts de fin de mois, annexes invisibles. Comparaison honnête, sans dénigrer personne." data-en="Paper lists, month end gaps, invisible branches. An honest comparison, disparaging no one.">Listes papier, écarts de fin de mois, annexes invisibles. Comparaison honnête, sans dénigrer personne.</p>
+<table><thead><tr><th data-fr="Sujet" data-en="Topic">Sujet</th><th data-fr="Cahiers et tableurs" data-en="Notebooks and spreadsheets">Cahiers et tableurs</th><th>e-System Church</th></tr></thead>
+<tbody id="cmpBody"></tbody></table>
+</div></section>
+
+<section id="essai"><div class="wrap">
+<h2 data-fr="Essai 30 jours, sans carte" data-en="30-day trial, no card">Essai 30 jours, sans carte</h2>
+<p class="sub" data-fr="Demande par courriel. Aucun compte créé sur cette page. Votre demande part seulement si vous touchez le bouton d envoi." data-en="Request by email. No account created on this page. Your request leaves only if you tap the send button.">Demande par courriel. Aucun compte créé sur cette page. Votre demande part seulement si vous touchez le bouton d’envoi.</p>
+<div class="trialBox">
+<h3 data-fr="Après les 30 jours" data-en="After the 30 days">Après les 30 jours</h3>
+<ul>
+<li data-fr="Aucune carte demandée pour commencer l’essai." data-en="No card asked to start the trial.">Aucune carte demandée pour commencer l’essai.</li>
+<li data-fr="Sans forfait payant choisi, retour au gratuit 50 membres." data-en="With no paid plan chosen, back to free for 50 members.">Sans forfait payant choisi, retour au gratuit 50 membres.</li>
+<li data-fr="Données gardées, aucun débit surprise." data-en="Data kept, no surprise charge.">Données gardées, aucun débit surprise.</li>
+<li data-fr="Paiement seulement par un moyen réellement branché et utilisable dans votre pays, confirmé à l’activation." data-en="Payment only through a method actually connected and usable in your country, confirmed at activation.">Paiement seulement par un moyen réellement branché et utilisable dans votre pays, confirmé à l’activation.</li>
+</ul>
+</div>
+<ul class="steps" id="migSteps" style="margin-bottom:18px">
+<li><span class="n">1</span><div><b data-fr="Importez vos listes" data-en="Import your lists">Importez vos listes</b><p data-fr="CSV, XLSX, reçus relus. Aperçu avant écriture." data-en="CSV, XLSX, receipts reviewed. Preview before writing.">CSV, XLSX, reçus relus. Aperçu avant écriture.</p></div></li>
+<li><span class="n">2</span><div><b data-fr="Vérifiez les doublons" data-en="Check duplicates">Vérifiez les doublons</b><p data-fr="Erreurs et totaux montrés. Compteur membres réel." data-en="Errors and totals shown. Real member counter.">Erreurs et totaux montrés. Compteur membres réel.</p></div></li>
+<li><span class="n">3</span><div><b data-fr="Formez, exportez" data-en="Train, export">Formez, exportez</b><p data-fr="Équipe formée par rôle. Données exportables." data-en="Team trained by role. Data exportable.">Équipe formée par rôle. Données exportables.</p></div></li>
+</ul>
+<form class="form" id="trialForm" novalidate>
+<div><label for="fOrg"><span data-fr="Type d’organisation" data-en="Organization type">Type d’organisation</span></label>
+<select id="fOrg">
+<option data-fr="Église" data-en="Church">Église</option>
+<option data-fr="Mouvement" data-en="Movement">Mouvement</option>
+<option data-fr="Cellule" data-en="Cell">Cellule</option>
+<option data-fr="Association" data-en="Association">Association</option>
+</select></div>
+<div><label for="fChurch"><span data-fr="Nom de l’organisation" data-en="Organization name">Nom de l’organisation</span></label>
+<input type="text" id="fChurch" required autocomplete="organization" placeholder="Église exemple" data-ph-fr="Église exemple" data-ph-en="Sample church"></div>
+<div><label for="fName"><span data-fr="Votre nom" data-en="Your name">Votre nom</span></label>
+<input type="text" id="fName" required autocomplete="name" placeholder="Nom et prénom" data-ph-fr="Nom et prénom" data-ph-en="Full name"></div>
+<div><label for="fContact"><span data-fr="Courriel ou téléphone" data-en="Email or phone">Courriel ou téléphone</span></label>
+<input type="text" id="fContact" required autocomplete="email" placeholder="vous@exemple.org" data-ph-fr="vous@exemple.org" data-ph-en="you@example.org"></div>
+<div><label for="fCountry"><span data-fr="Pays" data-en="Country">Pays</span></label>
+<select id="fCountry"><option value="ci">Côte d'Ivoire</option><option value="ca">Canada</option><option value="fr">France</option><option value="other" data-fr="Autre pays" data-en="Other country">Autre pays</option></select></div>
+<div><label for="fMembers"><span data-fr="Membres réels estimés" data-en="Estimated real members">Membres réels estimés</span></label>
+<input type="number" id="fMembers" min="1" max="1000000" value="120" required></div>
+<div><label for="fBranches"><span data-fr="Nombre d’annexes" data-en="Number of branches">Nombre d’annexes</span></label>
+<input type="number" id="fBranches" min="0" max="100000" value="0" required></div>
+<div><label for="fRole"><span data-fr="Votre rôle" data-en="Your role">Votre rôle</span></label>
+<select id="fRole"><option data-fr="Pasteur" data-en="Pastor">Pasteur</option><option data-fr="Leader" data-en="Leader">Leader</option><option data-fr="Trésorier" data-en="Treasurer">Trésorier</option><option data-fr="Secrétaire" data-en="Secretary">Secrétaire</option><option data-fr="Autre responsable" data-en="Other leader">Autre responsable</option></select></div>
+<div class="full"><label class="consent" for="fConsent">
+<input type="checkbox" id="fConsent" required>
+<span data-fr="J accepte d être recontacté pour la démo et l essai. Aucun envoi sans mon accord." data-en="I agree to be contacted about the demo and trial. Nothing sent without my consent.">J’accepte d’être recontacté pour la démo et l’essai. Aucun envoi sans mon accord.</span>
+</label></div>
+<div><button class="btn" type="submit" data-fr="Préparer ma demande" data-en="Prepare my request">Préparer ma demande</button></div>
+<div><a class="btn ghost" href="mailto:e-system@connexionprophetique.com?subject=Demande%20de%20d%C3%A9mo%20e-System%20Church" data-fr="Demander une démo par courriel" data-en="Request a demo by email">Demander une démo par courriel</a></div>
+</form>
+<div class="result" id="trialResult" hidden></div>
+</div></section>
+
+<section class="alt" id="securite"><div class="wrap">
+<h2 data-fr="Sécurité et confidentialité" data-en="Security and privacy">Sécurité et confidentialité</h2>
+<p class="sub" data-fr="Droits par rôle, historique gardé, suppression réelle sur demande." data-en="Role-based rights, history kept, real deletion on request.">Droits par rôle, historique gardé, suppression réelle sur demande.</p>
+<div class="grid3">
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div><h3 data-fr="Accès par rôle" data-en="Role access">Accès par rôle</h3><p data-fr="Chacun voit son périmètre. Responsable nommé, révocable, historisé. Double authentification possible." data-en="Each person sees their scope. Named manager, revocable, logged. Two-factor authentication available.">Chacun voit son périmètre. Responsable nommé, révocable, historisé. Double authentification possible.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></div><h3 data-fr="Données à vous" data-en="Your data stays yours">Données à vous</h3><p data-fr="Sauvegarde et export possibles. Argent des dons vers votre compte marchand." data-en="Backup and export available. Donation money goes to your merchant account.">Sauvegarde et export possibles. Argent des dons vers votre compte marchand.</p></div>
+<div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></div><h3 data-fr="Suppression compte" data-en="Account deletion">Suppression compte</h3><p data-fr="Dans l’application, Paramètres puis Supprimer mon compte. Masqué aussitôt, purge après 30 jours sans contestation." data-en="In the app, Settings then Delete my account. Hidden immediately, purged after 30 days without dispute.">Dans l’application, Paramètres puis Supprimer mon compte. Masqué aussitôt, purge après 30 jours sans contestation.</p></div>
+</div>
+<h3 class="storeTitle" data-fr="Téléchargements et accès" data-en="Downloads and access">Téléchargements et accès</h3>
+<p class="sub" style="margin-bottom:14px" data-fr="Version web ouverte maintenant. Logiciel et applications selon validation finale, aucun lien inventé." data-en="Web version open now. Software and apps after final approval, no invented link.">Version web ouverte maintenant. Logiciel et applications selon validation finale, aucun lien inventé.</p>
+<div class="store">
+<div class="card"><h3 data-fr="Logiciel ordinateur" data-en="Desktop software">Logiciel ordinateur</h3><p data-fr="Inclus dans l’abonnement. Lien de téléchargement fourni à l’activation du compte." data-en="Included in the subscription. Download link provided when the account is activated.">Inclus dans l’abonnement. Lien de téléchargement fourni à l’activation du compte.</p>
+<a class="btn ghost" href="mailto:e-system@connexionprophetique.com?subject=T%C3%A9l%C3%A9chargement%20logiciel%20e-System%20Church" data-fr="Demander le téléchargement" data-en="Request the download">Demander le téléchargement</a></div>
+<div class="card"><h3>Google Play</h3><p data-fr="Application Android prête. Aucun lien Play officiel encore, publication après validation finale." data-en="Android app ready. No official Play link yet, publication after final approval.">Application Android prête. Aucun lien Play officiel encore, publication après validation finale.</p>
+<a class="btn ghost" href="mailto:e-system@connexionprophetique.com?subject=Pr%C3%A9venir%20Google%20Play%20e-System%20Church" data-fr="Être prévenu Play" data-en="Notify me about Play">Être prévenu Play</a>
+<a class="btn ghost privLink" href="/privacy.html" target="_blank" rel="noopener" data-fr="Confidentialité" data-en="Privacy policy">Confidentialité</a></div>
+<div class="card"><h3>iOS</h3><p data-fr="En cours. Aucun achat dans l’application iOS." data-en="In progress. No purchase inside the iOS app.">En cours. Aucun achat dans l’application iOS.</p>
+<a class="btn ghost" href="mailto:e-system@connexionprophetique.com?subject=Pr%C3%A9venir%20iOS%20e-System%20Church" data-fr="Être prévenu iOS" data-en="Notify me about iOS">Être prévenu iOS</a></div>
+<div class="card"><h3 data-fr="Contact démo" data-en="Demo contact">Contact démo</h3><p>e-system@connexionprophetique.com</p>
+<button class="btn ghost" type="button" id="copyMail" data-fr="Copier le courriel" data-en="Copy email">Copier le courriel</button></div>
+</div></div></section>
+
+<section id="faq"><div class="wrap">
+<h2 data-fr="Questions fréquentes" data-en="Frequently asked questions">Questions fréquentes</h2>
+<p class="sub" data-fr="Objections réelles, réponses courtes." data-en="Real objections, short answers.">Objections réelles, réponses courtes.</p>
+<div id="faqList"></div>
+</div></section>
+
+<section class="alt" id="legal"><div class="wrap">
+<h2 data-fr="Conditions et mentions légales" data-en="Terms and legal notice">Conditions et mentions légales</h2>
+<p class="sub" data-fr="Règles courtes, lisibles avant inscription." data-en="Short rules, readable before signup.">Règles courtes, lisibles avant inscription.</p>
+<div class="grid2">
+<div class="card" id="conditions"><h3 data-fr="Conditions d’utilisation" data-en="Terms of use">Conditions d’utilisation</h3>
+<ul class="legalList">
+<li data-fr="Compte réservé à votre organisation et aux personnes que vous autorisez." data-en="Account reserved for your organization and the people you authorize.">Compte réservé à votre organisation et aux personnes que vous autorisez.</li>
+<li id="legalTariff"></li>
+<li data-fr="Essai 30 jours sans carte. Après l’essai, gratuit 50 membres sans forfait payant choisi, données gardées, aucun débit surprise." data-en="30-day trial, no card. After the trial, free for 50 members with no paid plan chosen, data kept, no surprise charge.">Essai 30 jours sans carte. Après l’essai, gratuit 50 membres sans forfait payant choisi, données gardées, aucun débit surprise.</li>
+<li data-fr="Aucun moyen de paiement promis sur cette page. Seul un moyen réellement branché et utilisable dans votre pays est proposé à l’activation." data-en="No payment method promised on this page. Only a method actually connected and usable in your country is offered at activation.">Aucun moyen de paiement promis sur cette page. Seul un moyen réellement branché et utilisable dans votre pays est proposé à l’activation.</li>
+<li data-fr="Plafonds membres, annexes et stockage selon forfait. Ajouts verrouillés aux plafonds." data-en="Member, branch and storage caps by plan. Additions locked at the caps.">Plafonds membres, annexes et stockage selon forfait. Ajouts verrouillés aux plafonds.</li>
+<li data-fr="Grâce de cinq jours après échéance, ensuite lecture seule jusqu’à paiement." data-en="Five day grace period after the due date, then read only until payment.">Grâce de cinq jours après échéance, ensuite lecture seule jusqu’à paiement.</li>
+<li data-fr="Dons vers le compte marchand de votre église. La plateforme ne détient jamais cet argent." data-en="Giving goes to your church merchant account. The platform never holds this money.">Dons vers le compte marchand de votre église. La plateforme ne détient jamais cet argent.</li>
+<li data-fr="Suppression de compte masquée aussitôt, purge après 30 jours sans contestation." data-en="Account deletion hidden immediately, purged after 30 days without dispute.">Suppression de compte masquée aussitôt, purge après 30 jours sans contestation.</li>
+<li data-fr="Inscription après validation de votre demande. Aucun compte créé par ce formulaire." data-en="Signup after your request is approved. No account created by this form.">Inscription après validation de votre demande. Aucun compte créé par ce formulaire.</li>
+</ul></div>
+<div class="card" id="mentions"><h3 data-fr="Mentions légales" data-en="Legal notice">Mentions légales</h3>
+<ul class="legalList">
+<li data-fr="Éditeur, CONNEXION PROPHÉTIQUE Canada." data-en="Publisher, CONNEXION PROPHÉTIQUE Canada.">Éditeur, CONNEXION PROPHÉTIQUE Canada.</li>
+<li><span data-fr="Contact, " data-en="Contact, ">Contact, </span><a href="mailto:e-system@connexionprophetique.com">e-system@connexionprophetique.com</a></li>
+<li data-fr="Logo, textes et captures, propriété de l’éditeur. Captures d’église exemple anonymisée." data-en="Logo, texts and screenshots, publisher property. Anonymized sample church screenshots.">Logo, textes et captures, propriété de l’éditeur. Captures d’église exemple anonymisée.</li>
+<li><a href="/privacy.html" target="_blank" rel="noopener" data-fr="Politique de confidentialité" data-en="Privacy policy">Politique de confidentialité</a></li>
+<li><a href="/suppression-compte.html" data-fr="Demander la suppression de compte" data-en="Request account deletion">Demander la suppression de compte</a></li>
+<li><a href="/app/" target="_blank" rel="noopener" data-fr="Accès direct application" data-en="Direct app access">Accès direct application</a></li>
+</ul></div>
+</div></div></section>
+
+</main>
+
+<footer><div class="wrap foot">
+<div class="footBrand"><img src="assets/logo.webp" width="160" height="160" loading="lazy" alt=""><b>e-System Church</b></div>
+<div class="footNav"><a class="footMail" href="mailto:e-system@connexionprophetique.com">e-system@connexionprophetique.com</a>
+<nav class="footLinks" data-aria-fr="Liens pied de page" data-aria-en="Footer links" aria-label="Liens pied de page">
+<a href="#logiciel" data-fr="Logiciel" data-en="Software">Logiciel</a>
+<a href="#organisations" data-fr="Organisations" data-en="Organizations">Organisations</a>
+<a href="#demo" data-fr="Démonstration" data-en="Demo">Démonstration</a>
+<a href="#tarifs" data-fr="Tarifs" data-en="Pricing">Tarifs</a>
+<a href="#faq">FAQ</a>
+<a href="#essai" data-fr="Commencer gratuit" data-en="Start free">Commencer gratuit</a>
+<a href="/app/" target="_blank" rel="noopener" data-fr="Accès direct" data-en="Direct access">Accès direct</a>
+<a href="/privacy.html" target="_blank" rel="noopener" data-fr="Confidentialité" data-en="Privacy policy">Confidentialité</a>
+<a href="#conditions" data-fr="Conditions" data-en="Terms">Conditions</a>
+<a href="#mentions" data-fr="Mentions légales" data-en="Legal notice">Mentions légales</a>
+<a href="/suppression-compte.html" data-fr="Demander suppression compte" data-en="Request account deletion">Demander suppression compte</a>
+</nav></div>
+</div>
+<div class="wrap copy"><b>© <span id="copyYear">2026</span> e-System Church.</b> <span data-fr="Tous droits réservés. Éditeur, CONNEXION PROPHÉTIQUE Canada." data-en="All rights reserved. Publisher, CONNEXION PROPHÉTIQUE Canada.">Tous droits réservés. Éditeur, CONNEXION PROPHÉTIQUE Canada.</span></div></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+var lang='fr';
+var ICON={
+ eye:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="3"/></svg>',
+ file:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h6M9 17h6"/></svg>',
+ shield:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+ heart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z"/></svg>',
+ chart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
+ users:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 20c.8-3.4 3-5 6-5s5.2 1.6 6 5M15.5 15.4c2.4.2 4 1.7 4.7 4.6"/></svg>',
+ check:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>',
+ mail:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 8l9 6 9-6"/></svg>',
+ qr:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h3v3h-3zM20 17v3h-3"/></svg>',
+ book:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H5zM5 4v16M9 8h6"/></svg>'
+};
+var T={
+demo:{
+ app:{img:'assets/app-accueil.webp',w:390,h:931,fr:{t:'Application, accueil fidèle',x:'Le fidèle pointe sa présence, suit les cultes, donne et retrouve sa carte.',s:['Invitation dans la zone du culte','Scan QR, présence pointée','Aucun suivi permanent'],alt:'Capture application e-System Church, accueil fidèle'},en:{t:'App, member home',x:'Members check in, follow services, give and find their card.',s:['Invitation in the service zone','QR scan, attendance checked','No permanent tracking'],alt:'e-System Church app screenshot, member home'}},
+ soft:{img:'assets/logiciel-import.webp',w:1200,h:390,fr:{t:'Logiciel ordinateur, import général',x:'Le bureau travaille grand écran. Aperçu avant import, rien écrit sans confirmation.',s:['Membres, groupes, finances','Erreurs et doublons montrés','Confirmation avant écriture'],alt:'Capture logiciel ordinateur, import général'},en:{t:'Desktop software, general import',x:'The office works on a big screen. Preview before import, nothing written without confirmation.',s:['Members, groups, finances','Errors and duplicates shown','Confirmation before writing'],alt:'Desktop software screenshot, general import'}},
+ tv:{img:'assets/projection-tv.webp',w:1152,h:649,fr:{t:'Projection télévision, bienvenue QR',x:'Le QR s’affiche au grand écran. Un scan suffit, nouveau accueilli en douceur.',s:['Nouveau code toutes les 30 secondes','Membre reconnu automatiquement','Présents comptés en direct'],alt:'Capture projection télévision, QR de bienvenue'},en:{t:'TV projection, QR welcome',x:'The QR shows on the big screen. One scan is enough, newcomers welcomed gently.',s:['New code every 30 seconds','Member recognized automatically','Attendance counted live'],alt:'TV projection screenshot, welcome QR'}}
+},
+roles:{
+ pasteur:[['eye','Vue du dimanche','Présences, nouveaux, annexes en un coup d’œil.','Sunday view','Attendance, newcomers, branches at a glance.'],['file','Rapports prêts','Chiffres du mois sans relancer le trésorier.','Reports ready','Monthly figures without chasing the treasurer.'],['shield','Droits maîtrisés','Responsables nommés par périmètre, historique gardé.','Controlled rights','Managers named by scope, history kept.']],
+ tresorier:[['heart','Dons tracés','Chaque don daté, reçu émis, solde suivi.','Traced giving','Every gift dated, receipt issued, balance tracked.'],['chart','Comptabilité claire','Journal, balance, rapprochement, clôture guidée.','Clear accounting','Journal, balance, reconciliation, guided closing.'],['file','Rapport du pays','Modèle verrouillé, dépôt suivi, décompte arrêté.','Country report','Locked template, filing tracked, countdown stopped.']],
+ secretaire:[['users','Membres à jour','Fiches, groupes, cellules, anniversaires suivis.','Members up to date','Records, groups, cells, birthdays tracked.'],['check','Présences propres','QR pointé, doublon refusé, absent relancé.','Clean attendance','QR checked, duplicates refused, absentees followed up.'],['mail','Nouveaux suivis','Visiteur accueilli, suivi assigné, aucun oubli.','Newcomers followed','Visitor welcomed, follow-up assigned, none forgotten.']],
+ leader:[['eye','Réseau en un coup d’œil','Églises affiliées, annexes et satellites selon droits accordés.','Network at a glance','Affiliated churches, branches and satellites by granted rights.'],['shield','Périmètres séparés','Chaque organisation garde ses données et ses responsables.','Separate scopes','Each organization keeps its data and managers.'],['chart','Vue consolidée','Chiffres du réseau sans écraser les chiffres locaux.','Consolidated view','Network figures without overwriting local figures.']],
+ fidele:[['qr','Carte et QR','Carte membre vivante, présence en un scan.','Card and QR','Live member card, attendance in one scan.'],['heart','Don simple','Don vers le compte de son église, reçu gardé.','Simple giving','Gift to their church account, receipt kept.'],['book','Cultes et Bible','Horaires, activités, enseignements au téléphone.','Services and Bible','Times, activities, teachings on the phone.']]
+},
+feats:[
+ ['Membres et groupes','Fiches, départements, cellules, familles, annexes. Recherche rapide, droits par rôle.','Members and groups','Records, departments, cells, families, branches. Fast search, role rights.'],
+ ['Cultes et présences','Horaires, conflits signalés, QR signé 30 secondes, accueil des nouveaux.','Services and attendance','Times, conflicts flagged, signed 30 second QR, newcomer welcome.'],
+ ['Finances complètes','Recettes, dépenses, reçus, paie du personnel, clôture et rapports pays.','Full finances','Income, expenses, receipts, staff payroll, closing and country reports.'],
+ ['Projection et régie','Versets, paroles, images, vidéo vers la télévision. Aperçu avant envoi.','Projection and control room','Verses, lyrics, images, video to the TV. Preview before sending.'],
+ ['Réseaux d’organisations','Église, mouvement, cellule, association. Périmètres séparés, membres additionnés au plafond.','Organization networks','Church, movement, cell, association. Separate scopes, members added to the cap.'],
+ ['Import et export','Aperçu, erreurs, doublons, totaux. Confirmation avant écriture, export libre.','Import and export','Preview, errors, duplicates, totals. Confirmation before writing, free export.'],
+ ['Vie de l’église','Bible, enseignements, activités, anniversaires. Témoignages publiés après validation du responsable.','Church life','Bible, teachings, activities, birthdays. Testimonies published after manager approval.'],
+ ['Accueil et visiteurs','Visiteur accueilli le jour même, suivi assigné, aucun compte créé sans accord.','Welcome and visitors','Visitor welcomed the same day, follow-up assigned, no account created without consent.']
+],
+plans:[
+ {fr:'Gratuit',en:'Free',cap:50,branches:0,storage:0,priceFcfa:0,priceCad:0,audFr:'Petite église ou cellule qui démarre.',audEn:'Small church or cell getting started.',fFr:['Membres et présences QR','Carte membre et cultes','0 annexe, 0 Go inclus'],fEn:['Members and QR attendance','Member card and services','0 branches, 0 GB included']},
+ {fr:'Mission',en:'Mission',cap:500,branches:1,storage:0,priceFcfa:60000,priceCad:348,audFr:'Église en croissance, finances à clarifier.',audEn:'Growing church, finances to clarify.',fFr:['Tout Gratuit, plafond 500','Dons tracés et reçus','Import de vos listes','0 Go inclus, pack payant si besoin'],fEn:['Everything in Free, cap 500','Traced giving and receipts','Import your lists','0 GB included, paid pack if needed']},
+ {fr:'Base',en:'Base',cap:5000,branches:5,storage:1,priceFcfa:150000,priceCad:708,audFr:'Église établie, bureau et grand écran.',audEn:'Established church, office and big screen.',fFr:['Tout Mission, plafond 5 000','Logiciel ordinateur et projection TV','Rapports pays préparés','1 Go inclus, pack payant au-delà'],fEn:['Everything in Mission, cap 5,000','Desktop software and TV projection','Country reports prepared','1 GB included, paid pack beyond that']},
+ {fr:'Croissance',en:'Growth',cap:15000,branches:15,storage:1,priceFcfa:300000,priceCad:1188,audFr:'Annexes et cellules à coordonner.',audEn:'Branches and cells to coordinate.',fFr:['Tout Base, plafond 15 000','15 annexes maximum','Paie du personnel suivie'],fEn:['Everything in Base, cap 15,000','15 branches maximum','Staff payroll tracked']},
+ {fr:'Grande',en:'Large',cap:50000,branches:50,storage:1,priceFcfa:600000,priceCad:2148,audFr:'Plusieurs sites, droits par périmètre.',audEn:'Several sites, rights by scope.',fFr:['Tout Croissance, plafond 50 000','Vue consolidée des sites','Compteur et quotas visibles'],fEn:['Everything in Growth, cap 50,000','Consolidated site view','Counter and quotas visible']},
+ {fr:'Réseau',en:'Network',cap:150000,branches:150,storage:1,priceFcfa:1200000,priceCad:4188,audFr:'Église mère ou tutelle, réseau complet.',audEn:'Mother church or oversight body, full network.',fFr:['Tout Grande, plafond 150 000','Réseau complet selon droits','Migration accompagnée'],fEn:['Everything in Large, cap 150,000','Full network by rights','Guided migration']}
+],
+cmp:[
+ ['Présences','Comptage manuel, listes perdues','QR 30 s, doublon refusé','Attendance','Manual counting, lost lists','30 s QR, duplicates refused'],
+ ['Finances','Écritures après coup, écarts','Dons tracés, reçus, clôture','Finances','Entries after the fact, gaps','Traced gifts, receipts, closing'],
+ ['Nouveaux','Nom sur papier, suivi oublié','Accueil guidé, suivi assigné','Newcomers','Name on paper, follow-up forgotten','Guided welcome, assigned follow-up'],
+ ['Annexes','Chiffres par téléphone','Vue réseau selon droits','Branches','Figures by phone','Network view by rights'],
+ ['Rapport annuel','Refait à zéro chaque année','Préparé depuis les écritures','Annual report','Rebuilt from scratch yearly','Prepared from the entries'],
+ ['Hors ligne','Cahier seul, ressaisie ensuite','Saisie gardée, sync reprise','Offline','Notebook only, retyped later','Entries kept, sync resumes']
+],
+faq:[
+ ['Internet faible chez nous ?','Saisie hors ligne gardée. Synchronisation reprise au retour du réseau.','Weak internet here?','Offline entries kept. Sync resumes when the network returns.'],
+ ['Nos listes sont sur Excel ?','Import CSV ou XLSX avec aperçu. Erreurs et doublons montrés avant écriture.','Our lists are in Excel?','CSV or XLSX import with preview. Errors and duplicates shown before writing.'],
+ ['Qui reçoit l’argent des dons ?','Votre compte marchand d’église. La plateforme ne le détient jamais.','Who receives donation money?','Your church merchant account. The platform never holds it.'],
+ ['Petite église, ça vaut le coup ?','Gratuit jusqu’à 50 membres, sans carte. Vous grandissez, le forfait suit.','Small church, is it worth it?','Free up to 50 members, no card. As you grow, the plan follows.'],
+ ['Grande église, système saturé ?','Membres et nombre d’annexes plafonnés par forfait. 0 Go Gratuit et Mission, 1 Go inclus dès Base, pack payant au-delà. Ajouts verrouillés aux plafonds.','Large church, system saturated?','Members and branch count capped by plan. 0 GB on Free and Mission, 1 GB included from Base, paid pack beyond that. Additions locked at the caps.'],
+ ['Cellule, mouvement, association ?','Chaque type a son parcours et son vocabulaire. Choisissez votre type dans le formulaire.','Cell, movement, association?','Each type has its own journey and words. Choose your type in the form.'],
+ ['Et sur iPhone ?','iOS en cours, sans achat dans l’application. Android prêt, publication Play après validation.','What about iPhone?','iOS in progress, no in-app purchase. Android ready, Play publication after approval.'],
+ ['Nos données si on part ?','Export possible. Suppression compte masquée aussitôt, purge après 30 jours.','Our data if we leave?','Export available. Account deletion hidden at once, purged after 30 days.'],
+ ['Où télécharger le logiciel ?','Inclus dans l’abonnement, lien fourni à l’activation. Version web ouverte maintenant, Play après validation finale.','Where do I download the software?','Included in the subscription, link provided at activation. Web version open now, Play after final approval.'],
+ ['Plus de 150 000 membres ?','Sur mesure dès 2 500 000 FCFA par an. Million, jusqu’à 1 000 000 de membres, dès 8 000 000 FCFA par an.','More than 150,000 members?','Custom from 2,500,000 FCFA per year. Million, up to 1,000,000 members, from 8,000,000 FCFA per year.']
+]
+};
+var bill='an', region='fcfa', demoKey='app', roleKey='pasteur', lastTrial=null;
+var STOPS=[10,50,100,320,500,1000,2500,5000,10000,15000,25000,50000,75000,100000,150000,200000];
+function fmt(n){return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,lang==='fr'?' ':',')}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('show')},3200)}
+function planFor(m,b){b=b||0;for(var i=0;i<T.plans.length;i++){if(m<=T.plans[i].cap&&b<=T.plans[i].branches)return T.plans[i]}return null}
+function copyText(value,okMsg){
+ function fallback(){
+  try{
+   var ta=document.createElement('textarea');ta.value=value;ta.setAttribute('readonly','');
+   ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);
+   ta.select();ta.setSelectionRange(0,value.length);
+   var done=document.execCommand('copy');document.body.removeChild(ta);return done;
+  }catch(e){return false}
+ }
+ function fail(){toast(lang==='fr'?'Copie impossible ici. Copiez le texte affiché à la main.':'Copy failed here. Copy the shown text manually.')}
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(value).then(function(){toast(okMsg)},function(){if(fallback()){toast(okMsg)}else{fail()}});
+ }else if(fallback()){toast(okMsg)}else{fail()}
+}
+function curr(){return region==='ca'?'CAD':'FCFA'}
+function priceOf(p){return region==='ca'?p.priceCad:p.priceFcfa}
+function customFrom(){return region==='ca'?7500:2500000}
+function millionFrom(){return region==='ca'?20000:8000000}
+function taxSuffix(){return region==='ca'?(lang==='fr'?', taxes en sus':', plus taxes'):''}
+function periodLabel(){return bill==='an'?(lang==='fr'?'/ an':'/ year'):(lang==='fr'?'/ mois':'/ month')}
+function periodPrice(annual){return bill==='an'?annual:Math.round(annual/12)}
+function renderRegionTexts(){
+ var fr=lang==='fr',ca=region==='ca';
+ document.getElementById('tarifsTitle').textContent=ca?(fr?'Tarifs Canada CAD, limites exactes':'Canada CAD pricing, exact limits'):(fr?'Tarifs FCFA, limites exactes':'FCFA pricing, exact limits');
+ document.getElementById('tarifsSub').textContent=ca
+  ?(fr?'Dollars canadiens, taxes en sus. Mensuel sans surcharge, engagement annuel. Essai 30 jours sans carte. Membres et annexes plafonnés par forfait, comptés dans le système. 0 Go Gratuit et Mission, 1 Go inclus dès Base.':'Canadian dollars, plus taxes. Monthly with no surcharge, annual commitment. 30-day trial, no card. Members and branches capped by plan, counted in the system. 0 GB on Free and Mission, 1 GB included from Base.')
+  :(fr?'Mensuel sans surcharge, engagement annuel. Essai 30 jours sans carte. Membres et annexes plafonnés par forfait, comptés dans le système. 0 Go Gratuit et Mission, 1 Go inclus dès Base.':'Monthly with no surcharge, annual commitment. 30-day trial, no card. Members and branches capped by plan, counted in the system. 0 GB on Free and Mission, 1 GB included from Base.');
+ var per=periodLabel();
+ document.getElementById('customPrice').innerHTML='<small>'+(fr?'dès':'from')+'</small> '+fmt(periodPrice(customFrom()))+' <small>'+curr()+' '+per+taxSuffix()+'</small>';
+ document.getElementById('millionPrice').innerHTML='<small>'+(fr?'dès':'from')+'</small> '+fmt(periodPrice(millionFrom()))+' <small>'+curr()+' '+per+taxSuffix()+'</small>';
+ document.getElementById('pack5').textContent=fmt(periodPrice(ca?60:10000))+' '+curr()+' '+per+taxSuffix();
+ document.getElementById('pack10').textContent=fmt(periodPrice(ca?100:18000))+' '+curr()+' '+per+taxSuffix();
+ document.getElementById('pack25').textContent=fmt(periodPrice(ca?200:40000))+' '+curr()+' '+per+taxSuffix();
+ document.getElementById('guardPay').textContent=fr
+  ?'Aucun moyen de paiement promis sur cette page. À l’activation, seul un moyen réellement branché et utilisable dans votre pays vous sera proposé. Aucun prix caché.'
+  :'No payment method promised on this page. At activation, only a method actually connected and usable in your country will be offered. No hidden price.';
+ document.getElementById('legalTariff').textContent=ca
+  ?(fr?'Tarifs Canada en dollars canadiens, taxes en sus, engagement annuel, mensuel sans surcharge.':'Canada prices in Canadian dollars, plus taxes, annual commitment, monthly with no surcharge.')
+  :(fr?'Tarifs FCFA affichés, engagement annuel, mensuel sans surcharge.':'FCFA prices shown, annual commitment, monthly with no surcharge.');
+}
+function renderDemo(){
+ var d=T.demo[demoKey],c=d[lang],img=document.getElementById('demoImg');
+ img.src=d.img;img.width=d.w;img.height=d.h;img.alt=c.alt;
+ document.getElementById('demoBox').setAttribute('data-kind',demoKey);
+ document.getElementById('demoTitle').textContent=c.t;
+ document.getElementById('demoText').textContent=c.x;
+ document.getElementById('demoSteps').innerHTML=c.s.map(function(s,i){return '<li><span class="n">'+(i+1)+'</span><div><b>'+esc(s)+'</b></div></li>'}).join('');
+}
+function renderRoles(){
+ document.getElementById('roleCards').innerHTML=T.roles[roleKey].map(function(r){
+  return '<div class="card"><div class="ic">'+ICON[r[0]]+'</div><h3>'+esc(lang==='fr'?r[1]:r[3])+'</h3><p>'+esc(lang==='fr'?r[2]:r[4])+'</p></div>'}).join('');
+}
+function renderFeats(){
+ document.getElementById('featList').innerHTML=T.feats.map(function(f){
+  return '<details><summary>'+esc(lang==='fr'?f[0]:f[2])+'</summary><p>'+esc(lang==='fr'?f[1]:f[3])+'</p></details>'}).join('');
+}
+function renderPlans(){
+ renderRegionTexts();
+ var per=periodLabel();
+ document.getElementById('plans').innerHTML=T.plans.map(function(p,i){
+  var price=periodPrice(priceOf(p));
+  var rec=i===2;
+  var feats=(lang==='fr'?p.fFr:p.fEn).map(function(f){return '<li>'+esc(f)+'</li>'}).join('');
+  return '<div class="plan'+(rec?' rec':'')+'">'+(rec?'<span class="tag">'+(lang==='fr'?'Recommandé':'Recommended')+'</span>':'')
+  +'<h3>'+esc(lang==='fr'?p.fr:p.en)+'</h3><p class="aud">'+esc(lang==='fr'?p.audFr:p.audEn)+'</p>'
+  +'<div class="lim">'+fmt(p.cap)+(lang==='fr'?' membres · ':' members · ')+fmt(p.branches)+(lang==='fr'?' annexe'+(p.branches>1?'s':'')+' max · '+p.storage+' Go inclus':' branch'+(p.branches===1?'':'es')+' max · '+p.storage+' GB included')+'</div>'
+  +'<div class="price">'+fmt(price)+' <small>'+curr()+' '+per+'</small></div>'
+  +(region==='ca'?'<div class="taxNote">'+(lang==='fr'?'Taxes en sus':'Plus taxes')+'</div>':'')
+  +'<ul>'+feats+'<li>'+(bill==='an'?(lang==='fr'?'Mensuel possible sans surcharge':'Monthly available, no surcharge'):(lang==='fr'?'Engagement annuel':'Annual commitment'))+'</li></ul>'
+  +'<button class="btn'+(rec?'':' ghost')+' planGo" type="button" data-cap="'+p.cap+'">'+(lang==='fr'?'Choisir ce forfait':'Choose this plan')+'</button></div>'}).join('');
+ document.querySelectorAll('.planGo').forEach(function(b){b.onclick=function(){
+  document.getElementById('fMembers').value=b.getAttribute('data-cap');
+  document.getElementById('essai').scrollIntoView({behavior:'smooth'});
+  toast(lang==='fr'?'Forfait repris dans le formulaire':'Plan copied into the form');
+ }});
+ renderCalc();
+}
+function membersValue(){return Math.max(1,+document.getElementById('membersNum').value||1)}
+function branchesValue(){return Math.max(0,+document.getElementById('branchesNum').value||0)}
+function renderCalc(){
+ var m=membersValue(),br=branchesValue(),p=planFor(m,br);
+ var out=document.getElementById('calcOut'),note=document.getElementById('calcNote');
+ if(!p){
+  var big=m>=1000000?millionFrom():customFrom();
+  out.textContent=(m>=1000000?'Million':'Sur mesure')+(lang==='fr'?', dès ':', from ')+fmt(periodPrice(big))+' '+curr()+' '+periodLabel()+taxSuffix()+'.';
+  if(lang==='en'&&m<1000000)out.textContent='Custom, from '+fmt(periodPrice(big))+' '+curr()+' '+periodLabel()+taxSuffix()+'.';
+  note.textContent=(lang==='fr'?'Devis selon usage réel, annexes et stockage compris. Essai 30 jours sans carte. Écrivez à e-system@connexionprophetique.com.':'Quote by real usage, branches and storage included. 30-day trial, no card. Write to e-system@connexionprophetique.com.');
+  return;
+ }
+ var price=periodPrice(priceOf(p));
+ out.textContent=(lang==='fr'?'Forfait ':'Plan ')+(lang==='fr'?p.fr:p.en)+' : '+fmt(price)+' '+curr()+' '+periodLabel()+taxSuffix();
+ note.textContent=fmt(m)+(lang==='fr'?' membres, ':' members, ')+fmt(br)+(lang==='fr'?' annexe(s). Plafonds ':' branch(es). Caps ')+fmt(p.cap)+(lang==='fr'?' membres et ':' members and ')+fmt(p.branches)+(lang==='fr'?' annexes. '+p.storage+' Go inclus'+(p.storage?', pack payant au-delà.':', pack payant si besoin.'):' branches. '+p.storage+' GB included'+(p.storage?', paid pack beyond that.':', paid pack if needed.'))+(lang==='fr'?' Essai 30 jours sans carte, aucun débit surprise après l’essai.':' 30-day trial, no card, no surprise charge after the trial.');
+}
+function syncSliderFromNum(){
+ var m=membersValue(),best=0;
+ for(var i=0;i<STOPS.length;i++){if(Math.abs(STOPS[i]-m)<Math.abs(STOPS[best]-m))best=i}
+ document.getElementById('membersRange').value=best;
+ document.getElementById('membersRange').setAttribute('aria-valuetext',fmt(m)+(lang==='fr'?' membres':' members'));
+}
+function renderCmp(){
+ document.getElementById('cmpBody').innerHTML=T.cmp.map(function(r){
+  return lang==='fr'?'<tr><td>'+esc(r[0])+'</td><td data-label="Cahiers et tableurs">'+esc(r[1])+'</td><td data-label="e-System Church"><b>'+esc(r[2])+'</b></td></tr>'
+  :'<tr><td>'+esc(r[3])+'</td><td data-label="Notebooks and spreadsheets">'+esc(r[4])+'</td><td data-label="e-System Church"><b>'+esc(r[5])+'</b></td></tr>'}).join('');
+}
+function renderFaq(){
+ var items=T.faq.slice();
+ var perFr=bill==='an'?'par an':'par mois',perEn=bill==='an'?'per year':'per month';
+ items[items.length-1]=['Plus de 150 000 membres ?','Sur mesure dès '+fmt(periodPrice(customFrom()))+' '+curr()+' '+perFr+taxSuffix()+'. Million, jusqu’à 1 000 000 de membres, dès '+fmt(periodPrice(millionFrom()))+' '+curr()+' '+perFr+taxSuffix()+'.','More than 150,000 members?','Custom from '+fmt(periodPrice(customFrom()))+' '+curr()+' '+perEn+taxSuffix()+'. Million, up to 1,000,000 members, from '+fmt(periodPrice(millionFrom()))+' '+curr()+' '+perEn+taxSuffix()+'.'];
+ items.splice(items.length-1,0,
+  ['Comment marche l’essai ?','30 jours, sans carte. Après l’essai, retour au gratuit 50 membres si aucun forfait payant est choisi. Données gardées, aucun débit surprise.','How does the trial work?','30 days, no card. After the trial, back to free for 50 members if no paid plan is chosen. Data kept, no surprise charge.'],
+  ['Comment payer l’abonnement ?','Aucun moyen de paiement promis sur cette page. À l’activation, seul un moyen réellement branché et utilisable dans votre pays vous sera proposé. Aucun moyen prévu n’est présenté comme disponible.','How do I pay for the subscription?','No payment method promised on this page. At activation, only a method actually connected and usable in your country will be offered. No planned method is shown as available.']);
+ document.getElementById('faqList').innerHTML=items.map(function(f){
+  return '<details><summary>'+esc(lang==='fr'?f[0]:f[2])+'</summary><p>'+esc(lang==='fr'?f[1]:f[3])+'</p></details>'}).join('');
+}
+function renderAll(){renderDemo();renderRoles();renderFeats();renderPlans();renderCmp();renderFaq()}
+function setPressed(sel,btn){document.querySelectorAll(sel).forEach(function(x){x.classList.toggle('on',x===btn);x.setAttribute('aria-pressed',x===btn?'true':'false')})}
+function setLang(l,quiet){
+ lang=l;document.documentElement.lang=l;
+ document.title=l==='fr'?'e-System Church, un seul logiciel pour toute votre église':'e-System Church, one software for your whole church';
+ document.querySelectorAll('[data-fr]').forEach(function(el){var v=el.getAttribute('data-'+l);if(el.closest('.num'))el.innerHTML=v;else el.textContent=v});
+ document.querySelectorAll('[data-ph-fr]').forEach(function(el){el.placeholder=el.getAttribute('data-ph-'+l)});
+ document.querySelectorAll('[data-alt-fr]').forEach(function(el){el.alt=el.getAttribute('data-alt-'+l)});
+ document.querySelectorAll('[data-aria-fr]').forEach(function(el){el.setAttribute('aria-label',el.getAttribute('data-aria-'+l))});
+ setPressed('.lang button',document.getElementById(l==='fr'?'btnFr':'btnEn'));
+ renderAll();syncSliderFromNum();
+ if(!quiet)toast(l==='fr'?'Français activé':'English on');
+}
+document.getElementById('btnFr').onclick=function(){setLang('fr')};
+document.getElementById('btnEn').onclick=function(){setLang('en')};
+var menuBtn=document.getElementById('menuBtn'),mobileNav=document.getElementById('mobileNav');
+function closeMenu(){mobileNav.classList.remove('open');menuBtn.setAttribute('aria-expanded','false')}
+menuBtn.onclick=function(){
+ var open=mobileNav.classList.toggle('open');
+ menuBtn.setAttribute('aria-expanded',open?'true':'false');
+};
+mobileNav.querySelectorAll('a').forEach(function(a){a.addEventListener('click',closeMenu)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeMenu();menuBtn.focus()}});
+var lastScrollY=window.scrollY;
+window.addEventListener('scroll',function(){if(mobileNav.classList.contains('open')&&Math.abs(window.scrollY-lastScrollY)>24){closeMenu()}lastScrollY=window.scrollY},{passive:true});
+document.querySelectorAll('#demoTabs button').forEach(function(b){b.onclick=function(){setPressed('#demoTabs button',b);demoKey=b.getAttribute('data-demo');renderDemo()}});
+document.querySelectorAll('.surfGo').forEach(function(b){b.onclick=function(){
+ var tab=document.querySelector('#demoTabs button[data-demo="'+b.getAttribute('data-target')+'"]');
+ if(tab)tab.click();
+ document.getElementById('demo').scrollIntoView({behavior:'smooth'});
+}});
+document.querySelectorAll('#roleTabs button').forEach(function(b){b.onclick=function(){setPressed('#roleTabs button',b);roleKey=b.getAttribute('data-role');renderRoles()}});
+document.querySelectorAll('#billToggle button').forEach(function(b){b.onclick=function(){setPressed('#billToggle button',b);bill=b.getAttribute('data-bill');renderCalc();renderPlans();renderFaq();refreshTrialResult()}});
+function setRegion(r,syncCountry){
+ region=r;
+ document.querySelectorAll('#regionToggle button').forEach(function(x){var on=x.getAttribute('data-region')===r;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false')});
+ if(syncCountry)document.getElementById('fCountry').value=r==='ca'?'ca':'ci';
+ renderCalc();renderPlans();renderFaq();refreshTrialResult();
+}
+document.querySelectorAll('#regionToggle button').forEach(function(b){b.onclick=function(){
+ setRegion(b.getAttribute('data-region'),true);
+ toast(region==='ca'?(lang==='fr'?'Grille Canada CAD affichée, taxes en sus':'Canada CAD grid shown, plus taxes'):(lang==='fr'?'Grille FCFA affichée':'FCFA grid shown'));
+}});
+document.getElementById('fCountry').addEventListener('change',function(){
+ if(this.value==='ca'){setRegion('ca',false);toast(lang==='fr'?'Canada choisi, grille CAD taxes en sus':'Canada chosen, CAD grid plus taxes')}
+ else if(this.value==='ci'){setRegion('fcfa',false);toast(lang==='fr'?'Côte d’Ivoire choisie, grille FCFA':'Côte d’Ivoire chosen, FCFA grid')}
+ else{refreshTrialResult();toast(lang==='fr'?'Prix confirmé selon votre pays dans la demande':'Price confirmed for your country in the request')}
+});
+document.getElementById('membersRange').addEventListener('input',function(){
+ document.getElementById('membersNum').value=STOPS[+this.value];renderCalc();syncSliderFromNum();
+});
+document.getElementById('membersNum').addEventListener('input',function(){renderCalc();syncSliderFromNum()});
+document.getElementById('branchesNum').addEventListener('input',renderCalc);
+document.getElementById('calcGo').onclick=function(){
+ document.getElementById('fMembers').value=membersValue();
+ document.getElementById('fBranches').value=branchesValue();
+ document.getElementById('essai').scrollIntoView({behavior:'smooth'});
+ toast(lang==='fr'?'Nombre de membres repris dans le formulaire':'Member count copied into the form');
+};
+document.querySelectorAll('.orgGo').forEach(function(b){b.onclick=function(){
+ document.getElementById('fOrg').selectedIndex=+b.getAttribute('data-org');
+ document.getElementById('essai').scrollIntoView({behavior:'smooth'});
+ toast(lang==='fr'?'Type d’organisation repris dans le formulaire':'Organization type copied into the form');
+}});
+document.getElementById('copyMail').onclick=function(){
+ copyText('e-system@connexionprophetique.com',lang==='fr'?'Courriel copié':'Email copied');
+};
+document.getElementById('copyApp').onclick=function(){
+ copyText(location.origin+'/app/',lang==='fr'?'Lien direct copié, gardez le en favori':'Direct link copied, bookmark it');
+};
+document.getElementById('trialForm').addEventListener('submit',function(e){
+ e.preventDefault();
+ var orgEl=document.getElementById('fOrg'),roleEl=document.getElementById('fRole'),countryEl=document.getElementById('fCountry');
+ var org=orgEl.options[orgEl.selectedIndex].textContent;
+ var role=roleEl.options[roleEl.selectedIndex].textContent;
+ var country=countryEl.options[countryEl.selectedIndex].textContent;
+ var church=document.getElementById('fChurch').value.trim();
+ var name=document.getElementById('fName').value.trim();
+ var contact=document.getElementById('fContact').value.trim();
+ var m=Math.max(0,+document.getElementById('fMembers').value||0);
+ var br=Math.max(0,+document.getElementById('fBranches').value||0);
+ var consent=document.getElementById('fConsent').checked;
+ function bad(id,fr,en){document.getElementById(id).focus();toast(lang==='fr'?fr:en)}
+ if(!church)return bad('fChurch','Nom de l’organisation requis.','Organization name required.');
+ if(!name)return bad('fName','Votre nom est requis.','Your name is required.');
+ var contactOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)||contact.replace(/[^0-9]/g,'').length>=8;
+ if(!contactOk)return bad('fContact','Courriel ou téléphone valide requis.','Valid email or phone required.');
+ if(m<1)return bad('fMembers','Nombre de membres requis.','Member count required.');
+ if(!consent)return bad('fConsent','Accord de recontact requis.','Contact consent required.');
+ lastTrial={org:org,role:role,church:church,name:name,contact:contact,m:m,br:br,orgIdx:orgEl.selectedIndex};
+ renderTrialResult();
+ document.getElementById('trialResult').scrollIntoView({behavior:'smooth',block:'center'});
+ toast(lang==='fr'?'Demande préparée, envoi à votre choix':'Request prepared, sending is your choice');
+});
+function refreshTrialResult(){if(lastTrial)renderTrialResult()}
+function renderTrialResult(){
+ var s=lastTrial,org=s.org,role=s.role,church=s.church,name=s.name,contact=s.contact,m=s.m,br=s.br,orgIdx=s.orgIdx;
+ var countryEl=document.getElementById('fCountry');
+ var country=countryEl.options[countryEl.selectedIndex].textContent;
+ var p=planFor(m,br),box=document.getElementById('trialResult');
+ var formRegion=countryEl.value==='ca'?'ca':countryEl.value==='ci'?'fcfa':null;
+ var formCurr=formRegion==='ca'?'CAD':'FCFA';
+ var formTax=formRegion==='ca'?(lang==='fr'?', taxes en sus':', plus taxes'):'';
+ var formPrice=function(plan){return formRegion==='ca'?plan.priceCad:plan.priceFcfa};
+ var formCustom=formRegion==='ca'?7500:2500000;
+ var formMillion=formRegion==='ca'?20000:8000000;
+ var planTxt=orgIdx===2
+  ?(lang==='fr'?'Cellule gratuite, pack stockage payant si besoin':'Free cell, paid storage pack if needed')
+  :(orgIdx===1||orgIdx===3)
+  ?(lang==='fr'?'Confirmé selon votre organisation, sans prix promis ici':'Confirmed for your organization, no price promised here')
+  :(!formRegion?((p?(lang==='fr'?p.fr:p.en):(m>=1000000?'Million':(lang==='fr'?'Sur mesure':'Custom')))+' · '+(lang==='fr'?'prix confirmé selon votre pays':'price confirmed for your country'))
+  :(p?((lang==='fr'?p.fr:p.en)+' · '+fmt(periodPrice(formPrice(p)))+' '+formCurr+' '+periodLabel()+formTax):(m>=1000000?('Million, '+(lang==='fr'?'dès ':'from ')+fmt(periodPrice(formMillion))+' '+formCurr+' '+periodLabel()+formTax):((lang==='fr'?'Sur mesure, dès ':'Custom, from ')+fmt(periodPrice(formCustom))+' '+formCurr+' '+periodLabel()+formTax))));
+ if(p&&orgIdx===0)planTxt+=' · '+(lang==='fr'?'plafond ':'cap ')+fmt(p.branches)+(lang==='fr'?' annexe(s) · '+p.storage+' Go inclus':' branch(es) · '+p.storage+' GB included');
+ var lines=[
+  (lang==='fr'?'Organisation, ':'Organization, ')+org+' · '+church,
+  (lang==='fr'?'Contact, ':'Contact, ')+name+' · '+contact,
+  (lang==='fr'?'Pays, ':'Country, ')+country+' · '+(lang==='fr'?'Rôle, ':'Role, ')+role,
+  (lang==='fr'?'Membres réels estimés, ':'Estimated real members, ')+fmt(m)+' · '+(lang==='fr'?'Annexes, ':'Branches, ')+fmt(br),
+  (lang==='fr'?'Forfait conseillé, ':'Suggested plan, ')+planTxt,
+  (lang==='fr'?'Essai, 30 jours sans carte. Après l’essai, gratuit 50 membres sans forfait payant choisi, données gardées, aucun débit surprise.':'Trial, 30 days, no card. After the trial, free for 50 members with no paid plan chosen, data kept, no surprise charge.'),
+  (lang==='fr'?'Paiement, aucun moyen promis ici. Seul un moyen réellement branché et utilisable dans votre pays sera proposé à l’activation.':'Payment, no method promised here. Only a method actually connected and usable in your country will be offered at activation.')
+ ];
+ var subject=encodeURIComponent((lang==='fr'?'Demande essai e-System Church, ':'e-System Church trial request, ')+church);
+ var body=encodeURIComponent(lines.join('\n')+'\n'+(lang==='fr'?'Accord de recontact, oui.':'Contact consent, yes.'));
+ box.innerHTML='<h3 style="margin-top:0">'+(lang==='fr'?'Demande prête pour ':'Request ready for ')+esc(church)+'</h3>'
+ +'<ul style="margin:10px 0;padding-left:18px;color:var(--mut)">'+lines.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>'
+ +'<p class="note"><b>'+(lang==='fr'?'Rien envoyé tant que vous ne touchez pas Envoyer.':'Nothing sent until you tap Send.')+'</b></p>'
+ +'<p style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 0">'
+ +'<a class="btn" href="mailto:e-system@connexionprophetique.com?subject='+subject+'&body='+body+'">'+(lang==='fr'?'Envoyer par courriel':'Send by email')+'</a>'
+ +'<button class="btn ghost" type="button" id="copySummary">'+(lang==='fr'?'Copier le résumé':'Copy summary')+'</button></p>';
+ box.hidden=false;
+ document.getElementById('copySummary').onclick=function(){
+  copyText(lines.join('\n'),lang==='fr'?'Résumé copié':'Summary copied');
+ };
+}
+document.getElementById('copyYear').textContent=new Date().getFullYear();
+renderAll();syncSliderFromNum();
+</script>
 </body>
 </html>

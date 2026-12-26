@@ -88,29 +88,29 @@ void main() {
     expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
     expect(find.byKey(const ValueKey('separateur-gauche')), findsNothing);
     expect(find.byKey(const ValueKey('separateur-droite')), findsNothing);
-    expect(find.text('Sources'), findsWidgets);
+    expect(find.text('CONTENUS'), findsWidgets);
     expect(find.text('Bibliothèque'), findsOneWidget);
-    expect(find.text('Fichiers importés'), findsOneWidget);
-    expect(find.text('Régie'), findsOneWidget);
-    expect(find.text('Programme'), findsOneWidget);
+    expect(find.text('MÉDIAS'), findsOneWidget);
+    expect(find.text('ÉCRANS'), findsOneWidget);
+    expect(find.text('PROGRAMME DU CULTE'), findsOneWidget);
     expect(find.byKey(const ValueKey('rail-bleu-nuit-droite')), findsOneWidget);
-    for (final onglet in ['Versets', 'Chants', 'Annonce', 'Récents']) {
+    for (final onglet in ['Bible', 'Chants', 'Annonces', 'Récents']) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
     expect(find.text('Télécharger une Bible'), findsNothing);
     expect(find.text('Importer des paroles'), findsNothing);
     expect(find.text('Liaison inactive'), findsWidgets);
-    expect(find.text('Écran\nW+P'), findsOneWidget);
+    expect(find.text('Écran'), findsOneWidget);
     expect(find.text('Sortir'), findsNothing);
     expect(find.text('Fermer'), findsNothing);
     expect(
-      tester.getTopLeft(find.text('Sources').first).dx <
-          tester.getTopLeft(find.text('Régie')).dx,
+      tester.getTopLeft(find.text('CONTENUS').first).dx <
+          tester.getTopLeft(find.text('ÉCRANS')).dx,
       isTrue,
     );
     expect(
-      tester.getTopLeft(find.text('Régie')).dx <
-          tester.getTopLeft(find.text('Programme')).dx,
+      tester.getTopLeft(find.text('ÉCRANS')).dx <
+          tester.getTopLeft(find.text('PROGRAMME DU CULTE')).dx,
       isTrue,
     );
 
@@ -159,9 +159,9 @@ void main() {
       cle: 'test-proposition-petit',
     );
     expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
-    expect(find.text('Sources'), findsWidgets);
+    expect(find.text('CONTENUS'), findsWidgets);
     expect(find.text('Bibliothèque'), findsOneWidget);
-    expect(find.text('Régie'), findsOneWidget);
+    expect(find.text('ÉCRANS'), findsOneWidget);
     expect(find.text('Aperçu'), findsOneWidget);
     expect(find.text('Direct télévision'), findsOneWidget);
     expect(find.text('Envoyer en direct'), findsNothing);
