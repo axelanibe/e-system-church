@@ -411,9 +411,9 @@ const apercu = await post("/moi/abonnement/paypal/apercu", admin, {
 const cApercu = corps(apercu);
 verifier("aperçu pack 201", apercu.statusCode === 201, apercu.body);
 verifier("aperçu lignes et total",
-  cApercu.montant_abonnement_fcfa === 200000 &&
+  cApercu.montant_abonnement_fcfa === 150000 &&
   cApercu.montant_pack_fcfa === 54000 &&
-  cApercu.montant_fcfa === 254000 &&
+  cApercu.montant_fcfa === 204000 &&
   cApercu.pack_taille_go === 10 && cApercu.pack_duree_annees === 3 &&
   cApercu.pack_prix_annuel === 18000 && cApercu.pack_devise === "FCFA" &&
   cApercu.pack_pays === "CI", apercu.body);
@@ -432,9 +432,9 @@ const apercuPromo = await post("/moi/abonnement/paypal/apercu", admin, {
 });
 const cPromo = corps(apercuPromo);
 verifier("promo seulement abonnement",
-  cPromo.montant_abonnement_fcfa === 180000 &&
+  cPromo.montant_abonnement_fcfa === 135000 &&
   cPromo.montant_pack_fcfa === 10000 &&
-  cPromo.montant_fcfa === 190000, apercuPromo.body);
+  cPromo.montant_fcfa === 145000, apercuPromo.body);
 
 // Commande token, facture et pack pending lié, une commande.
 const commande = await post("/moi/abonnement/paypal/commande", admin, {
@@ -444,9 +444,9 @@ const commande = await post("/moi/abonnement/paypal/commande", admin, {
 const cCommande = corps(commande);
 verifier("commande pack 201", commande.statusCode === 201, commande.body);
 verifier("commande champs pack",
-  cCommande.montant_abonnement_fcfa === 200000 &&
+  cCommande.montant_abonnement_fcfa === 150000 &&
   cCommande.montant_pack_fcfa === 54000 &&
-  cCommande.montant_fcfa === 254000, commande.body);
+  cCommande.montant_fcfa === 204000, commande.body);
 const packLie = [...packs.values()].find(
   (x) => x.facture_abonnement_id === cCommande.facture_id,
 );
@@ -537,7 +537,7 @@ const liste = await app.inject({
 });
 const factureListe = corps(liste).items.find((f) => f.id === cCommande.facture_id);
 verifier("historique factures champs pack",
-  factureListe?.montant_abonnement_fcfa === 200000 &&
+  factureListe?.montant_abonnement_fcfa === 150000 &&
   factureListe?.montant_pack_fcfa === 54000 &&
   factureListe?.pack_taille_go === 10, liste.body);
 
@@ -561,9 +561,9 @@ const apercuOffrir = await post(
 );
 const cApercuOffrir = corps(apercuOffrir);
 verifier("aperçu Offrir pack",
-  cApercuOffrir.montant_abonnement_fcfa === 200000 &&
+  cApercuOffrir.montant_abonnement_fcfa === 150000 &&
   cApercuOffrir.montant_pack_fcfa === 40000 &&
-  cApercuOffrir.montant_fcfa === 240000, apercuOffrir.body);
+  cApercuOffrir.montant_fcfa === 190000, apercuOffrir.body);
 const commandeOffrir = await post(
   "/moi/abonnement/offrir-mere/paypal/commande", fidele,
   { duree_annees: 1, pack_taille_go: 25, pack_duree_annees: 1,
@@ -586,8 +586,8 @@ const packOffrir = [...packs.values()].find(
 );
 verifier("capture Offrir pack actif reçu complet",
   captureOffrir.statusCode === 200 && packOffrir?.statut === "actif" &&
-  corps(captureOffrir).recu_donateur?.montant_fcfa === 240000 &&
-  corps(captureOffrir).recu_donateur?.montant_abonnement_fcfa === 200000,
+  corps(captureOffrir).recu_donateur?.montant_fcfa === 190000 &&
+  corps(captureOffrir).recu_donateur?.montant_abonnement_fcfa === 150000,
   captureOffrir.body);
 
 // Annulation facture pending, pack lié annulé.
@@ -629,7 +629,7 @@ const cEur = corps(apercuEur);
 verifier("pack EUR converti FCFA serveur",
   cEur.pack_prix_annuel === 30 && cEur.pack_devise === "EUR" &&
   cEur.pack_pays === "FR" && cEur.montant_pack_fcfa === 58500 &&
-  cEur.montant_fcfa === 258500, apercuEur.body);
+  cEur.montant_fcfa === 208500, apercuEur.body);
 eglises.get("mere").pays = "CI";
 eglises.get("mere").devise = "FCFA";
 grille = new Map([

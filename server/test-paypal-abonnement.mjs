@@ -41,7 +41,7 @@ function verifier(nom, condition, detail = "") {
 let tauxDisponible = true;
 let oauthRefuse = false;
 let compteurOauth = 0;
-let captureMontant = "456.60";
+let captureMontant = "342.45";
 let compteurCommande = 0;
 let echecCommande = false;
 const appelsPaypal = [];
@@ -352,7 +352,7 @@ const corpsApercu = JSON.parse(apercu.body);
 verifier("aperçu 201", apercu.statusCode === 201, apercu.body);
 verifier(
   "aperçu FCFA et CAD figés",
-  corpsApercu.montant_fcfa === 200000 && corpsApercu.montant_cad === 456.6,
+  corpsApercu.montant_fcfa === 150000 && corpsApercu.montant_cad === 342.45,
 );
 const apercu2 = await appApercu.inject({
   method: "POST",
@@ -423,15 +423,15 @@ const commande = await app.inject({
 });
 const corpsCommande = JSON.parse(commande.body);
 verifier("commande créée 201", commande.statusCode === 201, commande.body);
-verifier("total CAD figé 456,60", corpsCommande.montant_cad === 456.6);
-verifier("prix FCFA serveur 200 000", corpsCommande.montant_fcfa === 200000);
+verifier("total CAD figé 342,45", corpsCommande.montant_cad === 342.45);
+verifier("prix FCFA serveur 150 000", corpsCommande.montant_fcfa === 150000);
 verifier("lien approbation rendu", Boolean(corpsCommande.approve_url));
 const creationPaypal = appelsPaypal.find((a) =>
   a.url.endsWith("/v2/checkout/orders"),
 );
 verifier(
   "montant PayPal égal au total figé",
-  creationPaypal?.corps.purchase_units?.[0]?.amount?.value === "456.60" &&
+  creationPaypal?.corps.purchase_units?.[0]?.amount?.value === "342.45" &&
     creationPaypal?.corps.purchase_units?.[0]?.amount?.currency_code === "CAD",
 );
 
@@ -522,7 +522,7 @@ const captureRefusee = await app.inject({
 });
 verifier("capture non conforme 409", captureRefusee.statusCode === 409);
 verifier("aucune prolongation non conforme", prolongations === 2);
-captureMontant = "456.60";
+captureMontant = "342.45";
 
 // -- Webhook absent, aucun identifiant inventé ---------------------------------
 const appSansWebhook = construireApp({
