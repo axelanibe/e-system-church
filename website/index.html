@@ -204,6 +204,13 @@ footer a:hover,footer a:focus-visible{text-decoration:underline;text-underline-o
 .copy b{color:#fff}
 .toast{visibility:hidden;opacity:0;position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%) translateY(90px);background:var(--navy);color:#fff;font-weight:800;padding:13px 20px;border-radius:999px;z-index:99;transition:transform .25s,opacity .25s;max-width:92vw;text-align:center}
 .toast.show{visibility:visible;opacity:1;transform:translateX(-50%)}
+@media(max-width:1500px){
+ .brand small{display:none}
+ .topin{gap:10px}
+ nav.main{gap:2px}
+ nav.main a{padding:10px 8px;font-size:14px}
+ .topin>.btn{padding:11px 14px;font-size:14px}
+}
 @media(max-width:1280px){
  .wrap{width:calc(100% - 80px)}
  .mobileNav{padding-left:40px;padding-right:40px}
