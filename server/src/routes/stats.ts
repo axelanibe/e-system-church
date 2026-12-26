@@ -33,7 +33,26 @@ export function registerStatsRoutes(app: FastifyInstance, db: Pool) {
             ORDER BY eglise_nom ASC`,
           [req.session.churchId],
         );
-        return reply.send({ eglise: rows[0], reseau });
+        const eglise = rows[0] as Record<string, unknown>;
+        const nombre = (valeur: unknown) => Number(valeur ?? 0);
+        return reply.send({
+          eglise: {
+            ...eglise,
+            membres_actifs: nombre(eglise.membres_actifs),
+            nouveaux_convertis: nombre(eglise.nouveaux_convertis),
+            baptemes: nombre(eglise.baptemes),
+            cultes_mois: nombre(eglise.cultes_mois),
+            presences_mois: nombre(eglise.presences_mois),
+            recettes_mois_fcfa: nombre(eglise.recettes_mois_fcfa),
+            depenses_mois_fcfa: nombre(eglise.depenses_mois_fcfa),
+          },
+          reseau: reseau.map((branche: Record<string, unknown>) => ({
+            ...branche,
+            membres_actifs: nombre(branche.membres_actifs),
+            nombre_contributions: nombre(branche.nombre_contributions),
+            total_fcfa: nombre(branche.total_fcfa),
+          })),
+        });
       } catch (e) {
         return dbError(reply, e);
       }
