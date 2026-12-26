@@ -455,8 +455,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     Text(
                       _organisation.gouvernance,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
