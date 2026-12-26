@@ -416,7 +416,7 @@ async function main() {
     try {
       verifier('API démarrée (/sante)', pret);
       if (!pret) return;
-      const mere = await appel(base, 'POST', '/auth/register', null, {
+      const mere = await appel(base, 'POST', '/auth/register', null, { confirmation_13_ans_plus: true,
         eglise: { name: 'Église mère T7', city: 'Abidjan' },
         admin: {
           full_name: 'Admin mère T7',
@@ -684,7 +684,7 @@ async function main() {
           restaurationMere.texte,
         );
 
-        const tutelle = await appel(base2, 'POST', '/auth/register', null, {
+        const tutelle = await appel(base2, 'POST', '/auth/register', null, { confirmation_13_ans_plus: true,
           eglise: { name: 'Église tutelle T7', city: 'Abidjan' },
           admin: {
             full_name: 'Admin tutelle T7',

@@ -83,7 +83,7 @@ try {
     });
     return { status: r.status, d: await j(r) };
   };
-  const login = (email, opts = {}) => appel("POST", "/auth/login", null, { identifiant: email, password: "Test1234!", channel: "web", ...opts });
+  const login = (email, opts = {}) => appel("POST", "/auth/login", null, { identifiant: email, password: "Test1234!", channel: "web", confirmation_13_ans_plus: true, ...opts });
   const basculer = (token, churchId) => appel("POST", "/auth/eglise-active", token, { church_id: churchId });
   const mesEglises = (token) => appel("GET", "/moi/eglises?limite=100", token);
   const moi = (token) => appel("GET", "/moi/eglise", token);
@@ -153,7 +153,7 @@ try {
   r = await login("aide@bascule.test", { plateforme: true });
   check("aide sans mot de passe : connexion refusée", r.status === 401 && r.d.error === "password_not_set", `status=${r.status} ${JSON.stringify(r.d).slice(0, 120)}`);
   const jetonInvitation = new URL(lienAide).searchParams.get("token");
-  r = await appel("POST", "/auth/initialiser-mot-de-passe", null, { token: jetonInvitation, mot_de_passe: "Test1234!" });
+  r = await appel("POST", "/auth/initialiser-mot-de-passe", null, { token: jetonInvitation, mot_de_passe: "Test1234!", confirmation_13_ans_plus: true });
   check("initialisation du mot de passe par le lien 200", r.status === 200, `status=${r.status} ${JSON.stringify(r.d).slice(0, 120)}`);
   r = await login("aide@bascule.test", { plateforme: true });
   check("connexion aide Plateforme 200, rôle aide_plateforme", r.status === 200 && r.d.church?.role === "aide_plateforme", `status=${r.status} ${JSON.stringify(r.d).slice(0, 160)}`);

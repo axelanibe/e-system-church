@@ -364,6 +364,13 @@ BEGIN
      AND (to_jsonb(NEW) - 'church_id') = (to_jsonb(OLD) - 'church_id') THEN
     RETURN NEW;
   END IF;
+  IF TG_OP = 'UPDATE'
+     AND NEW.details = '{"anonymise":true}'::jsonb
+     AND (NEW.user_id IS NULL OR NEW.user_id = OLD.user_id)
+     AND (to_jsonb(NEW) - 'user_id' - 'details')
+       = (to_jsonb(OLD) - 'user_id' - 'details') THEN
+    RETURN NEW;
+  END IF;
   RAISE EXCEPTION 'audit_immutable : le journal d''audit ne se modifie pas.';
 END;
 $$ LANGUAGE plpgsql;

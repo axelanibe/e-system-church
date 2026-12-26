@@ -182,7 +182,7 @@ try {
   console.log("Inscription libre conservée, lecture bornée");
   r = await fetch(`${BASE}/auth/inscription-par-code`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nom_prenom: "NOUVEAU FIDELE", email: "nouveau-sec@test.ci", mot_de_passe: "Test1234!", eglise_id: churchA }),
+    body: JSON.stringify({ nom_prenom: "NOUVEAU FIDELE", email: "nouveau-sec@test.ci", mot_de_passe: "Test1234!", eglise_id: churchA, confirmation_13_ans_plus: true }),
   });
   d = await r.json();
   check("inscription libre 201", r.status === 201 && d.lie === true, `${r.status} ${JSON.stringify(d).slice(0, 200)}`);

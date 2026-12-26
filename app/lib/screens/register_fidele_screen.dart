@@ -56,6 +56,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   String? _erreur;
   DateTime? _naissance;
   bool _masquerAnnee = false;
+  bool _age13Plus = false;
   Uint8List? _photoBytes;
   String? _photoName;
   Map<String, dynamic>? _invitation;
@@ -146,8 +147,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
           setState(() {
             _egliseReconnue =
                 eglise is Map
-                ? Map<String, dynamic>.from(eglise)
-                : <String, dynamic>{'code': code};
+                    ? Map<String, dynamic>.from(eglise)
+                    : <String, dynamic>{'code': code};
             _etape = 3;
           });
         } catch (_) {
@@ -199,6 +200,22 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         return;
       }
     }
+    if (!_age13Plus) {
+      setState(() => _erreur = 'Compte réservé aux 13 ans et plus.');
+      return;
+    }
+    if (_naissance != null) {
+      final maintenant = DateTime.now();
+      final limite = DateTime(
+        maintenant.year - 13,
+        maintenant.month,
+        maintenant.day,
+      );
+      if (_naissance!.isAfter(limite)) {
+        setState(() => _erreur = 'Compte réservé aux 13 ans et plus.');
+        return;
+      }
+    }
     if (!_formKey.currentState!.validate() || _envoi) return;
     setState(() {
       _envoi = true;
@@ -218,12 +235,13 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         password: _passwordController.text,
         codeEglise:
             widget.invitationCode == null && _templeChoisi == null
-            ? normaliserCodeEntree(_codeController.text)
-            : null,
+                ? normaliserCodeEntree(_codeController.text)
+                : null,
         egliseId: _templeChoisi?['id'] as String?,
         invitationCode: widget.invitationCode,
         birthDate: _naissance?.toIso8601String().substring(0, 10),
         anneeNaissanceVisible: !_masquerAnnee,
+        age13Plus: _age13Plus,
       );
       await _pays.marquerSucces(contact);
       String? avertissement;
@@ -297,12 +315,12 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                       _photoBytes == null ? null : MemoryImage(_photoBytes!),
                   child:
                       _photoBytes == null
-                      ? const IconeLucide(
-                          nom: 'user',
-                          taille: 32,
-                          couleur: PaletteEsc.bleu,
-                        )
-                      : null,
+                          ? const IconeLucide(
+                            nom: 'user',
+                            taille: 32,
+                            couleur: PaletteEsc.bleu,
+                          )
+                          : null,
                 ),
               ),
               const SizedBox(height: 14),
@@ -384,33 +402,33 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
     final reconnue = _egliseReconnue;
     final titre =
         _templeChoisi != null
-        ? '${_templeChoisi!['nom'] ?? ''}'
-        : reconnue != null
+            ? '${_templeChoisi!['nom'] ?? ''}'
+            : reconnue != null
             ? '${reconnue['nom'] ?? organisationConfig(reconnue['type_organisation'] as String?).libelleCode}'
-        : invitation == null
+            : invitation == null
             ? 'Code membre'
             : '${invitation['eglise_nom'] ?? 'Code membre'}';
     final sousTitre =
         _templeChoisi != null
-        ? [
-            if (_templeChoisi!['type_organisation'] != null)
-              '${libelleTypeOrganisation(_templeChoisi!['type_organisation'] as String?)} · '
-                  '${libelleNiveauOrganisation(_templeChoisi!['type_organisation'] as String?, _templeChoisi!['niveau_organisation'] as String?)}',
-            _templeChoisi!['ville'],
-            _templeChoisi!['pays'],
-          ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
-        : reconnue != null
-        ? [
-            if (reconnue['type_organisation'] != null)
-              '${libelleTypeOrganisation(reconnue['type_organisation'] as String?)} · '
-                  '${libelleNiveauOrganisation(reconnue['type_organisation'] as String?, reconnue['niveau_organisation'] as String?)}',
-            reconnue['ville'],
-            reconnue['pays'],
-            reconnue['code'] ?? _codeController.text.trim().toUpperCase(),
-          ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
-        : invitation == null
-        ? _codeController.text.trim().toUpperCase()
-        : '${invitation['nom_groupe'] ?? ''}';
+            ? [
+              if (_templeChoisi!['type_organisation'] != null)
+                '${libelleTypeOrganisation(_templeChoisi!['type_organisation'] as String?)} · '
+                    '${libelleNiveauOrganisation(_templeChoisi!['type_organisation'] as String?, _templeChoisi!['niveau_organisation'] as String?)}',
+              _templeChoisi!['ville'],
+              _templeChoisi!['pays'],
+            ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
+            : reconnue != null
+            ? [
+              if (reconnue['type_organisation'] != null)
+                '${libelleTypeOrganisation(reconnue['type_organisation'] as String?)} · '
+                    '${libelleNiveauOrganisation(reconnue['type_organisation'] as String?, reconnue['niveau_organisation'] as String?)}',
+              reconnue['ville'],
+              reconnue['pays'],
+              reconnue['code'] ?? _codeController.text.trim().toUpperCase(),
+            ].where((v) => v != null && '$v'.trim().isNotEmpty).join(' · ')
+            : invitation == null
+            ? _codeController.text.trim().toUpperCase()
+            : '${invitation['nom_groupe'] ?? ''}';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       margin: const EdgeInsets.only(bottom: 12),
@@ -548,10 +566,10 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
           libelle: 'Connexion admin',
           onPressed:
               () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const LoginScreen(formulaireInitial: true),
-            ),
-          ),
+                MaterialPageRoute<void>(
+                  builder: (_) => const LoginScreen(formulaireInitial: true),
+                ),
+              ),
         ),
       ],
     );
@@ -623,13 +641,13 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                           ),
                           child:
                               _photoBytes == null
-                              ? const Center(
-                                  child: IconeLucide(
-                                    nom: 'user',
-                                    taille: 22,
-                                    couleur: PaletteEsc.bleu,
-                                  ),
-                                )
+                                  ? const Center(
+                                    child: IconeLucide(
+                                      nom: 'user',
+                                      taille: 22,
+                                      couleur: PaletteEsc.bleu,
+                                    ),
+                                  )
                                   : Image.memory(
                                     _photoBytes!,
                                     fit: BoxFit.cover,
@@ -717,8 +735,8 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                             fontSize: 16,
                             color:
                                 naissance == null
-                                ? PaletteEsc.texteSecondaire
-                                : PaletteEsc.texte,
+                                    ? PaletteEsc.texteSecondaire
+                                    : PaletteEsc.texte,
                           ),
                         ),
                       ),
@@ -748,6 +766,17 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                       onChanged: (v) => setState(() => _masquerAnnee = v),
                     ),
                   ],
+                ),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: CheckboxListTile(
+                  key: const Key('age_13_plus'),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _age13Plus,
+                  onChanged: (v) => setState(() => _age13Plus = v ?? false),
+                  title: const Text('J’ai 13 ans ou plus'),
                 ),
               ),
               if (_erreur != null) ErreurConnexionMaquette(message: _erreur!),
@@ -844,20 +873,20 @@ class _ScanCodeEntreeState extends State<_ScanCodeEntree> {
                 },
                 errorBuilder:
                     (context, erreur) => const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'Caméra indisponible. Écris le code reçu.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: PaletteEsc.texteSecondaire,
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'Caméra indisponible. Écris le code reçu.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: PaletteEsc.texteSecondaire,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
               ),
             ),
           ],

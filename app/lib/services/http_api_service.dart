@@ -554,6 +554,7 @@ class HttpApiService implements ApiService {
     String? nomTemple,
     String? adresse,
     String? typeOrganisation,
+    bool age13Plus = false,
   }) async {
     final data = await _call(
       'POST',
@@ -583,6 +584,7 @@ class HttpApiService implements ApiService {
           'password': password,
         },
         'channel': _channel,
+        'confirmation_13_ans_plus': age13Plus,
       },
     );
     final result = AuthResult.fromJson(data);
@@ -702,11 +704,16 @@ class HttpApiService implements ApiService {
   Future<void> initPassword({
     required String token,
     required String password,
+    bool age13Plus = false,
   }) async {
     await _call(
       'POST',
       '/auth/initialiser-mot-de-passe',
-      body: {'token': token, 'mot_de_passe': password},
+      body: {
+        'token': token,
+        'mot_de_passe': password,
+        'confirmation_13_ans_plus': age13Plus,
+      },
     );
   }
 
@@ -758,6 +765,7 @@ class HttpApiService implements ApiService {
     required String password,
     required String matricule,
     String? codeFidele,
+    bool age13Plus = false,
   }) async {
     final data = await _call(
       'POST',
@@ -768,6 +776,7 @@ class HttpApiService implements ApiService {
         'matricule': matricule,
         if (codeFidele != null && codeFidele.isNotEmpty)
           'code_fidele': codeFidele,
+        'confirmation_13_ans_plus': age13Plus,
         'channel': _channel,
       },
     );
@@ -793,6 +802,7 @@ class HttpApiService implements ApiService {
     String? sexe,
     String? department,
     String? fonction,
+    bool age13Plus = false,
   }) async {
     final data = await _call(
       'POST',
@@ -811,6 +821,7 @@ class HttpApiService implements ApiService {
         if (sexe != null) 'sexe': sexe,
         if (department != null) 'department': department,
         if (fonction != null) 'fonction': fonction,
+        'confirmation_13_ans_plus': age13Plus,
         'channel': _channel,
       },
     );

@@ -95,7 +95,7 @@ async function main() {
     if (!pret) return;
 
     // --- Préparation : église mère ---
-    const mere = await appel('POST', '/auth/register', null, {
+    const mere = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       nom_eglise: 'Église mère EXEMPLE',
       nom_complet: 'Admin EXEMPLE',
       email: 'admin-exemple-plan@example.com',
@@ -105,7 +105,7 @@ async function main() {
     verifier('inscription église mère', mere.statut === 201, mere.texte);
     const jetonMere = mere.json?.token;
 
-    const fidele = await appel('POST', '/auth/inscription-par-code', null, {
+    const fidele = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code: mere.json?.church?.code_fidele ?? mere.json?.church?.code,
       nom_complet: 'Fidèle EXEMPLE',
       email: 'fidele-exemple-plan@example.com',

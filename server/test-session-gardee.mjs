@@ -73,7 +73,7 @@ try {
   const nbJetonsUtilises = async () => (await q(`SELECT count(*)::int AS n FROM refresh_tokens WHERE user_id = $1 AND used_at IS NOT NULL`, [userId]))[0].n;
 
   console.log("Connexion et durées JWT :");
-  let r = await login({ identifiant: "session-test@example.ci", password: "Test1234!", channel: "web" });
+  let r = await login({ identifiant: "session-test@example.ci", password: "Test1234!", channel: "web", confirmation_13_ans_plus: true });
   check("login web 200 + refresh_token", r.status === 200 && !!r.d.token && !!r.d.refresh_token, JSON.stringify(r.d).slice(0, 200));
   check("login : ville de l'église active", r.d.church?.city === "Abidjan", `city=${r.d.church?.city}`);
   check("login : ville dans la liste des églises", (r.d.eglises ?? []).length === 2 && (r.d.eglises ?? []).every((e) => e.church?.city === "Abidjan"), JSON.stringify((r.d.eglises ?? []).map((e) => e.church?.city)));
@@ -81,7 +81,7 @@ try {
   const refreshWeb = r.d.refresh_token;
   const payloadWeb = decodeJwt(jwtWeb);
   check("JWT web dure 30 min", payloadWeb.exp - payloadWeb.iat === 1800, `exp-iat=${payloadWeb.exp - payloadWeb.iat}`);
-  r = await login({ identifiant: "session-test@example.ci", password: "Test1234!", channel: "mobile" });
+  r = await login({ identifiant: "session-test@example.ci", password: "Test1234!", channel: "mobile", confirmation_13_ans_plus: true });
   check("login mobile 200 + refresh_token", r.status === 200 && !!r.d.refresh_token, JSON.stringify(r.d).slice(0, 200));
   const payloadMobile = decodeJwt(r.d.token);
   check("JWT mobile dure 2 h", payloadMobile.exp - payloadMobile.iat === 7200, `exp-iat=${payloadMobile.exp - payloadMobile.iat}`);
@@ -106,7 +106,7 @@ try {
   check("tous les jetons de l'utilisateur révoqués", (await nbJetons()) === 0, `total=${await nbJetons()}`);
 
   console.log("Déconnexion :");
-  r = await login({ identifiant: "session-test@example.ci", password: "Test1234!", channel: "web" });
+  r = await login({ identifiant: "session-test@example.ci", password: "Test1234!", channel: "web", confirmation_13_ans_plus: true });
   check("nouveau login 200", r.status === 200 && !!r.d.refresh_token, `status=${r.status}`);
   const jwtLogout = r.d.token;
   const refreshLogout = r.d.refresh_token;
@@ -116,7 +116,7 @@ try {
   check("refresh après logout, 401", r.status === 401, JSON.stringify(r.d));
 
   console.log("Changement de mot de passe :");
-  r = await login({ identifiant: "session-test@example.ci", password: "Test1234!", channel: "web" });
+  r = await login({ identifiant: "session-test@example.ci", password: "Test1234!", channel: "web", confirmation_13_ans_plus: true });
   check("login avant changement 200", r.status === 200 && !!r.d.refresh_token, `status=${r.status}`);
   const jwtMdp = r.d.token;
   const refreshMdp = r.d.refresh_token;
@@ -126,13 +126,13 @@ try {
   check("refresh après changement de mot de passe, 401", r.status === 401, JSON.stringify(r.d));
   r = await fetch(`${BASE}/moi/eglise`, { headers: { Authorization: `Bearer ${jwtMdp}` } });
   check("ancien JWT refusé après changement", r.status === 401, `status=${r.status}`);
-  r = await login({ identifiant: "session-test@example.ci", password: "Nouveau1234!", channel: "web" });
+  r = await login({ identifiant: "session-test@example.ci", password: "Nouveau1234!", channel: "web", confirmation_13_ans_plus: true });
   check("login avec le nouveau mot de passe 200", r.status === 200 && !!r.d.refresh_token, `status=${r.status}`);
 
   console.log("Changement d'église active :");
   const jwtSwitch = r.d.token;
   const refreshSwitch = r.d.refresh_token;
-  r = await fetch(`${BASE}/auth/eglise-active`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtSwitch}` }, body: JSON.stringify({ church_id: egliseB, channel: "web", refresh_token: refreshSwitch }) });
+  r = await fetch(`${BASE}/auth/eglise-active`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwtSwitch}` }, body: JSON.stringify({ church_id: egliseB, channel: "web", confirmation_13_ans_plus: true, refresh_token: refreshSwitch }) });
   const dSwitch = await j(r);
   check("eglise-active 200 + jeton tourné", r.status === 200 && !!dSwitch.token && !!dSwitch.refresh_token && dSwitch.refresh_token !== refreshSwitch, JSON.stringify(dSwitch).slice(0, 200));
   check("nouveau JWT pour l'église B", decodeJwt(dSwitch.token).churchId === egliseB, `churchId=${decodeJwt(dSwitch.token).churchId}`);

@@ -77,7 +77,7 @@ function inscription(nom, ville, email, code) {
   return {
     eglise: { name: nom, city: ville, ...(code ? { code } : {}) },
     admin: { full_name: `Pasteur ${nom}`, email, password: "Test1234!" },
-    channel: "mobile",
+    channel: "mobile", confirmation_13_ans_plus: true,
   };
 }
 

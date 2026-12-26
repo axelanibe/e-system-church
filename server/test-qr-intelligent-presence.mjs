@@ -70,7 +70,7 @@ async function main() {
     }
 
     async function inscrire(nom, email) {
-      const r = await appel('POST', '/auth/register', null, {
+      const r = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
         eglise: { name: nom, city: 'Abidjan' },
         admin: { full_name: `Admin ${nom}`, email, password: 'Test1234!' },
       });

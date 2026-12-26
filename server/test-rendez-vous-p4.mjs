@@ -105,7 +105,7 @@ async function main() {
     // 029b5968) : /auth/register attend { eglise, admin } et
     // /auth/inscription-par-code { nom_prenom, code_eglise, ... } ;
     // l'ancien format plat du test ne passait plus la validation.
-    const mere = await appel('POST', '/auth/register', null, {
+    const mere = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Église mère EXEMPLE', city: 'Abidjan' },
       admin: {
         full_name: 'Admin EXEMPLE',
@@ -116,7 +116,7 @@ async function main() {
     });
     verifier('inscription église mère', mere.statut === 201, mere.texte);
 
-    const fidele = await appel('POST', '/auth/inscription-par-code', null, {
+    const fidele = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code_eglise: mere.json?.church?.code_fidele ?? mere.json?.church?.code,
       nom_prenom: 'Fidèle EXEMPLE',
       email: 'fidele-exemple-p4@example.com',
@@ -411,7 +411,7 @@ async function main() {
     );
 
     // Isolation : une autre église ne voit pas les créneaux.
-    const autreEglise = await appel('POST', '/auth/register', null, {
+    const autreEglise = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Autre église EXEMPLE', city: 'Abidjan' },
       admin: {
         full_name: 'Autre admin EXEMPLE',
@@ -445,7 +445,7 @@ async function main() {
     );
 
     // Isolation : un fidèle d'une autre église ne voit pas la demande.
-    const autre = await appel('POST', '/auth/inscription-par-code', null, {
+    const autre = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code_eglise: mere.json?.church?.code_fidele ?? mere.json?.church?.code,
       nom_prenom: 'Autre fidèle EXEMPLE',
       email: 'autre-fidele-exemple-p4@example.com',

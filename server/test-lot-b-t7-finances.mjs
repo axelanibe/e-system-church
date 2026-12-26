@@ -127,7 +127,7 @@ async function main() {
     const periodeMoins3 = `${moisMoins3.getFullYear()}-${String(moisMoins3.getMonth() + 1).padStart(2, '0')}`;
 
     // --- Préparation : église, admin, rôles, membres ----------------------
-    const mere = await appel('POST', '/auth/register', null, {
+    const mere = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Église mère T7', city: 'Abidjan' },
       admin: {
         full_name: 'Admin mère T7',
@@ -684,7 +684,7 @@ async function main() {
 
     // --- I. Isolation entre églises --------------------------------------------
     console.log('I. Isolation :');
-    const autre = await appel('POST', '/auth/register', null, {
+    const autre = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Autre église T7', city: 'Yamoussoukro' },
       admin: {
         full_name: 'Admin autre T7',

@@ -276,7 +276,7 @@ async function main() {
     const annee = new Date().getFullYear();
 
     // --- Préparation : églises, rôles, configurations marchandes ----------
-    const mere = await appel('POST', '/auth/register', null, {
+    const mere = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Église mère T8', city: 'Abidjan' },
       admin: {
         full_name: 'Admin mère T8',
@@ -331,7 +331,7 @@ async function main() {
     verifier('configuration MTN MoMo', cfgMtn.statut === 201, cfgMtn.texte);
 
     // Deuxième église : Wave configuré SANS secret de webhook (401 attendu).
-    const autre = await appel('POST', '/auth/register', null, {
+    const autre = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Église T8 sans secret', city: 'Abidjan' },
       admin: {
         full_name: 'Admin T8 sans secret',

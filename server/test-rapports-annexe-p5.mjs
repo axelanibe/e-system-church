@@ -104,7 +104,7 @@ async function main() {
     // Inscription au format actuel (schéma imbriqué eglise/admin) ;
     // l'annexe rejoint la mère par son code, puis la mère accepte le
     // rattachement (sinon l'annexe reste sa propre racine).
-    const mere = await appel('POST', '/auth/register', null, {
+    const mere = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: {
         name: 'Église mère EXEMPLE',
         city: 'Abidjan',
@@ -124,7 +124,7 @@ async function main() {
     await basePlan.query(`UPDATE abonnements a SET plan='base',plan_code='base',statut='actif',montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,publication_enseignements=p.publication_enseignements,date_expiration=CURRENT_DATE + INTERVAL '1 year' FROM plans_abonnement p WHERE p.code='base' AND a.church_id=$1`, [mere.json?.church?.id]);
     await basePlan.end();
 
-    const annexe = await appel('POST', '/auth/register', null, {
+    const annexe = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: {
         name: 'Annexe EXEMPLE',
         city: 'Abidjan',

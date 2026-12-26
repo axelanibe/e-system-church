@@ -137,7 +137,7 @@ async function main() {
       const login = await appel('POST', '/auth/login', null, {
         identifiant: email,
         password: 'MotDePasse123!',
-        channel: 'web',
+        channel: 'web', confirmation_13_ans_plus: true,
       });
       verifier(`login ${email}`, login.statut === 200 && !!login.json?.token, login.texte);
       return { id, jeton: login.json?.token };

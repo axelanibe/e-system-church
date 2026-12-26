@@ -128,6 +128,89 @@ async function main() {
     [church, a.memberId],
   );
 
+  const culte = (
+    await q(
+      `INSERT INTO cultes (church_id, titre, date_heure)
+       VALUES ($1, 'Culte EXEMPLE', now()) RETURNING id`,
+      [church],
+    )
+  )[0].id;
+  await q(
+    `INSERT INTO demandes_priere (church_id, member_id, demandeur_nom, sujet, details)
+     VALUES ($1, $2, 'AWA EXEMPLE', 'Sujet EXEMPLE', 'Note EXEMPLE')`,
+    [church, a.memberId],
+  );
+  await q(
+    `INSERT INTO presences (church_id, culte_id, member_id)
+     VALUES ($1, $2, $3)`,
+    [church, culte, a.memberId],
+  );
+  await q(
+    `INSERT INTO rendez_vous (church_id, member_id, date_souhaitee, motif)
+     VALUES ($1, $2, CURRENT_DATE, 'Motif EXEMPLE')`,
+    [church, a.memberId],
+  );
+  await q(
+    `INSERT INTO messages_fidele (church_id, member_id, auteur, corps)
+     VALUES ($1, $2, 'membre', 'Message EXEMPLE')`,
+    [church, a.memberId],
+  );
+  await q(
+    `INSERT INTO liens_parent_enfant
+       (church_id, parent_member_id, enfant_member_id, lien, statut)
+     VALUES ($1, $2, $3, 'mere', 'valide')`,
+    [church, a.memberId, b.memberId],
+  );
+  await q(
+    `INSERT INTO checkins_enfants
+       (church_id, enfant_member_id, parent_member_id, code_enfant)
+     VALUES ($1, $2, $3, 'KIDS-AB12')`,
+    [church, b.memberId, a.memberId],
+  );
+  await q(
+    `INSERT INTO enfants_ecodim (church_id, nom, parent_nom, telephone)
+     VALUES ($1, 'ENFANT EXEMPLE', 'AWA NOUVEAU EXEMPLE', '+225708091011')`,
+    [church],
+  );
+  await q(
+    `INSERT INTO centre_accueil_demandes
+       (church_id, type, nom, source, motif, partager_contact, telephone)
+     VALUES ($1, 'priere', 'AWA NOUVEAU EXEMPLE', 'accueil',
+             'Motif EXEMPLE', true, '+225708091011')`,
+    [church],
+  );
+  const personnel = (
+    await q(
+      `INSERT INTO personnel
+         (church_id, member_id, nom, identifiant_declaration, notes)
+       VALUES ($1, $2, 'AWA EXEMPLE', 'ID-EXEMPLE', 'Note EXEMPLE')
+       RETURNING id`,
+      [church, a.memberId],
+    )
+  )[0].id;
+  await q(
+    `INSERT INTO paies_personnel
+       (church_id, personnel_id, periode, net_a_payer_fcfa, bulletin_numero)
+     VALUES ($1, $2, '2026-12', 100000, 'BUL-EXEMPLE')`,
+    [church, personnel],
+  );
+  await q(
+    `INSERT INTO documents_personnel (church_id, personnel_id, titre, notes)
+     VALUES ($1, $2, 'Document EXEMPLE', 'Note EXEMPLE')`,
+    [church, personnel],
+  );
+  await q(
+    `INSERT INTO imports_generaux (church_id, user_id, type, nom_fichier)
+     VALUES ($1, $2, 'finances', 'import-exemple.csv')`,
+    [church, a.userId],
+  );
+  await q(
+    `INSERT INTO sauvegardes
+       (church_id, cree_par, taille_octets, empreinte, contenu_chiffre, iv, tag)
+     VALUES ($1, $2, 10, 'ancienne-empreinte', 'ancien', 'iv', 'tag')`,
+    [church, a.userId],
+  );
+
   const api = spawn('node', ['dist/index.js'], {
     cwd: 'server',
     env: { ...process.env, DATABASE_URL, PORT: String(PORT), JWT_SECRET, PAYMENT_SECRETS_KEY },
@@ -158,8 +241,28 @@ async function main() {
     const tokCourseA = await login('course-a-lot7@example.com');
     const tokCourseB = await login('course-b-lot7@example.com');
 
+    console.log('Âge minimum inscription :');
+    let r = await appel('POST', '/auth/register', null, {
+      eglise: { name: 'Église Âge EXEMPLE', city: 'Abidjan' },
+      admin: {
+        full_name: 'ADMIN AGE EXEMPLE',
+        email: 'age@example.com',
+        password: MDP,
+      },
+    });
+    verifier('organisation sans confirmation 13 ans refusée', r.statut === 400, r.texte.slice(0, 200));
+    r = await appel('POST', '/auth/inscription-par-code', null, {
+      nom_prenom: 'ENFANT EXEMPLE',
+      email: 'enfant@example.com',
+      mot_de_passe: MDP,
+      code_eglise: 'ESC-LOT7-F',
+      birth_date: '2020-01-01',
+      confirmation_13_ans_plus: true,
+    });
+    verifier('membre moins 13 ans refusé', r.statut === 400, r.texte.slice(0, 200));
+
     console.log('Profil modifiable :');
-    let r = await appel('PATCH', '/moi/profil', tokA, {
+    r = await appel('PATCH', '/moi/profil', tokA, {
       full_name: 'AWA NOUVEAU EXEMPLE',
       phone: '07 08 09 10 11',
     });
@@ -385,6 +488,61 @@ async function main() {
       'accès, jetons et messages effacés',
       restes.acces === 0 && restes.jetons === 0 && restes.messages_clairs === 0,
       JSON.stringify(restes),
+    );
+    const categories = (
+      await q(
+        `SELECT
+           (SELECT count(*)::int FROM demandes_priere WHERE member_id = $1) AS prieres,
+           (SELECT count(*)::int FROM presences WHERE member_id = $1) AS presences,
+           (SELECT count(*)::int FROM rendez_vous WHERE member_id = $1) AS notes,
+           (SELECT count(*)::int FROM messages_fidele WHERE member_id = $1) AS messages,
+           (SELECT count(*)::int FROM liens_parent_enfant WHERE parent_member_id = $1) AS liens_enfant,
+           (SELECT count(*)::int FROM checkins_enfants WHERE parent_member_id = $1) AS checkins,
+           (SELECT count(*)::int FROM enfants_ecodim
+             WHERE church_id = $3 AND (parent_nom IS NOT NULL OR telephone IS NOT NULL)) AS contact_enfant,
+           (SELECT count(*)::int FROM centre_accueil_demandes
+             WHERE church_id = $3 AND nom = 'AWA NOUVEAU EXEMPLE') AS centre,
+           (SELECT count(*)::int FROM documents_personnel WHERE personnel_id = $4) AS documents,
+           (SELECT count(*)::int FROM imports_generaux WHERE user_id = $2) AS imports,
+           (SELECT count(*)::int FROM sauvegardes
+             WHERE church_id = $3 AND empreinte = 'ancienne-empreinte') AS anciennes_sauvegardes,
+           (SELECT count(*)::int FROM sauvegardes WHERE church_id = $3) AS sauvegardes,
+           (SELECT count(*)::int FROM audit_logs
+             WHERE user_id = $2 OR details::text LIKE '%' || $2::text || '%') AS audit_identifie`,
+        [a.memberId, a.userId, church, personnel],
+      )
+    )[0];
+    verifier(
+      'prières notes présences enfant imports supprimés',
+      categories.prieres === 0 && categories.presences === 0 &&
+        categories.notes === 0 && categories.messages === 0 &&
+        categories.liens_enfant === 0 && categories.checkins === 0 &&
+        categories.contact_enfant === 0 && categories.centre === 0 &&
+        categories.documents === 0 && categories.imports === 0,
+      JSON.stringify(categories),
+    );
+    verifier(
+      'sauvegarde locale remplacée, audit anonymisé',
+      categories.anciennes_sauvegardes === 0 &&
+        categories.sauvegardes === 1 && categories.audit_identifie === 0,
+      JSON.stringify(categories),
+    );
+    const paie = (
+      await q(
+        `SELECT p.nom, p.member_id, p.identifiant_declaration,
+                pa.net_a_payer_fcfa, pa.bulletin_numero
+           FROM personnel p
+           JOIN paies_personnel pa ON pa.personnel_id = p.id
+          WHERE p.id = $1`,
+        [personnel],
+      )
+    )[0];
+    verifier(
+      'personnel et paie anonymisés, montant gardé',
+      paie.nom === 'Personnel supprimé' && paie.member_id === null &&
+        paie.identifiant_declaration === null &&
+        paie.net_a_payer_fcfa === 100000 && paie.bulletin_numero === null,
+      JSON.stringify(paie),
     );
     // L'autre membre n'est pas touché.
     r = await appel('GET', '/moi', tokB);

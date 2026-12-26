@@ -96,7 +96,7 @@ try {
     return { status: r.status, data: await j(r) };
   };
   const login = async (email) => {
-    const r = await appel("POST", "/auth/login", null, { identifiant: email, password: "Test1234!", channel: "web" });
+    const r = await appel("POST", "/auth/login", null, { identifiant: email, password: "Test1234!", channel: "web", confirmation_13_ans_plus: true });
     check(`connexion ${email}`, r.status === 200, JSON.stringify(r.data).slice(0, 200));
     return r.data.token;
   };

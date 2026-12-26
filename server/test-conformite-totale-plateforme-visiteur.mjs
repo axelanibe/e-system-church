@@ -151,14 +151,14 @@ try {
   const loginAdmin = await appel("POST", "/auth/login", null, {
     identifiant: "admin-total@test.ci",
     password: "Test1234!",
-    channel: "web",
+    channel: "web", confirmation_13_ans_plus: true,
   });
   check("connexion admin", loginAdmin.status === 200, JSON.stringify(loginAdmin.j));
   const adminToken = loginAdmin.j.token;
   const loginSuper = await appel("POST", "/auth/login", null, {
     identifiant: "super-total@test.ci",
     password: "Test1234!",
-    channel: "web",
+    channel: "web", confirmation_13_ans_plus: true,
     plateforme: true,
   });
   check("connexion super admin", loginSuper.status === 200, JSON.stringify(loginSuper.j));

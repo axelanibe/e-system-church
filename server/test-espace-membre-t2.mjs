@@ -73,7 +73,7 @@ try {
   for (let i = 0; i < 30; i++) { try { const r = await fetch(`${BASE}/sante`); if (r.ok) break; } catch {} await sleep(500); }
   const j = async (r) => { const t = await r.text(); try { return JSON.parse(t); } catch { return t; } };
   async function login(email) {
-    const r = await fetch(`${BASE}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifiant: email, password: "Test1234!", channel: "web" }) });
+    const r = await fetch(`${BASE}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifiant: email, password: "Test1234!", channel: "web", confirmation_13_ans_plus: true }) });
     return { status: r.status, d: await j(r) };
   }
   async function appel(token, method, chemin, corps) {

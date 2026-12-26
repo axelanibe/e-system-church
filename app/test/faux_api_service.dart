@@ -660,7 +660,9 @@ class FauxApiService implements ApiService {
     String? nomTemple,
     String? adresse,
     String? typeOrganisation,
+    bool age13Plus = false,
   }) async {
+    if (!age13Plus) throw const ApiException('Compte réservé aux 13 ans et plus.');
     await _latence();
     packCapaciteInscriptionTest = packCapaciteGo;
     typeOrganisationInscriptionTest = typeOrganisation;
@@ -805,7 +807,9 @@ class FauxApiService implements ApiService {
   Future<void> initPassword({
     required String token,
     required String password,
+    bool age13Plus = false,
   }) async {
+    if (!age13Plus) throw const ApiException('Compte réservé aux 13 ans et plus.');
     await _latence();
     if (token.isEmpty) throw const ApiException('Lien invalide (démo).');
     _membrePassword = password;
@@ -855,7 +859,9 @@ class FauxApiService implements ApiService {
     required String matricule,
     // Démo : une seule église, le code fidèle est sans effet ici.
     String? codeFidele,
+    bool age13Plus = false,
   }) async {
+    if (!age13Plus) throw const ApiException('Compte réservé aux 13 ans et plus.');
     await _latence();
     final membre = _findMemberByMatricule(matricule.trim().toUpperCase());
     if (membre == null) {
@@ -916,7 +922,9 @@ class FauxApiService implements ApiService {
     String? sexe,
     String? department,
     String? fonction,
+    bool age13Plus = false,
   }) async {
+    if (!age13Plus) throw const ApiException('Compte réservé aux 13 ans et plus.');
     await _latence();
     final eglise = _data.plateau;
     // Comme le serveur : seul le code fidèle enregistré est accepté.

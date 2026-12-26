@@ -103,7 +103,7 @@ async function main() {
         phone: '+2250102030405',
         password: 'MotDePasse123!',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('inscription église', mere.statut === 201, mere.texte);
     const jetonAdmin = mere.json?.token;

@@ -508,7 +508,7 @@ async function main() {
         email: 'mere-absente17@example.com',
         password: 'MotDePasse123!',
       },
-      channel: 'mobile',
+      channel: 'mobile', confirmation_13_ans_plus: true,
     });
     verifier(
       'inscription annexe mère absente créée active autonome',

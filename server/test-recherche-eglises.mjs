@@ -230,7 +230,7 @@ try {
     email: "membre-recherche@test.ci",
     mot_de_passe: "Test1234!",
     eglise_id: annexe.id,
-    channel: "mobile",
+    channel: "mobile", confirmation_13_ans_plus: true,
   });
   check(
     "inscription automatique par eglise_id",
@@ -273,7 +273,7 @@ try {
     email: "membre-inconnu@test.ci",
     mot_de_passe: "Test1234!",
     eglise_id: "00000000-0000-4000-8000-000000000001",
-    channel: "mobile",
+    channel: "mobile", confirmation_13_ans_plus: true,
   });
   check(
     "eglise_id inconnu refusé",
@@ -284,7 +284,7 @@ try {
     nom_prenom: "Membre Sans Source",
     email: "membre-sans-source@test.ci",
     mot_de_passe: "Test1234!",
-    channel: "mobile",
+    channel: "mobile", confirmation_13_ans_plus: true,
   });
   check(
     "ni code ni eglise_id refusé",
@@ -295,7 +295,7 @@ try {
   const connexionAdmin = await appel("POST", "/auth/login", null, {
     identifiant: "admin-recherche@test.ci",
     password: "Test1234!",
-    channel: "mobile",
+    channel: "mobile", confirmation_13_ans_plus: true,
   });
   check(
     "admin connecté",

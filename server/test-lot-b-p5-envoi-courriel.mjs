@@ -299,7 +299,7 @@ async function preparerReseau({ nomDb, port, envServeur, suffixe }) {
   await pool.connect();
 
   // Mère + annexe (inscription imbriquée, rattachement accepté).
-  const mere = await appel(base, 'POST', '/auth/register', null, {
+  const mere = await appel(base, 'POST', '/auth/register', null, { confirmation_13_ans_plus: true,
     eglise: { name: 'Église mère ENVOI', city: 'Abidjan' },
     admin: {
       full_name: 'Admin mère ENVOI',
@@ -311,7 +311,7 @@ async function preparerReseau({ nomDb, port, envServeur, suffixe }) {
   const jetonMere = mere.json?.token;
   const mereId = mere.json?.church?.id;
   await pool.query(`UPDATE abonnements a SET plan='base',plan_code='base',statut='actif',montant_fcfa=p.prix_annuel_fcfa,membres_max=p.membres_max,annexes_max=p.annexes_max,stockage_octets=p.stockage_octets,publication_enseignements=p.publication_enseignements,date_expiration=CURRENT_DATE + INTERVAL '1 year' FROM plans_abonnement p WHERE p.code='base' AND a.church_id=$1`, [mereId]);
-  const annexe = await appel(base, 'POST', '/auth/register', null, {
+  const annexe = await appel(base, 'POST', '/auth/register', null, { confirmation_13_ans_plus: true,
     eglise: {
       name: 'Annexe ENVOI',
       city: 'Abidjan',

@@ -161,7 +161,7 @@ async function connexion(email, plateforme = false) {
   const r = await appel("POST", "/auth/login", null, {
     identifiant: email,
     password: "Test1234!",
-    channel: "web",
+    channel: "web", confirmation_13_ans_plus: true,
     plateforme,
   });
   check(`connexion ${email}`, r.status === 200, JSON.stringify(r.j));
