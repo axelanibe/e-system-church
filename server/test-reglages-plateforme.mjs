@@ -44,9 +44,9 @@ function fausseBase({ tableExiste = true, ligne = null, erreurLecture = null }) 
 }
 
 const DEFAUTS = {
-  offre_1_an_fcfa: 200000,
-  offre_3_ans_fcfa: 540000,
-  offre_10_ans_fcfa: 1600000,
+  offre_1_an_fcfa: 150000,
+  offre_3_ans_fcfa: 405000,
+  offre_10_ans_fcfa: 1200000,
   essai_jours: 30,
   grace_jours: 5,
   updated_at: null,
@@ -54,7 +54,7 @@ const DEFAUTS = {
 };
 
 verifier(
-  "défauts 200000/540000/1600000/30/5",
+  "défauts 150000/405000/1200000/30/5",
   JSON.stringify(REGLAGES_PLATEFORME_DEFAUTS) === JSON.stringify(DEFAUTS),
   JSON.stringify(REGLAGES_PLATEFORME_DEFAUTS),
 );

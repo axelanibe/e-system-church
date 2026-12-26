@@ -23,9 +23,9 @@ export interface ReglagesPlateforme {
 
 /** Valeurs par défaut, repli quand la table ou la ligne manque. */
 export const REGLAGES_PLATEFORME_DEFAUTS: ReglagesPlateforme = {
-  offre_1_an_fcfa: 200000,
-  offre_3_ans_fcfa: 540000,
-  offre_10_ans_fcfa: 1600000,
+  offre_1_an_fcfa: 150000,
+  offre_3_ans_fcfa: 405000,
+  offre_10_ans_fcfa: 1200000,
   essai_jours: 30,
   grace_jours: 5,
   updated_at: null,

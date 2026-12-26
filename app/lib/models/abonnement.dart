@@ -1,5 +1,5 @@
 /// Mon abonnement (tranche P3, migration 021) : abonnement annuel de
-/// l'église mère, 200 000 FCFA par an, couvrant l'église mère et
+/// l'église mère, prix selon grille ajustée, couvrant l'église mère et
 /// toutes ses annexes. Une annexe n'a pas son propre abonnement :
 /// elle est couverte par celui de son église mère.
 class Abonnement {
@@ -219,18 +219,18 @@ class ValidationCodePromo {
 /// serveur : GRACE_JOURS dans routes/abonnements.ts).
 const int dureeGraceJours = 5;
 
-/// Tarifs validés par Axel le 12 novembre 2026, remises déjà incluses.
-/// 1 an 200 000 FCFA, 3 ans 540 000 au lieu de 600 000, 10 ans
-/// 1 600 000 au lieu de 2 000 000.
-const Map<int, int> tarifsAbonnement = {1: 200000, 3: 540000, 10: 1600000};
+/// Tarifs Base validés par Axel le 26 décembre 2026, remises incluses.
+/// 1 an 150 000 FCFA, 3 ans 405 000, 10 ans 1 200 000.
+/// Mensuel sans surcharge, engagement annuel.
+const Map<int, int> tarifsAbonnement = {1: 150000, 3: 405000, 10: 1200000};
 
 /// Ancien prix barré, avant remise de durée (null pour 1 an).
 int? ancienTarifAbonnement(int dureeAnnees) {
   switch (dureeAnnees) {
     case 3:
-      return 600000;
+      return 450000;
     case 10:
-      return 2000000;
+      return 1500000;
     default:
       return null;
   }

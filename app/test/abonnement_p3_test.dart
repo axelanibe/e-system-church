@@ -169,15 +169,15 @@ void main() {
 
   group('Tarifs abonnement', () {
     test('tarifs validés : 1, 3 et 10 ans', () {
-      expect(tarifsAbonnement[1], 200000);
-      expect(tarifsAbonnement[3], 540000);
-      expect(tarifsAbonnement[10], 1600000);
+      expect(tarifsAbonnement[1], 150000);
+      expect(tarifsAbonnement[3], 405000);
+      expect(tarifsAbonnement[10], 1200000);
     });
 
     test('anciens prix avant remise', () {
       expect(ancienTarifAbonnement(1), isNull);
-      expect(ancienTarifAbonnement(3), 600000);
-      expect(ancienTarifAbonnement(10), 2000000);
+      expect(ancienTarifAbonnement(3), 450000);
+      expect(ancienTarifAbonnement(10), 1500000);
     });
   });
 

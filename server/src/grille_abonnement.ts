@@ -19,10 +19,10 @@ const GO = 1024 * 1024 * 1024;
 export const PLANS_ABONNEMENT_DEFAUTS: PlanAbonnement[] = [
   { code:"gratuit", nom:"Gratuit", membres_max:50, annexes_max:0, stockage_octets:512*1024*1024, prix_annuel_fcfa:0, publication_enseignements:false, ordre:1, actif:true },
   { code:"mission", nom:"Mission", membres_max:500, annexes_max:2, stockage_octets:2*GO, prix_annuel_fcfa:60000, publication_enseignements:true, ordre:2, actif:true },
-  { code:"base", nom:"Base", membres_max:5000, annexes_max:10, stockage_octets:10*GO, prix_annuel_fcfa:200000, publication_enseignements:true, ordre:3, actif:true },
-  { code:"croissance", nom:"Croissance", membres_max:15000, annexes_max:25, stockage_octets:25*GO, prix_annuel_fcfa:350000, publication_enseignements:true, ordre:4, actif:true },
-  { code:"grande", nom:"Grande église", membres_max:50000, annexes_max:60, stockage_octets:60*GO, prix_annuel_fcfa:700000, publication_enseignements:true, ordre:5, actif:true },
-  { code:"reseau", nom:"Réseau", membres_max:150000, annexes_max:150, stockage_octets:150*GO, prix_annuel_fcfa:1500000, publication_enseignements:true, ordre:6, actif:true },
+  { code:"base", nom:"Base", membres_max:5000, annexes_max:10, stockage_octets:10*GO, prix_annuel_fcfa:150000, publication_enseignements:true, ordre:3, actif:true },
+  { code:"croissance", nom:"Croissance", membres_max:15000, annexes_max:25, stockage_octets:25*GO, prix_annuel_fcfa:300000, publication_enseignements:true, ordre:4, actif:true },
+  { code:"grande", nom:"Grande église", membres_max:50000, annexes_max:60, stockage_octets:60*GO, prix_annuel_fcfa:600000, publication_enseignements:true, ordre:5, actif:true },
+  { code:"reseau", nom:"Réseau", membres_max:150000, annexes_max:150, stockage_octets:150*GO, prix_annuel_fcfa:1200000, publication_enseignements:true, ordre:6, actif:true },
   { code:"sur_mesure", nom:"Sur mesure", membres_max:null, annexes_max:null, stockage_octets:null, prix_annuel_fcfa:2500000, publication_enseignements:true, ordre:7, actif:true },
 ];
 
@@ -93,7 +93,10 @@ export function planRecommande(plans:PlanAbonnement[], usage:UsageAbonnement) {
 }
 
 export function planJson(plan:PlanAbonnement) {
-  return {...plan, prix_durees_fcfa:{1:prixPlanDuree(plan,1),3:prixPlanDuree(plan,3),10:prixPlanDuree(plan,10)}};
+  // Mensuel sans surcharge, engagement annuel clair (Axel, 26 déc. 2026).
+  return {...plan, prix_mensuel_fcfa:Math.round(plan.prix_annuel_fcfa/12),
+    engagement_mois: plan.code==="gratuit" ? 0 : 12,
+    prix_durees_fcfa:{1:prixPlanDuree(plan,1),3:prixPlanDuree(plan,3),10:prixPlanDuree(plan,10)}};
 }
 
 export function statutAbonnementAffiche(

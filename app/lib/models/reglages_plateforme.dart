@@ -37,9 +37,9 @@ class ReglagesPlateforme {
     }
 
     return ReglagesPlateforme(
-      offre1AnFcfa: lire('offre_1_an_fcfa', 200000),
-      offre3AnsFcfa: lire('offre_3_ans_fcfa', 540000),
-      offre10AnsFcfa: lire('offre_10_ans_fcfa', 1600000),
+      offre1AnFcfa: lire('offre_1_an_fcfa', 150000),
+      offre3AnsFcfa: lire('offre_3_ans_fcfa', 405000),
+      offre10AnsFcfa: lire('offre_10_ans_fcfa', 1200000),
       essaiJours: lire('essai_jours', 30),
       graceJours: lire('grace_jours', 5),
       plans:

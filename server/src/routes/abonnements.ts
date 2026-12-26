@@ -599,7 +599,7 @@ export function registerAbonnementsRoutes(
                 membres_max: 5000, annexes_max: 10, stockage_octets: 10737418240,
                 publication_enseignements: true,
                 duree_annees: 1,
-                ...(android ? {} : { montant_fcfa: 200000 }),
+                ...(android ? {} : { montant_fcfa: 150000 }),
                 statut: "actif",
                 date_debut: null,
                 date_expiration: null,

@@ -1533,6 +1533,17 @@ class _VueMere extends StatelessWidget {
         DureeSegmentee(duree: dureeAnnees, onChoisir: onDuree),
         const SizedBox(height: 10),
         _offre(dureeAnnees),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text(
+            'Mensuel sans surcharge, engagement annuel.',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12.5,
+              color: PaletteEsc.texteSecondaire,
+            ),
+          ),
+        ),
         ],
         _PacksEspaceSection(
           key: ValueKey(rafraichissementStockage),

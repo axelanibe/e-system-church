@@ -1,0 +1,24 @@
+# Grille abonnement ajustée, 26 décembre 2026
+
+Validée par Axel. Prix annuels FCFA.
+
+| Plan | Membres | Prix annuel | Mensuel sans surcharge |
+| --- | ---: | ---: | ---: |
+| Gratuit | 50 | 0 | 0 |
+| Mission | 500 | 60 000 | 5 000 |
+| Base | 5 000 | 150 000 | 12 500 |
+| Croissance | 15 000 | 300 000 | 25 000 |
+| Grande église | 50 000 | 600 000 | 50 000 |
+| Réseau | 150 000 | 1 200 000 | 100 000 |
+| Sur mesure | illimité | dès 2 500 000 | selon devis |
+
+Engagement annuel clair pour le mensuel. Grâce cinq jours.
+Plafonds membres, annexes et stockage inchangés.
+Abonnements et factures existants inchangés.
+Renouvellement au nouveau prix, aucun remboursement automatique.
+Android et iOS, statut seulement, aucun prix affiché.
+Tarifs Canada CAD, décision Axel séparée, aucun montant inventé.
+
+Audit promesses, avantages affichés limités aux modules existants.
+Hors ligne, migration, formation et export non annoncés ici,
+preuve terrain complète encore requise avant promesse commerciale.

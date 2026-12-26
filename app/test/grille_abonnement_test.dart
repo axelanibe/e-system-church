@@ -11,11 +11,12 @@ import 'package:esystem_church/widgets/plan_abonnement_smart.dart';
 const plans = [
   PlanAbonnement(code:'gratuit',nom:'Gratuit',membresMax:50,annexesMax:0,stockageOctets:536870912,prixAnnuelFcfa:0,publicationEnseignements:false),
   PlanAbonnement(code:'mission',nom:'Mission',membresMax:500,annexesMax:2,stockageOctets:2147483648,prixAnnuelFcfa:60000,publicationEnseignements:true),
-  PlanAbonnement(code:'base',nom:'Base',membresMax:5000,annexesMax:10,stockageOctets:10737418240,prixAnnuelFcfa:200000,publicationEnseignements:true),
+  PlanAbonnement(code:'base',nom:'Base',membresMax:5000,annexesMax:10,stockageOctets:10737418240,prixAnnuelFcfa:150000,publicationEnseignements:true),
 ];
 
 void main(){
  test('grâce cinq jours',()=>expect(dureeGraceJours,5));
+ test('grille ajustée Base',()=>expect(tarifsAbonnement,{1:150000,3:405000,10:1200000}));
  testWidgets('iOS gratuit seulement, antérieur continue',(tester)async{
    tester.view.physicalSize=const Size(390,844); tester.view.devicePixelRatio=1;
    addTearDown(tester.view.reset);

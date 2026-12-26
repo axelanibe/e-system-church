@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const exec = promisify(execFile);
-const { PLANS_ABONNEMENT_DEFAUTS, prixPlanDuree, planRecommande, GRACE_RENOUVELLEMENT_JOURS, statutAbonnementAffiche } =
+const { PLANS_ABONNEMENT_DEFAUTS, prixPlanDuree, planJson, planRecommande, GRACE_RENOUVELLEMENT_JOURS, statutAbonnementAffiche } =
   await import('./dist/grille_abonnement.js');
 
 assert.equal(GRACE_RENOUVELLEMENT_JOURS, 5);
@@ -17,8 +17,18 @@ assert.deepEqual([mission.membres_max, mission.prix_annuel_fcfa], [500, 60000]);
 const base = PLANS_ABONNEMENT_DEFAUTS.find((p) => p.code === 'base');
 assert.deepEqual(
   [base.membres_max, base.annexes_max, base.prix_annuel_fcfa, prixPlanDuree(base, 3), prixPlanDuree(base, 10)],
-  [5000, 10, 200000, 540000, 1600000],
+  [5000, 10, 150000, 405000, 1200000],
 );
+assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>[p.code,p.membres_max,p.prix_annuel_fcfa]),[
+ ['gratuit',50,0],['mission',500,60000],['base',5000,150000],
+ ['croissance',15000,300000],['grande',50000,600000],
+ ['reseau',150000,1200000],['sur_mesure',null,2500000]]);
+assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.slice(1,6).map(p=>planJson(p).prix_mensuel_fcfa),
+ [5000,12500,25000,50000,100000]);
+assert.equal(planJson(base).engagement_mois,12);
+const sql120 = fs.readFileSync(new URL('../db/migrations/120_grille_abonnement_ajustee.sql', import.meta.url), 'utf8');
+assert.ok(sql120.includes("WHEN 'base' THEN 150000"));
+assert.ok(!/UPDATE (abonnements|factures)/.test(sql120));
 assert.equal(planRecommande(PLANS_ABONNEMENT_DEFAUTS, { membres: 51, annexes: 0, stockage_octets: 0 }).code, 'mission');
 assert.equal(planRecommande(PLANS_ABONNEMENT_DEFAUTS, { membres: 5001, annexes: 0, stockage_octets: 0 }).code, 'croissance');
 assert.equal(statutAbonnementAffiche('essai','2026-12-07','2030-01-04',30),'actif');
