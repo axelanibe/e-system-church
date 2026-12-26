@@ -69,7 +69,7 @@ String lienInvitationGroupe({
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
-  return 'https://e-system-church-web.onrender.com/i/$codeFidele/$typeGroupe/$slug';
+  return 'https://e-system-church-web.onrender.com/app/i/$codeFidele/$typeGroupe/$slug';
 }
 
 enum TypeCodeEntree { fidele, annexe, eglise, inconnu }

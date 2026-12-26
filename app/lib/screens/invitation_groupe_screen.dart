@@ -42,7 +42,7 @@ class _InvitationGroupeScreenState extends State<InvitationGroupeScreen> {
   }
 
   String _lien(Map<String, dynamic> inv) =>
-      'https://e-system-church-web.onrender.com${inv['lien'] ?? '/i/${inv['code']}'}';
+      'https://e-system-church-web.onrender.com${inv['lien'] ?? '/app/i/${inv['code']}'}';
 
   @override
   Widget build(BuildContext context) {

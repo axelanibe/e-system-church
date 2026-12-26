@@ -51,7 +51,7 @@ export function registerInvitationsGroupeRoutes(app: FastifyInstance, db: Pool) 
           WHERE church_id = $1 AND type_groupe = $2 AND groupe_id = $3 AND actif
           ORDER BY created_at DESC LIMIT 1`,
         [req.session.churchId, type, groupeId]);
-      if (existante.rows[0]) return reply.send({ ...existante.rows[0], lien: `/i/${existante.rows[0].code}` });
+      if (existante.rows[0]) return reply.send({ ...existante.rows[0], lien: `/app/i/${existante.rows[0].code}` });
       for (let essai = 0; essai < 5; essai++) {
         const code = codeInvitationDepuisOctets(randomBytes(16));
         try {
@@ -60,7 +60,7 @@ export function registerInvitationsGroupeRoutes(app: FastifyInstance, db: Pool) 
              VALUES ($1,$2,$3,$4,$5)
              RETURNING id, code, type_groupe, groupe_id, nom_groupe, actif`,
             [req.session.churchId, type, groupeId, nom, code]);
-          return reply.code(201).send({ ...rows[0], lien: `/i/${code}` });
+          return reply.code(201).send({ ...rows[0], lien: `/app/i/${code}` });
         } catch (e) {
           if ((e as { code?: string })?.code !== "23505" || essai === 4) throw e;
         }
@@ -74,7 +74,7 @@ export function registerInvitationsGroupeRoutes(app: FastifyInstance, db: Pool) 
         `SELECT id, code, type_groupe, groupe_id, nom_groupe, actif, created_at
            FROM invitations_groupe WHERE church_id = $1 ORDER BY created_at DESC`,
         [req.session.churchId]);
-      return reply.send({ items: rows.map((r: Record<string, unknown>) => ({ ...r, lien: `/i/${r.code}` })) });
+      return reply.send({ items: rows.map((r: Record<string, unknown>) => ({ ...r, lien: `/app/i/${r.code}` })) });
     } catch (e) { return dbError(reply, e); }
   });
 
