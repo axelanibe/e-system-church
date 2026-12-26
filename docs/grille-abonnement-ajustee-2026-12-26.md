@@ -13,7 +13,7 @@ Validée par Axel. Prix annuels FCFA.
 | Sur mesure | illimité | dès 2 500 000 | selon devis |
 
 Engagement annuel clair pour le mensuel. Grâce cinq jours.
-Plafonds annexes, Gratuit 0, Mission 2, Base 10, Croissance 25, Grande 60, Réseau 150.
+Annexes, Gratuit 0, Mission 1 validée Axel. Autres plafonds proposés non validés, Base 10, Croissance 25, Grande 60, Réseau 150.
 Aucun Go offert gratuitement, stockage packs payés seulement.
 Abonnements et factures existants inchangés.
 Renouvellement au nouveau prix, aucun remboursement automatique.

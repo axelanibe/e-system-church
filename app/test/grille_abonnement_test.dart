@@ -10,7 +10,7 @@ import 'package:esystem_church/widgets/plan_abonnement_smart.dart';
 
 const plans = [
   PlanAbonnement(code:'gratuit',nom:'Gratuit',membresMax:50,annexesMax:0,stockageOctets:536870912,prixAnnuelFcfa:0,publicationEnseignements:false),
-  PlanAbonnement(code:'mission',nom:'Mission',membresMax:500,annexesMax:2,stockageOctets:2147483648,prixAnnuelFcfa:60000,publicationEnseignements:true),
+  PlanAbonnement(code:'mission',nom:'Mission',membresMax:500,annexesMax:1,stockageOctets:0,prixAnnuelFcfa:60000,publicationEnseignements:true),
   PlanAbonnement(code:'base',nom:'Base',membresMax:5000,annexesMax:10,stockageOctets:10737418240,prixAnnuelFcfa:150000,publicationEnseignements:true),
 ];
 

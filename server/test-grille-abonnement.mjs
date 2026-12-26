@@ -27,7 +27,7 @@ assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.slice(1,6).map(p=>planJson(p).prix_men
  [5000,12500,25000,50000,100000]);
 assert.equal(planJson(base).engagement_mois,12);
 assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>p.stockage_octets),[0,0,0,0,0,0,0]);
-assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>p.annexes_max),[0,2,10,25,60,150,null]);
+assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>p.annexes_max),[0,1,10,25,60,150,null]);
 const sql120 = fs.readFileSync(new URL('../db/migrations/120_grille_abonnement_ajustee.sql', import.meta.url), 'utf8');
 assert.ok(sql120.includes("WHEN 'base' THEN 150000"));
 assert.ok(!/UPDATE (abonnements|factures)/.test(sql120));
