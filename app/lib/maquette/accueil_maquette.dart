@@ -84,72 +84,120 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
   Future<_DonneesAccueil> _charger() async {
     final state = context.read<AppState>();
     final api = state.api;
+    final role = state.role;
+    bool peutLire(Set<String> roles) => role == null || roles.contains(role);
+    final peutLireBase = peutLire({
+      'admin_eglise',
+      'super_admin',
+      'tresorier',
+      'responsable_culte',
+      'membre',
+    });
+    final peutLireStats = peutLire({
+      'admin_eglise',
+      'super_admin',
+      'tresorier',
+      'responsable_culte',
+    });
+    final peutLireAnnexes =
+        peutLire({'admin_eglise', 'super_admin'}) &&
+        state.church?.peutAvoirAnnexes != false;
+    final peutLirePastoral = peutLire({
+      'admin_eglise',
+      'super_admin',
+      'responsable_culte',
+    });
+    final peutLireActes = peutLire({
+      'admin_eglise',
+      'super_admin',
+      'tresorier',
+    });
 
     var erreur = false;
     var cultes = <Culte>[];
-    try {
-      cultes = await api.getCultes();
-    } catch (_) {
-      erreur = true;
-      cultes = <Culte>[];
+    if (peutLireBase) {
+      try {
+        cultes = await api.getCultes();
+      } catch (_) {
+        erreur = true;
+        cultes = <Culte>[];
+      }
     }
     StatsGlobales? stats;
-    try {
-      stats = await api.getStatsGlobales();
-    } catch (_) {
-      erreur = true;
-      stats = null;
+    if (peutLireStats) {
+      try {
+        stats = await api.getStatsGlobales();
+      } catch (_) {
+        erreur = true;
+        stats = null;
+      }
     }
     int? compteReseau;
-    try {
-      compteReseau = (await api.getAnnexes()).length;
-    } catch (_) {
-      erreur = true;
-      compteReseau = stats?.reseau.length;
+    if (peutLireAnnexes) {
+      try {
+        compteReseau = (await api.getAnnexes()).length;
+      } catch (_) {
+        erreur = true;
+        compteReseau = stats?.reseau.length;
+      }
     }
     int? cellules;
-    try {
-      cellules = (await api.getCellules()).length;
-    } catch (_) {
-      erreur = true;
-      cellules = null;
+    if (peutLireBase) {
+      try {
+        cellules = (await api.getCellules()).length;
+      } catch (_) {
+        erreur = true;
+        cellules = null;
+      }
     }
     var rendezVous = 0;
-    try {
-      final jour =
-          '${_maintenant.year.toString().padLeft(4, '0')}-'
-          '${_maintenant.month.toString().padLeft(2, '0')}-'
-          '${_maintenant.day.toString().padLeft(2, '0')}';
-      rendezVous = (await api.getRendezVousAdmin())
-          .where(
-            (r) =>
-                r.dateSouhaitee == jour &&
-                (r.statut == 'en_attente' || r.statut == 'confirme'),
-          )
-          .length;
-    } catch (_) {
-      erreur = true;
-      rendezVous = 0;
+    if (peutLirePastoral) {
+      try {
+        final jour =
+            '${_maintenant.year.toString().padLeft(4, '0')}-'
+            '${_maintenant.month.toString().padLeft(2, '0')}-'
+            '${_maintenant.day.toString().padLeft(2, '0')}';
+        rendezVous =
+            (await api.getRendezVousAdmin())
+                .where(
+                  (r) =>
+                      r.dateSouhaitee == jour &&
+                      (r.statut == 'en_attente' || r.statut == 'confirme'),
+                )
+                .length;
+      } catch (_) {
+        erreur = true;
+        rendezVous = 0;
+      }
     }
     var radar = 0;
-    try {
-      radar = (await api.getRadarAbsences()).length;
-    } catch (_) {
-      erreur = true;
-      radar = 0;
+    if (peutLirePastoral) {
+      try {
+        radar = (await api.getRadarAbsences()).length;
+      } catch (_) {
+        erreur = true;
+        radar = 0;
+      }
     }
     var actes = 0;
-    try {
-      actes = (await api.getAttestations(annee: _maintenant.year))
-          .where(
-            (a) =>
-                a.estEmise &&
-                const {'bapteme', 'naissance', 'mariage'}.contains(a.type),
-          )
-          .length;
-    } catch (_) {
-      erreur = true;
-      actes = 0;
+    if (peutLireActes) {
+      try {
+        actes =
+            (await api.getAttestations(annee: _maintenant.year))
+                .where(
+                  (a) =>
+                      a.estEmise &&
+                      const {
+                        'bapteme',
+                        'naissance',
+                        'mariage',
+                      }.contains(a.type),
+                )
+                .length;
+      } catch (_) {
+        erreur = true;
+        actes = 0;
+      }
     }
     return _DonneesAccueil(
       cultes: cultes,
@@ -188,8 +236,9 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
   }
 
   void _ouvrir(Widget ecran) {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (context) => ecran));
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (context) => ecran));
   }
 
   String _heure(Culte culte) {
@@ -659,7 +708,9 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
     return RefreshIndicator(
       color: MaquetteTokens.bleu,
       onRefresh: () async {
-        setState(() => _future = _charger());
+        setState(() {
+          _future = _charger();
+        });
         await _future;
       },
       child: FutureBuilder<_DonneesAccueil>(
@@ -754,7 +805,10 @@ class _MaquetteAccueilState extends State<MaquetteAccueil> {
                       ),
                       trailing: TextButton(
                         key: const Key('accueil-reessayer-donnees'),
-                        onPressed: () => setState(() => _future = _charger()),
+                        onPressed:
+                            () => setState(() {
+                              _future = _charger();
+                            }),
                         child: const Text('Réessayer'),
                       ),
                     ),
@@ -886,9 +940,10 @@ class _GrilleActionsAccueil extends StatelessWidget {
   Widget _tuile(_ActionAccueil action) {
     return Semantics(
       button: true,
-      label: action.badge > 0
-          ? '${action.libelle}, ${maquetteBadge(action.badge)}'
-          : action.libelle,
+      label:
+          action.badge > 0
+              ? '${action.libelle}, ${maquetteBadge(action.badge)}'
+              : action.libelle,
       child: Material(
         color: MaquetteTokens.blanc,
         borderRadius: BorderRadius.circular(16),
