@@ -100,6 +100,7 @@ export const registerSchema = z.object({
     password: z.string().min(8).max(256),
   }),
   channel: z.enum(["web", "mobile"]).default("web"),
+  confirmation_13_ans_plus: z.literal(true),
 });
 
 /**
@@ -1133,6 +1134,23 @@ export async function seedCatalogues(
   await seedPostesPrevisibles(client, churchId);
 }
 
+export function ageAuMoins13Ans(birthDate: string, maintenant = new Date()): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate);
+  if (!m) return false;
+  const naissance = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (
+    naissance.getUTCFullYear() !== Number(m[1]) ||
+    naissance.getUTCMonth() !== Number(m[2]) - 1 ||
+    naissance.getUTCDate() !== Number(m[3])
+  ) return false;
+  const limite = new Date(Date.UTC(
+    maintenant.getUTCFullYear() - 13,
+    maintenant.getUTCMonth(),
+    maintenant.getUTCDate(),
+  ));
+  return naissance <= limite;
+}
+
 export const inscriptionMembreSchema = z.object({
   nom_prenom: z.string().min(2).max(200),
   /** E-mail ou téléphone : au moins l'un des deux (voir le refine). */
@@ -1158,6 +1176,7 @@ export const inscriptionMembreSchema = z.object({
   /** Département et fonction choisis à l'inscription (facultatifs). */
   department: z.string().min(2).max(120).optional(),
   fonction: z.string().min(2).max(120).optional(),
+  confirmation_13_ans_plus: z.literal(true),
   channel: z.enum(["web", "mobile"]).default("web"),
 }).refine((d) => d.code_eglise !== undefined || d.eglise_id !== undefined || d.invitation_code !== undefined, {
   message: "Code église, église choisie ou invitation requis.",
@@ -1198,6 +1217,9 @@ export async function inscriptionMembreParCode(
 ): Promise<InscriptionMembreResult> {
   const parsed = inscriptionMembreSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
+  if (parsed.data.birth_date && !ageAuMoins13Ans(parsed.data.birth_date)) {
+    return { ok: false, reason: "invalid_input" };
+  }
   const { nom_prenom, email, telephone, mot_de_passe, code_eglise, eglise_id, invitation_code, birth_date, annee_naissance_visible, sexe, department, fonction, channel } = parsed.data;
   const sexeNorm = normalizeSexe(sexe);
   // E-mail ou téléphone : au moins l'un des deux (garanti par le

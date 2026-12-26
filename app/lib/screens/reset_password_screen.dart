@@ -41,6 +41,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool _loading = false;
   String? _error;
   bool _done = false;
+  bool _age13Plus = false;
 
   bool get _isInitialisation => widget.mode == ResetMode.initialisation;
   bool get _lienReconnu => widget.initialToken.trim().isNotEmpty;
@@ -71,6 +72,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isInitialisation && !_age13Plus) {
+      setState(() => _error = 'Compte réservé aux 13 ans et plus.');
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
@@ -83,6 +88,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         await api.initPassword(
           token: token,
           password: _passwordController.text,
+          age13Plus: _age13Plus,
         );
       } else if (!_lienReconnu && _codeController.text.trim().isNotEmpty) {
         await api.resetPasswordCode(
@@ -252,6 +258,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     return null;
                   },
                 ),
+                if (_isInitialisation)
+                  CheckboxListTile(
+                    key: const Key('age_13_plus'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _age13Plus,
+                    onChanged: (v) => setState(() => _age13Plus = v ?? false),
+                    title: const Text('J’ai 13 ans ou plus'),
+                  ),
                 if (_error != null) ErreurConnexionMaquette(message: _error!),
               ],
             ),

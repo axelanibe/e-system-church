@@ -229,14 +229,14 @@ async function main() {
         phone: '+2250102030405',
         password: 'MotDePasse123!',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('inscription église A', mereA.statut === 201, mereA.texte);
     const jetonAdminA = mereA.json?.token;
     const egliseAId = mereA.json?.church?.id;
     const adminAUserId = mereA.json?.user?.id;
 
-    const fideleA = await appel('POST', '/auth/inscription-par-code', null, {
+    const fideleA = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code_eglise: mereA.json?.church?.code_fidele ?? mereA.json?.church?.code,
       nom_prenom: 'Fidèle EXEMPLE',
       email: 'fidele-exemple-temoignage@example.com',
@@ -265,12 +265,12 @@ async function main() {
         phone: '+2250102030406',
         password: 'MotDePasse123!',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('inscription église B', mereB.statut === 201, mereB.texte);
     const jetonAdminB = mereB.json?.token;
 
-    const fideleB = await appel('POST', '/auth/inscription-par-code', null, {
+    const fideleB = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code_eglise: mereB.json?.church?.code_fidele ?? mereB.json?.church?.code,
       nom_prenom: 'Fidèle B EXEMPLE',
       email: 'fidele-exemple-temoignage-b@example.com',

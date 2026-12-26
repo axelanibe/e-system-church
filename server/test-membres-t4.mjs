@@ -54,7 +54,7 @@ const server = spawn("npx", ["tsx", "src/index.ts"], { cwd: process.cwd(), env: 
 try {
   for (let i = 0; i < 30; i++) { try { const r = await fetch(`${BASE}/sante`); if (r.ok) break; } catch {} await sleep(500); }
   const j = async (r) => { const t = await r.text(); try { return JSON.parse(t); } catch { return t; } };
-  const login = await fetch(`${BASE}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifiant: "t4-test@example.ci", password: "Test1234!", channel: "web" }) });
+  const login = await fetch(`${BASE}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ identifiant: "t4-test@example.ci", password: "Test1234!", channel: "web", confirmation_13_ans_plus: true }) });
   const session = await j(login);
   check("login admin 200", login.status === 200 && !!session.token, `status=${login.status}`);
   const H = { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` };

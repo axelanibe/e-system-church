@@ -103,12 +103,12 @@ async function main() {
         phone: '+2250102030405',
         password: 'MotDePasse123!',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('inscription église mère', mere.statut === 201, mere.texte);
     const jetonMere = mere.json?.token;
 
-    const fidele = await appel('POST', '/auth/inscription-par-code', null, {
+    const fidele = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code_eglise: mere.json?.church?.code_fidele ?? mere.json?.church?.code,
       nom_prenom: 'Fidèle EXEMPLE',
       email: 'fidele-exemple-t10@example.com',
@@ -418,7 +418,7 @@ async function main() {
         phone: '+2250102030406',
         password: 'MotDePasse123!',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     const jetonAutre = autre.json?.token;
     const mandatsAutre = await appel('GET', '/mandats', jetonAutre);

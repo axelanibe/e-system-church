@@ -125,7 +125,7 @@ async function main() {
         password: 'MotDePasse123!',
         phone: '+22507000011',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('inscription église mère', mere.statut === 201, mere.texte);
     const jetonMere = mere.json?.token;
@@ -176,7 +176,7 @@ async function main() {
         password: 'MotDePasse123!',
         phone: '+22507000012',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('inscription annexe', annexe.statut === 201, annexe.texte);
     const jetonAnnexe = annexe.json?.token;
@@ -319,7 +319,7 @@ async function main() {
         password: 'MotDePasse123!',
         phone: '+22507000013',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('inscription deuxième mère', mere2.statut === 201, mere2.texte);
     const jetonMere2 = mere2.json?.token;

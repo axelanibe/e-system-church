@@ -117,7 +117,7 @@ async function main() {
     }
 
     // --- Préparation : église, admin, membres -------------------------
-    const mere = await appel('POST', '/auth/register', null, {
+    const mere = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Église mère T3', city: 'Abidjan' },
       admin: {
         full_name: 'Admin mère T3',

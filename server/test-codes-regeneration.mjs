@@ -121,7 +121,7 @@ async function main() {
     }
 
     async function inscrireEglise(nom, email) {
-      const r = await appel('POST', '/auth/register', null, {
+      const r = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
         eglise: { name: nom, city: 'Abidjan' },
         admin: { full_name: `Admin ${nom}`, email, password: 'Test1234!' },
       });
@@ -142,7 +142,7 @@ async function main() {
         codeFideleInitial !== `ESC-F-${codeTutelleInitial.replace(/[^0-9]/g, '')}`,
       codeFideleInitial ?? '',
     );
-    const inscriptionDerive = await appel('POST', '/auth/inscription-par-code', null, {
+    const inscriptionDerive = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       nom_prenom: 'Code Derive Refuse',
       email: 'code-derive-refuse@example.com',
       telephone: '+2250700000009',
@@ -189,7 +189,7 @@ async function main() {
       regenFidele.texte,
     );
 
-    const inscriptionFidele = await appel('POST', '/auth/inscription-par-code', null, {
+    const inscriptionFidele = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       nom_prenom: 'Code Fidele Regen',
       email: 'code-fidele-regen@example.com',
       telephone: '+2250700000001',

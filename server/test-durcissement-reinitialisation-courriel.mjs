@@ -196,7 +196,7 @@ async function main() {
     pool = new Client({ connectionString: databaseUrl });
     await pool.connect();
 
-    const inscription = await appel('POST', '/auth/register', null, {
+    const inscription = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Église reset courriel', city: 'Abidjan' },
       admin: {
         full_name: 'Admin reset courriel',

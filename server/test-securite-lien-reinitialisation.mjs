@@ -106,7 +106,7 @@ async function main() {
       return r.json.token;
     }
 
-    const egliseA = await appel('POST', '/auth/register', null, {
+    const egliseA = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Église A lien', city: 'Abidjan' },
       admin: {
         full_name: 'Admin A lien',
@@ -118,7 +118,7 @@ async function main() {
     const jetonAdminA = egliseA.json?.token;
     const egliseIdA = egliseA.json?.church?.id;
 
-    const egliseB = await appel('POST', '/auth/register', null, {
+    const egliseB = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       eglise: { name: 'Église B lien', city: 'Bouaké' },
       admin: {
         full_name: 'Admin B lien',

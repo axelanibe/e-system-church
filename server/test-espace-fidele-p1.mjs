@@ -95,7 +95,7 @@ async function main() {
     // --- Préparation : église mère, annexe, comptes, membre ---
     // On passe par l'inscription publique puis par la base pour
     // rattacher le membre, comme dans le test T2.
-    const mere = await appel('POST', '/auth/register', null, {
+    const mere = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       nom_eglise: 'Église mère EXEMPLE',
       nom_complet: 'Admin EXEMPLE',
       email: 'admin-exemple-p1@example.com',
@@ -106,7 +106,7 @@ async function main() {
     const jetonMere = mere.json?.token;
     const egliseMereId = mere.json?.church?.id;
 
-    const annexe = await appel('POST', '/auth/register', null, {
+    const annexe = await appel('POST', '/auth/register', null, { confirmation_13_ans_plus: true,
       nom_eglise: 'Annexe EXEMPLE',
       nom_complet: 'Admin annexe EXEMPLE',
       email: 'admin-annexe-exemple-p1@example.com',
@@ -116,7 +116,7 @@ async function main() {
     });
     verifier('inscription annexe', annexe.statut === 201, annexe.texte);
 
-    const fidele = await appel('POST', '/auth/inscription-par-code', null, {
+    const fidele = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code: mere.json?.church?.code_fidele ?? mere.json?.church?.code,
       nom_complet: 'Fidèle EXEMPLE',
       email: 'fidele-exemple-p1@example.com',
@@ -254,7 +254,7 @@ async function main() {
     }
 
     // Isolation : un fidèle d'une autre église ne voit pas le fil.
-    const autre = await appel('POST', '/auth/inscription-par-code', null, {
+    const autre = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code: annexe.json?.church?.code_fidele ?? annexe.json?.church?.code,
       nom_complet: 'Autre fidèle EXEMPLE',
       email: 'autre-fidele-exemple-p1@example.com',

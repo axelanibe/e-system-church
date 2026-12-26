@@ -72,7 +72,7 @@ function inscription(nom, ville, email, code) {
       email,
       password: "Test1234!",
     },
-    channel: "mobile",
+    channel: "mobile", confirmation_13_ans_plus: true,
   };
 }
 

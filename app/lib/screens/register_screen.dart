@@ -79,6 +79,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   OrganisationConfig get _organisation => organisationConfig(_typeOrganisation);
 
   bool _loading = false;
+  bool _age13Plus = false;
   String? _error;
   bool _prefereTempleReduit = false;
   late final ControleurPaysConnexion _paysTelephone;
@@ -568,6 +569,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
+    if (!_age13Plus) {
+      setState(() => _error = 'Compte réservé aux 13 ans et plus.');
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     if (_cityController.text.trim().length < 2) {
       setState(() => _error = 'Commune ou ville requise.');
@@ -622,6 +627,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         nomTemple: _churchNameController.text.trim(),
         adresse: _adresseController.text.trim(),
         typeOrganisation: _typeOrganisation,
+        age13Plus: _age13Plus,
       );
       try {
         await etat.api.updateProfil(
@@ -753,6 +759,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       'password': _passwordController.text,
                     },
                     'channel': 'mobile',
+                    'confirmation_13_ans_plus': _age13Plus,
                   },
                 ),
           ),
@@ -1694,6 +1701,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                               ],
                                             ),
                                           ),
+                                        CheckboxListTile(
+                                          key: const Key('age_13_plus'),
+                                          contentPadding: EdgeInsets.zero,
+                                          controlAffinity:
+                                              ListTileControlAffinity.leading,
+                                          value: _age13Plus,
+                                          onChanged:
+                                              (v) => setState(
+                                                () => _age13Plus = v ?? false,
+                                              ),
+                                          title: const Text(
+                                            'J’ai 13 ans ou plus',
+                                          ),
+                                        ),
                                         if (_error != null)
                                           ErreurConnexionMaquette(
                                             message: _error!,

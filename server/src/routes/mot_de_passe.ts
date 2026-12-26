@@ -190,6 +190,9 @@ const tokenPasswordSchema = z.object({
   token: z.string().min(16).max(256),
   mot_de_passe: z.string().min(8).max(256),
 });
+const initialisationSchema = tokenPasswordSchema.extend({
+  confirmation_13_ans_plus: z.literal(true),
+});
 const inviterSchema = z.object({
   email: z.string().email().max(254),
   role: z.enum(["admin_eglise", "tresorier", "responsable_culte", "membre"]),
@@ -480,11 +483,11 @@ export function registerMotDePasseRoutes(app: FastifyInstance, db: Pool) {
 
   // -- Initialisation du mot de passe par jeton d'invitation (7 jours, usage unique).
   app.post("/auth/initialiser-mot-de-passe", async (req, reply) => {
-    const parsed = tokenPasswordSchema.safeParse(req.body);
+    const parsed = initialisationSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.code(400).send({
         error: "invalid_input",
-        message: "Jeton ou mot de passe invalide (8 caractères minimum).",
+        message: "Compte réservé aux 13 ans et plus. Jeton et mot de passe valides requis.",
       });
     }
     const { token, mot_de_passe } = parsed.data;

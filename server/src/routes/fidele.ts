@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditLog, hashPassword, inscriptionMembreParCode, login } from "../auth.js";
+import { ageAuMoins13Ans, auditLog, hashPassword, inscriptionMembreParCode, login } from "../auth.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { calculerCotisationFidele } from "../cotisation_fidele.js";
 import { reponseQuotaDemandeur } from "../quota_abonnement.js";
@@ -34,6 +34,7 @@ const inscriptionSchema = z.object({
    */
   code_fidele: z.string().min(4).max(20).optional(),
   channel: z.enum(["web", "mobile"]).default("mobile"),
+  confirmation_13_ans_plus: z.literal(true),
 });
 
 export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
@@ -83,9 +84,9 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
       // candidat actif ; sinon, l'inscription est refusée (ambiguïté).
       const { rows: candidats } = await client.query(
         churchId
-          ? `SELECT id, church_id, matricule, full_name, email, user_id
+          ? `SELECT id, church_id, matricule, full_name, email, user_id, birth_date
                FROM members WHERE upper(replace(replace(matricule, '-', ''), ' ', '')) = $1 AND status = 'actif' AND church_id = $2`
-          : `SELECT id, church_id, matricule, full_name, email, user_id
+          : `SELECT id, church_id, matricule, full_name, email, user_id, birth_date
                FROM members WHERE upper(replace(replace(matricule, '-', ''), ' ', '')) = $1 AND status = 'actif'`,
         churchId ? [matriculeNu, churchId] : [matriculeNu],
       );
@@ -112,6 +113,18 @@ export function registerFideleRoutes(app: FastifyInstance, db: Pool) {
         });
       }
 
+      if (
+        member.birth_date &&
+        !ageAuMoins13Ans(
+          new Date(member.birth_date).toISOString().slice(0, 10),
+        )
+      ) {
+        await client.query("ROLLBACK");
+        return reply.code(403).send({
+          error: "age_minimum",
+          message: "Compte réservé aux 13 ans et plus.",
+        });
+      }
       if (member.user_id) {
         await client.query("ROLLBACK");
         return reply.code(409).send({

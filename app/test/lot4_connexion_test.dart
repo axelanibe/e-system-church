@@ -241,6 +241,8 @@ void main() {
     expect(find.text('Code ou ministère'), findsWidgets);
     expect(find.text('Code de tutelle, facultatif'), findsNothing);
     expect(find.text('Nom du temple'), findsOneWidget);
+    expect(find.byKey(const Key('age_13_plus')), findsOneWidget);
+    expect(find.text('J’ai 13 ans ou plus'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await _pomper(tester, const RegisterFideleScreen());

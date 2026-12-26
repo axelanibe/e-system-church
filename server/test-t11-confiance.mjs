@@ -175,12 +175,12 @@ async function main() {
         phone: '+2250102030405',
         password: 'MotDePasse123!',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('inscription église mère', mere.statut === 201, mere.texte);
     const jetonMere = mere.json?.token;
 
-    const fidele = await appel('POST', '/auth/inscription-par-code', null, {
+    const fidele = await appel('POST', '/auth/inscription-par-code', null, { confirmation_13_ans_plus: true,
       code_eglise: mere.json?.church?.code_fidele ?? mere.json?.church?.code,
       nom_prenom: 'Fidèle EXEMPLE',
       email: 'fidele-exemple-t11@example.com',
@@ -252,7 +252,7 @@ async function main() {
     const loginSansCode = await appel('POST', '/auth/login', null, {
       identifiant: 'admin-exemple-t11@example.com',
       password: 'MotDePasse123!',
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier(
       'connexion sans code 2FA = 401 code_2fa_requis',
@@ -263,7 +263,7 @@ async function main() {
       identifiant: 'admin-exemple-t11@example.com',
       password: 'MotDePasse123!',
       code_2fa: '000000',
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier(
       'connexion avec code 2FA faux = 401 code_2fa_invalide',
@@ -274,7 +274,7 @@ async function main() {
       identifiant: 'admin-exemple-t11@example.com',
       password: 'MotDePasse123!',
       code_2fa: codeTotp(secretTotp),
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('connexion avec code 2FA juste = 200', loginBonCode.statut === 200 && typeof loginBonCode.json?.token === 'string', loginBonCode.texte);
     const jetonMere2fa = loginBonCode.json?.token;
@@ -287,7 +287,7 @@ async function main() {
     const loginApres = await appel('POST', '/auth/login', null, {
       identifiant: 'admin-exemple-t11@example.com',
       password: 'MotDePasse123!',
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     verifier('connexion normale après désactivation', loginApres.statut === 200, loginApres.texte);
 
@@ -512,7 +512,7 @@ async function main() {
         phone: '+2250102030406',
         password: 'MotDePasse123!',
       },
-      channel: 'web',
+      channel: 'web', confirmation_13_ans_plus: true,
     });
     const jetonAutre = autre.json?.token;
     const auditAutre = await appel('GET', '/audit', jetonAutre);

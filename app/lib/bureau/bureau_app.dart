@@ -347,6 +347,7 @@ class _BureauConnexionState extends State<BureauConnexion> {
   bool _visible = false;
   String? _erreur;
   bool _creation = false;
+  bool _age13Plus = false;
   String _typeCompte = 'mere';
   final _nomEglise = TextEditingController();
   final _ville = TextEditingController();
@@ -399,6 +400,10 @@ class _BureauConnexionState extends State<BureauConnexion> {
   }
 
   Future<void> _creerCompte() async {
+    if (!_age13Plus) {
+      setState(() => _erreur = 'Compte réservé aux 13 ans et plus.');
+      return;
+    }
     setState(() {
       _enCours = true;
       _erreur = null;
@@ -411,6 +416,7 @@ class _BureauConnexionState extends State<BureauConnexion> {
           email: _identifiant.text.trim(),
           password: _motDePasse.text,
           codeEglise: _code.text.trim(),
+          age13Plus: _age13Plus,
         );
         if (r.auth == null && mounted) {
           setState(() => _erreur = r.message);
@@ -423,6 +429,7 @@ class _BureauConnexionState extends State<BureauConnexion> {
           adminEmail: _identifiant.text.trim(),
           password: _motDePasse.text,
           parentCode: _typeCompte == 'annexe' ? _code.text.trim() : null,
+          age13Plus: _age13Plus,
         );
       }
     } on ApiException catch (e) {
@@ -579,6 +586,16 @@ class _BureauConnexionState extends State<BureauConnexion> {
                     onSubmitted:
                         (_) => _creation ? _creerCompte() : _connecter(),
                   ),
+                  if (_creation)
+                    CheckboxListTile(
+                      key: const Key('age_13_plus'),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _age13Plus,
+                      onChanged:
+                          (v) => setState(() => _age13Plus = v ?? false),
+                      title: const Text('J’ai 13 ans ou plus'),
+                    ),
                   if (_erreur != null) ...[
                     const SizedBox(height: 12),
                     Text(

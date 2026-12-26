@@ -127,6 +127,7 @@ abstract class ApiService {
     String? nomTemple,
     String? adresse,
     String? typeOrganisation,
+    bool age13Plus = false,
   });
 
   Future<Map<String, dynamic>> demandePareFeu(Map<String, dynamic> payload);
@@ -164,7 +165,11 @@ abstract class ApiService {
   });
 
   /// Initialisation du mot de passe par jeton d'invitation.
-  Future<void> initPassword({required String token, required String password});
+  Future<void> initPassword({
+    required String token,
+    required String password,
+    bool age13Plus = false,
+  });
 
   /// Changement de mot de passe (connecté) : vérifie l'ancien.
   Future<void> changePassword({
@@ -195,6 +200,7 @@ abstract class ApiService {
     required String password,
     required String matricule,
     String? codeFidele,
+    bool age13Plus = false,
   });
 
   /// Inscription membre par code fidèle, sans validation : le code fait
@@ -215,6 +221,7 @@ abstract class ApiService {
     String? sexe,
     String? department,
     String? fonction,
+    bool age13Plus = false,
   });
 
   /// Mon profil fidèle (`GET /moi`) : utilisateur, église, rôle, membre lié.

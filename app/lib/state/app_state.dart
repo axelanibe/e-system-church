@@ -332,6 +332,7 @@ class AppState extends ChangeNotifier {
     String? nomTemple,
     String? adresse,
     String? typeOrganisation,
+    bool age13Plus = false,
   }) async {
     final result = await _api.register(
       churchName: churchName,
@@ -353,6 +354,7 @@ class AppState extends ChangeNotifier {
       nomTemple: nomTemple,
       adresse: adresse,
       typeOrganisation: typeOrganisation,
+      age13Plus: age13Plus,
     );
     _applyAuth(result);
     await _chargerAbonnement();
@@ -371,11 +373,13 @@ class AppState extends ChangeNotifier {
     required String email,
     required String password,
     required String matricule,
+    bool age13Plus = false,
   }) async {
     final result = await _api.registerFidele(
       email: email,
       password: password,
       matricule: matricule,
+      age13Plus: age13Plus,
     );
     if (result.auth != null) {
       _applyAuth(result.auth!);
@@ -405,6 +409,7 @@ class AppState extends ChangeNotifier {
     String? sexe,
     String? department,
     String? fonction,
+    bool age13Plus = false,
   }) async {
     // Par le getter `api` (et non le champ `_api`) : les tests
     // remplacent le service par le faux service en surchargeant
@@ -422,6 +427,7 @@ class AppState extends ChangeNotifier {
       sexe: sexe,
       department: department,
       fonction: fonction,
+      age13Plus: age13Plus,
     );
     if (result.auth != null) {
       _applyAuth(result.auth!);

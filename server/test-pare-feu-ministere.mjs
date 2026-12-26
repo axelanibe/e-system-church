@@ -103,7 +103,7 @@ try {
   const tokAide = await login("aide@plateforme.example.ci", true);
   const tokChiffres = await login("chiffres@plateforme.example.ci", true);
   const tokAdmin = await login("admin-autre@example.ci");
-  const inscription = (eglise, admin) => ({ eglise, admin, channel: "web" });
+  const inscription = (eglise, admin) => ({ eglise, admin, channel: "web", confirmation_13_ans_plus: true });
   const compteExiste = async (email) =>
     (await q(`SELECT id FROM users WHERE lower(email)=lower($1)`, [email])).length > 0;
 

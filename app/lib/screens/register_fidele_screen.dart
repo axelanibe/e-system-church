@@ -56,6 +56,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
   String? _erreur;
   DateTime? _naissance;
   bool _masquerAnnee = false;
+  bool _age13Plus = false;
   Uint8List? _photoBytes;
   String? _photoName;
   Map<String, dynamic>? _invitation;
@@ -199,6 +200,18 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         return;
       }
     }
+    if (!_age13Plus) {
+      setState(() => _erreur = 'Compte réservé aux 13 ans et plus.');
+      return;
+    }
+    if (_naissance != null) {
+      final maintenant = DateTime.now();
+      final limite = DateTime(maintenant.year - 13, maintenant.month, maintenant.day);
+      if (_naissance!.isAfter(limite)) {
+        setState(() => _erreur = 'Compte réservé aux 13 ans et plus.');
+        return;
+      }
+    }
     if (!_formKey.currentState!.validate() || _envoi) return;
     setState(() {
       _envoi = true;
@@ -224,6 +237,7 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
         invitationCode: widget.invitationCode,
         birthDate: _naissance?.toIso8601String().substring(0, 10),
         anneeNaissanceVisible: !_masquerAnnee,
+        age13Plus: _age13Plus,
       );
       await _pays.marquerSucces(contact);
       String? avertissement;
@@ -749,6 +763,14 @@ class _RegisterFideleScreenState extends State<RegisterFideleScreen> {
                     ),
                   ],
                 ),
+              ),
+              CheckboxListTile(
+                key: const Key('age_13_plus'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _age13Plus,
+                onChanged: (v) => setState(() => _age13Plus = v ?? false),
+                title: const Text('J’ai 13 ans ou plus'),
               ),
               if (_erreur != null) ErreurConnexionMaquette(message: _erreur!),
             ],

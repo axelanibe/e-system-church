@@ -134,7 +134,7 @@ try {
   r = await appel("POST", "/auth/register", null, {
     eglise: { name: "Nouvelle Annexe Quota", city: "Daloa", code_tutelle: "ESC-QA0001", affiliation: "annexe" },
     admin: { full_name: "Pasteur Nouveau", email: "nouveau@quota.example.ci", password: "Test1234!" },
-    channel: "web",
+    channel: "web", confirmation_13_ans_plus: true,
   });
   check("409 neutre", neutre(r), r.texte);
   check("aucun compte, église, demande",
@@ -147,7 +147,7 @@ try {
     type: "annexe", mere_id: mere,
     eglise: { name: "Ministère Quota", nom_ministere: "Ministère Quota", city: "Daloa", affiliation: "annexe" },
     admin: { full_name: "Pasteur Parefeu", email: "parefeu@quota.example.ci", password: "Test1234!" },
-    channel: "web",
+    channel: "web", confirmation_13_ans_plus: true,
   });
   check("409 neutre, aucune demande nouvelle",
     neutre(r) &&

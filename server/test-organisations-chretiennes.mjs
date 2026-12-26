@@ -178,7 +178,7 @@ function inscription(nom, email, type, code) {
       ...(code ? { code } : {}),
     },
     admin: { full_name: `Dirigeant ${nom}`, email, password: "Test1234!" },
-    channel: "mobile",
+    channel: "mobile", confirmation_13_ans_plus: true,
   };
 }
 
@@ -342,7 +342,7 @@ try {
     email: "membre-satellite@test.ci",
     mot_de_passe: "Test1234!",
     code_eglise: satellite.j.church.code_fidele,
-    channel: "mobile",
+    channel: "mobile", confirmation_13_ans_plus: true,
   });
   check("membre satellite inscrit", membreSat.status === 200 || membreSat.status === 201, membreSat.texte);
   check(
