@@ -199,7 +199,7 @@ void main() {
     expect(find.text('e-System Church'), findsOneWidget);
     expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
     expect(find.text('Connexion'), findsOneWidget);
-    expect(find.text('Créer une église'), findsOneWidget);
+    expect(find.text('Créer une organisation'), findsOneWidget);
     expect(find.text('Rejoindre avec un code'), findsOneWidget);
     // Aucun doublon mot de passe oublié sur la vitrine.
     expect(find.text('Mot de passe oublié'), findsNothing);

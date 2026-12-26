@@ -40,7 +40,7 @@ String normaliserCodeEntree(String brut) {
   return 'ESC-${type == null ? '' : '$type-'}${m.group(2)}';
 }
 
-/// Créer une église, maquette exacte. Sans code, église autonome en
+/// Créer une organisation, maquette exacte. Sans code, organisation autonome en
 /// essai 30 jours. Avec un code ESC-T, même formulaire en mode
 /// Nouvelle annexe, ou champ tutelle facultatif en bas du formulaire
 /// complet. La demande de tutelle part seulement après création et
@@ -455,8 +455,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     Text(
                       _organisation.gouvernance,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 12,
@@ -1168,7 +1166,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ? (_organisation.estEglise
                               ? _organisation.libelleNouveauSatellite
                               : 'Nouveau satellite')
-                          : _organisation.libelleCreation),
+                          : (_organisation.estEglise
+                              ? 'Créer une organisation'
+                              : _organisation.libelleCreation)),
             ),
             Expanded(
               child: SingleChildScrollView(

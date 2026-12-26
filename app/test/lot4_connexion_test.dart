@@ -7,7 +7,9 @@ import 'package:esystem_church/screens/register_screen.dart';
 import 'package:esystem_church/screens/reset_password_screen.dart';
 import 'package:esystem_church/screens/visiteur_public_screen.dart';
 import 'package:esystem_church/services/api_service.dart';
+import 'package:esystem_church/services/preferences_locales.dart';
 import 'package:esystem_church/state/app_state.dart';
+import 'package:esystem_church/utils/organisation_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -43,15 +45,41 @@ class _Etat extends AppState {
   }
 }
 
-Future<_Etat> _pomper(WidgetTester tester, Widget ecran) async {
-  tester.view.physicalSize = const Size(390, 844);
+class _PreferencesTest extends PreferencesLocales {
+  _PreferencesTest(this._langueTest);
+
+  final String _langueTest;
+
+  @override
+  String get langue => _langueTest;
+
+  @override
+  String get langueInterface => _langueTest;
+
+  @override
+  bool get estAnglais => _langueTest == 'en';
+}
+
+Future<_Etat> _pomper(
+  WidgetTester tester,
+  Widget ecran, {
+  double largeur = 390,
+  double hauteur = 844,
+  String langue = 'fr',
+}) async {
+  tester.view.physicalSize = Size(largeur, hauteur);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final etat = _Etat(FauxApiService());
   await tester.pumpWidget(
-    ChangeNotifierProvider<AppState>.value(
-      value: etat,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: etat),
+        ChangeNotifierProvider<PreferencesLocales>.value(
+          value: _PreferencesTest(langue),
+        ),
+      ],
       child: MaterialApp(theme: AppTheme.theme, home: ecran),
     ),
   );
@@ -106,8 +134,13 @@ void main() {
     expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
     expect(find.text('Essai gratuit, sans carte'), findsNothing);
     expect(find.text('Connexion'), findsOneWidget);
-    expect(find.text('Créer une église'), findsOneWidget);
+    expect(find.text('Créer une organisation'), findsOneWidget);
+    expect(
+      find.text('Église, Mouvement, Cellule, Association'),
+      findsOneWidget,
+    );
     expect(find.text('Rejoindre avec un code'), findsOneWidget);
+    expect(find.text('Membre ou satellite, selon le code'), findsOneWidget);
     expect(find.text('Découvrir'), findsOneWidget);
     expect(find.text('Plateforme'), findsOneWidget);
     final plateforme = tester.getRect(find.text('Plateforme'));
@@ -199,7 +232,7 @@ void main() {
     tester,
   ) async {
     await _pomper(tester, const RegisterScreen());
-    expect(find.text('Créer une église'), findsOneWidget);
+    expect(find.text('Créer une organisation'), findsOneWidget);
     expect(find.text('Essai gratuit, 30 jours, sans carte'), findsOneWidget);
     expect(find.text('Nom complet du ministère'), findsOneWidget);
     expect(find.textContaining('Sans code'), findsNothing);
@@ -247,6 +280,53 @@ void main() {
     expect(find.byIcon(Icons.visibility), findsNothing);
     expect(find.byIcon(Icons.visibility_off), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('descriptions quatre types entières, largeurs et langues', (
+    tester,
+  ) async {
+    for (final langue in ['fr', 'en']) {
+      for (final taille in const [
+        Size(390, 844),
+        Size(834, 1112),
+        Size(1440, 1000),
+      ]) {
+        await _pomper(
+          tester,
+          const RegisterScreen(),
+          largeur: taille.width,
+          hauteur: taille.height,
+          langue: langue,
+        );
+
+        for (final organisation in organisationsChretiennes) {
+          await tester.tap(find.byKey(const Key('champ_type_organisation')));
+          await tester.pumpAndSettle();
+
+          for (final choix in organisationsChretiennes) {
+            final descriptions = find.text(choix.gouvernance);
+            expect(descriptions, findsWidgets);
+            for (final element in descriptions.evaluate()) {
+              final texte = element.widget as Text;
+              expect(texte.maxLines, isNull);
+              expect(texte.overflow, isNot(TextOverflow.ellipsis));
+            }
+          }
+
+          await tester.tap(
+            find.byKey(Key('type_organisation_choix_${organisation.type}')),
+          );
+          await tester.pumpAndSettle();
+
+          final description = find.text(organisation.gouvernance);
+          expect(description, findsOneWidget);
+          final texte = tester.widget<Text>(description);
+          expect(texte.maxLines, isNull);
+          expect(texte.overflow, isNot(TextOverflow.ellipsis));
+          expect(tester.takeException(), isNull);
+        }
+      }
+    }
   });
 
   testWidgets('captures entrées 390', (tester) async {

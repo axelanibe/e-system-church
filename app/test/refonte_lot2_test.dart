@@ -242,7 +242,7 @@ void main() {
     expect(find.text('e-System Church'), findsOneWidget);
     expect(find.text('L’église sans frontière'), findsOneWidget);
     expect(find.text('Connexion'), findsOneWidget);
-    expect(find.text('Créer une église'), findsOneWidget);
+    expect(find.text('Créer une organisation'), findsOneWidget);
     expect(find.text('Rejoindre avec un code'), findsOneWidget);
     expect(find.text('Mot de passe oublié'), findsNothing);
     _controleEcran(tester, boutonsBleus: 0);
