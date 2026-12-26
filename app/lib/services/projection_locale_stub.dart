@@ -99,3 +99,6 @@ Future<String?> cheminCacheProjection(String cle, String nomFichier) async =>
     null;
 
 Uint8List? lireFichierLocalSync(String? chemin) => null;
+
+/// Web, aperçu vidéo fichier local indisponible.
+Object? fichierLocalVideo(String? chemin) => null;

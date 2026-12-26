@@ -20,10 +20,10 @@ import '../widgets/membres_esc.dart';
 import 'presences_screen.dart';
 import 'rapports_culte_activite_screen.dart';
 import 'visiteurs_screen.dart';
-import 'centre_accueil_screen.dart';
+import 'culte_unique_screen.dart';
 
 /// Demande de segment pour CultesScreen, segment cible et numéro
-/// de série. 0 Culte, 1 Présences, 2 Visiteurs, 3 Centre Accueil.
+/// de série. 0 Culte, 1 Présences, 2 Visiteurs, 3 Culte unique.
 typedef DemandeSegmentCultes = ({int segment, int serie, bool scanner});
 
 /// Types de culte du formulaire, maquette exacte.
@@ -387,9 +387,9 @@ class _CultesScreenState extends State<CultesScreen> {
                                 'Culte',
                                 'Présences',
                                 'Visiteurs',
-                                'Centre Accueil',
+                                'Culte',
                               ]
-                            : const ['Culte', 'Présences', 'Centre Accueil']
+                            : const ['Culte', 'Présences', 'Culte']
                       : const ['Culte', 'Présences'],
                   index: centre && !admin && segment == 3 ? 2 : segment,
                   onChanged: (i) {
@@ -405,7 +405,7 @@ class _CultesScreenState extends State<CultesScreen> {
             child: switch (segment) {
               1 => ContenuPresences(demandeScanner: _demandeScanner),
               2 => const ContenuVisiteursMaquette(),
-              3 => const CentreAccueilScreen(),
+              3 => const CulteUniqueScreen(),
               _ => _segmentCulte(state),
             },
           ),

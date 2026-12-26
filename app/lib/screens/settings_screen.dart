@@ -326,7 +326,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             valeur: _filtreRole,
             valeurParDefaut: null,
             options: [
-              const OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+              const OptionFiltreMaquette<String?>(
+                valeur: null,
+                libelle: 'Tous',
+              ),
               OptionFiltreMaquette<String?>(
                 valeur: 'admin_eglise',
                 libelle:
@@ -655,11 +658,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       enfants: [
         TitreSectionMaquette(
           titre:
-              context
-                  .read<AppState>()
-                  .church
-                  ?.organisation
-                  .libelleParametres ??
+              context.read<AppState>().church?.organisation.libelleParametres ??
               'Paramètres de l’église',
         ),
         _formulaireParametres(),
@@ -701,7 +700,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _ligneConfiance(
               context: context,
               icone: 'wifi-off',
-              titre: 'File hors ligne',
+              titre: 'Actions en attente',
               sousTitre: 'En attente.',
               ecran: const FileHorsLigneScreen(),
             ),
@@ -1053,7 +1052,10 @@ class _ResponsablesGroupesSectionState
                 valeur: _typeGroupe,
                 valeurParDefaut: null,
                 options: [
-                  const OptionFiltreMaquette<String?>(valeur: null, libelle: 'Tous'),
+                  const OptionFiltreMaquette<String?>(
+                    valeur: null,
+                    libelle: 'Tous',
+                  ),
                   const OptionFiltreMaquette<String?>(
                     valeur: 'departement',
                     libelle: 'Départements',

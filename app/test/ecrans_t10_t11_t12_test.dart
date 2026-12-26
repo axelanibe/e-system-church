@@ -227,11 +227,11 @@ void main() {
       );
     });
 
-    testWidgets('File hors ligne : état vide', (tester) async {
+    testWidgets('Actions en attente : état vide', (tester) async {
       await _testerEcran(
         tester,
         const FileHorsLigneScreen(),
-        titre: 'File hors ligne',
+        titre: 'Actions en attente',
         attendus: ['Aucune action en attente.'],
       );
     });

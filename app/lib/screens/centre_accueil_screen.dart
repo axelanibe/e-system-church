@@ -15,12 +15,18 @@ import '../state/app_state.dart';
 /// coordonnées accueil seulement, urgence jamais projetée.
 class CentreAccueilScreen extends StatefulWidget {
   final bool bureau;
+
+  /// Intégré interface Culte unique, mode selon compte.
+  final bool integre;
+  final String mode;
   final void Function(DemandeCentreAccueil demande)? onEnvoyerRegie;
   final DateTime? heureFixe;
 
   const CentreAccueilScreen({
     super.key,
     this.bureau = false,
+    this.integre = false,
+    this.mode = '',
     this.onEnvoyerRegie,
     this.heureFixe,
   });
@@ -297,7 +303,11 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
           selectedColor: Color(0xFFD6E8F7),
           backgroundColor: Colors.white,
           side: BorderSide(color: _bordure),
-          labelStyle: TextStyle(color: _texte, fontWeight: FontWeight.w600),
+          labelStyle: TextStyle(
+            color: _texte,
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w600,
+          ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
@@ -319,8 +329,10 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                 28,
               ),
               children: [
+                if (!widget.integre) ...[
                 _entete(data),
                 const SizedBox(height: 16),
+                ],
                 if (_chargement)
                   const Padding(
                     padding: EdgeInsets.all(48),
@@ -341,6 +353,9 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                     ),
                   )
                 else if (data != null) ...[
+                  if (widget.integre)
+                    _integre(data)
+                  else ...[
                   _chiffres(data),
                   const SizedBox(height: 14),
                   _onglets(data),
@@ -353,11 +368,115 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                   },
                 ],
               ],
+              ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _integre(CentreAccueilData data) {
+    final mode =
+        widget.mode.isNotEmpty
+            ? widget.mode
+            : _role == 'regie_culte'
+            ? 'regie'
+            : _role == 'accueil_culte'
+            ? 'accueil'
+            : 'responsable';
+    return switch (mode) {
+      'regie' => _regie(data),
+      'accueil' => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _accueil(data),
+          const SizedBox(height: 12),
+          ExpansionTile(
+            key: const ValueKey('centre-outils-rares'),
+            title: const Text('Après culte'),
+            children: [_apres(data)],
+          ),
+        ],
+      ),
+      _ => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _responsable(data),
+          const SizedBox(height: 12),
+          ExpansionTile(
+            key: const ValueKey('centre-outils-rares'),
+            title: const Text('Outils rares'),
+            children: [
+              _accueil(data),
+              const SizedBox(height: 12),
+              _apres(data),
+            ],
+          ),
+        ],
+      ),
+    };
+  }
+
+  Future<void> _modifier(DemandeCentreAccueil d) async {
+    final nom = TextEditingController(text: d.nom);
+    final motif = TextEditingController(text: d.motif ?? '');
+    final texteTv = TextEditingController(text: d.texteTv ?? '');
+    final projetable = d.type == 'temoignage' || d.type == 'nouvelle_personne';
+    final valide = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogue) => AlertDialog(
+            title: const Text('Modifier'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    key: const ValueKey('centre-modif-nom'),
+                    controller: nom,
+                    decoration: const InputDecoration(labelText: 'Nom'),
+                  ),
+                  TextField(
+                    key: const ValueKey('centre-modif-motif'),
+                    controller: motif,
+                    decoration: const InputDecoration(
+                      labelText: 'Note interne',
+                    ),
+                  ),
+                  if (projetable)
+                    TextField(
+                      key: const ValueKey('centre-modif-texte-tv'),
+                      controller: texteTv,
+                      decoration: const InputDecoration(labelText: 'Texte TV'),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogue, false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                key: const ValueKey('centre-modif-enregistrer'),
+                onPressed: () => Navigator.pop(dialogue, true),
+                child: const Text('Enregistrer'),
+              ),
+            ],
+          ),
+    );
+    if (valide != true || !mounted) return;
+    if (nom.text.trim().length < 2) {
+      _message('Nom requis');
+      return;
+    }
+    await _maj(d, {
+      'nom': nom.text.trim(),
+      'motif': motif.text.trim().isEmpty ? null : motif.text.trim(),
+      if (projetable)
+        'texte_tv': texteTv.text.trim().isEmpty ? null : texteTv.text.trim(),
+    }, succes: 'Modifiée. Validation relancée si déjà validée.');
   }
 
   Widget _entete(CentreAccueilData? data) {
@@ -1071,6 +1190,12 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                 ),
               ),
               if (d.partagerContact) const Chip(label: Text('Contact accueil')),
+              if (d.assigneNom != null)
+                Chip(label: Text('Assigné · ${d.assigneNom}')),
+              if (d.valideParNom != null)
+                Chip(label: Text('Validée par ${d.valideParNom}')),
+              if (d.texteTv != null && d.texteTv!.isNotEmpty)
+                Chip(label: Text('TV · ${d.texteTv}')),
             ],
           ),
           const SizedBox(height: 12),
@@ -1136,6 +1261,41 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                       : null,
                   child: const Text('Masquer nom'),
                 ),
+              OutlinedButton(
+                key: ValueKey('centre-modifier-${d.id}'),
+                onPressed:
+                    _peutValider && !_actionEnCours(d)
+                        ? () => _modifier(d)
+                        : null,
+                child: const Text('Modifier'),
+              ),
+              OutlinedButton(
+                key: ValueKey('centre-assigner-${d.id}'),
+                onPressed:
+                    _peutValider && !_actionEnCours(d)
+                        ? () {
+                          final moi = context.read<AppState>().user?.id;
+                          if (moi == null) {
+                            _message('Compte requis');
+                            return;
+                          }
+                          _maj(
+                            d,
+                            {'assigne_a': d.assigneA == moi ? null : moi},
+                            succes:
+                                d.assigneA == moi
+                                    ? 'Assignation retirée.'
+                                    : 'Assignée à vous.',
+                          );
+                        }
+                        : null,
+                child: Text(
+                  d.assigneA != null &&
+                          d.assigneA == context.read<AppState>().user?.id
+                      ? 'Désassigner'
+                      : "M'assigner",
+                ),
+              ),
               if (d.statut != 'en_cours') ...[
                 OutlinedButton(
                   key: ValueKey('centre-reporter-${d.id}'),
@@ -1177,7 +1337,9 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
     final titre =
         actuelle?.type == 'nouvelle_personne' ? 'Bienvenue' : 'Témoignage';
     final sousTitre =
-        actuelle?.type == 'nouvelle_personne'
+        (actuelle?.texteTv != null && actuelle!.texteTv!.isNotEmpty)
+            ? actuelle.texteTv!
+            : actuelle?.type == 'nouvelle_personne'
         ? 'Nous sommes heureux de vous accueillir.'
         : 'Dieu agit encore';
     return Column(
@@ -1239,7 +1401,9 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
         const SizedBox(height: 12),
         if (suivante != null)
           Text(
-            'Suivant · ${suivante.nom} · ${suivante.libelleType}',
+            suivante.afficherNomTv
+                ? 'Suivant · ${suivante.nom} · ${suivante.libelleType}'
+                : 'Suivant · ${suivante.libelleType}',
             style: const TextStyle(color: _texte, fontWeight: FontWeight.w700),
           ),
         const SizedBox(height: 12),
@@ -1312,7 +1476,7 @@ class _CentreAccueilScreenState extends State<CentreAccueilScreen> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(_iconeType(d.type), color: _bleu),
-                  title: Text(d.nom),
+                  title: Text(d.afficherNomTv ? d.nom : d.libelleType),
                   subtitle: Text(
                     '${d.libelleType} · ${d.statut == 'en_cours' ? 'En cours' : 'Validée'}',
                   ),

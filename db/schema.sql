@@ -2322,6 +2322,8 @@ CREATE TABLE IF NOT EXISTS centre_accueil_demandes (
     source                TEXT NOT NULL DEFAULT 'accueil' CHECK (source IN
                             ('main_levee','qr_television','accueil')),
     motif                 TEXT CHECK (motif IS NULL OR char_length(motif) <= 500),
+    texte_tv              TEXT CHECK (texte_tv IS NULL OR char_length(texte_tv) <= 160),
+    assigne_a             UUID REFERENCES users (id) ON DELETE SET NULL,
     afficher_nom_tv       BOOLEAN NOT NULL DEFAULT FALSE,
     partager_contact      BOOLEAN NOT NULL DEFAULT FALSE,
     telephone             TEXT CHECK (telephone IS NULL OR char_length(telephone) <= 30),
@@ -2346,6 +2348,8 @@ CREATE TABLE IF NOT EXISTS centre_accueil_demandes (
 );
 CREATE INDEX IF NOT EXISTS idx_centre_accueil_file
     ON centre_accueil_demandes (church_id, statut, ordre, created_at);
+CREATE INDEX IF NOT EXISTS idx_centre_accueil_assigne
+    ON centre_accueil_demandes (church_id, assigne_a, statut);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_centre_accueil_client
     ON centre_accueil_demandes (church_id, client_uuid)
     WHERE client_uuid IS NOT NULL;

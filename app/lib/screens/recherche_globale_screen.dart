@@ -61,7 +61,7 @@ import 'quiz_biblique_screen.dart';
 import 'enseignements_audio_screen.dart';
 import 'notes_predication_screen.dart';
 import 'personnel_paie_screen.dart';
-import 'projection_tablette_screen.dart';
+import 'culte_unique_screen.dart';
 import 'reunions_conseil_screen.dart';
 import '../maquette/bouton_flottant_maquette.dart';
 
@@ -77,12 +77,16 @@ class _EcranCherchable {
   /// dans les Récents du Menu (maquette §5).
   final String? porteMenuFidele;
 
+  /// Anciens noms et synonymes cherchables, jamais affichés.
+  final String motsCles;
+
   const _EcranCherchable(
     this.icone,
     this.titre,
     this.sousTitre,
     this.ecran, {
     this.porteMenuFidele,
+    this.motsCles = '',
   });
 }
 
@@ -346,13 +350,13 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
           () => const CarteEglisesScreen(),
         ),
         if (organisation?.estEglise ?? true)
-        _EcranCherchable(
-          'users-round',
-          'Ma cellule',
-          'Menu',
-          () => const MaCelluleScreen(),
-          porteMenuFidele: PortesMenuFidele.maCellule,
-        ),
+          _EcranCherchable(
+            'users-round',
+            'Ma cellule',
+            'Menu',
+            () => const MaCelluleScreen(),
+            porteMenuFidele: PortesMenuFidele.maCellule,
+          ),
         _EcranCherchable(
           'flame',
           'Prière',
@@ -520,9 +524,10 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
       }.contains(state.role))
         _EcranCherchable(
           'video',
-          'Projection',
+          'Culte',
           'Menu',
-          () => const ProjectionTabletteScreen(),
+          () => const CulteUniqueScreen(),
+          motsCles: 'Projection Centre Accueil Régie',
         ),
       _EcranCherchable(
         'users-round',
@@ -655,7 +660,9 @@ class _RechercheGlobaleScreenState extends State<RechercheGlobaleScreen> {
     ).split(RegExp(r'\s+')).where((m) => m.isNotEmpty);
     return _catalogue()
         .where((e) {
-          final texte = normaliserRecherche('${e.titre} ${e.sousTitre}');
+          final texte = normaliserRecherche(
+            '${e.titre} ${e.sousTitre} ${e.motsCles}',
+          );
           return mots.every(texte.contains);
         })
         .take(8)

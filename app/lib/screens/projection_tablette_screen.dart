@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
@@ -12,8 +13,13 @@ import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:video_player/video_player.dart';
 
+import '../bureau/bureau_projection_modele.dart';
+import '../bureau/bureau_reference_bible_champ.dart';
+import '../models/bible.dart';
 import '../models/projection_tablette.dart';
+import '../services/bible_hors_ligne_service.dart';
 import '../services/api_service.dart';
 import '../services/projection_locale.dart';
 import '../services/projection_locale_client.dart';
@@ -151,6 +157,9 @@ class MediaProjectionTablette {
 /// Essentiel visible, détails trois points.
 class ProjectionTabletteScreen extends StatefulWidget {
   final bool bureau;
+
+  /// Intégré interface Culte unique.
+  final bool integre;
   final void Function(MediaProjectionTablette media)? onProjeter;
   final void Function(MediaProjectionTablette media)? onMediaAutomatique;
   final VoidCallback? onEcranNoir;
@@ -171,6 +180,7 @@ class ProjectionTabletteScreen extends StatefulWidget {
   const ProjectionTabletteScreen({
     super.key,
     this.bureau = false,
+    this.integre = false,
     this.onProjeter,
     this.onMediaAutomatique,
     this.onEcranNoir,
@@ -221,6 +231,11 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   // Média choisi.
   String _type = 'photo';
   String _titre = '';
+  final _titreControleur = TextEditingController();
+  bool _afficherLegende = true;
+  bool _ecranNoirActif = false;
+  String? _cheminMedia;
+  VideoPlayerController? _video;
   String _nomFichier = '';
   Uint8List? _octets;
   String _place = 'plein_ecran';
@@ -240,6 +255,32 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   String _groupeWifiDirect = '';
   bool _choixEnCours = false;
   String? _recentEnCoursId;
+
+  // Verset biblique, action principale restaurée Culte unique.
+  // Rendu image programme, envoi TV existant réutilisé.
+  final _bibleVerset = BibleHorsLigneService();
+  final _referenceVerset = TextEditingController();
+  bool _versetOuvert = false;
+  bool _versetActif = false;
+  String _versionVerset = 'lsg1910';
+  List<LivreBible> _livresVerset = const [];
+  bool _chargementVerset = false;
+  String? _erreurVerset;
+  String _referenceVersetPrete = '';
+  String _texteVerset = '';
+  String _codeLivreVerset = '';
+  int _chapitreVerset = 0;
+  int _versetDebut = 0;
+  int _versetFin = 0;
+  int _requeteVerset = 0;
+
+  String get _nomVersionVerset =>
+      _versionVerset == 'kjv' ? 'King James Version' : 'Louis Segond 1910';
+  bool get _versetPret =>
+      !_chargementVerset &&
+      _erreurVerset == null &&
+      _referenceVersetPrete.isNotEmpty &&
+      _texteVerset.isNotEmpty;
 
   // File persistante, reprise automatique, client_uuid stable.
   final List<_EnvoiProjectionFile> _file = [];
@@ -281,13 +322,20 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     super.initState();
     _sessionId = widget.sessionInitiale;
     _nomFichier = widget.mediaInitialNom;
-    _titre = widget.mediaInitialNom.replaceAll(RegExp(r'\.[^.]+$'), '');
     _type = _typeDepuisNom(widget.mediaInitialNom);
+    _titre =
+        widget.mediaInitialNom.isEmpty
+            ? ''
+            : _type == 'video'
+            ? 'Vidéo'
+            : 'Image';
+    _titreControleur.text = _titre;
     _octets = widget.mediaInitialOctets;
     _envoi = widget.envoiInitial;
     _progression = widget.envoiInitial ? 0.62 : null;
     _erreurEnvoi = widget.erreurInitiale;
     _demarrer();
+    unawaited(_chargerLivresVerset());
     _sondageReseau = Timer.periodic(
       const Duration(seconds: 20),
       (_) => _testerReseau(silencieux: true),
@@ -302,6 +350,9 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   void dispose() {
     _code.dispose();
     _codeFocus.dispose();
+    _titreControleur.dispose();
+    _referenceVerset.dispose();
+    _video?.dispose();
     _sondage?.cancel();
     _sondageReseau?.cancel();
     _serveurLocal.arreter();
@@ -436,7 +487,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _EtatReseauProjection.local => 'Local direct',
     _EtatReseauProjection.internet => 'Internet secours',
     _EtatReseauProjection.horsLigne =>
-      _file.isEmpty ? 'Hors ligne' : 'Hors ligne · file ${_file.length}',
+      _file.isEmpty ? 'TV à vérifier' : 'En file · ${_file.length}',
     _EtatReseauProjection.verification => 'Test régie…',
   };
 
@@ -964,7 +1015,577 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     _ => 'photo',
   };
 
-  Future<void> _choisirFichier() async {
+  void _basculerVerset() {
+    setState(() => _versetOuvert = !_versetOuvert);
+    if (_versetOuvert && _livresVerset.isEmpty) {
+      unawaited(_chargerLivresVerset());
+    }
+    _message(_versetOuvert ? 'Verset biblique' : 'Verset replié');
+  }
+
+  Future<void> _chargerLivresVerset() async {
+    final version = _versionVerset;
+    try {
+      final livres = await _bibleVerset.getLivresBible(version: version);
+      if (!mounted || version != _versionVerset) return;
+      setState(() => _livresVerset = livres);
+    } catch (_) {
+      if (!mounted || version != _versionVerset) return;
+      setState(() => _erreurVerset = 'Bible hors ligne indisponible.');
+    }
+  }
+
+  void _referenceVersetChangee(String valeur) {
+    if (_referenceVersetPrete.isNotEmpty &&
+        valeur.trim() != _referenceVersetPrete &&
+        !_chargementVerset) {
+      setState(() {
+        _referenceVersetPrete = '';
+        _texteVerset = '';
+        _erreurVerset = null;
+      });
+    }
+  }
+
+  Future<void> _chargerReferenceVerset(String saisie) async {
+    final reference = analyserReference(saisie);
+    if (reference == null) {
+      setState(() {
+        _referenceVersetPrete = '';
+        _texteVerset = '';
+        _erreurVerset = 'Référence Bible introuvable.';
+        if (_versetActif) {
+          _versetActif = false;
+          _octets = null;
+          _clientUuidCourant = '';
+        }
+      });
+      return;
+    }
+    await _chargerPassageVerset(
+      livreSaisi: reference.livre,
+      chapitre: reference.chapitre,
+      debut: reference.verset ?? 1,
+      fin: reference.versetFin ?? reference.verset ?? 1,
+    );
+  }
+
+  Future<void> _chargerPassageVerset({
+    String? livreSaisi,
+    String? codeLivre,
+    required int chapitre,
+    required int debut,
+    required int fin,
+    String? versionForcee,
+  }) async {
+    final requete = ++_requeteVerset;
+    final version = versionForcee ?? _versionVerset;
+    setState(() {
+      _chargementVerset = true;
+      _erreurVerset = null;
+      _referenceVersetPrete = '';
+      _texteVerset = '';
+    });
+    try {
+      final livres = await _bibleVerset.getLivresBible(version: version);
+      LivreBible? livre;
+      if (codeLivre != null) {
+        livre = livres.where((l) => l.code == codeLivre).firstOrNull;
+      } else {
+        final resolu = resoudreLivreReference(livreSaisi ?? '', [
+          for (final l in livres)
+            BureauLivreReference(l.code, l.nomCourt, l.nom),
+        ]);
+        livre =
+            resolu == null
+                ? null
+                : livres.where((l) => l.code == resolu.code).firstOrNull;
+      }
+      if (livre == null) throw const FormatException('Livre introuvable.');
+      if (chapitre < 1 || chapitre > livre.chapitres) {
+        throw const FormatException('Chapitre introuvable.');
+      }
+      final chapitreBible = await _bibleVerset.getChapitreBible(
+        code: livre.code,
+        chapitre: chapitre,
+        version: version,
+      );
+      if (debut < 1 || fin < debut || fin > chapitreBible.versets.length) {
+        throw const FormatException('Verset introuvable.');
+      }
+      final versets =
+          chapitreBible.versets
+              .where((v) => v.numero >= debut && v.numero <= fin)
+              .toList();
+      if (versets.length != fin - debut + 1) {
+        throw const FormatException('Verset introuvable.');
+      }
+      final texte =
+          versets.length == 1
+              ? versets.first.texte
+              : versets.map((v) => '${v.numero} ${v.texte}').join(' ');
+      final reference =
+          '${livre.nomCourt} $chapitre:$debut${fin == debut ? '' : '-$fin'}';
+      if (!mounted || requete != _requeteVerset) return;
+      setState(() {
+        _livresVerset = livres;
+        _versionVerset = version;
+        _codeLivreVerset = livre!.code;
+        _chapitreVerset = chapitre;
+        _versetDebut = debut;
+        _versetFin = fin;
+        _referenceVersetPrete = reference;
+        _texteVerset = texte;
+        _erreurVerset = null;
+      });
+      if (_referenceVerset.text.trim() != reference) {
+        _referenceVerset.value = TextEditingValue(
+          text: reference,
+          selection: TextSelection.collapsed(offset: reference.length),
+        );
+      }
+      await _mettreVerset();
+    } catch (e) {
+      if (!mounted || requete != _requeteVerset) return;
+      setState(() {
+        _referenceVersetPrete = '';
+        _texteVerset = '';
+        if (_versetActif) {
+          _versetActif = false;
+          _octets = null;
+          _clientUuidCourant = '';
+        }
+        _erreurVerset =
+            e is FormatException
+                ? e.message
+                : e is ApiException
+                ? e.message
+                : 'Bible hors ligne indisponible.';
+      });
+    } finally {
+      if (mounted && requete == _requeteVerset) {
+        setState(() => _chargementVerset = false);
+      }
+    }
+  }
+
+  Future<void> _changerVersionVerset(String version) async {
+    if (_envoi || _chargementVerset || version == _versionVerset) return;
+    if (_codeLivreVerset.isEmpty) {
+      setState(() {
+        _versionVerset = version;
+        _livresVerset = const [];
+        _erreurVerset = null;
+      });
+      await _chargerLivresVerset();
+      _message(_nomVersionVerset);
+      return;
+    }
+    await _chargerPassageVerset(
+      codeLivre: _codeLivreVerset,
+      chapitre: _chapitreVerset,
+      debut: _versetDebut,
+      fin: _versetFin,
+      versionForcee: version,
+    );
+  }
+
+  Future<({String code, int chapitre, int verset})?> _versetVoisin(
+    bool suivant,
+  ) async {
+    final livres = await _bibleVerset.getLivresBible(version: _versionVerset);
+    final index = livres.indexWhere((l) => l.code == _codeLivreVerset);
+    if (index < 0) return null;
+    if (suivant) {
+      final chapitre = await _bibleVerset.getChapitreBible(
+        code: _codeLivreVerset,
+        chapitre: _chapitreVerset,
+        version: _versionVerset,
+      );
+      if (_versetFin < chapitre.versets.length) {
+        return (
+          code: _codeLivreVerset,
+          chapitre: _chapitreVerset,
+          verset: _versetFin + 1,
+        );
+      }
+      if (_chapitreVerset < livres[index].chapitres) {
+        return (
+          code: _codeLivreVerset,
+          chapitre: _chapitreVerset + 1,
+          verset: 1,
+        );
+      }
+      if (index + 1 < livres.length) {
+        return (code: livres[index + 1].code, chapitre: 1, verset: 1);
+      }
+      return null;
+    }
+    if (_versetDebut > 1) {
+      return (
+        code: _codeLivreVerset,
+        chapitre: _chapitreVerset,
+        verset: _versetDebut - 1,
+      );
+    }
+    if (_chapitreVerset > 1) {
+      final chapitre = await _bibleVerset.getChapitreBible(
+        code: _codeLivreVerset,
+        chapitre: _chapitreVerset - 1,
+        version: _versionVerset,
+      );
+      return (
+        code: _codeLivreVerset,
+        chapitre: _chapitreVerset - 1,
+        verset: chapitre.versets.length,
+      );
+    }
+    if (index > 0) {
+      final precedent = livres[index - 1];
+      final chapitre = await _bibleVerset.getChapitreBible(
+        code: precedent.code,
+        chapitre: precedent.chapitres,
+        version: _versionVerset,
+      );
+      return (
+        code: precedent.code,
+        chapitre: precedent.chapitres,
+        verset: chapitre.versets.length,
+      );
+    }
+    return null;
+  }
+
+  Future<void> _naviguerVerset(bool suivant) async {
+    if (_envoi || _chargementVerset || !_versetPret) return;
+    final taille = _versetFin - _versetDebut + 1;
+    setState(() {
+      _chargementVerset = true;
+      _erreurVerset = null;
+    });
+    try {
+      final voisin = await _versetVoisin(suivant);
+      if (voisin == null) {
+        if (!mounted) return;
+        setState(() {
+          _chargementVerset = false;
+          _erreurVerset =
+              suivant
+                  ? 'Dernier verset de la Bible atteint.'
+                  : 'Premier verset de la Bible atteint.';
+        });
+        return;
+      }
+      final chapitre = await _bibleVerset.getChapitreBible(
+        code: voisin.code,
+        chapitre: voisin.chapitre,
+        version: _versionVerset,
+      );
+      final debut =
+          suivant
+              ? voisin.verset
+              : (voisin.verset - taille + 1).clamp(1, voisin.verset);
+      final fin =
+          suivant
+              ? (debut + taille - 1).clamp(debut, chapitre.versets.length)
+              : voisin.verset;
+      _chargementVerset = false;
+      await _chargerPassageVerset(
+        codeLivre: voisin.code,
+        chapitre: voisin.chapitre,
+        debut: debut,
+        fin: fin,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _chargementVerset = false;
+        _erreurVerset = 'Navigation Bible impossible.';
+      });
+    }
+  }
+
+  Future<Uint8List> _rendreVersetPng() async {
+    const largeur = 1920.0;
+    const hauteur = 1080.0;
+    final enregistreur = ui.PictureRecorder();
+    final canvas = Canvas(enregistreur);
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, largeur, hauteur),
+      Paint()..color = Colors.white,
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, largeur, 18),
+      Paint()..color = _bleu,
+    );
+    void dessiner(
+      String valeur,
+      double y,
+      double taille,
+      FontWeight poids,
+      Color couleur,
+    ) {
+      final peintre = TextPainter(
+        text: TextSpan(
+          text: valeur,
+          style: TextStyle(
+            color: couleur,
+            fontFamily: 'Inter',
+            fontSize: taille,
+            fontWeight: poids,
+            height: 1.18,
+          ),
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+        maxLines: 8,
+        ellipsis: '…',
+      )..layout(maxWidth: largeur - 240);
+      peintre.paint(canvas, Offset((largeur - peintre.width) / 2, y));
+    }
+
+    dessiner(_referenceVersetPrete, 120, 76, FontWeight.w800, _bleu);
+    dessiner(_texteVerset, 300, 92, FontWeight.w700, _texte);
+    dessiner(_nomVersionVerset, 930, 42, FontWeight.w600, _doux);
+    final image = await enregistreur.endRecording().toImage(1920, 1080);
+    final octets = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (octets == null) throw StateError('Image verset impossible.');
+    return octets.buffer.asUint8List();
+  }
+
+  /// Verset prêt devient média programme, aperçu et envoi TV existants.
+  Future<void> _mettreVerset() async {
+    if (_referenceVersetPrete.isEmpty || _texteVerset.isEmpty) return;
+    try {
+      final octets = await _rendreVersetPng();
+      if (!mounted) return;
+      _video?.dispose();
+      _video = null;
+      setState(() {
+        _octets = octets;
+        _nomFichier = 'verset.png';
+        _cheminMedia = null;
+        _type = 'photo';
+        _titre = _referenceVersetPrete;
+        _titreControleur.text = _titre;
+        _afficherLegende = true;
+        _versetActif = true;
+        _erreurEnvoi = null;
+        _clientUuidCourant = _nouveauClientUuid();
+        _signaturePrecharge = '';
+        _prechargePret = false;
+        _progressionPrecharge = null;
+      });
+      unawaited(_prechargerMedia());
+      _message('Verset prêt · $_referenceVersetPrete');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _erreurVerset = 'Image verset impossible. Réessayez.');
+    }
+  }
+
+  void _retirerVerset() {
+    final actif = _versetActif;
+    setState(() {
+      _referenceVerset.clear();
+      _referenceVersetPrete = '';
+      _texteVerset = '';
+      _codeLivreVerset = '';
+      _chapitreVerset = 0;
+      _versetDebut = 0;
+      _versetFin = 0;
+      _erreurVerset = null;
+      _versetActif = false;
+    });
+    if (actif) _retirerMedia();
+    _message('Verset retiré');
+  }
+
+  Widget _panneauVerset() {
+    return Container(
+      key: const ValueKey('projection-panneau-verset'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _bordure),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  key: const ValueKey('projection-verset-louis-segond'),
+                  label: const Text(
+                    'Louis Segond 1910',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  showCheckmark: false,
+                  selected: _versionVerset == 'lsg1910',
+                  onSelected:
+                      _envoi || _chargementVerset
+                          ? null
+                          : (_) => _changerVersionVerset('lsg1910'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ChoiceChip(
+                  key: const ValueKey('projection-verset-king-james'),
+                  label: const Text(
+                    'King James Version',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  showCheckmark: false,
+                  selected: _versionVerset == 'kjv',
+                  onSelected:
+                      _envoi || _chargementVerset
+                          ? null
+                          : (_) => _changerVersionVerset('kjv'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          BureauChampReferenceBible(
+            key: ValueKey('projection-reference-verset-$_versionVerset'),
+            controller: _referenceVerset,
+            textFieldKey: const ValueKey('projection-reference-verset'),
+            labelText: 'Référence',
+            hintText: _versionVerset == 'kjv' ? '1 John 1:1-5' : '1 Jean 1:1-5',
+            livres: [
+              for (final livre in _livresVerset)
+                BureauLivreReference(livre.code, livre.nomCourt, livre.nom),
+            ],
+            anglais: _versionVerset == 'kjv',
+            onChanged: _referenceVersetChangee,
+            onReferenceComplete: _chargerReferenceVerset,
+          ),
+          const SizedBox(height: 10),
+          if (_chargementVerset)
+            const Row(
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                SizedBox(width: 10),
+                Expanded(child: Text('Bible en chargement…')),
+              ],
+            )
+          else if (_erreurVerset != null)
+            Text(
+              _erreurVerset!,
+              key: const ValueKey('projection-verset-erreur'),
+              style: const TextStyle(
+                color: Color(0xFFB3261E),
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          else if (_versetPret) ...[
+            Text(
+              '$_referenceVersetPrete · $_nomVersionVerset',
+              key: const ValueKey('projection-verset-pret'),
+              style: const TextStyle(
+                color: _texte,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _texteVerset,
+              key: const ValueKey('projection-verset-texte'),
+              maxLines: 5,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: _texte, height: 1.35),
+            ),
+          ] else
+            const Text(
+              'Écrivez la référence, texte automatique.',
+              style: TextStyle(color: _doux, fontWeight: FontWeight.w600),
+            ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('projection-verset-precedent'),
+                  onPressed:
+                      _envoi || _chargementVerset || !_versetPret
+                          ? null
+                          : () => _naviguerVerset(false),
+                  icon: const Icon(Icons.chevron_left_rounded),
+                  label: const Text('Précédent'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('projection-verset-suivant'),
+                  onPressed:
+                      _envoi || _chargementVerset || !_versetPret
+                          ? null
+                          : () => _naviguerVerset(true),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                  label: const Text('Suivant'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _chargementVerset
+                ? 'Précédent et Suivant désactivés, Bible en chargement.'
+                : _versetPret
+                ? 'Précédent et Suivant déplacent l’intervalle fermé.'
+                : 'Précédent et Suivant désactivés, référence Bible requise.',
+            style: const TextStyle(color: _doux, fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  key: const ValueKey('projection-mettre-verset'),
+                  onPressed:
+                      _envoi || _chargementVerset || !_versetPret
+                          ? null
+                          : _mettreVerset,
+                  icon: const Icon(Icons.menu_book_rounded),
+                  label: const Text('Mettre le verset'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                key: const ValueKey('projection-retirer-verset'),
+                onPressed:
+                    _envoi ||
+                            (_referenceVerset.text.isEmpty &&
+                                !_versetActif &&
+                                _erreurVerset == null)
+                        ? null
+                        : _retirerVerset,
+                icon: const Icon(Icons.close_rounded),
+                label: const Text('Retirer'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _versetPret
+                ? 'Mettre le verset, aperçu programme, Envoyer ensuite.'
+                : 'Mettre le verset désactivé, référence Bible requise.',
+            style: const TextStyle(color: _doux, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _choisirFichier([String? typeForce]) async {
     if (_choixEnCours || _envoi) {
       _message(_envoi ? 'Envoi en cours' : 'Choix média en cours');
       return;
@@ -976,22 +1597,26 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     try {
       final resultat = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const [
-          'jpg',
-          'jpeg',
-          'png',
-          'webp',
-          'heic',
-          'mp4',
-          'mov',
-          'webm',
-          'm4v',
-          'pdf',
-          'pptx',
-          'ppt',
-          'odp',
-          'key',
-        ],
+        allowedExtensions: switch (typeForce) {
+          'image' => const ['jpg', 'jpeg', 'png', 'webp', 'heic'],
+          'video' => const ['mp4', 'mov', 'webm', 'm4v'],
+          _ => const [
+            'jpg',
+            'jpeg',
+            'png',
+            'webp',
+            'heic',
+            'mp4',
+            'mov',
+            'webm',
+            'm4v',
+            'pdf',
+            'pptx',
+            'ppt',
+            'odp',
+            'key',
+          ],
+        },
         withData: true,
       );
       final fichier = resultat?.files.singleOrNull;
@@ -1028,14 +1653,24 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       setState(() {
         _octets = octets;
         _nomFichier = fichier.name;
-        _titre = fichier.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+        _cheminMedia = fichier.path;
         _type = _typeDepuisNom(fichier.name);
+        // Nom du fichier jamais affiché TV, titre modifiable seulement.
+        _titre =
+            _type == 'video'
+                ? 'Vidéo'
+                : _type == 'photo'
+                ? 'Image'
+                : 'Média';
+        _titreControleur.text = _titre;
         _erreurEnvoi = null;
+        _versetActif = false;
         _clientUuidCourant = _nouveauClientUuid();
         _signaturePrecharge = '';
         _prechargePret = false;
         _progressionPrecharge = null;
       });
+      unawaited(_preparerVideo());
       unawaited(_prechargerMedia());
       _message('Média prêt');
     } catch (_) {
@@ -1048,10 +1683,23 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
   }
 
   void _retirerMedia() {
+    _video?.dispose();
+    _video = null;
+    final verset = _versetActif;
     setState(() {
+      if (verset) {
+        _versetActif = false;
+        _referenceVerset.clear();
+        _referenceVersetPrete = '';
+        _texteVerset = '';
+        _codeLivreVerset = '';
+        _erreurVerset = null;
+      }
       _octets = null;
       _nomFichier = '';
+      _cheminMedia = null;
       _titre = '';
+      _titreControleur.clear();
       _erreurEnvoi = null;
       _clientUuidCourant = '';
       _signaturePrecharge = '';
@@ -1101,8 +1749,10 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         _nomFichier =
             demande.nomFichier.isEmpty ? demande.titre : demande.nomFichier;
         _titre = demande.titre;
+        _titreControleur.text = _titre;
         _type = demande.type == 'image' ? 'photo' : demande.type;
         _place = demande.place;
+        _versetActif = false;
         _erreurEnvoi = null;
         _clientUuidCourant = _nouveauClientUuid();
         _signaturePrecharge = '';
@@ -1281,7 +1931,14 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       clientUuid: _clientUuidCourant,
       sessionId: _sessionId,
       type: _type,
-      titre: _titre.isEmpty ? 'Média' : _titre,
+      titre:
+          _versetActif
+              ? (_titreControleur.text.trim().isEmpty
+                  ? _referenceVersetPrete
+                  : _titreControleur.text.trim())
+              : !_afficherLegende || _titreControleur.text.trim().isEmpty
+              ? (_type == 'video' ? 'Vidéo' : 'Image')
+              : _titreControleur.text.trim(),
       nomFichier: _nomFichier,
       mime: _mime,
       place: _place,
@@ -2025,7 +2682,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                 telephone ? 112 : 28,
               ),
               children: [
-                _entete(data),
+                if (!widget.integre) _entete(data),
                 if (widget.bureau &&
                     (_receptionEtat.isNotEmpty ||
                         _receptionErreur != null)) ...[
@@ -2121,6 +2778,8 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
                 else if (data != null)
                   if (!_peutEnvoyer && !widget.bureau)
                     _accesRefuse()
+                  else if (widget.integre)
+                    _integre(data)
                   else if (telephone)
                     _tablette(data)
                   else if (largeur >= 1000)
@@ -2153,6 +2812,161 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _preparerVideo() async {
+    await _video?.dispose();
+    _video = null;
+    if (_type != 'video' || _cheminMedia == null || kIsWeb) return;
+    final fichier = fichierLocalVideo(_cheminMedia);
+    if (fichier == null) return;
+    try {
+      final controleur = VideoPlayerController.file(fichier as dynamic);
+      await controleur.initialize();
+      if (!mounted) {
+        await controleur.dispose();
+        return;
+      }
+      setState(() => _video = controleur);
+    } catch (_) {
+      // Aperçu vidéo indisponible, envoi gardé.
+    }
+  }
+
+  Widget _integre(ProjectionTabletteData data) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _diffusion(data),
+      const SizedBox(height: 12),
+      _tablette(data),
+      if (_peutRegie) ...[
+        const SizedBox(height: 12),
+        ExpansionTile(
+          key: const ValueKey('projection-programme-regie'),
+          title: const Text('Programme'),
+          children: [_regieContenu(data)],
+        ),
+      ],
+      const SizedBox(height: 12),
+      ExpansionTile(
+        key: const ValueKey('projection-outils-rares'),
+        title: const Text('Outils rares'),
+        children: [_television(data)],
+      ),
+    ],
+  );
+
+  Widget _diffusion(ProjectionTabletteData data) {
+    final demandes = [..._locales, ...data.demandes];
+    final aLecran =
+        _ecranNoirActif
+            ? 'Écran noir'
+            : _enDirect != null
+            ? _titrePropre(_enDirect!.titre)
+            : demandes
+                    .where((d) => d.statut == 'projetee')
+                    .map((d) => _titrePropre(d.titre))
+                    .firstOrNull ??
+                'Rien';
+    final apercu =
+        _octets != null
+            ? (_afficherLegende && _titreControleur.text.trim().isNotEmpty
+                ? _titreControleur.text.trim()
+                : _typeLibelle)
+            : demandes
+                    .where(
+                      (d) => d.statut == 'validee' || d.statut == 'en_attente',
+                    )
+                    .map((d) => _titrePropre(d.titre))
+                    .firstOrNull ??
+                'Rien';
+    return _carte(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.monitor_rounded, color: _bleu),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'À l’écran · $aLecran',
+                  key: const ValueKey('projection-a-lecran'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _texte,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              _pastilleStatut(
+                _reseauIcone,
+                _reseauLibelle,
+                actif: _localOk == true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Aperçu suivant · $apercu',
+            key: const ValueKey('projection-apercu-suivant'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: _doux, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('projection-ecran-noir'),
+                onPressed: _ecranNoirActif ? null : _confirmerEcranNoir,
+                icon: const Icon(Icons.dark_mode_rounded, size: 18),
+                label: const Text('Écran noir'),
+              ),
+              if (_ecranNoirActif) ...[
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  key: const ValueKey('projection-reprendre-ecran'),
+                  onPressed: () {
+                    setState(() => _ecranNoirActif = false);
+                    _message('Écran repris');
+                  },
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: const Text('Reprendre'),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmerEcranNoir() async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogue) => AlertDialog(
+            title: const Text('Écran noir'),
+            content: const Text('Masquer la télévision ?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogue, false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                key: const ValueKey('projection-confirmer-noir'),
+                onPressed: () => Navigator.pop(dialogue, true),
+                child: const Text('Écran noir'),
+              ),
+            ],
+          ),
+    );
+    if (confirme != true || !mounted) return;
+    setState(() => _ecranNoirActif = true);
+    widget.onEcranNoir?.call();
+    _message('Écran noir télévision');
   }
 
   Widget _entete(ProjectionTabletteData? data) {
@@ -3076,12 +3890,15 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
         : '${(octets / 1024).round()} Ko';
   }
 
-  String get _typeLibelle => switch (_type) {
-    'video' => 'Vidéo',
-    'pdf' => 'PDF',
-    'presentation' => 'Présentation',
-    _ => 'Photo',
-  };
+  String get _typeLibelle =>
+      _versetActif
+          ? 'Verset'
+          : switch (_type) {
+            'video' => 'Vidéo',
+            'pdf' => 'PDF',
+            'presentation' => 'Présentation',
+            _ => 'Photo',
+          };
 
   Widget _pastilleStatut(
     IconData icone,
@@ -3564,6 +4381,7 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
       );
     }
     if (_octets == null) {
+      if (widget.integre) return const SizedBox.shrink();
       return FilledButton.icon(
         key: const ValueKey('projection-choisir-media'),
         onPressed: _choixEnCours ? null : _choisirFichier,
@@ -3661,6 +4479,73 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
     );
   }
 
+  Widget _controlesVideo() {
+    final video = _video;
+    if (video == null || !video.value.isInitialized) {
+      return const Text(
+        'Aperçu vidéo indisponible ici, envoi gardé.',
+        style: TextStyle(color: _doux, fontWeight: FontWeight.w600),
+      );
+    }
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: video,
+      builder: (context, valeur, _) {
+        final duree = valeur.duration;
+        final position = valeur.position;
+        String temps(Duration d) =>
+            '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+        return Column(
+          children: [
+            AspectRatio(
+              aspectRatio:
+                  valeur.aspectRatio == 0 ? 16 / 9 : valeur.aspectRatio,
+              child: VideoPlayer(video),
+            ),
+            LinearProgressIndicator(
+              key: const ValueKey('projection-video-progression'),
+              value:
+                  duree.inMilliseconds == 0
+                      ? 0
+                      : position.inMilliseconds / duree.inMilliseconds,
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  key: const ValueKey('projection-video-retour'),
+                  tooltip: 'Retour début',
+                  onPressed: () => video.seekTo(Duration.zero),
+                  icon: const Icon(Icons.replay_rounded),
+                ),
+                IconButton(
+                  key: const ValueKey('projection-video-lecture'),
+                  tooltip: valeur.isPlaying ? 'Pause' : 'Lecture',
+                  onPressed:
+                      () => valeur.isPlaying ? video.pause() : video.play(),
+                  icon: Icon(
+                    valeur.isPlaying
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('projection-video-arret'),
+                  tooltip: 'Arrêt',
+                  onPressed: () async {
+                    await video.pause();
+                    await video.seekTo(Duration.zero);
+                  },
+                  icon: const Icon(Icons.stop_rounded),
+                ),
+                Text('${temps(position)} / ${temps(duree)}'),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _tablette(ProjectionTabletteData data) {
     final connecte = _sessionId.isNotEmpty;
     return Column(
@@ -3680,19 +4565,20 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
               actif: connecte && _sessionVerifiee,
             ),
             _pastilleStatut(Icons.person_rounded, _roleLibelle),
-            _pastilleStatut(
-              _reseauIcone,
-              _reseauLibelle,
-              key: const ValueKey('projection-reseau-chip'),
-              chargement: _testReseauEnCours,
-              onTap: () {
-                if (_testReseauEnCours) {
-                  _message('Test régie…');
-                } else {
-                  _testerReseau();
-                }
-              },
-            ),
+            if (!widget.integre)
+              _pastilleStatut(
+                _reseauIcone,
+                _reseauLibelle,
+                key: const ValueKey('projection-reseau-chip'),
+                chargement: _testReseauEnCours,
+                onTap: () {
+                  if (_testReseauEnCours) {
+                    _message('Test régie…');
+                  } else {
+                    _testerReseau();
+                  }
+                },
+              ),
           ],
         ),
         if (!widget.bureau) ...[
@@ -3714,7 +4600,67 @@ class _ProjectionTabletteScreenState extends State<ProjectionTabletteScreen> {
           ),
         ],
         const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('projection-choisir-image'),
+                onPressed:
+                    _choixEnCours || _envoi
+                        ? null
+                        : () => _choisirFichier('image'),
+                icon: const Icon(Icons.photo_rounded),
+                label: const Text('Image'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('projection-choisir-video'),
+                onPressed:
+                    _choixEnCours || _envoi
+                        ? null
+                        : () => _choisirFichier('video'),
+                icon: const Icon(Icons.videocam_rounded),
+                label: const Text('Vidéo'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('projection-choisir-verset'),
+                onPressed: _envoi ? null : _basculerVerset,
+                icon: const Icon(Icons.menu_book_rounded),
+                label: const Text('Verset'),
+              ),
+            ),
+          ],
+        ),
+        if (_versetOuvert) ...[const SizedBox(height: 12), _panneauVerset()],
+        const SizedBox(height: 12),
         _apercu(),
+        if (_octets != null) ...[
+          const SizedBox(height: 10),
+          TextField(
+            key: const ValueKey('projection-titre-media'),
+            controller: _titreControleur,
+            enabled: !_envoi,
+            onChanged: (v) => setState(() => _titre = v),
+            decoration: const InputDecoration(
+              labelText: 'Titre TV',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          SwitchListTile(
+            key: const ValueKey('projection-legende'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Légende TV'),
+            value: _afficherLegende,
+            onChanged:
+                _envoi ? null : (v) => setState(() => _afficherLegende = v),
+          ),
+          if (_type == 'video') _controlesVideo(),
+        ],
         if (_progressionPrecharge != null) ...[
           const SizedBox(height: 8),
           LinearProgressIndicator(
