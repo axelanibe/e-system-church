@@ -618,7 +618,7 @@ export function registerAbonnementsRoutes(
               }
             : {
                 plan: "base", plan_code: "base",
-                membres_max: 5000, annexes_max: 10, stockage_octets: 0,
+                membres_max: 5000, annexes_max: 10, stockage_octets: 1073741824,
                 publication_enseignements: true,
                 duree_annees: 1,
                 ...(android ? {} : { montant_fcfa: 150000 }),
