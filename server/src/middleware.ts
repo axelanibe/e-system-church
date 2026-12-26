@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import jwt from "jsonwebtoken";
 import type { Pool, PoolClient } from "pg";
 import { getJwtSecret } from "./auth.js";
+import { REQUETES_API_MINUTE_UTILISATEUR, verifierDebitApi } from "./garde_fous.js";
 
 /** Session d'église : l'utilisateur, l'église active et son rôle DANS cette église. */
 export interface Session {
@@ -86,6 +87,17 @@ export function requireAuth(db: Pool) {
       return;
     }
     req.session = { userId: p.sub, churchId: p.churchId, role: rows[0].role };
+    // Garde-fou API, écritures seulement, lecture culte jamais coupée.
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      const okUser = verifierDebitApi(`u:${p.sub}`, REQUETES_API_MINUTE_UTILISATEUR);
+      const okEglise = verifierDebitApi(`c:${p.churchId}`, 20000);
+      if (!okUser || !okEglise) {
+        reply.code(429).send({
+          error: "rate_limited",
+          message: "Trop de demandes. Réessayez dans une minute.",
+        });
+      }
+    }
   };
 }
 

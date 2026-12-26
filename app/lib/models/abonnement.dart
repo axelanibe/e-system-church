@@ -50,6 +50,7 @@ class Abonnement {
   final String niveauOrganisation;
   final bool facturationActive;
   final String? messageOrganisation;
+  final Map<String, dynamic> gardeFous;
 
   const Abonnement({
     required this.estAnnexe,
@@ -74,6 +75,7 @@ class Abonnement {
     this.niveauOrganisation = 'racine',
     this.facturationActive = true,
     this.messageOrganisation,
+    this.gardeFous = const {},
   });
 
   bool get essaiProlonge =>
@@ -146,7 +148,7 @@ class Abonnement {
       egliseMereNom: json['eglise_mere_nom'] as String?,
       statut: abo?['statut'] as String? ?? 'actif',
       plan: abo?['plan'] as String? ?? 'annuel',
-      montantFcfa: (abo?['montant_fcfa'] as num?)?.toInt() ?? 200000,
+      montantFcfa: (abo?['montant_fcfa'] as num?)?.toInt() ?? 150000,
       dateDebut:
           abo?['date_debut'] == null
               ? null
@@ -181,6 +183,10 @@ class Abonnement {
       facturationActive: json['facturation_active'] as bool? ?? true,
       messageOrganisation:
           (json['organisation'] as Map?)?['message'] as String?,
+      gardeFous:
+          json['garde_fous'] is Map
+              ? Map<String, dynamic>.from(json['garde_fous'] as Map)
+              : const {},
     );
   }
 }

@@ -1,6 +1,7 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 import type { Pool } from "pg";
+import { gardeFouBloque, incrementerUsage } from "./garde_fous.js";
 
 /**
  * Notifications push FCM (tranche Notifications push FCM).
@@ -188,6 +189,8 @@ export async function notifierNouveauMessage(
     );
     const jetons = rows.map((r) => r.token);
     if (jetons.length === 0) return vide;
+    if (await gardeFouBloque(db, args.churchId, "notifications")) return vide;
+    await incrementerUsage(db, args.churchId, "notifications", jetons.length);
     const charge = {
       titre: args.titre,
       corps: apercuMessage(args.contenu),
@@ -234,6 +237,8 @@ export async function notifierMembre(
     );
     const jetons = rows.map((r) => r.token);
     if (jetons.length === 0) return { envoye: 0, jetons: 0, desactive: false };
+    if (await gardeFouBloque(db, args.churchId, "notifications")) return { envoye: 0, jetons: 0, desactive: false };
+    await incrementerUsage(db, args.churchId, "notifications", jetons.length);
     const charge = { titre: args.titre, corps: apercuMessage(args.corps), conversationId: "", type: args.type };
     let livres: string[];
     let invalides: string[];
@@ -284,6 +289,8 @@ export async function notifierMembresActivite(
     );
     const jetons = rows.map((r) => r.token);
     if (jetons.length === 0) return vide;
+    if (await gardeFouBloque(db, args.churchId, "notifications")) return vide;
+    await incrementerUsage(db, args.churchId, "notifications", jetons.length);
     if (!transportPourTest && !obtenirMessaging()) {
       return { envoye: 0, jetons: jetons.length, desactive: true };
     }

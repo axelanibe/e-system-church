@@ -1545,6 +1545,7 @@ class _VueMere extends StatelessWidget {
           ),
         ),
         ],
+        _GardeFousSection(abonnement: abonnement),
         _PacksEspaceSection(
           key: ValueKey(rafraichissementStockage),
           planChoisi:
@@ -2798,6 +2799,53 @@ class _SupportAbonnementScreenState extends State<_SupportAbonnementScreen> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Usage et alertes garde-fous, chiffres seulement.
+class _GardeFousSection extends StatelessWidget {
+  final Abonnement abonnement;
+  const _GardeFousSection({required this.abonnement});
+  @override
+  Widget build(BuildContext context) {
+    final gf = abonnement.gardeFous;
+    if (gf.isEmpty) return const SizedBox.shrink();
+    final limites = gf['limites'] as Map? ?? const {};
+    final usage = gf['usage_mensuel'] as Map? ?? const {};
+    final alertes = gf['alertes'] as Map? ?? const {};
+    String ligne(String nom, Object? actuel, Object? max, String cle) {
+      final a = alertes[cle];
+      final suffixe = a == 'bloque_100'
+          ? ', limite atteinte'
+          : a == 'alerte_80'
+              ? ', 80 % atteint'
+              : '';
+      return '$nom, ${actuel ?? 0} sur ${max ?? 'sur mesure'}$suffixe';
+    }
+    final lignes = [
+      ligne('Notifications mois', usage['notifications'], limites['notifications_mois'], 'notifications'),
+      ligne('Administrateurs', gf['administrateurs'], limites['administrateurs'], 'administrateurs'),
+      ligne('Membres', abonnement.usage?.membres, abonnement.membresMax, 'membres'),
+      ligne('Annexes', abonnement.usage?.annexes, abonnement.annexesMax, 'annexes'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const TitreSectionMaquette(titre: 'Usage', haut: 14),
+          for (final l in lignes)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Text(l,
+                  style: const TextStyle(
+                      fontFamily: 'Inter', fontSize: 13,
+                      color: PaletteEsc.texteSecondaire)),
+            ),
         ],
       ),
     );

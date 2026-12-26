@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { auditLog } from "../auth.js";
 import { dbError, refuserSiTutelle, requireAuth, requireRole } from "../middleware.js";
+import { gardeFouBloque, incrementerUsageJour } from "../garde_fous.js";
 import {
   envoyerCourrielsQuota,
   lireQuotaAbonnement,
@@ -592,6 +593,10 @@ export function registerImportGeneralRoutes(app: FastifyInstance, db: Pool) {
   app.post("/import-general/apercu", { ...garde, bodyLimit: 5_242_880 }, async (req, reply) => {
     const parsed = corpsSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_input", message: "Données d’import invalides." });
+    if (await gardeFouBloque(db, req.session.churchId, "imports")) {
+      return reply.code(429).send({ error: "limite_imports", message: "Limite imports du jour atteinte. Réessayez demain." });
+    }
+    await incrementerUsageJour(db, req.session.churchId, "imports");
     try {
       if (parsed.data.type === "annexes") {
         const racine = await verifierEgliseRacine(db, req.session.churchId);

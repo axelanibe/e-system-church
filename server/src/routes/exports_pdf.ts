@@ -11,6 +11,7 @@ import {
 } from "../pdf.js";
 import { chargerLogo, type LogoPdf } from "../logo_pdf.js";
 import { deduirePaysFacturation } from "../pays_facturation.js";
+import { gardeFouBloque, incrementerUsageJour } from "../garde_fous.js";
 
 /**
  * Tranche C — Exports PDF (finances, cultes, rapports consolidés).
@@ -181,10 +182,16 @@ async function logoEglise(db: Pool, churchId: string): Promise<LogoPdf | null> {
 }
 
 export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
+  const gardeExports = async (req: any, reply: any) => {
+    if (await gardeFouBloque(db, req.session.churchId, "exports")) {
+      return reply.code(429).send({ error: "limite_exports", message: "Limite exports du jour atteinte. Réessayez demain." });
+    }
+    await incrementerUsageJour(db, req.session.churchId, "exports");
+  };
   // -- Détail finances : contributions et dépenses confirmées. -------------
   app.get(
     "/exports/finances/detail",
-    { preHandler: [requireAuth(db), requireRole(...WRITE_FINANCES)] },
+    { preHandler: [requireAuth(db), gardeExports, requireRole(...WRITE_FINANCES)] },
     async (req, reply) => {
       const parsed = periodeQuerySchema.safeParse(req.query);
       if (!parsed.success) {
@@ -324,7 +331,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
   // -- Résumé finances : mêmes totaux que GET /finances/rapport. -----------
   app.get(
     "/exports/finances/resume",
-    { preHandler: [requireAuth(db), requireRole(...WRITE_FINANCES)] },
+    { preHandler: [requireAuth(db), gardeExports, requireRole(...WRITE_FINANCES)] },
     async (req, reply) => {
       const parsed = resumeQuerySchema.safeParse(req.query);
       if (!parsed.success) {
@@ -655,7 +662,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
   });
   app.get(
     "/exports/sycebnl",
-    { preHandler: [requireAuth(db), requireRole(...WRITE_FINANCES)] },
+    { preHandler: [requireAuth(db), gardeExports, requireRole(...WRITE_FINANCES)] },
     async (req, reply) => {
       const parsed = sycebnlQuerySchema.safeParse(req.query);
       if (!parsed.success) {
@@ -834,7 +841,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
   });
   app.get(
     "/exports/sycebnl/donnees",
-    { preHandler: [requireAuth(db), requireRole(...WRITE_FINANCES)] },
+    { preHandler: [requireAuth(db), gardeExports, requireRole(...WRITE_FINANCES)] },
     async (req, reply) => {
       const parsed = sycebnlDonneesQuerySchema.safeParse(req.query);
       if (!parsed.success) {
@@ -854,7 +861,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
   // -- Cultes : liste des cultes avec présences. ----------------------------
   app.get(
     "/exports/cultes",
-    { preHandler: [requireAuth(db), requireRole(...READ_ALL)] },
+    { preHandler: [requireAuth(db), gardeExports, requireRole(...READ_ALL)] },
     async (req, reply) => {
       const parsed = periodeQuerySchema.safeParse(req.query);
       if (!parsed.success) {
@@ -954,7 +961,7 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
   // -- Rapport consolidé : agrégats seulement, jamais de détail nominatif. --
   app.get(
     "/exports/rapports/consolide",
-    { preHandler: [requireAuth(db), requireRole("admin_eglise")] },
+    { preHandler: [requireAuth(db), gardeExports, requireRole("admin_eglise")] },
     async (req, reply) => {
       try {
         const { rows: churchRows } = await db.query(

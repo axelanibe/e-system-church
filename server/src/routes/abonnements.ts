@@ -7,6 +7,7 @@ import { estClientAndroid, planSansPrix } from "../achats_android.js";
 import { lireReglages } from "../reglages_plateforme.js";
 import { lirePlanAbonnement, lirePlansAbonnement, lireUsageAbonnement,
   planJson, planRecommande, prixPlanDuree, statutAbonnementAffiche, type CodePlanAbonnement } from "../grille_abonnement.js";
+import { LIMITES_GARDE_FOUS, lireUsageMensuel, niveauAlerte } from "../garde_fous.js";
 import type { FetchLike } from "../paiements_paypal.js";
 import { tauxCadDuJour, totalCadFige } from "../taux_change_serveur.js";
 import { ajouterHistoriquePromo, cycleCodePromo, promoEligible, raisonRefusPromo, type LigneCodePromo, type RefusCodePromo } from "../codes_promo.js";
@@ -537,6 +538,26 @@ export function registerAbonnementsRoutes(
             }
           | undefined;
         const android = estClientAndroid(req.headers);
+        const planCodeActuel = (ligne?.plan_code ?? recommande.code) as keyof typeof LIMITES_GARDE_FOUS;
+        const limitesGardeFous = LIMITES_GARDE_FOUS[planCodeActuel] ?? LIMITES_GARDE_FOUS.base;
+        const usageMensuel = await lireUsageMensuel(db, mere.id);
+        const { rows: adminsRows } = await db.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM church_users
+            WHERE church_id = $1 AND role = 'admin_eglise'`, [mere.id]);
+        const gardeFous = {
+          limites: limitesGardeFous,
+          usage_mensuel: usageMensuel,
+          administrateurs: Number(adminsRows[0]?.n ?? 0),
+          alertes: {
+            notifications: niveauAlerte(usageMensuel.notifications, limitesGardeFous.notifications_mois),
+            bande_passante: niveauAlerte(usageMensuel.bande_passante_octets, limitesGardeFous.bande_passante_octets_mois),
+            administrateurs: niveauAlerte(Number(adminsRows[0]?.n ?? 0), limitesGardeFous.administrateurs),
+            membres: niveauAlerte(usage?.membres ?? 0, ligne?.membres_max ?? null),
+            annexes: niveauAlerte(usage?.annexes ?? 0, ligne?.annexes_max ?? null),
+            stockage: niveauAlerte(usage?.stockage_octets ?? 0,
+              ligne?.stockage_octets === null || ligne?.stockage_octets === undefined ? null : Number(ligne.stockage_octets)),
+          },
+        };
         const typeOrganisation = normaliserTypeOrganisation(
           mere.type_organisation,
         );
@@ -573,6 +594,7 @@ export function registerAbonnementsRoutes(
                 android ? planSansPrix(planJson(plan)) : planJson(plan),
               ),
           usage,
+          garde_fous: gardeFous,
           plan_recommande: android
             ? null
             : tarification

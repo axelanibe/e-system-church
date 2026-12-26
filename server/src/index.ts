@@ -21,6 +21,7 @@ import { getDb } from "./db.js";
 import { getJwtSecret } from "./auth.js";
 import { requireEcritureAutorisee } from "./lecture_seule.js";
 import { refuserAchatsAndroid } from "./achats_android.js";
+import { incrementerUsage } from "./garde_fous.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerMotDePasseRoutes } from "./routes/mot_de_passe.js";
 import { registerFideleRoutes } from "./routes/fidele.js";
@@ -275,6 +276,14 @@ export function buildApp(db: Pool) {
   app.addHook("preHandler", requireEcritureAutorisee(db, getJwtSecret));
   // Android natif sans achat, décision Axel Play Store.
   app.addHook("preHandler", refuserAchatsAndroid);
+  // Bande passante approximative par église, compteur mensuel.
+  app.addHook("onResponse", async (req, reply) => {
+    const churchId = (req as any).session?.churchId;
+    const octets = Number(reply.getHeader("content-length") ?? 0);
+    if (churchId && octets > 0) {
+      await incrementerUsage(db, churchId, "bande_passante_octets", octets).catch(() => {});
+    }
+  });
 
   registerAuthRoutes(app, db);
   registerMotDePasseRoutes(app, db);
