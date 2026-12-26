@@ -190,7 +190,8 @@ export function registerExportsPdfRoutes(app: FastifyInstance, db: Pool) {
   // Compteur seulement export réussi, refus rôle et erreurs non comptés.
   app.addHook("onSend", async (req: any, reply: any, payload: any) => {
     if (reply.statusCode === 200 && req.url.startsWith("/exports/") && req.session?.churchId) {
-      await incrementerUsageJour(db, req.session.churchId, "exports");
+      // Compteur hors chemin critique, PDF jamais retardé ni altéré.
+      void incrementerUsageJour(db, req.session.churchId, "exports").catch(() => {});
     }
     return payload;
   });
