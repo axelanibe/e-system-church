@@ -104,3 +104,24 @@ export async function lirePrixPacksEspace(db: Pool | PoolClient): Promise<PrixPa
       montant_fcfa: ligne ? Number(ligne.montant) : defaut.montant_fcfa };
   });
 }
+
+export interface PrixPackCanada { taille_go: number; montant_cad: number; }
+export const PRIX_PACKS_CANADA_DEFAUTS: PrixPackCanada[] = [
+  { taille_go: 5, montant_cad: 60 },
+  { taille_go: 10, montant_cad: 100 },
+  { taille_go: 25, montant_cad: 200 },
+];
+
+export async function lirePrixPacksCanada(db: Pool | PoolClient): Promise<PrixPackCanada[]> {
+  const { rows: tableRows } = await db.query<{ existe: boolean }>(
+    `SELECT to_regclass('enseignements_audio_grille_prix') IS NOT NULL AS existe`);
+  if (!tableRows[0]?.existe) return PRIX_PACKS_CANADA_DEFAUTS.map(p => ({...p}));
+  const { rows } = await db.query<{ taille_go:number; montant:string }>(
+    `SELECT taille_go, montant FROM enseignements_audio_grille_prix
+      WHERE pays='CA' AND devise='CAD' AND actif=true ORDER BY taille_go`);
+  return PRIX_PACKS_CANADA_DEFAUTS.map(defaut => {
+    const ligne = rows.find(r => Number(r.taille_go) === defaut.taille_go);
+    return { taille_go: defaut.taille_go,
+      montant_cad: ligne ? Number(ligne.montant) : defaut.montant_cad };
+  });
+}

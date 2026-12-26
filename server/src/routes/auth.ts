@@ -125,6 +125,8 @@ export function registerAuthRoutes(app: FastifyInstance, db: Pool) {
             ? 400
             : result.reason === "locked"
               ? 423
+              : result.reason === "capacite_atteinte"
+                ? 409
               : result.reason === "pas_acces_plateforme"
                 ? 403
                 : result.reason === "invalid_church" ||

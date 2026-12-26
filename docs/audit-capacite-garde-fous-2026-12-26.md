@@ -46,11 +46,11 @@ Sur mesure, limites écrites au devis, jamais illimité réel.
 
 ## Comportement proposé au plafond
 
-Alerte 80 pour cent, alerte 95 pour cent, blocage ajouts seulement.
+Alerte 80 pour cent, alerte 100 pour cent, blocage ajouts seulement.
 Jamais couper culte en cours, lecture et présences gardées.
-Notifications en file, envoi étalé, urgence prioritaire.
+Notifications bloquées au plafond, aucune file prioritaire prouvée.
 Import refusé avant traitement, message clair, aucun lot partiel.
-Export en file hors pointe dimanche si plafond atteint.
+Export refusé au plafond, aucune file hors pointe construite.
 Dépassement bande passante, médias lourds différés, texte gardé.
 Mesure par église mère, annexes incluses dans le même compteur.
 Compteurs visibles Abonnement, chiffres seulement, détails au toucher.
@@ -69,13 +69,29 @@ Aucun prix nouveau inventé, limites seulement.
 
 ## Limites construites
 
-Serveur, API écritures, imports, exports, notifications, bande passante.
-Interface Abonnement, usage, limites, alertes 80 et 100.
-Annexes par plan validées Axel, Gratuit 0, Mission 1, Base 5, Croissance 15, Grande 50, Réseau 150, alerte et blocage ajout existants.
+API écritures par plan sur racine, lecture gardée.
+Présences, accueil et envoi culte exemptés du plafond API église.
+Limite utilisateur 120 requêtes minute gardée partout.
+Administrateurs distincts mère et descendants, déclencheur base.
+Nouvelle nomination bloquée au plafond, existants gardés.
+Comptes actifs 90 jours depuis jetons refresh créés ou utilisés.
+Sessions simultanées, utilisateurs distincts avec jeton courant récent.
+Nouvelle activation membre bloquée au plafond, session existante gardée.
+Rôles culte gardés à la connexion, aucun culte coupé brutalement.
+Notifications, imports, exports et bande passante comptés sur racine.
+Bande passante atteinte, notifications imports exports et écritures lourdes bloqués.
+Interface Abonnement, usage complet, limites, alertes 80 et 100.
+Annexes Gratuit 0, Mission 1, Base 5, Croissance 15, Grande 50, Réseau 150.
 Transition, annexes existantes gardées, ajouts bloqués au plafond.
-Gratuit Mission 0 Go, Base et plus 1 Go inclus minimum, packs payants supplémentaires.
-Compression appliquée, bande passante plafonnée, vidéos lourdes exclues du Go inclus.
-Administrateurs comptés et alertés, blocage nomination à brancher
-sur chaque parcours de nomination avant promesse complète.
-Comptes actifs et sessions, limites définies et affichées,
-comptage sessions simultanées temps réel reste à prouver terrain.
+Gratuit Mission 0 Go, Base et plus 1 Go inclus, packs payants ensuite.
+
+## Défauts restants
+
+Mouvement, cellule et association exemptés du blocage, grille non validée.
+Risque saturation cellule gratuite toujours ouvert.
+Sessions simultanées approximées par jetons refresh, pas présence temps réel.
+Bande passante approximative, flux sans content-length non mesurés.
+Compteur API en mémoire par instance, redémarrage et multi-instance non partagés.
+Sur mesure sans limites écrites au devis, aucun plafond automatique.
+Taxes Canada et paiement CAD fixe non branchés.
+Matériel réel dimanche non prouvé.

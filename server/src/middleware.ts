@@ -2,7 +2,14 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import jwt from "jsonwebtoken";
 import type { Pool, PoolClient } from "pg";
 import { getJwtSecret } from "./auth.js";
-import { REQUETES_API_MINUTE_UTILISATEUR, verifierDebitApi } from "./garde_fous.js";
+import {
+  REQUETES_API_MINUTE_UTILISATEUR,
+  estEcritureCulteEssentielle,
+  estEcritureLourde,
+  gardeFouBloque,
+  lireRacinePlanGardeFous,
+  verifierDebitApi,
+} from "./garde_fous.js";
 
 /** Session d'église : l'utilisateur, l'église active et son rôle DANS cette église. */
 export interface Session {
@@ -87,15 +94,36 @@ export function requireAuth(db: Pool) {
       return;
     }
     req.session = { userId: p.sub, churchId: p.churchId, role: rows[0].role };
-    // Garde-fou API, écritures seulement, lecture culte jamais coupée.
+    // Garde-fous stricts, écritures seulement, lecture jamais coupée.
+    // Présences, accueil et envoi culte gardés au plafond église.
     if (req.method !== "GET" && req.method !== "HEAD") {
       const okUser = verifierDebitApi(`u:${p.sub}`, REQUETES_API_MINUTE_UTILISATEUR);
-      const okEglise = verifierDebitApi(`c:${p.churchId}`, 20000);
+      let okEglise = true;
+      if (!estEcritureCulteEssentielle(req.url)) {
+        const racine = await lireRacinePlanGardeFous(db, p.churchId).catch(() => null);
+        if (racine && !racine.organisation_exemptee) {
+          okEglise = verifierDebitApi(
+            `c:${racine.racine_id}`,
+            racine.limites.requetes_api_minute_eglise,
+          );
+        }
+      }
       if (!okUser || !okEglise) {
         reply.code(429).send({
           error: "rate_limited",
           message: "Trop de demandes. Réessayez dans une minute.",
         });
+        return;
+      }
+      if (
+        estEcritureLourde(req.method, req.url, req.headers["content-length"]) &&
+        await gardeFouBloque(db, p.churchId, "bande_passante_octets").catch(() => false)
+      ) {
+        reply.code(409).send({
+          error: "bande_passante_atteinte",
+          message: "Bande passante du forfait atteinte. Lecture et culte gardés, envoi lourd différé.",
+        });
+        return;
       }
     }
   };
@@ -153,7 +181,11 @@ export async function refuserSiTutelle(
 /** Erreurs PostgreSQL connues → réponses HTTP cohérentes. Relance sinon. */
 export function dbError(reply: FastifyReply, e: unknown): void {
   const err = e as { code?: string; message?: string; detail?: string };
-  if (err?.code === "P0001" && err.detail?.startsWith("plafond_abonnement")) {
+  if (
+    err?.code === "P0001" &&
+    (err.detail?.startsWith("plafond_abonnement") ||
+      err.detail === "plafond_garde_fous_administrateurs")
+  ) {
     reply.code(409).send({ error: err.detail, message: err.message });
     return;
   }

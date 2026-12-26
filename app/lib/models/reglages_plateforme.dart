@@ -13,6 +13,9 @@ class ReglagesPlateforme {
     this.pack5GoFcfa = 10000,
     this.pack10GoFcfa = 18000,
     this.pack25GoFcfa = 40000,
+    this.pack5GoCad = 60,
+    this.pack10GoCad = 100,
+    this.pack25GoCad = 200,
   });
 
   final int offre1AnFcfa;
@@ -24,6 +27,9 @@ class ReglagesPlateforme {
   final int pack5GoFcfa;
   final int pack10GoFcfa;
   final int pack25GoFcfa;
+  final int pack5GoCad;
+  final int pack10GoCad;
+  final int pack25GoCad;
 
   factory ReglagesPlateforme.fromJson(Map<String, dynamic> json) {
     int lire(String cle, int defaut) => (json[cle] as num?)?.toInt() ?? defaut;
@@ -31,6 +37,16 @@ class ReglagesPlateforme {
       for (final brut in json['packs_prix'] as List<dynamic>? ?? const []) {
         if (brut is Map && (brut['taille_go'] as num?)?.toInt() == taille) {
           return (brut['montant_fcfa'] as num?)?.toInt() ?? defaut;
+        }
+      }
+      return defaut;
+    }
+
+    int prixPackCanada(int taille, int defaut) {
+      for (final brut
+          in json['packs_prix_canada'] as List<dynamic>? ?? const []) {
+        if (brut is Map && (brut['taille_go'] as num?)?.toInt() == taille) {
+          return (brut['montant_cad'] as num?)?.toInt() ?? defaut;
         }
       }
       return defaut;
@@ -50,6 +66,9 @@ class ReglagesPlateforme {
       pack5GoFcfa: prixPack(5, 10000),
       pack10GoFcfa: prixPack(10, 18000),
       pack25GoFcfa: prixPack(25, 40000),
+      pack5GoCad: prixPackCanada(5, 60),
+      pack10GoCad: prixPackCanada(10, 100),
+      pack25GoCad: prixPackCanada(25, 200),
     );
   }
 
@@ -64,6 +83,11 @@ class ReglagesPlateforme {
       {'taille_go': 10, 'montant_fcfa': pack10GoFcfa},
       {'taille_go': 25, 'montant_fcfa': pack25GoFcfa},
     ],
+    'packs_prix_canada': [
+      {'taille_go': 5, 'montant_cad': pack5GoCad},
+      {'taille_go': 10, 'montant_cad': pack10GoCad},
+      {'taille_go': 25, 'montant_cad': pack25GoCad},
+    ],
     'plans': [
       for (final p in plans)
         {
@@ -72,6 +96,7 @@ class ReglagesPlateforme {
           'annexes_max': p.annexesMax,
           'stockage_octets': p.stockageOctets,
           'prix_annuel_fcfa': p.prixAnnuelFcfa,
+          'prix_annuel_cad': p.prixAnnuelCad,
           'publication_enseignements': p.publicationEnseignements,
         },
     ],

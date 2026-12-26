@@ -90,9 +90,9 @@ async function fausseRequete(sql, params = []) {
           notification_active: false, notification_avant_jours: 0 }] }
       : { rows: [] };
   }
-  if (q.includes("SELECT pays, devise FROM churches")) {
+  if (q.includes("pays_facturation_iso") && q.includes("FROM churches")) {
     const e = eglises.get(params[0]);
-    return { rows: e ? [{ pays: e.pays, devise: e.devise }] : [] };
+    return { rows: e ? [{ pays: e.pays, pays_facturation_iso: e.pays, devise: e.devise }] : [] };
   }
   if (q.includes("enseignements_audio_grille_prix")) {
     if (q.includes("taille_go = $3")) {

@@ -276,11 +276,14 @@ export function buildApp(db: Pool) {
   app.addHook("preHandler", requireEcritureAutorisee(db, getJwtSecret));
   // Android natif sans achat, décision Axel Play Store.
   app.addHook("preHandler", refuserAchatsAndroid);
-  // Bande passante approximative par église, compteur mensuel.
+  // Bande passante approximative racine, requête et réponse comptées.
+  // Flux sans content-length non mesurés, limite honnête documentée.
   app.addHook("onResponse", async (req, reply) => {
     const churchId = (req as any).session?.churchId;
-    const octets = Number(reply.getHeader("content-length") ?? 0);
-    if (churchId && octets > 0) {
+    const octets =
+      Number(reply.getHeader("content-length") ?? 0) +
+      Number(req.headers["content-length"] ?? 0);
+    if (churchId && Number.isFinite(octets) && octets > 0) {
       await incrementerUsage(db, churchId, "bande_passante_octets", octets).catch(() => {});
     }
   });

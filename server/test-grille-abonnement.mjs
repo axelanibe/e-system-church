@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const exec = promisify(execFile);
-const { PLANS_ABONNEMENT_DEFAUTS, prixPlanDuree, planJson, planRecommande, GRACE_RENOUVELLEMENT_JOURS, statutAbonnementAffiche } =
+const { PLANS_ABONNEMENT_DEFAUTS, prixPlanDuree, prixPlanDureeCad, planJson, planRecommande, GRACE_RENOUVELLEMENT_JOURS, statutAbonnementAffiche, PRIX_MILLION_FCFA, PRIX_MILLION_CAD } =
   await import('./dist/grille_abonnement.js');
 
 assert.equal(GRACE_RENOUVELLEMENT_JOURS, 5);
@@ -25,6 +25,17 @@ assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>[p.code,p.membres_max,p.prix_an
  ['reseau',150000,1200000],['sur_mesure',null,2500000]]);
 assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.slice(1,6).map(p=>planJson(p).prix_mensuel_fcfa),
  [5000,12500,25000,50000,100000]);
+assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>p.prix_annuel_cad),
+ [0,348,708,1188,2148,4188,7500]);
+assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.slice(1,6).map(p=>planJson(p).prix_mensuel_cad),
+ [29,59,99,179,349]);
+assert.equal(prixPlanDureeCad(base, 1), 708);
+assert.equal(planJson(base).taxes_en_sus_cad, true);
+assert.equal(PRIX_MILLION_FCFA, 8000000);
+assert.equal(PRIX_MILLION_CAD, 20000);
+const surMesure = PLANS_ABONNEMENT_DEFAUTS.find((p) => p.code === 'sur_mesure');
+assert.equal(planJson(surMesure).prix_million_fcfa, 8000000);
+assert.equal(planJson(surMesure).prix_million_cad, 20000);
 assert.equal(planJson(base).engagement_mois,12);
 assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>p.stockage_octets),[0,0,1073741824,1073741824,1073741824,1073741824,0]);
 assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>p.annexes_max),[0,1,5,15,50,150,null]);
@@ -38,6 +49,10 @@ assert.equal(planRecommande(PLANS_ABONNEMENT_DEFAUTS, { membres: 51, annexes: 0,
 assert.equal(planRecommande(PLANS_ABONNEMENT_DEFAUTS, { membres: 5001, annexes: 0, stockage_octets: 0 }).code, 'croissance');
 assert.equal(statutAbonnementAffiche('essai','2026-12-07','2030-01-04',30),'actif');
 assert.equal(statutAbonnementAffiche('essai','2026-12-07','2027-01-06',30),'essai');
+const sql126 = fs.readFileSync(new URL('../db/migrations/126_cad_million_garde_fous_stricts.sql', import.meta.url), 'utf8');
+for (const texte of ["WHEN 'mission' THEN 348", "WHEN 'base' THEN 708", "WHEN 'croissance' THEN 1188", "WHEN 'grande' THEN 2148", "WHEN 'reseau' THEN 4188", "WHEN 'sur_mesure' THEN 7500", "('CA', 'CAD', 5, 60", "('CA', 'CAD', 10, 100", "('CA', 'CAD', 25, 200", 'trg_plafond_administrateur']) {
+  assert.ok(sql126.includes(texte), texte);
+}
 const sqlPacks = fs.readFileSync(new URL('../db/migrations/084_prix_packs_espace.sql', import.meta.url), 'utf8');
 for (const texte of ["('CI', 'FCFA', 5, 10000", "('CI', 'FCFA', 10, 18000", "('CI', 'FCFA', 25, 40000"]) {
   assert.ok(sqlPacks.includes(texte), texte);
@@ -131,11 +146,13 @@ if (process.env.DATABASE_URL) {
        FROM plans_abonnement p WHERE p.code='mission' AND a.church_id=$1`,
       [mere],
     );
-    await db.query(
-      `INSERT INTO churches(code,code_fidele,name,status,parent_church_id)
-       VALUES($1,$2,'Annexe EXEMPLE','active',$3)`,
-      [`ESC-A${suffixe}`, `ESC-F-A${suffixe}`, mere],
-    );
+    const annexe = (
+      await db.query(
+        `INSERT INTO churches(code,code_fidele,name,status,parent_church_id)
+         VALUES($1,$2,'Annexe EXEMPLE','active',$3) RETURNING id`,
+        [`ESC-A${suffixe}`, `ESC-F-A${suffixe}`, mere],
+      )
+    ).rows[0].id;
     // Mission, une seule annexe, deuxième refusée.
     await assert.rejects(
       db.query(
@@ -159,6 +176,46 @@ if (process.env.DATABASE_URL) {
       ),
       (e) => e.detail === 'plafond_abonnement_stockage',
     );
+
+    // Administrateurs distincts mère et annexe, Mission plafond 5.
+    const admins = [];
+    for (let i = 1; i <= 6; i++) {
+      const user = (
+        await db.query(
+          `INSERT INTO users(email,full_name) VALUES($1,$2) RETURNING id`,
+          [`admin-${suffixe.toLowerCase()}-${i}@example.ci`, `Admin EXEMPLE ${i}`],
+        )
+      ).rows[0].id;
+      admins.push(user);
+      if (i <= 5) {
+        await db.query(
+          `INSERT INTO church_users(user_id,church_id,role) VALUES($1,$2,'admin_eglise')`,
+          [user, i % 2 ? mere : annexe],
+        );
+      }
+    }
+    await assert.rejects(
+      db.query(
+        `INSERT INTO church_users(user_id,church_id,role) VALUES($1,$2,'admin_eglise')`,
+        [admins[5], annexe],
+      ),
+      (e) => e.detail === 'plafond_garde_fous_administrateurs',
+    );
+    // Même administrateur déjà compté, annexe supplémentaire gardée.
+    await db.query(
+      `INSERT INTO church_users(user_id,church_id,role) VALUES($1,$2,'admin_eglise')`,
+      [admins[0], annexe],
+    );
+
+    const plansCad = await db.query(
+      `SELECT code,prix_annuel_cad FROM plans_abonnement ORDER BY ordre`);
+    assert.deepEqual(plansCad.rows.map(r=>[r.code,Number(r.prix_annuel_cad)]),
+      [['gratuit',0],['mission',348],['base',708],['croissance',1188],
+       ['grande',2148],['reseau',4188],['sur_mesure',7500]]);
+    const packsCanada = await db.query(`SELECT taille_go,montant FROM enseignements_audio_grille_prix
+      WHERE pays='CA' AND devise='CAD' AND actif=true ORDER BY taille_go`);
+    assert.deepEqual(packsCanada.rows.map(r=>[Number(r.taille_go),Number(r.montant)]),
+      [[5,60],[10,100],[25,200]]);
 
     const grace = await db.query(`SELECT grace_jours FROM reglages_plateforme WHERE id=1`);
     assert.equal(Number(grace.rows[0].grace_jours), 5);

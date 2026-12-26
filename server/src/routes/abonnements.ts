@@ -6,8 +6,14 @@ import { LECTURE_SEULE_SQL, estClientIos } from "../lecture_seule.js";
 import { estClientAndroid, planSansPrix } from "../achats_android.js";
 import { lireReglages } from "../reglages_plateforme.js";
 import { lirePlanAbonnement, lirePlansAbonnement, lireUsageAbonnement,
-  planJson, planRecommande, prixPlanDuree, statutAbonnementAffiche, type CodePlanAbonnement } from "../grille_abonnement.js";
-import { LIMITES_GARDE_FOUS, lireUsageMensuel, niveauAlerte } from "../garde_fous.js";
+  planJson, planRecommande, prixPlanDuree, prixPlanDureeCad, statutAbonnementAffiche, type CodePlanAbonnement } from "../grille_abonnement.js";
+import {
+  LIMITES_GARDE_FOUS,
+  lireUsageComptesGardeFous,
+  lireUsageJournalier,
+  lireUsageMensuel,
+  niveauAlerte,
+} from "../garde_fous.js";
 import type { FetchLike } from "../paiements_paypal.js";
 import { tauxCadDuJour, totalCadFige } from "../taux_change_serveur.js";
 import { ajouterHistoriquePromo, cycleCodePromo, promoEligible, raisonRefusPromo, type LigneCodePromo, type RefusCodePromo } from "../codes_promo.js";
@@ -538,25 +544,43 @@ export function registerAbonnementsRoutes(
             }
           | undefined;
         const android = estClientAndroid(req.headers);
+        const ios = estClientIos(req.headers);
+        const sansPrix = android || ios;
         const planCodeActuel = (ligne?.plan_code ?? recommande.code) as keyof typeof LIMITES_GARDE_FOUS;
-        const limitesGardeFous = LIMITES_GARDE_FOUS[planCodeActuel] ?? LIMITES_GARDE_FOUS.base;
+        const limitesPlan = LIMITES_GARDE_FOUS[planCodeActuel] ?? LIMITES_GARDE_FOUS.base;
+        const organisationExemptee =
+          normaliserTypeOrganisation(mere.type_organisation) !== "eglise";
+        const limitesGardeFous = organisationExemptee
+          ? Object.fromEntries(Object.keys(limitesPlan).map((cle) => [cle, null]))
+          : limitesPlan;
         const usageMensuel = await lireUsageMensuel(db, mere.id);
-        const { rows: adminsRows } = await db.query<{ n: string }>(
-          `SELECT count(*)::text AS n FROM church_users
-            WHERE church_id = $1 AND role = 'admin_eglise'`, [mere.id]);
+        const usageJournalier = await lireUsageJournalier(db, mere.id);
+        const usageComptes = await lireUsageComptesGardeFous(db, mere.id);
         const gardeFous = {
           limites: limitesGardeFous,
           usage_mensuel: usageMensuel,
-          administrateurs: Number(adminsRows[0]?.n ?? 0),
+          usage_journalier: usageJournalier,
+          administrateurs: usageComptes.administrateurs,
+          comptes_actifs_90j: usageComptes.comptes_actifs_90j,
+          sessions_simultanees: usageComptes.sessions_simultanees,
           alertes: {
-            notifications: niveauAlerte(usageMensuel.notifications, limitesGardeFous.notifications_mois),
-            bande_passante: niveauAlerte(usageMensuel.bande_passante_octets, limitesGardeFous.bande_passante_octets_mois),
-            administrateurs: niveauAlerte(Number(adminsRows[0]?.n ?? 0), limitesGardeFous.administrateurs),
+            notifications: niveauAlerte(usageMensuel.notifications, limitesGardeFous.notifications_mois as number | null),
+            bande_passante: niveauAlerte(usageMensuel.bande_passante_octets, limitesGardeFous.bande_passante_octets_mois as number | null),
+            administrateurs: niveauAlerte(usageComptes.administrateurs, limitesGardeFous.administrateurs as number | null),
+            comptes_actifs_90j: niveauAlerte(usageComptes.comptes_actifs_90j, limitesGardeFous.comptes_actifs_90j as number | null),
+            sessions_simultanees: niveauAlerte(usageComptes.sessions_simultanees, limitesGardeFous.sessions_simultanees as number | null),
+            imports: niveauAlerte(usageJournalier.imports, limitesGardeFous.imports_jour as number | null),
+            exports: niveauAlerte(usageJournalier.exports, limitesGardeFous.exports_jour as number | null),
             membres: niveauAlerte(usage?.membres ?? 0, ligne?.membres_max ?? null),
             annexes: niveauAlerte(usage?.annexes ?? 0, ligne?.annexes_max ?? null),
             stockage: niveauAlerte(usage?.stockage_octets ?? 0,
               ligne?.stockage_octets === null || ligne?.stockage_octets === undefined ? null : Number(ligne.stockage_octets)),
           },
+        };
+        const tarifsCad: Record<number,number> = {
+          1:prixPlanDureeCad(recommande,1),
+          3:prixPlanDureeCad(recommande,3),
+          10:prixPlanDureeCad(recommande,10),
         };
         const typeOrganisation = normaliserTypeOrganisation(
           mere.type_organisation,
@@ -586,16 +610,20 @@ export function registerAbonnementsRoutes(
           facturation_active: tarification ? false : true,
           est_annexe: estAnnexe,
           eglise_mere_nom: null,
-          // Android, aucun prix, aucune recommandation achat.
-          ...(android || tarification ? {} : { tarifs_fcfa: tarifs }),
+          // Android et iOS, aucun prix, aucune recommandation achat.
+          ...(sansPrix || tarification ? {} : {
+            tarifs_fcfa: tarifs,
+            tarifs_cad: tarifsCad,
+            taxes_en_sus_cad: true,
+          }),
           plans: tarification
             ? tarificationAffichee!.forfaits
             : plans.map((plan) =>
-                android ? planSansPrix(planJson(plan)) : planJson(plan),
+                sansPrix ? planSansPrix(planJson(plan)) : planJson(plan),
               ),
           usage,
           garde_fous: gardeFous,
-          plan_recommande: android
+          plan_recommande: sansPrix
             ? null
             : tarification
               ? tarification.forfait_recommande
@@ -608,7 +636,7 @@ export function registerAbonnementsRoutes(
                 stockage_octets: tarification ? 0 : ligne.stockage_octets===null?null:Number(ligne.stockage_octets),
                 publication_enseignements: tarification ? true : ligne.publication_enseignements,
                 duree_annees: ligne.duree_annees,
-                ...(android ? {} : { montant_fcfa: ligne.montant_fcfa }),
+                ...(sansPrix ? {} : { montant_fcfa: ligne.montant_fcfa }),
                 statut: tarification ? "gratuit" : statutAbonnementAffiche(ligne.statut, ligne.date_debut, ligne.date_expiration, reglages.essai_jours),
                 date_debut: ligne.date_debut,
                 date_expiration: ligne.date_expiration,
@@ -621,7 +649,7 @@ export function registerAbonnementsRoutes(
                 membres_max: 5000, annexes_max: 5, stockage_octets: 1073741824,
                 publication_enseignements: true,
                 duree_annees: 1,
-                ...(android ? {} : { montant_fcfa: 150000 }),
+                ...(sansPrix ? {} : { montant_fcfa: 150000 }),
                 statut: "actif",
                 date_debut: null,
                 date_expiration: null,
@@ -781,6 +809,7 @@ export function registerAbonnementsRoutes(
           [1,3,10].map(duree => {
             const montant = prixPlanDuree(plan,duree);
             return { plan_code:plan.code, duree_annees:duree, montant_fcfa:montant,
+              montant_cad_grille:prixPlanDureeCad(plan,duree), taxes_en_sus_cad:true,
               devise:"CAD", montant_cad:taux?Number(totalCadFige(montant,taux.taux)):null,
               taux_change:taux?.taux??null,taux_date:taux?.dateTaux??null,taux_source:taux?.source??null };
           }));

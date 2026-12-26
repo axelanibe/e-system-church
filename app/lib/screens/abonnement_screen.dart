@@ -1514,6 +1514,7 @@ class _VueMere extends StatelessWidget {
           plans: abonnement.plans,
           planChoisi: planCode,
           onChoisir: onPlan,
+          devise: devise,
         ),
         if (abonnement.facturationActive) ...[
         ListeMaquette(
@@ -2826,9 +2827,20 @@ class _GardeFousSection extends StatelessWidget {
               : '';
       return '$nom, ${actuel ?? 0} sur ${max ?? 'sur mesure'}$suffixe';
     }
+    final journalier = gf['usage_journalier'] as Map? ?? const {};
+    String go(Object? octets) {
+      final valeur = (octets as num?)?.toDouble() ?? 0;
+      return '${(valeur / (1024 * 1024 * 1024)).toStringAsFixed(1)} Go';
+    }
+
     final lignes = [
-      ligne('Notifications mois', usage['notifications'], limites['notifications_mois'], 'notifications'),
+      ligne('Comptes actifs 90 jours', gf['comptes_actifs_90j'], limites['comptes_actifs_90j'], 'comptes_actifs_90j'),
+      ligne('Sessions simultanées', gf['sessions_simultanees'], limites['sessions_simultanees'], 'sessions_simultanees'),
       ligne('Administrateurs', gf['administrateurs'], limites['administrateurs'], 'administrateurs'),
+      ligne('Bande passante mois', go(usage['bande_passante_octets']), limites['bande_passante_octets_mois'] == null ? null : go(limites['bande_passante_octets_mois']), 'bande_passante'),
+      ligne('Notifications mois', usage['notifications'], limites['notifications_mois'], 'notifications'),
+      ligne('Imports jour', journalier['imports'], limites['imports_jour'], 'imports'),
+      ligne('Exports jour', journalier['exports'], limites['exports_jour'], 'exports'),
       ligne('Membres', abonnement.usage?.membres, abonnement.membresMax, 'membres'),
       ligne('Annexes', abonnement.usage?.annexes, abonnement.annexesMax, 'annexes'),
     ];

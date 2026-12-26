@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { auditLog, tirerCodeFideleLibre, createAuthToken, generateChurchCode, generateMatricule, seedCatalogues } from "../auth.js";
 import { creerEssai } from "../lecture_seule.js";
-import { lirePrixPacksEspace, lireReglages } from "../reglages_plateforme.js";
+import { lirePrixPacksCanada, lirePrixPacksEspace, lireReglages } from "../reglages_plateforme.js";
 import { lirePlansAbonnement, lireUsageAbonnement, planJson } from "../grille_abonnement.js";
 import { dbError, requireAuth, requireRole } from "../middleware.js";
 import { inviteLink } from "../mailer.js";
@@ -511,11 +511,16 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
       annexes_max:z.number().int().min(0).max(100000).nullable(),
       stockage_octets:z.number().int().min(0).max(1099511627776).nullable(),
       prix_annuel_fcfa:z.number().int().min(0).max(100000000),
+      prix_annuel_cad:z.number().min(0).max(1000000).optional(),
       publication_enseignements:z.boolean(),
     })).optional(),
     packs_prix: z.array(z.object({
       taille_go: z.union([z.literal(5),z.literal(10),z.literal(25)]),
       montant_fcfa: z.number().int().min(0).max(100000000),
+    })).length(3).optional(),
+    packs_prix_canada: z.array(z.object({
+      taille_go: z.union([z.literal(5),z.literal(10),z.literal(25)]),
+      montant_cad: z.number().min(0).max(1000000),
     })).length(3).optional(),
   });
   app.get(
@@ -524,7 +529,7 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
     async (_req, reply) => {
       try {
         const reglages = await lireReglages(db);
-        return reply.send({ reglages, plans:(await lirePlansAbonnement(db)).map(planJson), packs_prix:await lirePrixPacksEspace(db) });
+        return reply.send({ reglages, plans:(await lirePlansAbonnement(db)).map(planJson), packs_prix:await lirePrixPacksEspace(db), packs_prix_canada:await lirePrixPacksCanada(db) });
       } catch (e) {
         return dbError(reply, e);
       }
@@ -581,21 +586,47 @@ export function registerPlateformeRoutes(app: FastifyInstance, db: Pool) {
             SET montant=EXCLUDED.montant,actif=true,updated_at=now()`,
             [pack.taille_go,pack.montant_fcfa]);
         }
+        for (const pack of d.packs_prix_canada ?? []) {
+          await client.query(`INSERT INTO enseignements_audio_grille_prix
+            (pays,devise,taille_go,montant,actif,updated_at)
+            VALUES ('CA','CAD',$1,$2,true,now())
+            ON CONFLICT (pays,devise,taille_go) DO UPDATE
+            SET montant=EXCLUDED.montant,actif=true,updated_at=now()`,
+            [pack.taille_go,pack.montant_cad]);
+        }
+        const { rows: colonneCad } = await client.query<{ existe: boolean }>(
+          `SELECT EXISTS (
+             SELECT 1 FROM information_schema.columns
+              WHERE table_schema = current_schema()
+                AND table_name = 'plans_abonnement'
+                AND column_name = 'prix_annuel_cad'
+           ) AS existe`,
+        );
         for (const plan of d.plans ?? []) {
-          await client.query(`UPDATE plans_abonnement SET membres_max=$2,annexes_max=$3,
-            stockage_octets=$4,prix_annuel_fcfa=$5,publication_enseignements=$6,
-            updated_at=now(),updated_by=$7 WHERE code=$1`,
-            [plan.code,plan.membres_max,plan.annexes_max,plan.stockage_octets,
-             plan.prix_annuel_fcfa,plan.publication_enseignements,req.session.userId]);
+          if (colonneCad[0]?.existe) {
+            await client.query(`UPDATE plans_abonnement SET membres_max=$2,annexes_max=$3,
+              stockage_octets=$4,prix_annuel_fcfa=$5,publication_enseignements=$6,
+              prix_annuel_cad=COALESCE($8,prix_annuel_cad),
+              updated_at=now(),updated_by=$7 WHERE code=$1`,
+              [plan.code,plan.membres_max,plan.annexes_max,plan.stockage_octets,
+               plan.prix_annuel_fcfa,plan.publication_enseignements,req.session.userId,
+               plan.prix_annuel_cad ?? null]);
+          } else {
+            await client.query(`UPDATE plans_abonnement SET membres_max=$2,annexes_max=$3,
+              stockage_octets=$4,prix_annuel_fcfa=$5,publication_enseignements=$6,
+              updated_at=now(),updated_by=$7 WHERE code=$1`,
+              [plan.code,plan.membres_max,plan.annexes_max,plan.stockage_octets,
+               plan.prix_annuel_fcfa,plan.publication_enseignements,req.session.userId]);
+          }
         }
         await auditLog(client, {
           churchId: req.session.churchId,
           userId: req.session.userId,
           action: "plateforme.reglages_modifies",
-          details: { avant, apres: rows[0], packs_prix:d.packs_prix ?? [] },
+          details: { avant, apres: rows[0], packs_prix:d.packs_prix ?? [], packs_prix_canada:d.packs_prix_canada ?? [], plans:d.plans ?? [] },
         });
         await client.query("COMMIT");
-        return reply.send({ reglages: rows[0], plans:(await lirePlansAbonnement(client)).map(planJson), packs_prix:await lirePrixPacksEspace(client) });
+        return reply.send({ reglages: rows[0], plans:(await lirePlansAbonnement(client)).map(planJson), packs_prix:await lirePrixPacksEspace(client), packs_prix_canada:await lirePrixPacksCanada(client) });
       } catch (e) {
         await client.query("ROLLBACK").catch(() => undefined);
         return dbError(reply, e);

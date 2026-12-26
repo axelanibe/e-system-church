@@ -249,8 +249,13 @@ class PlanAbonnement {
   final int? annexesMax;
   final int? stockageOctets;
   final int prixAnnuelFcfa;
+  final int prixAnnuelCad;
+  final int? prixMillionFcfa;
+  final int? prixMillionCad;
+  final bool taxesEnSusCad;
   final bool publicationEnseignements;
   final Map<int, int> prixDurees;
+  final Map<int, int> prixDureesCad;
   const PlanAbonnement({
     required this.code,
     required this.nom,
@@ -258,8 +263,13 @@ class PlanAbonnement {
     this.annexesMax,
     this.stockageOctets,
     required this.prixAnnuelFcfa,
+    this.prixAnnuelCad = 0,
+    this.prixMillionFcfa,
+    this.prixMillionCad,
+    this.taxesEnSusCad = true,
     required this.publicationEnseignements,
     this.prixDurees = const {},
+    this.prixDureesCad = const {},
   });
   factory PlanAbonnement.fromJson(Map<String, dynamic> j) => PlanAbonnement(
     code: j['code'] as String? ?? 'base',
@@ -270,12 +280,20 @@ class PlanAbonnement {
         ((j['stockage_octets'] ?? j['stockage_inclus_octets']) as num?)
             ?.toInt(),
     prixAnnuelFcfa: (j['prix_annuel_fcfa'] as num?)?.toInt() ?? 0,
+    prixAnnuelCad: (j['prix_annuel_cad'] as num?)?.toInt() ?? 0,
+    prixMillionFcfa: (j['prix_million_fcfa'] as num?)?.toInt(),
+    prixMillionCad: (j['prix_million_cad'] as num?)?.toInt(),
+    taxesEnSusCad: j['taxes_en_sus_cad'] as bool? ?? true,
     publicationEnseignements: j['publication_enseignements'] as bool? ?? true,
     prixDurees: (j['prix_durees_fcfa'] as Map? ?? const {}).map(
       (k, v) => MapEntry(int.tryParse('$k') ?? 1, (v as num).toInt()),
     ),
+    prixDureesCad: (j['prix_durees_cad'] as Map? ?? const {}).map(
+      (k, v) => MapEntry(int.tryParse('$k') ?? 1, (v as num).toInt()),
+    ),
   );
   int prixDuree(int duree) => prixDurees[duree] ?? prixAnnuelFcfa * duree;
+  int prixDureeCad(int duree) => prixDureesCad[duree] ?? prixAnnuelCad * duree;
 }
 
 class UsageAbonnement {

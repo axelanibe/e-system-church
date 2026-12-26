@@ -32,6 +32,11 @@ import {
   verifierQuotaAvantAjout,
   type AlerteQuota,
 } from "./quota_abonnement.js";
+import {
+  lireRacinePlanGardeFous,
+  verifierNouvelleSessionGardeFous,
+  verrouillerRacineGardeFous,
+} from "./garde_fous.js";
 
 // ---------------------------------------------------------------------------
 // Constantes (mêmes règles que SanteCI Connect)
@@ -245,6 +250,7 @@ export type LoginResult =
         | "plateforme_seulement"
         | "code_2fa_requis"
         | "code_2fa_invalide"
+        | "capacite_atteinte"
         | "no_church";
       /** Délai restant avant nouvel essai, compte verrouillé seulement. */
       retryAfterSeconds?: number;
@@ -1207,7 +1213,7 @@ export type InscriptionMembreResult =
       eglises: Membership[];
       matricule: string;
     }
-  | { ok: false; reason: "invalid_input" | "invalid_code" | "email_taken" | "phone_taken" | "quota_indisponible" };
+  | { ok: false; reason: "invalid_input" | "invalid_code" | "email_taken" | "phone_taken" | "quota_indisponible" | "capacite_atteinte" };
 
 /**
  * Inscription d'un membre par code fidèle, sans validation (décision de
@@ -1431,6 +1437,9 @@ export async function inscriptionMembreParCode(
     // Connexion immédiate (même réponse que /auth/login, + matricule).
     const result = await login(db, { identifiant: emailNorm ?? telephoneNorm!, password: mot_de_passe, channel });
     if (!result.ok) {
+      if (result.reason === "capacite_atteinte") {
+        return { ok: false, reason: "capacite_atteinte" };
+      }
       throw new Error("Compte créé, mais la connexion a échoué.");
     }
     return {
@@ -1730,19 +1739,43 @@ export async function login(db: Pool, rawInput: unknown): Promise<LoginResult> {
     },
     channel,
   );
-  const refreshToken = await createRefreshToken(
-    db,
-    user.id as string,
-    chosen.church.id,
-    channel,
-    (user.token_version as number) ?? 0,
-  );
-  await auditLog(db, {
-    churchId: chosen.church.id,
-    userId: user.id as string,
-    action: "auth.login",
-    details: { channel },
-  });
+  // Nouvelle activation verrouillée par racine. Session existante,
+  // compte déjà actif et rôles culte gardés, aucun culte coupé.
+  const clientSession = await db.connect();
+  let refreshToken: string;
+  try {
+    await clientSession.query("BEGIN");
+    const racine = await lireRacinePlanGardeFous(
+      clientSession, chosen.church.id, true,
+    );
+    if (racine) await verrouillerRacineGardeFous(clientSession, racine.racine_id);
+    const controle = await verifierNouvelleSessionGardeFous(
+      clientSession, chosen.church.id, user.id as string, chosen.role,
+    );
+    if (controle.bloque) {
+      await clientSession.query("ROLLBACK");
+      return { ok: false, reason: "capacite_atteinte" };
+    }
+    refreshToken = await createRefreshToken(
+      clientSession,
+      user.id as string,
+      chosen.church.id,
+      channel,
+      (user.token_version as number) ?? 0,
+    );
+    await auditLog(clientSession, {
+      churchId: chosen.church.id,
+      userId: user.id as string,
+      action: "auth.login",
+      details: { channel },
+    });
+    await clientSession.query("COMMIT");
+  } catch (e) {
+    await clientSession.query("ROLLBACK").catch(() => undefined);
+    throw e;
+  } finally {
+    clientSession.release();
+  }
 
   return {
     ok: true,
