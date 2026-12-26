@@ -13,10 +13,11 @@ Validée par Axel. Prix annuels FCFA.
 | Sur mesure | illimité | dès 2 500 000 | selon devis |
 
 Engagement annuel clair pour le mensuel. Grâce cinq jours.
-Annexes, Gratuit 0, Mission 1 validée Axel. Autres plafonds proposés non validés, Base 10, Croissance 25, Grande 60, Réseau 150.
+Annexes validées Axel, Gratuit 0, Mission 1, Base 5, Croissance 15, Grande 50, Réseau 150.
+Transition, annexes existantes gardées, ajouts bloqués au plafond.
 Gratuit Mission 0 Go, Base et plus 1 Go inclus minimum, packs payants supplémentaires.
 Compression, bande passante plafonnée, vidéos lourdes exclues du Go inclus.
-Abonnements et factures existants inchangés.
+Montants et factures existants inchangés, plafond annexes appliqué aux abonnements.
 Renouvellement au nouveau prix, aucun remboursement automatique.
 Android et iOS, statut seulement, aucun prix affiché.
 Tarifs Canada CAD, décision Axel séparée, aucun montant inventé.

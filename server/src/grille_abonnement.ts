@@ -19,9 +19,9 @@ export interface PlanAbonnement {
 export const PLANS_ABONNEMENT_DEFAUTS: PlanAbonnement[] = [
   { code:"gratuit", nom:"Gratuit", membres_max:50, annexes_max:0, stockage_octets:0, prix_annuel_fcfa:0, publication_enseignements:false, ordre:1, actif:true },
   { code:"mission", nom:"Mission", membres_max:500, annexes_max:1, stockage_octets:0, prix_annuel_fcfa:60000, publication_enseignements:true, ordre:2, actif:true },
-  { code:"base", nom:"Base", membres_max:5000, annexes_max:10, stockage_octets:1024*1024*1024, prix_annuel_fcfa:150000, publication_enseignements:true, ordre:3, actif:true },
-  { code:"croissance", nom:"Croissance", membres_max:15000, annexes_max:25, stockage_octets:1024*1024*1024, prix_annuel_fcfa:300000, publication_enseignements:true, ordre:4, actif:true },
-  { code:"grande", nom:"Grande église", membres_max:50000, annexes_max:60, stockage_octets:1024*1024*1024, prix_annuel_fcfa:600000, publication_enseignements:true, ordre:5, actif:true },
+  { code:"base", nom:"Base", membres_max:5000, annexes_max:5, stockage_octets:1024*1024*1024, prix_annuel_fcfa:150000, publication_enseignements:true, ordre:3, actif:true },
+  { code:"croissance", nom:"Croissance", membres_max:15000, annexes_max:15, stockage_octets:1024*1024*1024, prix_annuel_fcfa:300000, publication_enseignements:true, ordre:4, actif:true },
+  { code:"grande", nom:"Grande église", membres_max:50000, annexes_max:50, stockage_octets:1024*1024*1024, prix_annuel_fcfa:600000, publication_enseignements:true, ordre:5, actif:true },
   { code:"reseau", nom:"Réseau", membres_max:150000, annexes_max:150, stockage_octets:1024*1024*1024, prix_annuel_fcfa:1200000, publication_enseignements:true, ordre:6, actif:true },
   { code:"sur_mesure", nom:"Sur mesure", membres_max:null, annexes_max:null, stockage_octets:0, prix_annuel_fcfa:2500000, publication_enseignements:true, ordre:7, actif:true },
 ];

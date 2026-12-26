@@ -17,7 +17,7 @@ assert.deepEqual([mission.membres_max, mission.prix_annuel_fcfa], [500, 60000]);
 const base = PLANS_ABONNEMENT_DEFAUTS.find((p) => p.code === 'base');
 assert.deepEqual(
   [base.membres_max, base.annexes_max, base.prix_annuel_fcfa, prixPlanDuree(base, 3), prixPlanDuree(base, 10)],
-  [5000, 10, 150000, 405000, 1200000],
+  [5000, 5, 150000, 405000, 1200000],
 );
 assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>[p.code,p.membres_max,p.prix_annuel_fcfa]),[
  ['gratuit',50,0],['mission',500,60000],['base',5000,150000],
@@ -27,7 +27,10 @@ assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.slice(1,6).map(p=>planJson(p).prix_men
  [5000,12500,25000,50000,100000]);
 assert.equal(planJson(base).engagement_mois,12);
 assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>p.stockage_octets),[0,0,1073741824,1073741824,1073741824,1073741824,0]);
-assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>p.annexes_max),[0,1,10,25,60,150,null]);
+assert.deepEqual(PLANS_ABONNEMENT_DEFAUTS.map(p=>p.annexes_max),[0,1,5,15,50,150,null]);
+const sql125 = fs.readFileSync(new URL('../db/migrations/125_plafonds_annexes_valides.sql', import.meta.url), 'utf8');
+for (const texte of ["WHEN 'gratuit' THEN 0", "WHEN 'mission' THEN 1", "WHEN 'base' THEN 5", "WHEN 'croissance' THEN 15", "WHEN 'grande' THEN 50", "WHEN 'reseau' THEN 150"]) assert.ok(sql125.includes(texte), texte);
+assert.ok(!/DELETE|UPDATE churches/.test(sql125));
 const sql120 = fs.readFileSync(new URL('../db/migrations/120_grille_abonnement_ajustee.sql', import.meta.url), 'utf8');
 assert.ok(sql120.includes("WHEN 'base' THEN 150000"));
 assert.ok(!/UPDATE (abonnements|factures)/.test(sql120));
