@@ -3,68 +3,219 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Politique de confidentialité — e-System Church</title>
-<meta name="description" content="Politique de confidentialité — e-System Church">
+<title>Politique de confidentialité - e-System Church</title>
+<meta name="description" content="Politique de confidentialité de l’application e-System Church, publiée par CONNEXION PROPHÉTIQUE au Canada.">
+<link rel="canonical" href="https://e-system-church-web.onrender.com/privacy.html">
 <link rel="icon" type="image/png" href="favicon.png?v=logo-pro">
 <link rel="apple-touch-icon" href="icons/Icon-192.png?v=logo-pro">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Politique de confidentialité — e-System Church">
-<meta property="og:description" content="Politique de confidentialité — e-System Church">
+<meta property="og:title" content="Politique de confidentialité - e-System Church">
+<meta property="og:description" content="Données traitées, finalités, partages, conservation, enfants et droits des utilisateurs.">
 <meta property="og:image" content="icons/Icon-512.png?v=logo-pro">
-<meta property="og:image:width" content="512">
-<meta property="og:image:height" content="512">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Politique de confidentialité — e-System Church">
-<meta name="twitter:description" content="Politique de confidentialité — e-System Church">
-<meta name="twitter:image" content="icons/Icon-512.png?v=logo-pro">
 <style>
-body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px; color: #1a1423; line-height: 1.6; }
-h1 { font-size: 24px; color: #2d0a5e; }
-h2 { font-size: 18px; color: #2d0a5e; margin-top: 28px; }
-p, li { font-size: 15px; }
-a { color: #2d0a5e; }
+:root{color-scheme:light;--blue:#075ea8;--blue-dark:#064a84;--pale:#eaf4fc;--text:#172033;--muted:#526174;--border:#c9dced;--white:#fff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--white);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.62}
+a{color:var(--blue);text-underline-offset:3px;overflow-wrap:anywhere}
+a:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:4px}
+.skip{position:absolute;left:16px;top:-60px;background:var(--blue);color:var(--white);padding:10px 14px;border-radius:8px;z-index:10}
+.skip:focus{top:16px;color:var(--white)}
+header{border-bottom:1px solid var(--border);background:var(--white)}
+.wrap{width:min(880px,100%);margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;gap:14px;padding:18px 0}
+.top img{width:52px;height:52px;border-radius:12px}
+.brand{font-size:20px;font-weight:800;color:var(--blue-dark)}
+.publisher{font-size:14px;color:var(--muted)}
+main{padding:34px 0 56px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.15;color:var(--blue-dark);margin:0 0 12px}
+h2{font-size:22px;line-height:1.3;color:var(--blue-dark);margin:34px 0 10px}
+h3{font-size:17px;color:var(--blue-dark);margin:22px 0 8px}
+p,li{font-size:16px}
+ul,ol{padding-left:24px}
+li{margin:6px 0}
+.lead{font-size:18px;color:var(--muted)}
+.meta,.notice{background:var(--pale);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin:22px 0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 16px;border:2px solid var(--blue);border-radius:999px;background:var(--blue);color:var(--white);font-weight:700;text-decoration:none}
+.button.secondary{background:var(--white);color:var(--blue-dark)}
+.button:hover{background:var(--blue-dark);border-color:var(--blue-dark);color:var(--white)}
+.button.secondary:hover{background:var(--pale);color:var(--blue-dark)}
+.lang{border-top:3px solid var(--blue);margin-top:56px;padding-top:34px}
+footer{border-top:1px solid var(--border);padding:24px 0 36px;color:var(--muted);font-size:14px}
+@media(max-width:560px){.wrap{padding:0 16px}.top{align-items:flex-start}.actions{display:grid}.button{width:100%}main{padding-top:26px}}
+@media print{.actions,.skip{display:none}body{font-size:12pt}main{padding:12px 0}h2{break-after:avoid}}
 </style>
 </head>
 <body>
-<h1>Politique de confidentialité — e-System Church</h1>
-<p>Dernière mise à jour : 7 décembre 2026.</p>
-<p>e-System Church est une application de gestion d'église : membres, cultes, finances, messagerie interne et Bible. Elle est exploitée par la structure CONNEXION PROPHÉTIQUE. Cette politique explique quelles données l'application collecte, pourquoi, et quels sont vos droits.</p>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header>
+  <div class="wrap top">
+    <img src="icons/Icon-192.png?v=logo-pro" alt="Logo e-System Church">
+    <div>
+      <div class="brand">e-System Church</div>
+      <div class="publisher">Publiée par CONNEXION PROPHÉTIQUE, Canada</div>
+    </div>
+  </div>
+</header>
+<main id="contenu" class="wrap">
+  <h1>Politique de confidentialité</h1>
+  <p class="lead">Cette politique explique les données traitées par e-System Church, leurs finalités, leurs destinataires, leur conservation et vos droits.</p>
+  <div class="meta">
+    <p><strong>Version du 26 décembre 2026.</strong></p>
+    <p>Éditeur : CONNEXION PROPHÉTIQUE, entité légale 18366829 CANADA ASSOCIATION, Canada.</p>
+    <p>Contact confidentialité : <a href="mailto:e-system@connexionprophetique.com">e-system@connexionprophetique.com</a></p>
+    <p>Application concernée : e-System Church, identifiant Android ci.esystemchurch.esystem_church.</p>
+  </div>
+  <nav class="actions" aria-label="Actions principales">
+    <a class="button" href="suppression-compte.html">Supprimer mon compte</a>
+    <a class="button secondary" href="#english">English version</a>
+    <a class="button secondary" href="mailto:e-system@connexionprophetique.com?subject=Confidentialit%C3%A9%20e-System%20Church">Écrire au contact confidentialité</a>
+  </nav>
 
-<h2>1. Données collectées</h2>
-<p>Pour créer un compte et utiliser l'application, nous collectons :</p>
-<ul>
-<li>Identité : nom, adresse e-mail ou numéro de téléphone, mot de passe (stocké sous forme chiffrée).</li>
-<li>Profil : photo de profil si vous en ajoutez une, église d'appartenance, matricule de membre.</li>
-<li>Activité dans l'application : présences aux cultes, cotisations et contributions, messages échangés avec les membres de votre église, témoignages, sujets de prière privés, position de lecture de la Bible, notes personnelles.</li>
-<li>Données techniques : identifiant de l'appareil pour les notifications, journaux techniques nécessaires au bon fonctionnement et à la sécurité.</li>
-</ul>
-<p>L'application ne collecte pas votre position géographique précise. Elle ne contient pas de publicité et ne vend aucune donnée.</p>
+  <h2>1. Portée et responsabilités</h2>
+  <p>e-System Church sert aux églises, mouvements, cellules et associations chrétiennes dans le monde entier. Elle permet notamment de gérer les membres, les cultes et réunions, les présences, les finances, la messagerie, les contenus, les documents et les services associés.</p>
+  <p>L’éditeur exploite la plateforme. Chaque organisation décide des données de ses membres et de ses activités qu’elle saisit ou fait saisir dans son espace. Les responsabilités respectives de l’éditeur et de l’organisation dépendent du traitement concerné et de la loi applicable.</p>
+  <p>Les données ne sont pas vendues. Elles ne servent pas à la publicité ciblée.</p>
 
-<h2>2. Utilisation des données</h2>
-<p>Vos données servent uniquement au fonctionnement de l'application : gestion des membres et des finances de votre église, organisation des cultes et des activités, communication entre membres, et sauvegarde de vos contenus. Elles ne sont jamais utilisées pour de la publicité.</p>
+  <h2>2. Données traitées</h2>
+  <p>Les catégories suivantes sont traitées seulement lorsque la fonction concernée est utilisée ou lorsque l’organisation les saisit.</p>
+  <ul>
+    <li><strong>Compte et identité :</strong> nom, courriel, téléphone, identifiants de compte et d’organisation, matricule, rôle, mot de passe sous forme hachée, secret de double authentification et jetons de session.</li>
+    <li><strong>Profil et appartenance :</strong> photo choisie, date de naissance si fournie, sexe si fourni, département, fonction, poste, cellule ou groupe, statut, dates de mariage ou de conversion si saisies, organisation et appartenances.</li>
+    <li><strong>Croyances et vie religieuse :</strong> appartenance à une organisation chrétienne, demandes de prière, témoignages, notes, présences et autres contenus religieux fournis volontairement.</li>
+    <li><strong>Enfants et Écodim :</strong> nom, classe, parent ou responsable, téléphone du parent, présence, autorisation de sortie, salle, code enfant, lien parent enfant et allergie si l’organisation la saisit pour la sécurité de l’enfant.</li>
+    <li><strong>Contenus et communications :</strong> messages, conversations, publications, annonces, témoignages, prières, notes, médias, images, vidéos, documents, signatures et fichiers choisis ou créés dans l’application.</li>
+    <li><strong>Imports et sauvegardes :</strong> listes importées, reçus, pièces, rapports, exports et sauvegardes créés par l’utilisateur ou l’organisation.</li>
+    <li><strong>Finances :</strong> contributions, cotisations, dons, factures, reçus, comptes marchands, références de paiement, rapprochements et écritures comptables.</li>
+    <li><strong>Personnel et paie :</strong> identité, fonction, contrat ou statut, absences, documents et éléments de paie saisis par l’organisation.</li>
+    <li><strong>Localisation :</strong> position précise ou approximative obtenue après une action de l’utilisateur, par exemple pour trouver une organisation proche, régler une adresse, confirmer une présence ou utiliser Bienvenue église. La position peut être envoyée au service e-System Church pour répondre à la demande. L’application Android ne demande pas la permission de localisation en arrière-plan.</li>
+    <li><strong>Appareil et capteurs :</strong> caméra pour scanner un code QR ou choisir un média, Bluetooth pour détecter une balise d’entrée lorsque la fonction est activée, Wi-Fi local pour la projection ou la découverte d’un écran, et authentification biométrique locale lorsque l’utilisateur l’active sur son appareil.</li>
+    <li><strong>Données techniques :</strong> jeton de notification Firebase, identifiants techniques, adresse IP, pays déduit, journaux de sécurité et d’erreur, informations nécessaires au diagnostic et à la prévention de la fraude.</li>
+  </ul>
 
-<h2>3. Partage des données</h2>
-<p>Vos données ne sont ni vendues ni partagées avec des tiers à des fins publicitaires. Elles sont accessibles :</p>
-<ul>
-<li>aux administrateurs de votre église, pour la gestion de ses membres et de ses finances ;</li>
-<li>à l'équipe de la plateforme, uniquement pour l'assistance technique et la sécurité ;</li>
-<li>aux prestataires de paiement (Wave, Orange Money, MTN, PayPal) lorsque vous effectuez un paiement, selon leurs propres politiques ;</li>
-<li>à Google (Firebase) pour l'envoi des notifications sur votre appareil.</li>
-</ul>
+  <h2>3. Finalités</h2>
+  <ul>
+    <li>Créer, sécuriser et administrer les comptes et les organisations.</li>
+    <li>Gérer les membres, les responsables, les cultes, les réunions, les activités et les présences.</li>
+    <li>Permettre la messagerie et la publication de contenus entre personnes autorisées.</li>
+    <li>Enregistrer les finances, produire les reçus et rapports, administrer le personnel et la paie.</li>
+    <li>Envoyer les notifications et courriels nécessaires au service.</li>
+    <li>Produire les sauvegardes, imports, exports et restaurations demandés.</li>
+    <li>Prévenir la fraude, protéger les enfants, sécuriser les accès et fournir l’assistance.</li>
+    <li>Respecter les obligations légales, comptables et de sécurité applicables.</li>
+  </ul>
 
-<h2>4. Conservation</h2>
-<p>Vos données sont conservées tant que votre compte est actif. Les messages sont conservés 12 mois. La sauvegarde de votre église peut être stockée sur le Google Drive de votre église, à sa demande. Lorsque vous supprimez votre compte, vos données personnelles sont supprimées, à l'exception des informations que la loi ou la comptabilité de l'église exige de conserver.</p>
+  <h2>4. Accès et destinataires</h2>
+  <ul>
+    <li>Les responsables autorisés de l’organisation accèdent aux données nécessaires à leur rôle et à leur périmètre.</li>
+    <li>L’équipe Plateforme accède seulement pour l’assistance, la sécurité, l’exploitation et les obligations légales.</li>
+    <li>Render héberge les services web et applicatifs utilisés par la plateforme.</li>
+    <li>Google Firebase traite le jeton d’appareil et la livraison des notifications.</li>
+    <li>Brevo traite l’envoi des courriels du service lorsque ce canal est utilisé.</li>
+    <li>Google Drive reçoit une sauvegarde chiffrée seulement lorsque l’utilisateur ou l’organisation connecte son compte Google et demande cette sauvegarde. L’accès demandé est limité aux fichiers créés par l’application.</li>
+    <li>OpenStreetMap fournit les fonds de carte par défaut. Le fournisseur de tuiles reçoit les demandes nécessaires à l’affichage de la carte.</li>
+    <li>Le prestataire de paiement choisi pour une opération, par exemple Wave, Orange Money, MTN ou PayPal selon la fonction et la disponibilité, traite les données nécessaires au paiement. L’argent des organisations est destiné à leur compte marchand.</li>
+    <li>YouTube ou Facebook reçoit un contenu seulement lorsque l’organisation choisit de diffuser vers son propre compte ou sa propre page.</li>
+    <li>Une autorité compétente peut recevoir les données exigées par la loi applicable.</li>
+  </ul>
+  <p>Certains destinataires peuvent traiter les données hors du pays de résidence de l’utilisateur. Les mesures exigées par la loi applicable sont appliquées selon le traitement concerné.</p>
 
-<h2>5. Sécurité</h2>
-<p>Les données sont transmises en HTTPS et stockées sur une base de données sécurisée. Les mots de passe sont chiffrés. L'accès aux données est limité aux personnes autorisées de votre église et de la plateforme.</p>
+  <h2>5. Conservation</h2>
+  <p>Les données de compte sont conservées pendant la vie du compte. Les données d’une organisation sont conservées pendant son utilisation du service, sous réserve des suppressions demandées et des exceptions ci-dessous.</p>
+  <p>Après suppression du compte personnel, les données précisées sur la page de suppression sont supprimées ou anonymisées immédiatement lorsque l’opération réussit. Des références comptables anonymisées, un journal de sécurité de la suppression et certaines données détenues par l’organisation peuvent subsister lorsque la comptabilité, la sécurité ou la loi l’exige, ou lorsqu’elles ne sont pas supprimées automatiquement par le parcours de compte personnel.</p>
+  <p>Les sauvegardes existantes peuvent contenir une copie antérieure jusqu’à leur remplacement ou leur purge selon le cycle de sauvegarde applicable. Une demande complémentaire peut être adressée au contact confidentialité pour les données qui ne sont pas supprimées automatiquement.</p>
 
-<h2>6. Vos droits</h2>
-<p>Vous pouvez consulter et modifier vos informations depuis votre profil dans l'application. Pour demander l'accès, la correction ou la suppression de vos données, ou pour toute question sur cette politique, contactez votre église ou écrivez à <a href="mailto:cile0225@gmail.com">cile0225@gmail.com</a>.</p>
+  <h2>6. Suppression du compte</h2>
+  <p>Dans l’application, ouvrir <strong>Paramètres</strong>, toucher <strong>Supprimer mon compte</strong>, entrer le mot de passe, toucher <strong>Supprimer mon compte</strong>, puis confirmer <strong>Supprimer</strong>.</p>
+  <p>La page web explique aussi la demande sans accès à l’application, les données supprimées ou anonymisées, les données pouvant subsister et les cas particuliers.</p>
+  <div class="actions">
+    <a class="button" href="suppression-compte.html">Ouvrir la page de suppression</a>
+  </div>
 
-<h2>7. Enfants</h2>
-<p>L'application est destinée aux membres d'une église, y compris les enfants et les jeunes accompagnés par leurs parents ou responsables. Les comptes d'enfants sont créés et gérés par leurs parents ou par l'église, qui en est responsable.</p>
+  <h2>7. Enfants et familles</h2>
+  <p>Le public visé est les familles et les enfants de 13 ans et plus pour l’utilisation d’un compte personnel. Un enfant de moins de 13 ans ne doit pas créer ni utiliser un compte autonome e-System Church.</p>
+  <p>Les informations d’un enfant de moins de 13 ans peuvent être gérées par un parent, un responsable légal ou l’organisation dans les fonctions Écodim et de sécurité prévues à cet effet. L’organisation doit obtenir les autorisations requises par la loi applicable avant de saisir ces informations.</p>
+  <p>Un parent ou responsable légal peut demander l’accès, la correction ou la suppression des informations de son enfant auprès de l’organisation ou du contact confidentialité. Une vérification proportionnée de l’identité et du lien avec l’enfant peut être demandée.</p>
 
-<h2>8. Modifications</h2>
-<p>Cette politique peut être mise à jour. La date de mise à jour est indiquée en haut de cette page. En cas de changement important, les utilisateurs en sont informés dans l'application.</p>
+  <h2>8. Sécurité</h2>
+  <p>Les échanges avec les services e-System Church utilisent HTTPS. Les mots de passe sont hachés. Les accès sont limités par compte, rôle, organisation et périmètre. Les sauvegardes envoyées vers Google Drive sont chiffrées avant envoi.</p>
+  <p>Aucun système ne peut garantir une sécurité absolue. Ne communiquez jamais votre mot de passe, votre code de double authentification ou un secret de sortie enfant par courriel.</p>
+
+  <h2>9. Vos droits et vos choix</h2>
+  <p>Vous pouvez consulter et corriger certaines informations dans l’application. Selon la loi applicable, vous pouvez aussi demander l’accès, la correction, la suppression, la limitation, l’opposition ou la portabilité de vos données.</p>
+  <p>Écrivez à <a href="mailto:e-system@connexionprophetique.com">e-system@connexionprophetique.com</a>. Une vérification d’identité proportionnée peut être demandée. Si les données sont détenues par une organisation, la demande peut lui être transmise lorsque son intervention est nécessaire.</p>
+  <p>Vous pouvez aussi saisir l’autorité de protection des données compétente selon votre lieu de résidence et la loi applicable.</p>
+
+  <h2>10. Modifications</h2>
+  <p>Cette politique peut être mise à jour pour refléter le service, ses destinataires ou les obligations applicables. La date de version figure en haut de la page. Une modification importante est annoncée dans l’application ou par un moyen adapté.</p>
+
+  <section id="english" class="lang" lang="en" aria-labelledby="english-title">
+    <h2 id="english-title">Privacy Policy - English version</h2>
+    <p><strong>Version dated December 26, 2026.</strong></p>
+    <p>Publisher: CONNEXION PROPHÉTIQUE, legal entity 18366829 CANADA ASSOCIATION, Canada.</p>
+    <p>Privacy contact: <a href="mailto:e-system@connexionprophetique.com">e-system@connexionprophetique.com</a></p>
+    <p>App: e-System Church, Android identifier ci.esystemchurch.esystem_church.</p>
+    <div class="actions">
+      <a class="button" href="suppression-compte.html#english">Delete my account</a>
+      <a class="button secondary" href="#contenu">Version française</a>
+    </div>
+
+    <h3>Scope and responsibilities</h3>
+    <p>e-System Church serves churches, movements, prayer cells and Christian associations worldwide. It supports members, services and meetings, attendance, finances, messaging, content, documents and related services.</p>
+    <p>The publisher operates the platform. Each organization decides which member and activity data it enters into its workspace. Their respective responsibilities depend on the processing activity and applicable law. Data is not sold and is not used for targeted advertising.</p>
+
+    <h3>Data processed</h3>
+    <ul>
+      <li>Account and identity data, including name, email, phone, account and organization identifiers, member number, role, hashed password, two-factor secret and session tokens.</li>
+      <li>Profile and membership data, including selected photo, birth date if provided, sex if provided, department, role, group, status, marriage or conversion dates if entered, organization and memberships.</li>
+      <li>Religious beliefs and activity, including Christian organization membership, prayer requests, testimonies, notes, attendance and voluntarily provided religious content.</li>
+      <li>Children and Sunday school data, including name, class, parent or guardian, parent phone, attendance, outing authorization, room, child code, parent-child link and allergy information if entered for child safety.</li>
+      <li>Content and communications, including messages, conversations, posts, announcements, testimonies, prayers, notes, media, images, videos, documents, signatures and selected files.</li>
+      <li>Imports and backups, including imported lists, receipts, supporting documents, reports, exports and backups.</li>
+      <li>Financial data, including contributions, dues, donations, invoices, receipts, merchant accounts, payment references, reconciliations and accounting entries.</li>
+      <li>Staff and payroll data entered by the organization.</li>
+      <li>Precise or approximate location obtained after a user action, for example to find a nearby organization, set an address, confirm attendance or use Church Welcome. Location may be sent to the e-System Church service to answer the request. The Android app does not request background location permission.</li>
+      <li>Camera use for QR scanning or media selection, Bluetooth for an entry beacon when enabled, local Wi-Fi for projection or screen discovery, and local biometric authentication when enabled by the user.</li>
+      <li>Technical data, including Firebase notification token, technical identifiers, IP address, inferred country, security and error logs, diagnostic data and fraud prevention data.</li>
+    </ul>
+
+    <h3>Purposes</h3>
+    <p>Data is used to create and secure accounts and organizations, manage members and activities, record attendance and finances, enable authorized messaging and publishing, send service notifications and emails, create requested backups and exports, protect children, prevent fraud, provide support and comply with applicable legal, accounting and security duties.</p>
+
+    <h3>Access and recipients</h3>
+    <ul>
+      <li>Authorized organization leaders access data needed for their role and scope.</li>
+      <li>The Platform team accesses data only for support, security, operations and legal duties.</li>
+      <li>Render hosts the web and application services.</li>
+      <li>Google Firebase processes device tokens and notification delivery.</li>
+      <li>Brevo processes service email delivery when that channel is used.</li>
+      <li>Google Drive receives an encrypted backup only when the user or organization connects a Google account and requests that backup. Requested access is limited to files created by the app.</li>
+      <li>OpenStreetMap provides default map tiles and receives requests needed to display maps.</li>
+      <li>The payment provider selected for a transaction, such as Wave, Orange Money, MTN or PayPal depending on feature and availability, processes data needed for payment. Organization funds are intended for the organization merchant account.</li>
+      <li>YouTube or Facebook receives content only when an organization chooses to stream to its own account or page.</li>
+      <li>A competent authority may receive data required by applicable law.</li>
+    </ul>
+    <p>Some recipients may process data outside the user country of residence. Safeguards required by applicable law are applied according to the processing activity.</p>
+
+    <h3>Retention and account deletion</h3>
+    <p>Account data is kept while the account remains active. Organization data is kept while the organization uses the service, subject to deletion requests and legal, accounting and security exceptions.</p>
+    <p>In the app, open <strong>Settings</strong>, tap <strong>Delete my account</strong>, enter the password, tap <strong>Delete my account</strong>, then confirm <strong>Delete</strong>. The web deletion page lists data deleted or anonymized, data that may remain, and special cases.</p>
+    <p>Existing backups may contain an earlier copy until replaced or purged under the applicable backup cycle. A further request may be sent to the privacy contact for data not deleted automatically.</p>
+
+    <h3>Children and families</h3>
+    <p>The intended audience is families and children aged 13 and over for use of a personal account. A child under 13 must not create or use an autonomous e-System Church account.</p>
+    <p>Information about a child under 13 may be managed by a parent, legal guardian or organization in Sunday school and child safety features. The organization must obtain authorizations required by applicable law before entering that information.</p>
+    <p>A parent or legal guardian may request access, correction or deletion of a child information from the organization or privacy contact. Proportionate identity and relationship verification may be requested.</p>
+
+    <h3>Security and rights</h3>
+    <p>Transfers with e-System Church services use HTTPS. Passwords are hashed. Access is limited by account, role, organization and scope. Backups sent to Google Drive are encrypted before upload.</p>
+    <p>Depending on applicable law, users may request access, correction, deletion, restriction, objection or portability. Write to <a href="mailto:e-system@connexionprophetique.com">e-system@connexionprophetique.com</a>. Proportionate identity verification may be requested. Users may also contact the competent data protection authority for their place of residence.</p>
+    <p>This policy may be updated to reflect the service, recipients or applicable duties. The version date appears at the top of this page. Material changes are announced in the app or through a suitable channel.</p>
+  </section>
+</main>
+<footer>
+  <div class="wrap">e-System Church - CONNEXION PROPHÉTIQUE - <a href="mailto:e-system@connexionprophetique.com">e-system@connexionprophetique.com</a></div>
+</footer>
 </body>
 </html>
