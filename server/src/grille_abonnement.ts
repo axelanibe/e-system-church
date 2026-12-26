@@ -15,15 +15,15 @@ export interface PlanAbonnement {
   actif: boolean;
 }
 
-const GO = 1024 * 1024 * 1024;
+// Aucun Go offert, packs payés seulement, décision Axel 26 déc. 2026.
 export const PLANS_ABONNEMENT_DEFAUTS: PlanAbonnement[] = [
-  { code:"gratuit", nom:"Gratuit", membres_max:50, annexes_max:0, stockage_octets:512*1024*1024, prix_annuel_fcfa:0, publication_enseignements:false, ordre:1, actif:true },
-  { code:"mission", nom:"Mission", membres_max:500, annexes_max:2, stockage_octets:2*GO, prix_annuel_fcfa:60000, publication_enseignements:true, ordre:2, actif:true },
-  { code:"base", nom:"Base", membres_max:5000, annexes_max:10, stockage_octets:10*GO, prix_annuel_fcfa:150000, publication_enseignements:true, ordre:3, actif:true },
-  { code:"croissance", nom:"Croissance", membres_max:15000, annexes_max:25, stockage_octets:25*GO, prix_annuel_fcfa:300000, publication_enseignements:true, ordre:4, actif:true },
-  { code:"grande", nom:"Grande église", membres_max:50000, annexes_max:60, stockage_octets:60*GO, prix_annuel_fcfa:600000, publication_enseignements:true, ordre:5, actif:true },
-  { code:"reseau", nom:"Réseau", membres_max:150000, annexes_max:150, stockage_octets:150*GO, prix_annuel_fcfa:1200000, publication_enseignements:true, ordre:6, actif:true },
-  { code:"sur_mesure", nom:"Sur mesure", membres_max:null, annexes_max:null, stockage_octets:null, prix_annuel_fcfa:2500000, publication_enseignements:true, ordre:7, actif:true },
+  { code:"gratuit", nom:"Gratuit", membres_max:50, annexes_max:0, stockage_octets:0, prix_annuel_fcfa:0, publication_enseignements:false, ordre:1, actif:true },
+  { code:"mission", nom:"Mission", membres_max:500, annexes_max:2, stockage_octets:0, prix_annuel_fcfa:60000, publication_enseignements:true, ordre:2, actif:true },
+  { code:"base", nom:"Base", membres_max:5000, annexes_max:10, stockage_octets:0, prix_annuel_fcfa:150000, publication_enseignements:true, ordre:3, actif:true },
+  { code:"croissance", nom:"Croissance", membres_max:15000, annexes_max:25, stockage_octets:0, prix_annuel_fcfa:300000, publication_enseignements:true, ordre:4, actif:true },
+  { code:"grande", nom:"Grande église", membres_max:50000, annexes_max:60, stockage_octets:0, prix_annuel_fcfa:600000, publication_enseignements:true, ordre:5, actif:true },
+  { code:"reseau", nom:"Réseau", membres_max:150000, annexes_max:150, stockage_octets:0, prix_annuel_fcfa:1200000, publication_enseignements:true, ordre:6, actif:true },
+  { code:"sur_mesure", nom:"Sur mesure", membres_max:null, annexes_max:null, stockage_octets:0, prix_annuel_fcfa:2500000, publication_enseignements:true, ordre:7, actif:true },
 ];
 
 export const GRACE_RENOUVELLEMENT_JOURS = 5;
@@ -87,8 +87,7 @@ export async function lireUsageAbonnement(db:Pool|PoolClient, churchId:string):P
 export function planRecommande(plans:PlanAbonnement[], usage:UsageAbonnement) {
   return plans.find(p =>
     (p.membres_max===null || usage.membres<=p.membres_max) &&
-    (p.annexes_max===null || usage.annexes<=p.annexes_max) &&
-    (p.stockage_octets===null || usage.stockage_octets<=p.stockage_octets)
+    (p.annexes_max===null || usage.annexes<=p.annexes_max)
   ) ?? plans[plans.length-1];
 }
 

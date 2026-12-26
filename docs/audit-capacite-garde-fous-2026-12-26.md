@@ -33,7 +33,7 @@ Pool base sans maximum explicite dans le code.
 | Sessions simultanées | 10 | 50 | 250 | 750 | 2 500 | 7 500 |
 | Administrateurs | 2 | 5 | 15 | 40 | 100 | 250 |
 | Annexes | 0 | 2 | 10 | 25 | 60 | 150 |
-| Stockage inclus | 0,5 Go | 2 Go | 10 Go | 25 Go | 60 Go | 150 Go |
+| Stockage inclus | 0 Go | 0 Go | 0 Go | 0 Go | 0 Go | 0 Go |
 | Bande passante mois | 5 Go | 20 Go | 100 Go | 300 Go | 1 000 Go | 3 000 Go |
 | Notifications mois | 1 000 | 10 000 | 100 000 | 300 000 | 1 000 000 | 3 000 000 |
 | Requêtes API minute église | 60 | 300 | 1 000 | 2 500 | 7 500 | 20 000 |
@@ -71,7 +71,8 @@ Aucun prix nouveau inventé, limites seulement.
 
 Serveur, API écritures, imports, exports, notifications, bande passante.
 Interface Abonnement, usage, limites, alertes 80 et 100.
-Annexes, membres et stockage, plafonds existants gardés.
+Annexes exactes par plan, 0, 2, 10, 25, 60, 150, alerte et blocage ajout existants.
+Aucun Go offert, stockage packs payés seulement, zéro Go défaut tous plans.
 Administrateurs comptés et alertés, blocage nomination à brancher
 sur chaque parcours de nomination avant promesse complète.
 Comptes actifs et sessions, limites définies et affichées,

@@ -138,7 +138,7 @@ class PlanAbonnementSmart extends StatelessWidget {
                             ),
                           ),
                           subtitle: Text(
-                            '${nombreEspace(plan.membresMax)} membres · ${nombreEspace(plan.annexesMax)} annexes · ${stockageLisible(plan.stockageOctets)}${plan.publicationEnseignements ? ' · Enseignements' : ''}',
+                            '${nombreEspace(plan.membresMax)} membres · ${nombreEspace(plan.annexesMax)} annexes · 0 Go inclus, packs payés${plan.publicationEnseignements ? ' · Enseignements' : ''}',
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
