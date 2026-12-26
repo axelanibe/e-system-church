@@ -81,24 +81,24 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
     // Seize, régie gauche, direct haut, aperçu bas, rail droite.
-    for (final onglet in ['Versets', 'Chants', 'Annonce', 'Récents']) {
+    for (final onglet in ['Bible', 'Chants', 'Annonces', 'Récents']) {
       expect(find.text(onglet), findsWidgets, reason: onglet);
     }
-    expect(find.text('Sources'), findsWidgets);
+    expect(find.text('CONTENUS'), findsWidgets);
     expect(find.text('Bibliothèque'), findsOneWidget);
-    expect(find.text('Fichiers importés'), findsOneWidget);
+    expect(find.text('MÉDIAS'), findsOneWidget);
     expect(find.byKey(const ValueKey('rail-bleu-nuit-droite')), findsOneWidget);
-    expect(find.text('Écran\nW+P'), findsOneWidget);
+    expect(find.text('Écran'), findsOneWidget);
     expect(find.text('Précédent'), findsNothing);
     expect(find.text('Suivant'), findsNothing);
-    expect(find.text('Régie'), findsOneWidget);
-    expect(find.text('Programme'), findsOneWidget);
+    expect(find.text('ÉCRANS'), findsOneWidget);
+    expect(find.text('PROGRAMME DU CULTE'), findsOneWidget);
     expect(find.text('Sortie télévision'), findsNothing);
     expect(find.text('Taille du texte'), findsNothing);
     expect(find.byKey(const ValueKey('entete-modulaire')), findsNothing);
     expect(find.byKey(const ValueKey('separateur-gauche')), findsNothing);
     expect(find.byKey(const ValueKey('separateur-droite')), findsNothing);
-    expect(find.text('Sas tablette · 0'), findsOneWidget);
+    expect(find.text('Tablette, sas 0'), findsOneWidget);
     expect(find.text('Choisis un contenu à gauche'), findsOneWidget);
     expect(find.text("Rien à l'ouverture."), findsOneWidget);
     expect(find.text('Calques'), findsNothing);
@@ -109,10 +109,10 @@ void main() {
     final tvY = tester.getTopLeft(find.text('Direct télévision')).dy;
     final boutonY =
         tester.getTopLeft(find.byKey(const ValueKey('entete-envoyer'))).dy;
-    final programmeX = tester.getTopLeft(find.text('Programme')).dx;
+    final programmeX = tester.getTopLeft(find.text('PROGRAMME DU CULTE')).dx;
     expect(contenuX, lessThan(programmeX));
-    expect(apercuY, lessThan(tvY));
-    expect(boutonY, lessThan(tvY));
+    expect(tvY, lessThan(apercuY));
+    expect(boutonY, greaterThan(tvY));
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('rail-bleu-nuit-droite'))).dx,
       greaterThan(programmeX),
@@ -133,7 +133,7 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('Paramètres'), findsWidgets);
+    expect(find.text('PARAMÈTRES'), findsWidgets);
     expect(find.text('Taille texte'), findsOneWidget);
     expect(find.textContaining('Contraste vérifié'), findsOneWidget);
     await tester.tap(find.text('Blanc').first);
@@ -173,12 +173,16 @@ void main() {
       );
     });
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Sas tablette · 1'), findsOneWidget);
+    expect(find.text('Tablette, sas 1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('programme-sas-tablette')));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Photo baptême'), findsWidgets);
     await tester.ensureVisible(find.text('Préparation').last);
     await tester.tap(find.text('Préparation').last);
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Sas tablette · 0'), findsOneWidget);
+    await tester.tap(find.text('Retour'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Tablette, sas 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
