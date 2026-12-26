@@ -136,9 +136,19 @@ if (process.env.DATABASE_URL) {
        VALUES($1,$2,'Annexe EXEMPLE','active',$3)`,
       [`ESC-A${suffixe}`, `ESC-F-A${suffixe}`, mere],
     );
+    // Mission, une seule annexe, deuxième refusée.
+    await assert.rejects(
+      db.query(
+        `INSERT INTO churches(code,code_fidele,name,status,parent_church_id)
+         VALUES($1,$2,'Annexe 2 EXEMPLE','active',$3)`,
+        [`ESC-B${suffixe}`, `ESC-F-B${suffixe}`, mere],
+      ),
+      (e) => e.detail === 'plafond_abonnement_annexes',
+    );
+    // Mission 0 Go inclus, enseignement sans audio seulement.
     await db.query(
-      `INSERT INTO predications(church_id,titre,date_predication,statut,audio_cle_stockage,audio_taille_octets)
-       VALUES($1,'Enseignement EXEMPLE',CURRENT_DATE,'publie','exemple.mp3',1024)`,
+      `INSERT INTO predications(church_id,titre,date_predication,statut)
+       VALUES($1,'Enseignement EXEMPLE',CURRENT_DATE,'publie')`,
       [mere],
     );
     await assert.rejects(

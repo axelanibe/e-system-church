@@ -38,7 +38,7 @@ Pool base sans maximum explicite dans le code.
 | Notifications mois | 1 000 | 10 000 | 100 000 | 300 000 | 1 000 000 | 3 000 000 |
 | Requêtes API minute église | 60 | 300 | 1 000 | 2 500 | 7 500 | 20 000 |
 | Imports jour | 2 | 5 | 10 | 20 | 40 | 80 |
-| Exports jour | 2 | 5 | 10 | 20 | 40 | 80 |
+| Exports jour | 5 | 20 | 50 | 100 | 200 | 400 |
 
 Requêtes par utilisateur, 120 par minute tous plans.
 Lignes par import, 2 000 gardées tous plans.

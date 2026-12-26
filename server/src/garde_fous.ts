@@ -20,12 +20,12 @@ export interface LimitesGardeFous {
 
 const GO = 1024 * 1024 * 1024;
 export const LIMITES_GARDE_FOUS: Record<CodePlanAbonnement, LimitesGardeFous> = {
-  gratuit:    { comptes_actifs_90j:50,    sessions_simultanees:10,   administrateurs:2,   bande_passante_octets_mois:5*GO,    notifications_mois:1000,    requetes_api_minute_eglise:60,    imports_jour:2,  exports_jour:2 },
-  mission:    { comptes_actifs_90j:300,   sessions_simultanees:50,   administrateurs:5,   bande_passante_octets_mois:20*GO,   notifications_mois:10000,   requetes_api_minute_eglise:300,   imports_jour:5,  exports_jour:5 },
-  base:       { comptes_actifs_90j:2000,  sessions_simultanees:250,  administrateurs:15,  bande_passante_octets_mois:100*GO,  notifications_mois:100000,  requetes_api_minute_eglise:1000,  imports_jour:10, exports_jour:10 },
-  croissance: { comptes_actifs_90j:6000,  sessions_simultanees:750,  administrateurs:40,  bande_passante_octets_mois:300*GO,  notifications_mois:300000,  requetes_api_minute_eglise:2500,  imports_jour:20, exports_jour:20 },
-  grande:     { comptes_actifs_90j:20000, sessions_simultanees:2500, administrateurs:100, bande_passante_octets_mois:1000*GO, notifications_mois:1000000, requetes_api_minute_eglise:7500,  imports_jour:40, exports_jour:40 },
-  reseau:     { comptes_actifs_90j:60000, sessions_simultanees:7500, administrateurs:250, bande_passante_octets_mois:3000*GO, notifications_mois:3000000, requetes_api_minute_eglise:20000, imports_jour:80, exports_jour:80 },
+  gratuit:    { comptes_actifs_90j:50,    sessions_simultanees:10,   administrateurs:2,   bande_passante_octets_mois:5*GO,    notifications_mois:1000,    requetes_api_minute_eglise:60,    imports_jour:2,  exports_jour:5 },
+  mission:    { comptes_actifs_90j:300,   sessions_simultanees:50,   administrateurs:5,   bande_passante_octets_mois:20*GO,   notifications_mois:10000,   requetes_api_minute_eglise:300,   imports_jour:5,  exports_jour:20 },
+  base:       { comptes_actifs_90j:2000,  sessions_simultanees:250,  administrateurs:15,  bande_passante_octets_mois:100*GO,  notifications_mois:100000,  requetes_api_minute_eglise:1000,  imports_jour:10, exports_jour:50 },
+  croissance: { comptes_actifs_90j:6000,  sessions_simultanees:750,  administrateurs:40,  bande_passante_octets_mois:300*GO,  notifications_mois:300000,  requetes_api_minute_eglise:2500,  imports_jour:20, exports_jour:100 },
+  grande:     { comptes_actifs_90j:20000, sessions_simultanees:2500, administrateurs:100, bande_passante_octets_mois:1000*GO, notifications_mois:1000000, requetes_api_minute_eglise:7500,  imports_jour:40, exports_jour:200 },
+  reseau:     { comptes_actifs_90j:60000, sessions_simultanees:7500, administrateurs:250, bande_passante_octets_mois:3000*GO, notifications_mois:3000000, requetes_api_minute_eglise:20000, imports_jour:80, exports_jour:400 },
   // Sur mesure, limites écrites au devis, jamais illimité réel.
   sur_mesure: { comptes_actifs_90j:null,  sessions_simultanees:null, administrateurs:null, bande_passante_octets_mois:null,   notifications_mois:null,    requetes_api_minute_eglise:null,  imports_jour:null, exports_jour:null },
 };

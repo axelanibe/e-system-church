@@ -9,7 +9,7 @@ assert.equal(LIMITES_GARDE_FOUS.base.administrateurs, 15);
 assert.equal(LIMITES_GARDE_FOUS.base.notifications_mois, 100000);
 assert.equal(LIMITES_GARDE_FOUS.base.requetes_api_minute_eglise, 1000);
 assert.equal(LIMITES_GARDE_FOUS.gratuit.imports_jour, 2);
-assert.equal(LIMITES_GARDE_FOUS.reseau.exports_jour, 80);
+assert.equal(LIMITES_GARDE_FOUS.reseau.exports_jour, 400);
 assert.equal(niveauAlerte(79, 100), 'ok');
 assert.equal(niveauAlerte(80, 100), 'alerte_80');
 assert.equal(niveauAlerte(100, 100), 'bloque_100');
