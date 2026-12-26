@@ -196,17 +196,17 @@ void main() {
     );
     expect(find.text('Abonnement, 1 an'), findsOneWidget);
     expect(find.text('Pack 5 Go, 1 an'), findsOneWidget);
-    expect(find.text('205 000 FCFA'), findsWidgets);
+    expect(find.text('155 000 FCFA'), findsWidgets);
     await tester.ensureVisible(find.text('Renouveler'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Renouveler'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Paiement'), findsOneWidget);
-    expect(find.text('205 000 FCFA'), findsWidgets);
+    expect(find.text('155 000 FCFA'), findsWidgets);
     expect(find.text('Total PayPal'), findsOneWidget);
-    expect(find.text('468,02 CAD'), findsWidgets);
-    expect(find.text('Payer 468,02 CAD'), findsOneWidget);
+    expect(find.text('353,86 CAD'), findsWidgets);
+    expect(find.text('Payer 353,86 CAD'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('payer-total-paypal')),
       200,
